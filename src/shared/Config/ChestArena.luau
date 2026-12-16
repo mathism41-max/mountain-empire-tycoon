@@ -1,33 +1,28 @@
 --!strict
--- ChestArena (Config) : réglages de l'arène 3D d'ouverture des coffres « grotte de glace » (DEC-133, DEC-160 : storyboard validé) : position cachée, noms des modèles de l'Art et repères de secours, cercle de socles, caméra, couleurs de rareté, horaire du storyboard (tronc commun, escalier des couleurs, roue, plongée, explosion, séquences spéciales), version enchaînée d'un lot, mouvements réduits, « Passer », particules, sons par moment (clés vides en attendant les envois), sons d'explosion calés sur leurs repères mesurés, vibrations, peau du coffre acheté (DEC-160 point 6 : pose et cadrage ChestFit, teintes irisées SkinCycles) et sa brillance par rareté (Aura, AuraBudget). Propriétaire : lead-luau-developer.
+-- ChestArena (Config) : réglages de l'arène 3D d'ouverture des coffres « grotte de glace » (DEC-133 ; mise en scène DEC-188 et DEC-189) : position cachée, noms des modèles de l'Art et repères de secours, caméra, couleurs de palier, horaire par rareté (chute, tension, montée des couleurs, fausse fin, sommet au-dessus des nuages, portes), compteur « 1 sur X », faux bug (coupé), version enchaînée d'un lot, « Passer », particules, sons par moment (clés vides en attendant les envois), son de l'objet calé sur son impact mesuré, vibrations, peau du coffre (pose et cadrage ChestFit, teintes SkinCycles) et sa brillance (Aura, AuraBudget), textes de l'arène. Propriétaire : lead-luau-developer.
 -- Contrat : Types/ChestArena ; règles : Utilities/ChestArenaRules ; scène : client/ChestArena ; pilote :
--- client/Controllers/ChestArenaController. Modèles : docs/reports/import-arene-coffres-2026-12-10.md (le code lit les
--- NOMS et les REPÈRES, jamais des formes). Storyboard : docs/ui/STORYBOARD_COFFRE.md (§4 : horaire ; §7 : liste du Lead).
+-- client/Controllers/ChestArenaController. Storyboard accepté : docs/design/STORYBOARD_COFFRES_brouillon_2026-12-15.md ;
+-- croquis : docs/design/croquis-coffres-2026-12-16.png ; vidéos de référence : docs/design/COFFRE_UNIQUE_proposition
+-- _2026-12-16.md §1 et §1 bis (idées de mise en scène seulement, rien de copié).
 --
--- Choix (2026-12-11, DEC-160, puis storyboard docs/design/STORYBOARD_OUVERTURE_COFFRE.md, mise à jour du créateur
--- de 22 h 52) :
--- - Durées jusqu'à l'objet montré (nom, rareté, boutons), depuis l'appui, transition comprise : Commun 8 s ; Rare 9 ;
---   Épique 10 ; Légendaire 11,5 ; Mythique 13 ; Divin 14,5 ; Limited 15 (la cinématique Limited, aimée du créateur,
---   est la référence de rythme et ne change pas). Même début (0 à 3,6 s) pour tous. Révélation V1 « la plongée » pour
---   toutes les raretés (le « type animé » V3 et le geste de l'avatar sont reportés).
--- - Plus c'est rare, plus il y a d'ÉTAGES (jamais un même plan vide rallongé) : marches de l'escalier (1 à 7), roue qui
---   ralentit longtemps (tics de plus en plus espacés), plongée, explosion et ralenti, puis PRÉSENTATION de l'objet
---   (Commun, Rare, Épique : anneau, étincelles, caméra qui s'approche) ou SÉQUENCE SPÉCIALE (Légendaire et plus).
--- - « Passer » disponible dès Skip.availableAt (1,5 s), à la manette, au clavier et au toucher.
--- - Coffre posé : celui du GENRE acheté (ChestLookFrom = "Kind") : il n'annonce rien.
--- - Plusieurs coffres : on reste dans la grotte, le coffre suivant redescend à la place de l'ancien (Chain, 3 s par
---   coffre + 1,2 s de lecture au moins, storyboard du 2026-12-11). « Passer » (Rond) : objet montré en moins de
---   0,6 s (Skip).
--- - Sons : les sons de révélation choisis par le créateur sont envoyés et branchés dans UI/FeedbackSounds
---   (Reveal<Rareté>, une seule source) ; l'explosion tombe pile sur leur impact mesuré (BurstSounds.impact = décalage
---   de départ du son). Les autres moments ont une clé `id` VIDE en attendant leurs sons, et, quand il existe, un son
---   provisoire de UI/FeedbackSounds (`tone`).
+-- Choix (DEC-188, 16/12) :
+-- - Durées de la CHUTE du coffre jusqu'à l'objet montré : Commun ~4 s, Rare ~5, Épique ~7, Légendaire ~12, Mythique
+--   ~20, Divin et Limited ~40 (Story.*.reveal, comptées depuis Trunk.dropStart). Même début pour tous : chute, tension,
+--   tremblements ; personne ne devine la rareté avant le 1er palier.
+-- - 3 séquences : A courte (Commun, Rare, Épique) ; B « la montée » avec fausse fin (Légendaire, Mythique) ; C changement
+--   de monde : la grotte se brise, sommet au-dessus des nuages, choix d'une porte (Divin, Limited).
+-- - La montée : AUCUNE marche ; les murs de la grotte prennent la couleur de chaque palier (une couleur domine tout
+--   l'écran), plus de lumière, de particules, de vibration à chaque palier. Couleurs : celles des raretés du jeu
+--   (Config/Rarities, DEC-097 point 2 : Commun vert, Rare bleu, Épique violet, Légendaire or, Mythique rouge, Divin
+--   irisé, Limited violet), pour que la grotte et la carte de l'objet disent la même chose.
+-- - Rendu refait (le créateur a jugé laides la lueur après ouverture et les étoiles) : ni bulle de lumière, ni colonne,
+--   ni rayons en étoile, ni blanc qui sature l'écran. Lumière par en dessous, noir autour, couleur du palier ; des
+--   particules (éclats de glace, neige soufflée, étincelles de la couleur) plutôt que des halos.
 
 local Rarities = require(script.Parent.Rarities)
 local RarityFx = require(script.Parent.RarityFx)
 local Types = require(script.Parent.Parent.Types.ChestArena)
 
-type RarityTiming = Types.RarityTiming
 type TrunkTimes = Types.TrunkTimes
 
 export type MarkerSet = {
@@ -61,27 +56,23 @@ export type LookColors = {
 
 export type Cycle = { colors: { Color3 }, period: number }
 
--- Pose et cadrage des coffres par rareté (DEC-160 point 6 : 4,95 à 8,44 studs de large, 4,0 à 6,4 de haut, couvercle
--- qui recule jusqu'à 5,7 studs). Repères : coffres de l'ancien kit (le plus grand : 7,29 × 5,42), validés en Play.
+-- Pose et cadrage des coffres par rareté (DEC-160 point 6).
 export type ChestFitSpec = {
 	fill: number, -- part du demi-champ occupée au plus par le coffre (caisse + couvercle ouvert), au champ le plus serré
 	minAspect: number, -- format le plus étroit cadré (largeur / hauteur)
-	maxAspect: number, -- format le plus large pris en compte (16:9 : une fenêtre plus large est cadrée comme du 16:9)
+	maxAspect: number, -- format le plus large pris en compte (16:9)
 	maxPull: number, -- recul maximal de CameraChest (studs)
 	pullStep: number, -- pas de la recherche du recul (studs)
-	maxReach: number, -- distance horizontale maximale à l'axe du coffre, couvercle compris (socles du cercle au-delà)
+	maxReach: number, -- distance horizontale maximale à l'axe du coffre, couvercle compris
 	maxTop: number, -- hauteur maximale, couvercle ouvert compris (cadre de CameraChest)
-	minBottom: number, -- point le plus bas permis du couvercle ouvert (au-dessus du dessus du socle hexagonal)
+	minBottom: number, -- point le plus bas permis du couvercle ouvert
 	minScale: number, -- jamais plus petit (un coffre trop grand est signalé, pas écrasé)
 	lidOvershoot: number, -- dépassement de l'ouverture (OutBack ≈ 10 %) : LidOpenDeg × lidOvershoot
 	sweepSteps: number, -- angles testés de 0 à l'ouverture maximale
 }
 
--- Brillance des coffres par rareté (créateur, 2026-12-11 : « de la brillance, des effets, une aura de coffre pour les
--- plus rares »). Une COUCHE = un ParticleEmitter (créé une fois par coffre, débit réglé à chaque image) :
--- `source` : "Metal" (ferrures : pièces Metal / Foil du coffre et du couvercle), "Body" (surface de la boîte du coffre),
--- "Center" (point au centre : aura douce derrière le coffre, ZOffset négatif).
--- `idle` / `open` : particules par seconde coffre posé / couvercle ouvert (avant budget et réglages).
+-- Brillance des coffres par rareté (couches de particules sur la peau). `source` : "Metal" (ferrures), "Body" (surface
+-- de la boîte), "Center" (point au centre). `idle` / `open` : particules par seconde coffre posé / ouvert.
 export type AuraLayer = {
 	name: string,
 	texture: string,
@@ -93,21 +84,18 @@ export type AuraLayer = {
 	lifeMax: number,
 	sizeMin: number,
 	sizeMax: number,
-	sizeEnd: number, -- taille en fin de vie (× taille) : 0 = scintillement qui s'éteint
-	transparency: number, -- au plus visible (0..1)
+	sizeEnd: number,
+	transparency: number,
 	speedMin: number,
 	speedMax: number,
-	accelY: number, -- studs/s² (braises : vers le haut ; paillettes, plumes : vers le bas)
+	accelY: number,
 	drag: number,
-	rotSpeed: number, -- degrés/s (± au hasard)
-	spread: number, -- degrés autour du haut
+	rotSpeed: number,
+	spread: number,
 	lightEmission: number,
 	zOffset: number,
 }
 
--- Aura (Highlight, DepthMode Occluded) : voile de couleur sur le coffre et contour lumineux. Transparences au repos ;
--- `openBoost` : part de visibilité en plus à l'ouverture ; `depth` : amplitude de la pulsation (InOut Sine, `period`) ;
--- `cycle` : clé de SkinCycles (contour et voile irisés).
 export type AuraGlow = {
 	fill: Color3,
 	outline: Color3,
@@ -117,27 +105,24 @@ export type AuraGlow = {
 	period: number,
 	depth: number,
 	cycle: string?,
-	cycleFill: number, -- part de la teinte du cycle dans le voile (0 : voile fixe ; le contour suit le cycle)
+	cycleFill: number,
 }
 
--- Rayons doux (Divin) : Beams en éventail derrière le coffre, qui se balancent lentement.
 export type AuraRays = {
 	count: number,
 	length: number,
 	width0: number,
 	width1: number,
-	transparency: number, -- au plus visible
+	transparency: number,
 	spreadDeg: number,
 	swayDeg: number,
 	period: number,
 	cycle: string?,
-	lightEmission: number, -- part ajoutée à l'image (Bloom) : basse sur la nacre du Divin
+	lightEmission: number,
 }
 
 export type AuraLight = { color: Color3, idle: number, open: number, range: number }
 
--- `lidLight` : facteur sur MET_OpenBrightness (lumière du lit du coffre) ; nacre du Divin : plus bas (Bloom).
--- `fill` : facteur sur la lumière d'appoint de la révélation (RevealLight) : métal sombre plus, nacre moins.
 export type AuraSpec = {
 	layers: { AuraLayer },
 	glow: AuraGlow?,
@@ -147,43 +132,29 @@ export type AuraSpec = {
 	fill: number?,
 }
 
--- Budget de la brillance (Art Bible §55.3) : particules vivantes au plus par coffre, rampes d'allumage.
 export type AuraBudget = {
 	maxAlive: number,
-	settle: number, -- s : l'éclat monte après l'impact (coffre posé)
-	openRamp: number, -- s : montée à l'ouverture
-	softRamp: number, -- s : montée à l'ouverture avec « Réduire les flashs »
-	softDepth: number, -- « Réduire les flashs » : part de la pulsation gardée
-	softBoost: number, -- « Réduire les flashs » : part du surplus d'ouverture gardé
+	settle: number,
+	openRamp: number,
+	softRamp: number,
+	softDepth: number,
+	softBoost: number,
 }
 
--- Son d'un moment : `id` = rbxassetid du son choisi par le créateur (VIDE tant qu'il n'est pas envoyé) ; `tone` = clé
--- provisoire de UI/FeedbackSounds ("" = silence) ; `loop` : boucle (seulement avec un id) ; `slot` : emplacement de
--- SoundSlots dont le son est repris quand `id` est vide (même fichier, hauteur et volume du moment).
+-- Son d'un moment : `id` = rbxassetid (VIDE tant qu'il n'est pas envoyé) ; `tone` = toujours "" (créateur, 11/12 : aucun
+-- son provisoire de l'interface) ; `loop` : boucle ; `slot` : emplacement de SoundSlots repris quand `id` est vide.
 export type SoundCue = { id: string, tone: string, volume: number, pitch: number, loop: boolean?, slot: string? }
 
--- Emplacement d'un des 6 sons retenus pour l'ouverture (storyboard du 2026-12-11) : `id` VIDE tant que le Studio
--- Director ne l'a pas rempli (après le « oui » du créateur). Un emplacement vide = silence, jamais d'erreur.
 export type SoundSlot = { id: string, label: string }
 
--- Rampe de vibration recalée sur la durée réelle d'un plan (grondement de la roue, plongée) : de `from` à `to`,
--- durée du plan bornée à [minSeconds, maxSeconds].
+-- Rampe de vibration recalée sur la durée réelle d'un plan : de `from` à `to`, durée bornée à [minSeconds, maxSeconds].
 export type HapticRamp = { from: number, to: number, minSeconds: number, maxSeconds: number }
 
--- Son d'explosion d'une rareté. Le fichier vient d'UNE seule source : la clé Reveal<Rareté> de UI/FeedbackSounds
--- (sons choisis par le créateur, envoyés le 2026-12-11). `impact` = instant (s, dans le fichier) de l'impact sur
--- lequel tombe l'explosion : le son démarre donc `impact` secondes avant (décalage de repère). `hits` : autres
--- attaques mesurées (petits éclats synchronisés). Lu à sa vitesse d'origine (PlaybackSpeed 1) pour que les repères
--- restent exacts.
-export type BurstSound = {
-	name: string, -- titre du son choisi (CREDITS.md)
-	impact: number,
-	hits: { number },
-	tail: number, -- fin de la traîne (s)
-	volume: number,
-}
+-- Son de l'objet d'une rareté (clé Reveal<Rareté> de UI/FeedbackSounds, sons choisis par le créateur). `impact` =
+-- instant (s, dans le fichier) sur lequel tombe l'ouverture ; `hits` : autres attaques mesurées.
+export type BurstSound = { name: string, impact: number, hits: { number }, tail: number, volume: number }
 
--- Vibration : impulsions { motor, intensity, ms, gapMs? } (UI/Feedback.PlayPulses, HapticEffect avec repli SetMotor).
+-- Vibration : impulsions { motor, intensity, ms, gapMs? } (UI/Feedback.PlayPulses).
 export type Pulse = { motor: "Large" | "Small", intensity: number, ms: number, gapMs: number? }
 
 export type ArenaLighting = {
@@ -202,37 +173,36 @@ export type ArenaLighting = {
 	BloomIntensity: number,
 	BloomSize: number,
 	BloomThreshold: number,
-	-- Étalonnage de la scène (ColorCorrection de ArenaScene) : contraste et saturation gardés dans les couleurs vives.
 	GradeContrast: number,
 	GradeSaturation: number,
 	-- Lumières de rareté (HaloLight, PedestalLight, lumières MET_RarityColor de l'Art) : part de leur intensité d'origine.
 	RarityLightScale: number,
-	-- Pièces Neon de rareté (anneau du halo, runes, lueurs des socles) : luminance gardée sous le seuil du Bloom.
+	-- Pièces Neon de rareté : luminance gardée sous le seuil du Bloom.
 	RarityNeonScale: number,
-	-- Colonne de lumière du couvercle : opacité maximale (0..1).
-	ColumnOpacity: number,
 }
 
-export type RevealFraming = {
-	ScreenHeight: number,
-	AboveCenter: number,
-	MinItemStuds: number,
-	-- Gros plan de révélation (Play 2 du 2026-12-11 : caisse coupée en bas, couvercle qui remplissait le haut) : la
-	-- caisse ENTIÈRE (socle -> couvercle ouvert) tient dans ChestFill de l'image, derrière et sous l'objet. L'œil
-	-- recule de Camera.heroDistance jusqu'à MaxDistance (pas DistanceStep) et descend sous l'objet de 0 à MaxBelow
-	-- (pas BelowStep), jamais à moins de MinEyeAboveSpot au-dessus du pied du coffre.
-	ChestFill: number,
-	MaxDistance: number,
-	MaxBelow: number,
-	MinEyeAboveSpot: number,
-	DistanceStep: number,
-	BelowStep: number,
+-- Éclairage du sommet au-dessus des nuages (séquence C) : matin clair, mer de nuages, légère brume au loin.
+export type SkyLighting = {
+	ClockTime: number,
+	Brightness: number,
+	ExposureCompensation: number,
+	Ambient: Color3,
+	OutdoorAmbient: Color3,
+	ColorShiftTop: Color3,
+	ColorShiftBottom: Color3,
+	FogEnd: number,
+	AtmosphereDensity: number,
+	AtmosphereHaze: number,
+	AtmosphereGlare: number,
+	AtmosphereOffset: number,
+	AtmosphereColor: Color3,
+	AtmosphereDecay: Color3,
 }
 
--- Lumière d'appoint de la révélation (Play 2 du 2026-12-11 : caisse noire dans la phase sombre de la plongée) :
--- SpotLight blanc chaud, faible, sans ombre, `distance` studs devant la caisse (côté caméra) et `up` au-dessus de son
--- centre, tourné vers elle ; monte en `ramp` s dès l'arrêt de la roue. Pièces Neon de la peau (lit, liseré, gemmes)
--- assombries de `neonDim` et lumière du lit baissée de `lidDim` pendant la révélation : l'objet reste la vedette.
+-- Cadrage de l'objet montré : part de la hauteur de l'image, un peu au-dessus du centre.
+export type RevealFraming = { ScreenHeight: number, AboveCenter: number, MinItemStuds: number }
+
+-- Lumière d'appoint de la peau pendant la révélation (ChestAura) : SpotLight blanc chaud, faible.
 export type RevealLightSpec = {
 	color: Color3,
 	brightness: number,
@@ -245,139 +215,206 @@ export type RevealLightSpec = {
 	lidDim: number,
 }
 
--- Matière d'une clé de peau (attribut MET_Key) remplacée sur le CLONE de l'arène (l'asset n'est pas modifié).
 export type SkinOverride = { color: Color3, material: Enum.Material, reflectance: number }
 
-export type StoryStepSpec = { rarity: string, start: number, duration: number }
+-- Horaire d'une rareté (secondes comptées depuis Trunk.dropStart, la chute du coffre). `paliers` : instants des
+-- paliers dans l'ordre de Story.climb (le dernier est la rareté gagnée) ; `holds` : souffle retenu avant chaque palier ;
+-- `falseEnd` / `restart` : fausse fin (B, C), le dernier palier tombe à `restart` ; C : `shatter` (la grotte se brise),
+-- `summit`, `doors`, `doorPick` (la porte s'ouvre seule) ; `open` : le couvercle (ou la porte) s'ouvre ; `rise` : fin de
+-- la montée de l'objet ; `reveal` : objet montré = durée de DEC-188 point 3.
+export type StorySpec = {
+	sequence: Types.Sequence,
+	paliers: { number },
+	holds: { number },
+	falseEnd: number?,
+	restart: number?,
+	shatter: number?,
+	summit: number?,
+	doors: number?,
+	doorPick: number?,
+	open: number,
+	rise: number,
+	reveal: number,
+	shake: number, -- secousse de l'ouverture (studs)
+	particles: number, -- étincelles et éclats à l'ouverture (avant budget)
+}
 
--- Caméra (storyboard §2 à §3). Angles en degrés, distances en studs.
+-- Caméra. Angles en degrés, distances en studs.
 export type StoryCamera = {
-	approachFov: number, -- rapprochement pendant les tremblements (50 -> 44)
-	lidKick: number, -- à-coup du couvercle (champ -4° en 0,08 s)
-	lidKickSeconds: number,
-	lidBreath: number, -- respiration (+3° en 0,5 s)
-	lidBreathSeconds: number,
-	wideMix: number, -- plan large pendant la roue : part de CameraStart entre CameraChest (0) et CameraStart (1)
-	orbitDeg: number, -- orbite lente pendant la roue
-	stepKick: number, -- à-coup de champ à chaque marche
-	stepBreath: number,
-	stepShake: number, -- micro-secousse à chaque marche dès l'or
+	approachFov: number, -- rapprochement pendant la tension (50 -> 44)
+	lidKick: number, -- à-coup de champ à l'ouverture
+	climbPull: number, -- part de CameraStart atteinte à la fin de la montée (la caméra recule : les murs se voient)
+	climbFov: number, -- champ à la fin de la montée
+	orbitDeg: number, -- orbite lente pendant la montée
+	palierKick: number, -- à-coup de champ à chaque palier
+	palierKickSeconds: number,
+	palierShake: number, -- micro-secousse à chaque palier (×rang)
+	restartShake: number, -- reprise après la fausse fin
 	impactShake: number,
 	rattleShake: { number },
-	diveFov: number, -- fin de la plongée
-	diveRoll: number, -- inclinaison qui se redresse à l'arrivée
-	diveArc: number, -- hauteur de l'arc de la plongée
-	heroDistance: number, -- repli de CameraHero : distance horizontale à l'objet
-	heroBelow: number, -- repli de CameraHero : la caméra est un peu SOUS l'objet (légère contre-plongée)
-	slowmoFov: number, -- recul pendant le ralenti
+	heroDistance: number, -- distance de l'œil à l'objet montré
+	heroBelow: number, -- l'œil est un peu SOUS l'objet (légère contre-plongée)
+	heroLift: number, -- l'objet monte à heroLift studs au-dessus du haut du coffre ouvert (le coffre sort du cadre)
+	heroFov: number,
 	revealOrbit: number, -- respiration de la révélation : orbite ±
 	revealFov: number, -- et champ ±
 	revealPeriod: number,
 }
 
+-- Montée des couleurs. `dark` : lumière d'ambiance pendant la tension (noir autour) ; `levelStart` / `levelStep` :
+-- niveau de lumière au palier de rang 1, puis en plus par rang ; `blend` : passage d'une couleur à la suivante
+-- (« Réduire les flashs » : `softBlend`) ; `tintStart` / `tintStep` : part de la couleur du palier dans l'étalonnage et
+-- l'ambiance (la couleur domine l'écran) ; `holdDim` : souffle retenu ; `falseEndDim` / `falseEndFade` : fausse fin
+-- (presque noir) ; `surge` : lumière en plus jusqu'à l'ouverture.
+export type ClimbSpec = {
+	dark: number,
+	levelStart: number,
+	levelStep: number,
+	blend: number,
+	softBlend: number,
+	tintStart: number,
+	tintStep: number,
+	tintMax: number,
+	holdDim: number,
+	falseEndDim: number,
+	falseEndFade: number,
+	softFalseEndFade: number,
+	surge: number,
+	minGap: number, -- au plus 2,5 changements de couleur par seconde (sous le seuil des 3 flashs par seconde)
+}
+
+-- Compteur « 1 sur X » (énorme, lisible) : `climb` = durée de la montée du chiffre à chaque palier ; `pop` = grossit un
+-- instant à chaque palier ; `whiten` : part de blanc mélangée à la couleur (lisibilité) ; `y` / `finalY` : place
+-- (part de la hauteur de l'écran) pendant la montée et à la fin ; `height` / `finalHeight` : taille du texte.
+export type CounterSpec = {
+	climb: number,
+	pop: number,
+	popSeconds: number,
+	whiten: number,
+	y: number,
+	finalY: number,
+	height: number,
+	finalHeight: number,
+	tickGap: number, -- au plus un tic sonore toutes les tickGap s
+}
+
+-- Sommet au-dessus des nuages (séquence C), construit à la demande au-dessus de la grotte, détruit à la fin de la scène.
+export type SummitSpec = {
+	offset: Vector3, -- depuis HiddenOrigin
+	chestHover: number, -- le coffre flotte à chestHover studs au-dessus du repère
+	bob: number, -- flottement (studs)
+	bobPeriod: number,
+	cloudY: number, -- mer de nuages, sous le repère
+	cloudPuffs: number,
+	cloudRate: number, -- volutes (particules / s)
+	doorSpacing: number,
+	doorDepth: number, -- les portes sont à doorDepth studs derrière le repère
+	doorSize: Vector3,
+	doorRise: number, -- s : les portes sortent de la neige
+	doorOpenSeconds: number,
+	doorOpenDeg: number,
+	camWide: Vector3, -- œil au début du sommet (depuis le repère)
+	camNear: Vector3, -- œil avant les portes
+	camDoors: Vector3, -- œil pendant le choix
+	lookUp: number,
+	fov: number,
+}
+
+export type DoorsSpec = {
+	count: number, -- 2 ou 3 portes
+	autoSeconds: number, -- sans choix, une porte s'ouvre seule
+	pickPush: number, -- s : la caméra s'approche de la porte choisie avant qu'elle s'ouvre
+}
+
+-- Faux bug (DEC-188 point 2) : seulement si le SERVEUR a marqué le coffre comme gratuit (ArenaRequest.free).
+-- `enabled` : faux tant que le résultat du serveur ne porte pas cette information.
+export type FakeBugSpec = {
+	enabled: boolean,
+	oneIn: number, -- 1 coffre gratuit sur oneIn
+	at: number, -- s depuis la chute : l'image se fige pendant la tension
+	freeze: number, -- s d'image figée
+	black: number, -- s d'écran noir
+	rise: number,
+	reveal: number, -- s entre l'ouverture et l'objet montré
+	bands: number, -- bandes de couleur sur l'image figée
+	bandPeriod: number, -- elles bougent au plus toutes les bandPeriod s (aucun clignotement)
+}
+
+export type ArenaTexts = {
+	OneIn: string, -- « 1 sur {n} »
+	OneInUnknown: string,
+	ChooseDoor: string,
+	DoorHintPad: string,
+	DoorHintKeys: string,
+	DoorHintTouch: string,
+	DoorNumber: string, -- « {n} »
+}
+
 export type ChestArenaConfig = {
 	HiddenOrigin: CFrame,
-	SlotCount: number,
-	RingRadius: number,
-	PlinthHeight: number,
-	ItemHover: number,
+	RingRadius: number, -- anneau décoratif au sol de la greybox
 	ItemSize: number,
-	RiseDepth: number,
 	Assets: {
 		Root: string,
 		Folder: string,
 		Cave: string,
 		CaveObsidian: string,
-		Plinth: string,
 		Chests: string,
-		RarityChests: string, -- MET_Assets.<RarityChests>.<Rareté> : peau du coffre acheté (DEC-160 point 6)
-		Collection: string, -- MET_Assets.<Collection>.MET_Collection_<Id> : modèle 3D d'un objet de coffre
-		HeroMarker: string, -- repère CameraHero (demandé à l'Art ; repli calculé)
+		RarityChests: string,
+		Collection: string,
+		HeroMarker: string,
 	},
 	Markers: MarkerSet,
 	Fov: { Start: number, Chest: number, Zoom: number },
 	RarityGlow: { [string]: Color3 },
 	Neutral: Color3,
 	Cycles: { [string]: Cycle },
-	-- Teintes irisées des pièces MET_ColorCycle des coffres (clé = valeur de l'attribut : "Divine" nacre, "Limited"
-	-- caméléon) ; fondu InOut Sine d'une couleur à l'autre. Les explosions gardent Cycles.
 	SkinCycles: { [string]: Cycle },
 	ChestFit: ChestFitSpec,
 	Aura: { [string]: AuraSpec },
 	AuraBudget: AuraBudget,
 	ChestBody: { [string]: Color3 },
 	Looks: { Ice: LookColors, Obsidian: LookColors },
+	Durations: { [string]: number },
+	-- Paliers montés par la rareté gagnée (du Commun jusqu'à elle ; Limited saute le Divin).
+	Climb: { [string]: { string } },
 	Trunk: TrunkTimes,
-	Steps: { StoryStepSpec },
-	Timings: { [string]: RarityTiming },
+	Story: { [string]: StorySpec },
+	ClimbLight: ClimbSpec,
+	Counter: CounterSpec,
 	Camera: StoryCamera,
-	Climb: {
-		holdDim: number, -- souffle retenu : lumières -40 %
-		longHoldDim: number, -- avant l'obsidienne : -60 %
-		dimFade: number,
-		reducedDim: number, -- « Réduire les flashs » : baisse douce
-		reducedDimFade: number,
-		blend: number, -- passage d'une couleur à l'autre (fondu court ; « Réduire les flashs » : marche entière)
-		waveSeconds: number, -- anneau de couleur au sol
-		waveRadius: number,
-		obsidianSeconds: number, -- onde d'obsidienne (marche 7)
-		passedFade: number, -- socles des raretés dépassées
-	},
-	Wheel: { turnsPerSecond: number, minTurns: number },
-	Items: { stagger: number, arc: number, landBounce: number, spinSeconds: number, heroLift: number },
+	Summit: SummitSpec,
+	Doors: DoorsSpec,
+	FakeBug: FakeBugSpec,
+	Shatter: { cracks: number, crackSeconds: number, fade: number, shards: number },
 	DropHeight: number,
-	SlowmoScale: number,
+	-- Plusieurs coffres (lot), « Ouverture rapide », « Cinématiques courtes » : version enchaînée. `hold` : objet lisible
+	-- au moins hold s avant le coffre suivant (lu aussi par UI/ChestOpening).
 	Chain: {
 		first: TrunkTimes,
 		next: TrunkTimes,
-		stepSeconds: number,
-		stop: number,
-		burst: number,
+		paliers: { number }, -- Commun, puis directement la rareté gagnée
+		open: number,
+		rise: number,
 		reveal: number,
 		hold: number,
-		shortSpecial: number, -- « Cinématiques courtes » : séquence spéciale raccourcie
-		itemStagger: number,
-		itemArc: number,
 	},
-	Reduced: {
-		trunk: TrunkTimes,
-		stepSeconds: number,
-		stop: number,
-		burst: number,
-		reveal: number,
-	},
-	-- « Passer » : fondu, explosion courte ; `availableAt` : s depuis l'appui avant que « Passer » soit possible (le
-	-- bouton apparaît à ce moment, à la manette, au clavier et au toucher).
-	Skip: { fade: number, burst: number, availableAt: number },
-	-- Présentation de l'objet (Commun, Rare, Épique : pas de séquence spéciale) : il faut au moins `minSeconds` entre la
-	-- fin du ralenti et l'objet montré ; `fovPush` : la caméra s'approche (degrés de champ, InOut Sine) ; `sparkles` :
-	-- étincelles de la couleur (avant budget) ; anneau au sol de `waveRadius` studs en `waveSeconds`.
-	Showcase: { minSeconds: number, fovPush: number, sparkles: number, waveRadius: number, waveSeconds: number },
-	-- Mouvements réduits : la caméra ne coupe plus, elle passe par un fondu au noir de `fade` s de part et d'autre.
-	ReducedCut: { fade: number },
+	-- « Passer » : fondu, puis la fin seule ; `availableAt` : s depuis l'appui (lu par UI/ChestOpening).
+	Skip: { fade: number, rise: number, reveal: number, availableAt: number },
+	-- Écran noir (UI/ChestOpening lit blackIn et out).
 	Transition: { blackIn: number, line: number, open: number, out: number, lineThickness: number },
 	FastMaxSeconds: number,
-	FastRevealHold: number,
+	RevealHold: number, -- objet tenu avant la fermeture automatique (holdAtReveal = false)
 	RevealHoldMax: number,
+	-- « Réduire les mouvements » : la caméra change de plan derrière un fondu au noir de `fade` s (jamais de coupe sèche).
+	ReducedCut: { fade: number },
 	ChestLookFrom: "Winner" | "Kind",
 	KindChest: { [string]: string },
 	KindChestDefault: string,
-	Flash: {
-		peak: { [string]: number },
-		rise: number,
-		fall: number,
-		reducedPeak: number,
-		reducedRise: number,
-		reducedFall: number,
-		whiteFromRank: number,
-		whiteSeconds: number, -- le cœur blanc ne dure que ces secondes après l'explosion (quelques images)
-		specialHit: number, -- éclat (couleur de la rareté) du coup final de la séquence spéciale
-	},
 	Particles: { reducedFactor: number, lowFactor: number, dustRate: number, maxBurst: number, maxAlive: number },
-	MaxRays: number,
-	HaloTurnSeconds: number,
 	FloatAmplitude: number,
 	FloatPeriod: number,
+	HaloTurnSeconds: number,
 	Sounds: { [string]: SoundCue },
 	SoundSlots: { [string]: SoundSlot },
 	BurstSounds: { [string]: BurstSound },
@@ -388,42 +425,15 @@ export type ChestArenaConfig = {
 	DisplayOrder: number,
 	DebugAttribute: string,
 	Lighting: ArenaLighting,
+	Sky: SkyLighting,
 	Reveal: RevealFraming,
 	RevealLight: RevealLightSpec,
 	SkinOverrides: { [string]: SkinOverride },
-	-- Écrans de PlayerGui gardés allumés quand l'arène cache le HUD (Cinematic/Heritage/UiHider) ; s'ajoutent à
-	-- UI/ChestOpeningRules.ArenaKeep (ui-ux), relu à chaque scène.
 	HudKeep: { string },
-	-- Médaillons de glace des socles (storyboard §7 point 11, repli sans modèle 3D) : diamètre (studs), part de la
-	-- couleur de rareté dans la glace, taille du cœur lumineux.
+	-- Médaillon de glace de repli (objet sans modèle 3D) : diamètre (studs), part de la couleur dans la glace, cœur.
 	Medallion: { diameter: number, tint: number, core: number, sway: number },
+	Texts: ArenaTexts,
 }
-
-local function timing(
-	stop: number,
-	burst: number,
-	reveal: number,
-	special: number,
-	slowmo: number,
-	shake: number,
-	revealHold: number,
-	burstParticles: number,
-	rays: number,
-	recipe: string
-): RarityTiming
-	return table.freeze({
-		stop = stop,
-		burst = burst,
-		reveal = reveal,
-		special = special,
-		slowmo = slowmo,
-		shake = shake,
-		revealHold = revealHold,
-		burstParticles = burstParticles,
-		rays = rays,
-		recipe = recipe,
-	})
-end
 
 local function trunk(
 	closeStart: number,
@@ -435,12 +445,7 @@ local function trunk(
 	impact: number,
 	rattles: { number },
 	squash: number,
-	lid: number,
-	itemsOut: number,
-	itemsLand: number,
-	itemsDone: number,
-	wheel: number,
-	climb: number
+	lid: number
 ): TrunkTimes
 	return table.freeze({
 		closeStart = closeStart,
@@ -453,12 +458,14 @@ local function trunk(
 		rattles = table.freeze(rattles),
 		squash = squash,
 		lid = lid,
-		itemsOut = itemsOut,
-		itemsLand = itemsLand,
-		itemsDone = itemsDone,
-		wheel = wheel,
-		climb = climb,
 	})
+end
+
+-- Horaire d'une rareté (StorySpec) : `any` pour la table partielle (champs vérifiés par les contrôles de fin).
+local function story(spec: { [string]: any }): StorySpec
+	spec.paliers = table.freeze(spec.paliers)
+	spec.holds = table.freeze(spec.holds)
+	return table.freeze(spec) :: any
 end
 
 local function look(
@@ -504,17 +511,6 @@ end
 
 local function pulse(motor: "Large" | "Small", intensity: number, ms: number, gapMs: number?): Pulse
 	return table.freeze({ motor = motor, intensity = intensity, ms = ms, gapMs = gapMs })
-end
-
--- Rampe de vibration (grondement continu) : `steps` impulsions de 100 ms, de `from` à `to`.
-local function ramp(from: number, to: number, seconds: number): { Pulse }
-	local steps = math.max(1, math.floor(seconds * 10 + 0.5))
-	local out: { Pulse } = {}
-	for index = 1, steps do
-		local k = if steps > 1 then (index - 1) / (steps - 1) else 1
-		table.insert(out, pulse("Large", from + (to - from) * k, 100))
-	end
-	return table.freeze(out)
 end
 
 -- ===== Brillance des coffres (couches de particules) =====
@@ -623,18 +619,13 @@ assert(glow.Epic == Color3.fromRGB(150, 80, 200), "[Config.ChestArena] Épique =
 
 local ChestArena: ChestArenaConfig = {
 	HiddenOrigin = CFrame.new(40_000, 3_000, 40_000),
-	SlotCount = 8,
 	RingRadius = 10,
-	PlinthHeight = 1.25,
-	ItemHover = 1.1,
 	ItemSize = 2.2,
-	RiseDepth = 3.5,
 	Assets = table.freeze({
 		Root = "MET_Assets",
 		Folder = "ChestArena",
 		Cave = "MET_ChestArena_Cave_A",
 		CaveObsidian = "MET_ChestArena_Cave_A_Obsidian",
-		Plinth = "MET_ChestArena_Plinth_A",
 		Chests = "Chests",
 		RarityChests = "RarityChests", -- sous Root (fiche docs/reports/import-coffres-rarete-2026-12-11.md)
 		Collection = "Collection", -- Utilities/StationDecorRules.CollectionAssetName
@@ -976,203 +967,266 @@ local ChestArena: ChestArenaConfig = {
 			"F1E8FF"
 		),
 	}),
-	-- Tronc commun (storyboard §2, plans 1 à 6) : identique pour toutes les raretés.
-	--            close  noir  ligne ouvert swap chute impact tremblements         tasse couv. sortie pose  complet roue escalier
-	Trunk = trunk(
-		0.10,
-		0.35,
-		0.55,
-		0.80,
-		0,
-		0.80,
-		1.05,
-		{ 1.40, 1.70, 1.92 },
-		2.05,
-		2.10,
-		2.45,
-		2.80,
-		3.10,
-		3.10,
-		3.60
-	),
-	-- Escalier des couleurs (storyboard §3, plan 7) : même horaire pour tout le monde ; un souffle retenu précède
-	-- chaque marche qui ne suit pas directement la précédente (dès l'or).
-	Steps = table.freeze({
-		table.freeze({ rarity = "Common", start = 3.60, duration = 0.40 }),
-		table.freeze({ rarity = "Rare", start = 4.00, duration = 0.40 }),
-		table.freeze({ rarity = "Epic", start = 4.40, duration = 0.40 }),
-		table.freeze({ rarity = "Legendary", start = 5.10, duration = 0.50 }),
-		table.freeze({ rarity = "Mythic", start = 5.90, duration = 0.50 }),
-		table.freeze({ rarity = "Divine", start = 6.70, duration = 0.50 }),
-		table.freeze({ rarity = "Limited", start = 7.70, duration = 1.00 }),
+	-- DEC-188 point 3 : de la CHUTE du coffre à l'objet montré (secondes).
+	Durations = table.freeze({
+		Common = 4,
+		Rare = 5,
+		Epic = 7,
+		Legendary = 12,
+		Mythic = 20,
+		Divine = 40,
+		Limited = 40,
 	}),
-	-- Fin de chaque rareté. `reveal` = durée voulue par le créateur (mise à jour du 2026-12-11, 22 h 52). Étages après
-	-- la dernière marche (fin : 4,0 / 4,4 / 4,8 / 5,6 / 6,4 / 7,2 / 8,7 s) : la roue ralentit (1,4 à 2,0 s), plongée
-	-- (0,8 à 1,0 s), explosion et ralenti, puis présentation (Commun à Épique, 1,15 à 1,6 s) ou un temps calme de
-	-- 0,7 à 0,8 s et la séquence spéciale (Légendaire 2,0 s, Mythique 2,6, Divin 2,9, Limited 2,8). Limited inchangé.
-	--                   arrêt  boom  objet spécial ralenti secousse tenue part. rayons explosion
-	Timings = table.freeze({
-		Common = timing(5.5, 6.4, 8.0, 0, 0.45, 0.06, 2.5, 12, 6, "Frost"),
-		Rare = timing(6.2, 7.1, 9.0, 0, 0.50, 0.09, 2.5, 18, 6, "Star"),
-		Epic = timing(6.8, 7.8, 10.0, 0, 0.60, 0.12, 3.0, 24, 8, "Spiral"),
-		Legendary = timing(7.4, 8.3, 11.5, 2.0, 0.50, 0.16, 3.0, 32, 10, "Gold"),
-		Mythic = timing(8.2, 9.1, 13.0, 2.6, 0.55, 0.20, 3.5, 40, 12, "Shock"),
-		Divine = timing(9.2, 10.2, 14.5, 2.9, 0.60, 0.25, 3.5, 48, 12, "Prism"),
-		Limited = timing(10.1, 10.9, 15.0, 2.8, 0.60, 0.25, 3.5, 48, 12, "Eclipse"),
+	Climb = table.freeze({
+		Common = table.freeze({ "Common" }),
+		Rare = table.freeze({ "Common", "Rare" }),
+		Epic = table.freeze({ "Common", "Rare", "Epic" }),
+		Legendary = table.freeze({ "Common", "Rare", "Epic", "Legendary" }),
+		Mythic = table.freeze({ "Common", "Rare", "Epic", "Legendary", "Mythic" }),
+		Divine = table.freeze({ "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine" }),
+		Limited = table.freeze({ "Common", "Rare", "Epic", "Legendary", "Mythic", "Limited" }),
+	}),
+	-- Début commun (croquis : chute 0 -> 0,6 s, tension 0,6 -> 2,5 s, depuis la chute). `squash` et `lid` : posés par
+	-- ChestArenaRules.Timeline selon la rareté (le couvercle s'ouvre à Story.open).
+	--            close  noir  ligne ouvert swap chute impact tremblements (5, de plus en plus serrés)   tasse couv.
+	Trunk = trunk(0.05, 0.30, 0.45, 0.65, 0, 0.50, 0.95, { 1.45, 1.95, 2.35, 2.65, 2.85 }, 0, 0),
+	-- Horaire par rareté, en secondes DEPUIS LA CHUTE (Trunk.dropStart).
+	Story = table.freeze({
+		-- A : la montée démarre et s'arrête tôt (petit frisson), le couvercle saute dans la couleur, l'objet monte.
+		Common = story({
+			sequence = "A",
+			paliers = { 2.5 },
+			holds = { 0 },
+			open = 2.75,
+			rise = 3.55,
+			reveal = 4,
+			shake = 0.06,
+			particles = 14,
+		}),
+		Rare = story({
+			sequence = "A",
+			paliers = { 2.5, 3.3 },
+			holds = { 0, 0 },
+			open = 3.7,
+			rise = 4.5,
+			reveal = 5,
+			shake = 0.08,
+			particles = 20,
+		}),
+		Epic = story({
+			sequence = "A",
+			paliers = { 2.5, 3.4, 4.6 },
+			holds = { 0, 0, 0.3 },
+			open = 5.4,
+			rise = 6.4,
+			reveal = 7,
+			shake = 0.11,
+			particles = 26,
+		}),
+		-- B : la montée, fausse fin (tout s'éteint et se fige), ça repart d'un cran, la lumière monte, l'objet sort.
+		Legendary = story({
+			sequence = "B",
+			paliers = { 2.5, 3.5, 4.6, 7.0 },
+			holds = { 0, 0, 0.25, 0 },
+			falseEnd = 5.8,
+			restart = 7.0,
+			open = 9.6,
+			rise = 11.0,
+			reveal = 12,
+			shake = 0.15,
+			particles = 34,
+		}),
+		Mythic = story({
+			sequence = "B",
+			paliers = { 2.5, 4.2, 6.2, 8.6, 12.0 },
+			holds = { 0, 0, 0.4, 0.6, 0 },
+			falseEnd = 10.6,
+			restart = 12.0,
+			open = 17.0,
+			rise = 18.8,
+			reveal = 20,
+			shake = 0.2,
+			particles = 42,
+		}),
+		-- C : comme B, puis la grotte se brise, sommet au-dessus des nuages, choix d'une porte, l'objet sort de la porte.
+		Divine = story({
+			sequence = "C",
+			paliers = { 2.5, 4.0, 5.6, 7.6, 10.0, 12.8 },
+			holds = { 0, 0, 0.3, 0.5, 0.6, 0 },
+			falseEnd = 11.4,
+			restart = 12.8,
+			shatter = 15.0,
+			summit = 16.0,
+			doors = 24.0,
+			doorPick = 30.0,
+			open = 30.5,
+			rise = 35.0,
+			reveal = 40,
+			shake = 0.22,
+			particles = 50,
+		}),
+		Limited = story({
+			sequence = "C",
+			paliers = { 2.5, 4.0, 5.6, 7.6, 10.0, 12.8 },
+			holds = { 0, 0, 0.3, 0.5, 0.6, 0 },
+			falseEnd = 11.4,
+			restart = 12.8,
+			shatter = 15.0,
+			summit = 16.0,
+			doors = 24.0,
+			doorPick = 30.0,
+			open = 30.5,
+			rise = 35.0,
+			reveal = 40,
+			shake = 0.22,
+			particles = 50,
+		}),
+	}),
+	ClimbLight = table.freeze({
+		dark = 0.3,
+		levelStart = 0.45,
+		levelStep = 0.1,
+		blend = 0.15,
+		softBlend = 0.6,
+		tintStart = 0.18,
+		tintStep = 0.05,
+		tintMax = 0.45,
+		holdDim = 0.4,
+		falseEndDim = 0.85,
+		falseEndFade = 0.3,
+		softFalseEndFade = 0.7,
+		surge = 0.25,
+		minGap = 0.4,
+	}),
+	Counter = table.freeze({
+		climb = 0.6,
+		pop = 0.18,
+		popSeconds = 0.25,
+		whiten = 0.35,
+		y = 0.07,
+		finalY = 0.16,
+		height = 0.12,
+		finalHeight = 0.08,
+		tickGap = 0.06,
 	}),
 	Camera = table.freeze({
 		approachFov = 44,
 		lidKick = 4,
-		lidKickSeconds = 0.08,
-		lidBreath = 3,
-		lidBreathSeconds = 0.5,
-		wideMix = 0.55,
-		orbitDeg = 8,
-		stepKick = 2,
-		stepBreath = 0.25,
-		stepShake = 0.05,
+		climbPull = 0.45,
+		climbFov = 50,
+		orbitDeg = 6,
+		palierKick = 2,
+		palierKickSeconds = 0.3,
+		palierShake = 0.03,
+		restartShake = 0.2,
 		impactShake = 0.12,
-		rattleShake = table.freeze({ 0, 0.05, 0.08 }),
-		-- Gros plan final (planche du 2026-12-11 : plongée à peine visible, objet petit) : œil à 3 studs de l'objet,
-		-- champ 34° (la vue large est à 50°), objet à 34 % de la hauteur de l'image. Play 2 du 2026-12-11 :
-		-- heroDistance est la distance MINIMALE ; ChestArenaRules.HeroFit recule l'œil et règle la contre-plongée par
-		-- coffre pour que la caisse entière tienne sous l'objet (Reveal.ChestFill).
-		diveFov = 34,
-		diveRoll = 3,
-		diveArc = 3,
-		heroDistance = 3,
+		rattleShake = table.freeze({ 0, 0.03, 0.05, 0.07, 0.09 }),
+		heroDistance = 6.5,
 		heroBelow = 0.35,
-		slowmoFov = 2,
+		heroLift = 2.8,
+		heroFov = 34,
 		revealOrbit = 2,
 		revealFov = 0.5,
 		revealPeriod = 4,
 	}),
-	Climb = table.freeze({
-		holdDim = 0.4,
-		longHoldDim = 0.6,
-		dimFade = 0.1,
-		reducedDim = 0.2,
-		reducedDimFade = 0.3,
-		blend = 0.12,
-		waveSeconds = 0.3,
-		waveRadius = 16,
-		obsidianSeconds = 1.0,
-		passedFade = 0.5,
+	Summit = table.freeze({
+		offset = Vector3.new(0, 400, 0),
+		chestHover = 3.5,
+		bob = 0.35,
+		bobPeriod = 3.2,
+		cloudY = -14,
+		cloudPuffs = 18,
+		cloudRate = 3,
+		doorSpacing = 6,
+		doorDepth = 7,
+		doorSize = Vector3.new(3.6, 6.4, 0.5),
+		doorRise = 0.8,
+		doorOpenSeconds = 0.7,
+		doorOpenDeg = 105,
+		camWide = Vector3.new(-26, 10, -42),
+		camNear = Vector3.new(0, 3.5, -15),
+		camDoors = Vector3.new(0, 3.2, -10.5),
+		lookUp = 2,
+		fov = 50,
 	}),
-	Wheel = table.freeze({ turnsPerSecond = 0.9, minTurns = 1 }),
-	Items = table.freeze({ stagger = 0.04, arc = 4, landBounce = 0.1, spinSeconds = 6, heroLift = 0.6 }),
+	Doors = table.freeze({ count = 3, autoSeconds = 6, pickPush = 0.5 }),
+	FakeBug = table.freeze({
+		-- Coupé : le résultat du serveur ne dit pas encore si le coffre est gratuit (rapport du Lead, 2026-12-16).
+		enabled = false,
+		oneIn = 50,
+		at = 2.2,
+		freeze = 2.0,
+		black = 1.0,
+		rise = 0.8,
+		reveal = 1.5,
+		bands = 5,
+		bandPeriod = 0.5,
+	}),
+	Shatter = table.freeze({ cracks = 7, crackSeconds = 2.2, fade = 0.35, shards = 40 }),
 	DropHeight = 14,
-	SlowmoScale = 0.35,
-	-- Plusieurs coffres (lot) ou ouverture rapide : objet montré à 2,5 s, puis LISIBLE au moins 1,2 s avant le coffre
-	-- suivant (storyboard du 2026-12-11 : 0,5 s avant) ; le coffre suivant redescend à la place de l'ancien, sans
-	-- écran noir (DEC-160 point 5). « Passer » pendant ces 1,2 s n'abrège rien.
+	-- Lot (3 s par coffre) : Commun, puis la rareté gagnée ; objet à 2,5 s, lisible au moins 1,2 s.
 	Chain = table.freeze({
-		first = trunk(0, 0.10, 0.14, 0.20, 0, 0.20, 0.35, { 0.42 }, 0.49, 0.52, 0.60, 0.75, 0.90, 0.60, 1.10),
-		next = trunk(0, 0, 0, 0, 0.20, 0.20, 0.35, { 0.42 }, 0.49, 0.52, 0.60, 0.75, 0.90, 0.60, 1.10),
-		stepSeconds = 0.15, -- un seul changement de couleur, directement à la rareté gagnée
-		stop = 1.7,
-		burst = 2.0,
+		first = trunk(0, 0.10, 0.14, 0.20, 0, 0.20, 0.35, { 0.5, 0.65 }, 0, 0),
+		next = trunk(0, 0, 0, 0, 0.20, 0.20, 0.35, { 0.5, 0.65 }, 0, 0),
+		paliers = table.freeze({ 0.8, 1.2 }),
+		open = 1.6,
+		rise = 2.2,
 		reveal = 2.5,
 		hold = 1.2,
-		shortSpecial = 1.0,
-		itemStagger = 0.02,
-		itemArc = 2,
 	}),
-	-- « Réduire les mouvements » (storyboard §6) : fondus, coffre déjà posé, roue arrêtée, un seul fondu de couleur de
-	-- 0,15 s, caméra qui coupe, pas de ralenti ni de séquence spéciale : ≈ 4 s jusqu'à l'objet.
-	Reduced = table.freeze({
-		trunk = trunk(0, 0.30, 0.30, 0.60, 0, 0.60, 0.60, {}, 1.20, 1.40, 1.80, 1.80, 2.40, 2.40, 3.00),
-		stepSeconds = 0.15,
-		stop = 3.30,
-		burst = 3.45,
-		reveal = 4.0,
-	}),
-	-- « Passer » (Rond, DEC-160 point 5) : fondu de 0,15 s puis explosion courte de 0,4 s : objet montré à 0,55 s.
-	Skip = table.freeze({ fade = 0.15, burst = 0.4, availableAt = 1.5 }),
-	Showcase = table.freeze({ minSeconds = 0.4, fovPush = 2, sparkles = 10, waveRadius = 9, waveSeconds = 0.6 }),
-	ReducedCut = table.freeze({ fade = 0.2 }),
-	-- Écran noir (ChestOpening lit blackIn et out) : blackIn = noir complet après l'appui (storyboard plan 1).
-	Transition = table.freeze({ blackIn = 0.35, line = 0.20, open = 0.25, out = 0.35, lineThickness = 0.006 }),
+	Skip = table.freeze({ fade = 0.15, rise = 0.3, reveal = 0.4, availableAt = 1.5 }),
+	-- Écran noir (ChestOpening lit blackIn et out) : blackIn = noir complet après l'appui.
+	Transition = table.freeze({ blackIn = 0.30, line = 0.15, open = 0.20, out = 0.35, lineThickness = 0.006 }),
 	FastMaxSeconds = 3.7, -- lot : 2,5 s jusqu'à l'objet + 1,2 s de lecture
-	FastRevealHold = 0.5,
+	RevealHold = 3,
 	RevealHoldMax = 120,
+	ReducedCut = table.freeze({ fade = 0.2 }),
 	ChestLookFrom = "Kind",
-	-- Coffre posé selon le genre ouvert (DEC-160 point 2). Coffre de glace du cadeau du jour : coffre de son plancher.
+	-- Coffre posé selon le genre ouvert (le coffre unique de DEC-188 est le genre Pine : bois). Coffre de glace du cadeau
+	-- du jour : coffre de son plancher.
 	KindChest = table.freeze({ Pine = "Common", Alpine = "Rare", Summit = "Epic", Glow = "Legendary" }),
 	KindChestDefault = "Common",
-	-- Éclair de l'explosion (planche du 2026-12-11 : image presque blanche) : pics plus bas, descente plus courte, et
-	-- blanc seulement pendant `whiteSeconds` (≈ 7 images à 60 i/s), puis la couleur de la rareté.
-	Flash = table.freeze({
-		peak = table.freeze({
-			Common = 1.5,
-			Rare = 1.8,
-			Epic = 2.2,
-			Legendary = 2.6,
-			Mythic = 3,
-			Divine = 3.4,
-			Limited = 3.4,
-		}),
-		rise = 0.08,
-		fall = 0.5,
-		reducedPeak = 1,
-		reducedRise = 0.6,
-		reducedFall = 1.2,
-		whiteFromRank = 4,
-		whiteSeconds = 0.12,
-		specialHit = 1.8,
-	}),
-	-- Budget PS5 et mobile (Art Bible §55.3, storyboard §6) : une émission ≤ 60, ≤ 150 particules vivantes.
+	-- Budget PS5 et mobile (Art Bible §55.3) : une émission ≤ 60, ≤ 150 particules vivantes.
 	Particles = table.freeze({ reducedFactor = 0.4, lowFactor = 0.5, dustRate = 4, maxBurst = 60, maxAlive = 150 }),
-	MaxRays = 12,
-	HaloTurnSeconds = 20,
 	FloatAmplitude = 0.4,
 	FloatPeriod = 3.2,
-	-- Sons par moment (storyboard §7 point 14). `id` VIDE : le son choisi n'est pas encore envoyé ; `tone` : son
-	-- provisoire déjà dans le jeu (UI/FeedbackSounds), "" = silence.
-	-- Créateur, 2026-12-11 (écoute de l'ouverture) : les sons provisoires empruntés à l'interface (DailyOpen au
-	-- couvercle, toc de pose, Tick, Remove, ding de beauté, BoostOn, cloche) « ne vont pas du tout » : TOUS muets en
-	-- attendant les sons choisis par le créateur. Seul le son d'explosion de la rareté (BurstSounds) reste.
-	-- Storyboard du 2026-12-11 : les moments reprennent l'un des 6 emplacements de SoundSlots (`slot`) avec leur
-	-- hauteur et leur volume (souffle plus aigu à la plongée, chute très basse aux tremblements, glace lente avant
-	-- l'obsidienne, tic plus franc à l'arrêt, ding qui monte d'un ton à chaque marche).
+	HaloTurnSeconds = 40,
+	-- Sons par moment. `id` VIDE : son pas encore envoyé (emplacement `slot` repris s'il est rempli, sinon silence).
 	Sounds = table.freeze({
 		WhooshIn = cue("", "", 0.6, 1, false, "Whoosh"), -- aspiration à l'appui
 		IceCrack = cue("", "", 0.5, 1, false, "Ice"), -- la ligne de glace se fend
 		CaveAmbience = cue("", "", 0.35, 1, true),
-		ChestDrop = cue("", "", 0.6, 1, false, "Drop"), -- chute, impact compris
+		ChestDrop = cue("", "", 0.6, 1, false, "Drop"),
 		ChestImpact = cue("", "", 0.8, 1),
-		ChestRattle = cue("", "", 0.3, 0.55, false, "Drop"), -- coups sourds (hauteur montante à chaque tremblement)
-		Pulse = cue("", "", 0.4, 1, true), -- pulsation basse qui accélère
-		LidBurst = cue("", "", 0.9, 1, false, "Lid"),
-		ItemWhoosh = cue("", "", 0.35, 1.1, false, "Whoosh"), -- souffle léger des objets
-		ItemLand = cue("", "", 0.2, 1, false, "Ding"), -- gamme qui monte
-		WheelSpin = cue("", "", 0.4, 1, true),
-		WheelTick = cue("", "", 0.3, 1, false, "Tick"),
-		ColorStep = cue("", "", 0.6, 1, false, "Ding"), -- un ton plus haut à chaque marche
-		DeepIceGroan = cue("", "", 0.7, 0.6, false, "Ice"), -- craquement grave avant l'obsidienne
-		ObsidianSpread = cue("", "", 0.6, 1),
-		WheelStop = cue("", "", 0.6, 0.9, false, "Tick"), -- le « clac » d'arrêt
-		DiveWhoosh = cue("", "", 0.6, 1.2, false, "Whoosh"), -- plongée, un peu plus aigu
-		IceShatter = cue("", "", 0.6, 1),
-		SpecialIn = cue("", "", 0.6, 1, false, "Whoosh"),
-		SpecialHit = cue("", "", 0.7, 1),
-		Showcase = cue("", "", 0.5, 1.5, false, "Ding"), -- présentation de l'objet (Commun à Épique)
-		-- Le son de la rareté (Reveal<Rareté>) joue à l'EXPLOSION, calé sur son impact : rien de plus à la révélation.
+		ChestRattle = cue("", "", 0.3, 0.55, false, "Drop"), -- coups sourds, plus aigus à chaque tremblement
+		Pulse = cue("", "", 0.4, 1, true), -- battement grave pendant la montée
+		Palier = cue("", "", 0.6, 1, false, "Ding"), -- un ton plus haut à chaque palier
+		Hold = cue("", "", 0.5, 0.7, false, "Ice"), -- souffle retenu avant un palier
+		FalseEnd = cue("", "", 0.5, 0.6, false, "Whoosh"), -- tout retombe
+		Restart = cue("", "", 0.9, 0.8, false, "Lid"), -- ça repart d'un cran
+		CounterTick = cue("", "", 0.25, 1, false, "Tick"), -- le compteur grimpe
+		Cracks = cue("", "", 0.6, 0.7, false, "Ice"), -- C : les fissures traversent la grotte
+		Shatter = cue("", "", 0.9, 0.9, false, "Ice"), -- C : la grotte vole en éclats
+		SummitWind = cue("", "", 0.4, 1, true), -- C : vent au-dessus des nuages
+		DoorsIn = cue("", "", 0.5, 0.9, false, "Whoosh"),
+		DoorMove = cue("", "", 0.3, 1.2, false, "Tick"),
+		DoorPick = cue("", "", 0.7, 1, false, "Ding"),
+		LidBurst = cue("", "", 0.9, 1, false, "Lid"), -- le couvercle (ou la porte) s'ouvre
+		ItemRise = cue("", "", 0.5, 1.2, false, "Whoosh"),
 		RevealSting = cue("", "", 1.0, 1),
 		ItemLoop = cue("", "", 0.3, 1, true),
 	}),
-	-- Les 6 sons retenus pour l'ouverture : identifiants à remplir par le Studio Director après le « oui » du créateur
-	-- (envoi Open Cloud, DEC-025). Vides : silence, sans erreur (ArenaAudio).
+	-- Les 6 sons retenus (storyboard du 2026-12-11) : identifiants à remplir par le Studio Director après le « oui » du
+	-- créateur (DEC-025). Vides : silence, sans erreur (ArenaAudio).
 	SoundSlots = table.freeze({
 		Ice = table.freeze({ id = "", label = "Craquement de glace" }),
-		Tick = table.freeze({ id = "", label = "Tic de la roue" }),
+		Tick = table.freeze({ id = "", label = "Tic du compteur" }),
 		Drop = table.freeze({ id = "", label = "Chute du coffre" }),
-		Whoosh = table.freeze({ id = "", label = "Souffle de la caméra" }),
+		Whoosh = table.freeze({ id = "", label = "Souffle" }),
 		Lid = table.freeze({ id = "", label = "Couvercle" }),
-		Ding = table.freeze({ id = "", label = "Ding de couleur" }),
+		Ding = table.freeze({ id = "", label = "Ding de palier" }),
 	}),
-	-- Sons d'explosion choisis par le créateur (assets/audio/choisis/CREDITS.md), repères mesurés au centième ; le
-	-- fichier joué est celui de la clé FeedbackSounds Reveal<Rareté> (BurstSoundFor : rareté -> repères de ce son).
+	-- Sons de l'objet choisis par le créateur (assets/audio/choisis/CREDITS.md), repères mesurés au centième.
 	BurstSounds = table.freeze({
 		Shimmering = table.freeze({
 			name = "Shimmering",
@@ -1212,46 +1266,41 @@ local ChestArena: ChestArenaConfig = {
 		Divine = "MagicBoom",
 		Limited = "EpicHybridLogo",
 	}),
-	-- Vibrations (storyboard, colonne « Vibration ») ; jamais sur téléphone, réglages du joueur (UI/Feedback).
+	-- Vibrations (croquis, ligne bleue sous chaque case) ; jamais sur téléphone, réglages du joueur (UI/Feedback).
 	Haptics = table.freeze({
 		IceCrack = table.freeze({ pulse("Small", 0.3, 60) }),
-		Impact = table.freeze({ pulse("Large", 0.6, 120) }),
-		Rattle1 = table.freeze({ pulse("Small", 0.3, 80) }),
-		Rattle2 = table.freeze({ pulse("Small", 0.4, 80) }),
-		Rattle3 = table.freeze({ pulse("Small", 0.5, 80) }),
-		Lid = table.freeze({ pulse("Large", 0.7, 150) }),
-		ItemLand = table.freeze({ pulse("Small", 0.15, 30) }),
-		WheelRumble = ramp(0.15, 0.3, 0.5),
-		Heartbeat = table.freeze({ pulse("Large", 0.35, 60, 80), pulse("Large", 0.5, 80) }),
-		Groan = ramp(0.2, 0.5, 0.5),
-		ObsidianRoll = table.freeze({ pulse("Large", 0.5, 600) }),
-		WheelStop = table.freeze({ pulse("Small", 0.4, 60) }),
-		Dive = ramp(0.2, 0.6, 0.6),
-		SpecialIn = table.freeze({ pulse("Small", 0.3, 80) }),
-		SpecialHit = table.freeze({ pulse("Large", 0.8, 200) }),
+		Impact = table.freeze({ pulse("Large", 0.6, 120) }), -- un coup sec
+		Rattle1 = table.freeze({ pulse("Small", 0.2, 70) }), -- petites secousses qui montent
+		Rattle2 = table.freeze({ pulse("Small", 0.3, 70) }),
+		Rattle3 = table.freeze({ pulse("Small", 0.35, 80) }),
+		Rattle4 = table.freeze({ pulse("Small", 0.45, 80) }),
+		Rattle5 = table.freeze({ pulse("Large", 0.5, 90) }),
+		Palier = table.freeze({ pulse("Large", 0.5, 90) }), -- un coup par palier, de plus en plus fort (force × rang)
+		Restart = table.freeze({ pulse("Large", 1, 220) }), -- ça repart : un très gros coup
+		SummitWave = table.freeze({ pulse("Small", 0.15, 300, 500), pulse("Small", 0.2, 300) }), -- douce, en vagues
+		DoorMove = table.freeze({ pulse("Small", 0.15, 40) }),
+		DoorPick = table.freeze({ pulse("Large", 0.6, 120) }), -- un coup au choix
 		RevealName = table.freeze({ pulse("Small", 0.2, 60) }),
-		Showcase = table.freeze({ pulse("Small", 0.25, 60, 120), pulse("Small", 0.15, 50) }),
+		BugBlack = table.freeze({ pulse("Small", 0.15, 40) }), -- faux bug : un tout petit coup dans le noir
 	}),
+	-- Ouverture : de plus en plus fort ; Divin et Limited : le plus gros coup du jeu.
 	BurstHaptic = table.freeze({
-		Common = table.freeze({ pulse("Large", 0.5, 150) }),
-		Rare = table.freeze({ pulse("Large", 0.6, 180) }),
-		Epic = table.freeze({ pulse("Large", 0.7, 220) }),
-		Legendary = table.freeze({ pulse("Large", 0.8, 260) }),
-		Mythic = table.freeze({ pulse("Large", 0.9, 300) }),
-		Divine = table.freeze({ pulse("Large", 1, 200), pulse("Large", 0.6, 200) }),
-		Limited = table.freeze({ pulse("Large", 1, 200), pulse("Large", 0.6, 200) }),
+		Common = table.freeze({ pulse("Large", 0.55, 150) }),
+		Rare = table.freeze({ pulse("Large", 0.65, 180) }),
+		Epic = table.freeze({ pulse("Large", 0.75, 220) }),
+		Legendary = table.freeze({ pulse("Large", 0.85, 260) }),
+		Mythic = table.freeze({ pulse("Large", 0.95, 300) }),
+		Divine = table.freeze({ pulse("Large", 1, 260, 80), pulse("Large", 0.8, 260) }),
+		Limited = table.freeze({ pulse("Large", 1, 260, 80), pulse("Large", 0.8, 260) }),
 	}),
-	-- Rampes recalées sur les horaires (storyboard du 2026-12-11) : grondement de la roue jusqu'à la 1re marche,
-	-- plongée de l'arrêt à l'explosion (WheelRumble et Dive ci-dessus : valeurs de repli).
+	-- Rampes recalées sur la durée réelle du plan : longue secousse de la grotte qui se brise, lumière qui monte (B).
 	HapticRamps = table.freeze({
-		WheelRumble = table.freeze({ from = 0.15, to = 0.3, minSeconds = 0.3, maxSeconds = 1 }),
-		Dive = table.freeze({ from = 0.2, to = 0.6, minSeconds = 0.3, maxSeconds = 1.2 }),
+		Shatter = table.freeze({ from = 0.3, to = 0.9, minSeconds = 1, maxSeconds = 2.5 }),
+		Surge = table.freeze({ from = 0.1, to = 0.45, minSeconds = 0.5, maxSeconds = 2 }),
 	}),
 	DisplayOrder = 29,
 	DebugAttribute = "MET_DebugArena",
-	-- Planche du 2026-12-11 (essai Mythique) : dès la 2e moitié (violet, rose), l'image devenait presque blanche et la
-	-- grotte disparaissait. Exposition, ambiance et Bloom baissés (ambiance proposée par la fiche de l'Art : #1E2A3A,
-	-- seuil du Bloom 1,6), lumières et Neon de rareté retenus, contraste et saturation remontés.
+	-- Grotte : exposition, ambiance et Bloom retenus (planche du 2026-12-11) ; la couleur de palier vient des lumières.
 	Lighting = table.freeze({
 		ClockTime = 0.6,
 		Brightness = 0.6,
@@ -1272,19 +1321,24 @@ local ChestArena: ChestArenaConfig = {
 		GradeSaturation = 0.28,
 		RarityLightScale = 0.55,
 		RarityNeonScale = 0.78,
-		ColumnOpacity = 0.35,
 	}),
-	Reveal = table.freeze({
-		ScreenHeight = 0.34,
-		AboveCenter = 0.06,
-		MinItemStuds = 0.6,
-		ChestFill = 0.86,
-		MaxDistance = 10.5,
-		MaxBelow = 2.5,
-		MinEyeAboveSpot = 0.8,
-		DistanceStep = 0.25,
-		BelowStep = 0.05,
+	Sky = table.freeze({
+		ClockTime = 7.6,
+		Brightness = 2.2,
+		ExposureCompensation = 0,
+		Ambient = Color3.fromHex("7F93B5"),
+		OutdoorAmbient = Color3.fromHex("A8BEDC"),
+		ColorShiftTop = Color3.fromHex("FFE2B5"),
+		ColorShiftBottom = Color3.fromHex("93AEDB"),
+		FogEnd = 6000,
+		AtmosphereDensity = 0.28,
+		AtmosphereHaze = 1.4,
+		AtmosphereGlare = 0.3,
+		AtmosphereOffset = 0.15,
+		AtmosphereColor = Color3.fromHex("DCE8FF"),
+		AtmosphereDecay = Color3.fromHex("8FA9D6"),
 	}),
+	Reveal = table.freeze({ ScreenHeight = 0.36, AboveCenter = 0.04, MinItemStuds = 0.6 }),
 	RevealLight = table.freeze({
 		color = hexColor("FFE6CC"),
 		brightness = 1.4,
@@ -1296,12 +1350,6 @@ local ChestArena: ChestArenaConfig = {
 		neonDim = 0.45,
 		lidDim = 0.6,
 	}),
-	-- Nacre du Divin (Glass EEE6F3, Reflectance 0,25) : aplat blanc avec le Bloom au gros plan (Play 2 du 2026-12-11).
-	-- Dans l'arène : marbre pastel, peu réfléchissant ; ferrures et ailes lisibles.
-	-- Or du Légendaire (Play 3 du 2026-12-11 : caisse NOIRE au gros plan) : seule peau tout en Metal ; en rendu
-	-- physique, un métal ne renvoie presque pas de lumière diffuse, il reflète la grotte sombre (lumière d'appoint sans
-	-- effet). Dans l'arène : or peint satiné, éclairé par les lampes. Le scintillement suit toujours ces pièces
-	-- (attribut MET_WasMetal).
 	SkinOverrides = table.freeze({
 		Nacre = table.freeze({ color = hexColor("C9BEDB"), material = Enum.Material.Marble, reflectance = 0.1 }),
 		GiltDeep = table.freeze({
@@ -1310,10 +1358,6 @@ local ChestArena: ChestArenaConfig = {
 			reflectance = 0.1,
 		}),
 		Gilt = table.freeze({ color = hexColor("E9B949"), material = Enum.Material.SmoothPlastic, reflectance = 0.2 }),
-		-- Rubis du Mythique (Glass 9B1426, reflet 0,15) et obsidienne du Limited (Glass 1B1724, reflet 0,25) : même
-		-- risque de caisse noire (le verre reflète la grotte sombre). Dans l'arène : rubis un peu plus clair, obsidienne
-		-- violet nuit, peu réfléchissants ; liserés Neon (RubyGlow, Violet, Amethyst) inchangés. RubyLight (Metal) suit
-		-- l'or du Légendaire : laque rouge, scintillement gardé (MET_WasMetal).
 		Ruby = table.freeze({ color = hexColor("B01E30"), material = Enum.Material.SmoothPlastic, reflectance = 0.1 }),
 		RubyLight = table.freeze({
 			color = hexColor("D8343E"),
@@ -1335,56 +1379,101 @@ local ChestArena: ChestArenaConfig = {
 		"MET_GadgetBagPick",
 	}),
 	Medallion = table.freeze({ diameter = 1.7, tint = 0.3, core = 0.5, sway = 25 }),
+	-- Textes de l'arène (le Studio Director modifie UI/Strings en même temps : ils vivent ici). Flèches en mots : les
+	-- glyphes ◀ ▶ manquent à la police du HUD (UI/Strings, 2026-12-06).
+	Texts = table.freeze({
+		OneIn = "1 sur {n}",
+		OneInUnknown = "1 sur ???",
+		ChooseDoor = "Choisis une porte",
+		DoorHintPad = "Gauche / droite, puis Croix",
+		DoorHintKeys = "Gauche / droite ou 1, 2, 3, puis E",
+		DoorHintTouch = "Touche une porte",
+		DoorNumber = "{n}",
+	}),
 }
 
--- Contrôles au chargement (une erreur ici empêche une Config incohérente d'atteindre le jeu).
-for index, spec in Rarities.List do
-	local t = ChestArena.Timings[spec.id]
-	assert(t ~= nil, `[Config.ChestArena] horaire absent pour {spec.id}`)
-	assert(ChestArena.ChestBody[spec.id] ~= nil, `[Config.ChestArena] coffre absent pour {spec.id}`)
-	assert(ChestArena.Flash.peak[spec.id] ~= nil, `[Config.ChestArena] éclair absent pour {spec.id}`)
-	assert(ChestArena.BurstSoundFor[spec.id] ~= nil, `[Config.ChestArena] son d'explosion absent pour {spec.id}`)
-	assert(ChestArena.BurstHaptic[spec.id] ~= nil, `[Config.ChestArena] vibration absente pour {spec.id}`)
-	local step = ChestArena.Steps[index]
-	assert(step ~= nil and step.rarity == spec.id, `[Config.ChestArena] marche {index} = {spec.id}`)
-	local climbEnd = step.start + step.duration
-	assert(climbEnd <= t.stop and t.stop < t.burst, `[Config.ChestArena] {spec.id} : escalier, arrêt, explosion`)
-	assert(t.burst + t.slowmo <= t.reveal - t.special + 1e-9, `[Config.ChestArena] {spec.id} : ralenti avant la suite`)
-	assert(t.burstParticles <= ChestArena.Particles.maxBurst, `[Config.ChestArena] {spec.id} : ≤ 60 particules`)
-	assert(t.rays <= ChestArena.MaxRays, `[Config.ChestArena] {spec.id} : ≤ 12 rayons`)
+-- ===== Contrôles au chargement (une erreur ici empêche une Config incohérente d'atteindre le jeu) =====
+
+local function rankOf(id: string): number
+	for index, spec in Rarities.List do
+		if spec.id == id then
+			return index
+		end
+	end
+	return 0
 end
-for index = 2, #ChestArena.Steps do
-	local a, b = ChestArena.Steps[index - 1], ChestArena.Steps[index]
-	assert(b.start >= a.start + a.duration - 1e-9, "[Config.ChestArena] marches dans l'ordre, sans chevauchement")
-	-- Au plus 2,5 changements de couleur par seconde (sous le seuil des 3 flashs par seconde, storyboard §3).
-	assert(b.start - a.start >= 0.4 - 1e-9, "[Config.ChestArena] une marche toutes les 0,4 s au plus vite")
+
+for _, spec in Rarities.List do
+	local id = spec.id
+	local s = ChestArena.Story[id]
+	local climb = ChestArena.Climb[id]
+	assert(s ~= nil and climb ~= nil, `[Config.ChestArena] horaire absent pour {id}`)
+	assert(ChestArena.ChestBody[id] ~= nil, `[Config.ChestArena] coffre absent pour {id}`)
+	assert(ChestArena.BurstSoundFor[id] ~= nil, `[Config.ChestArena] son de l'objet absent pour {id}`)
+	assert(ChestArena.BurstHaptic[id] ~= nil, `[Config.ChestArena] vibration absente pour {id}`)
+	assert(climb[#climb] == id and climb[1] == "Common", `[Config.ChestArena] {id} : montée du Commun jusqu'à {id}`)
+	for index = 2, #climb do
+		assert(rankOf(climb[index]) > rankOf(climb[index - 1]), `[Config.ChestArena] {id} : paliers dans l'ordre`)
+	end
+	assert(#s.paliers == #climb and #s.holds == #climb, `[Config.ChestArena] {id} : un instant par palier`)
+	assert(
+		math.abs(s.reveal - ChestArena.Durations[id]) < 1e-9,
+		`[Config.ChestArena] {id} : objet montré à la durée de DEC-188`
+	)
+	assert(
+		math.abs(s.paliers[1] - ChestArena.Story.Common.paliers[1]) < 1e-9,
+		`[Config.ChestArena] {id} : même début pour tous`
+	)
+	for index = 2, #s.paliers do
+		local gap = s.paliers[index] - s.paliers[index - 1]
+		assert(gap >= ChestArena.ClimbLight.minGap - 1e-9, `[Config.ChestArena] {id} : 2,5 changements/s au plus`)
+		assert(s.holds[index] < gap, `[Config.ChestArena] {id} : souffle retenu plus court que l'écart`)
+	end
+	local last = s.paliers[#s.paliers]
+	assert(last < s.open and s.open < s.rise and s.rise <= s.reveal, `[Config.ChestArena] {id} : ouverture puis objet`)
+	assert(s.particles <= ChestArena.Particles.maxBurst, `[Config.ChestArena] {id} : ≤ 60 particules`)
+	if s.sequence == "A" then
+		assert(s.falseEnd == nil and s.summit == nil, `[Config.ChestArena] {id} : séquence courte`)
+	else
+		local falseEnd, restart = s.falseEnd :: number, s.restart :: number
+		assert(falseEnd ~= nil and restart ~= nil, `[Config.ChestArena] {id} : fausse fin`)
+		assert(
+			falseEnd > s.paliers[#s.paliers - 1] and math.abs(restart - last) < 1e-9,
+			`[Config.ChestArena] {id} : la fausse fin précède le dernier palier`
+		)
+		assert(restart - falseEnd >= 1 - 1e-9, `[Config.ChestArena] {id} : tout s'arrête ~1 s`)
+	end
+	if s.sequence == "C" then
+		local shatter, summit, doors, pick =
+			s.shatter :: number, s.summit :: number, s.doors :: number, s.doorPick :: number
+		assert(
+			last < shatter and shatter < summit and summit < doors and doors < pick and pick < s.open,
+			`[Config.ChestArena] {id} : brise, sommet, portes, ouverture`
+		)
+		assert(
+			math.abs(pick - doors - ChestArena.Doors.autoSeconds) < 1e-9,
+			`[Config.ChestArena] {id} : une porte s'ouvre seule après {ChestArena.Doors.autoSeconds} s`
+		)
+	end
 end
-for key, spec in ChestArena.BurstSounds do
-	assert(spec.impact > 0 and spec.impact < spec.tail, `[Config.ChestArena] son {key} : impact dans le son`)
+assert(
+	ChestArena.Story.Common.sequence == "A" and ChestArena.Story.Legendary.sequence == "B",
+	"[Config.ChestArena] séquences A et B"
+)
+assert(ChestArena.Doors.count >= 2 and ChestArena.Doors.count <= 3, "[Config.ChestArena] 2 ou 3 portes")
+for index, at in ChestArena.Chain.paliers do
+	assert(index == 1 or at - ChestArena.Chain.paliers[index - 1] >= ChestArena.ClimbLight.minGap - 1e-9, "lot")
 end
-assert(ChestArena.Trunk.climb == ChestArena.Steps[1].start, "[Config.ChestArena] l'escalier suit le tronc commun")
 assert(
 	ChestArena.Chain.reveal + ChestArena.Chain.hold <= ChestArena.FastMaxSeconds + 1e-9,
 	"[Config.ChestArena] lot : objet à 2,5 s + 1,2 s de lecture"
 )
 assert(ChestArena.Chain.hold >= 1.2 - 1e-9, "[Config.ChestArena] lot : objet lisible au moins 1,2 s")
-assert(ChestArena.Skip.fade + ChestArena.Skip.burst < 0.6, "[Config.ChestArena] Passer : objet en moins de 0,6 s")
+assert(ChestArena.Skip.fade + ChestArena.Skip.reveal < 0.6, "[Config.ChestArena] Passer : objet en moins de 0,6 s")
 assert(ChestArena.Skip.availableAt == 1.5, "[Config.ChestArena] Passer : disponible dès 1,5 s")
-for _, spec in Rarities.List do
-	local t = ChestArena.Timings[spec.id]
-	local after = t.burst + t.slowmo
-	if t.special <= 0 then
-		-- Sans séquence spéciale : la présentation remplit la fin (jamais un plan vide trop long).
-		local show = t.reveal - after
-		assert(
-			show >= ChestArena.Showcase.minSeconds and show <= 1.8,
-			`[Config.ChestArena] {spec.id} : présentation de 0,4 à 1,8 s`
-		)
-	else
-		assert(t.reveal - t.special - after <= 1, `[Config.ChestArena] {spec.id} : temps calme d'une seconde au plus`)
-	end
+for key, spec in ChestArena.BurstSounds do
+	assert(spec.impact > 0 and spec.impact < spec.tail, `[Config.ChestArena] son {key} : impact dans le son`)
 end
-assert(ChestArena.SlotCount >= 4 and ChestArena.SlotCount <= 12, "[Config.ChestArena] 4 à 12 socles")
 assert(
 	ChestArena.Reveal.ScreenHeight > 0 and ChestArena.Reveal.ScreenHeight <= 0.4,
 	"[Config.ChestArena] objet gagné : 40 % de l'écran au plus"
@@ -1414,7 +1503,6 @@ for _, spec in Rarities.List do
 	end
 end
 for key, cycle in ChestArena.SkinCycles do
-	-- Teinte lente : au moins 1 s par couleur (aucun clignotement, « Réduire les flashs » compris).
 	assert(#cycle.colors >= 2 and cycle.period / #cycle.colors >= 1, `[Config.ChestArena] peau {key} : cycle lent`)
 end
 assert(ChestArena.ChestFit.minScale > 0 and ChestArena.ChestFit.minScale <= 1, "[Config.ChestArena] ChestFit.minScale")

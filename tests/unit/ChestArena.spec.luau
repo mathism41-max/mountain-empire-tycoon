@@ -1,7 +1,7 @@
 --!strict
--- ChestArena.spec : arène 3D d'ouverture des coffres (DEC-133, DEC-160 : storyboard validé) : durées jusqu'à l'objet (8 à 15 s, storyboard du 2026-12-11 : plus d'étages pour les plus rares, présentation ou séquence spéciale), même début pour toutes les raretés (rien ne fuit avant 3,6 s, son compris), escalier des couleurs sans fausse marche, son d'explosion calé sur son impact mesuré, roue en 3 parties qui s'arrête pile sur l'objet gagné, version enchaînée d'un lot (objet à 2,5 s, lisible 1,2 s), mouvements réduits (fondus), « Passer » (dès 1,5 s, objet < 0,6 s), vibrations recalées, emplacements des 6 sons, un flash blanc doux au plus, pose procédurale du coffre, vol des objets, ralenti, caméra (plongée, CameraHero de repli), cercle, leurres, coffre et look, éclair, particules, teintes, peau du coffre acheté (DEC-160 point 6 : boutique, Marcel, cadeaux, balayage du couvercle, cadrage) et sa brillance (échelle par rareté, budget, réglages, teintes irisées). Propriétaire : lead-luau-developer.
+-- ChestArena.spec : arène 3D d'ouverture des coffres (DEC-133 ; mise en scène DEC-188 et DEC-189, storyboard accepté du 2026-12-15, croquis du 2026-12-16) : durées de la chute à l'objet (4 / 5 / 7 / 12 / 20 / 40 / 40 s), même début pour toutes les raretés, 3 séquences (A courte, B avec fausse fin, C sommet et portes), paliers de couleur jamais au-dessus de la rareté gagnée (couleurs des raretés du jeu, au plus 2,5 changements par seconde), lumière qui monte, compteur « 1 sur X » qui grimpe jusqu'à la vraie chance de l'objet, portes (choix sans effet sur l'objet, ouverture automatique après 6 s), faux bug coupé hors coffre gratuit et sans « Passer », version enchaînée d'un lot, « Passer », mouvements réduits (fondus), vibrations, emplacements des sons, gros plan (objet seul), et ce qui reste du socle : look, coffre du genre acheté, peau du coffre (balayage, cadrage, brillance, teintes), médaillon, écrans gardés. Propriétaire : lead-luau-developer.
 -- Règles PURES (Utilities/ChestArenaRules, Config/ChestArena, Config/ChestArenaMotion) : aucun service. Réécrite le
--- 2026-12-11 (DEC-160), NON exécutée à la livraison (aucun runner Luau hors Studio) : RunAll en Play.
+-- 2026-12-16 (DEC-188), NON exécutée à la livraison (aucun runner Luau hors Studio) : RunAll en Play.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -9,21 +9,21 @@ local Shared = ReplicatedStorage.Shared
 local ChestArena = require(Shared.Config.ChestArena)
 local ChestArenaMotion = require(Shared.Config.ChestArenaMotion)
 local ChestArenaRules = require(Shared.Utilities.ChestArenaRules)
+local ChestRules = require(Shared.Utilities.ChestRules)
 local EarlyMoments = require(Shared.Config.EarlyMoments)
 local EconomyShop = require(Shared.Config.EconomyShop)
-local Rarities = require(Shared.Config.Rarities)
 local ReasonGate = require(Shared.Utilities.ReasonGate)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, True, Near, Nil = TestKit.Equal, TestKit.True, TestKit.Near, TestKit.Nil
 
 local R = ChestArenaRules
-local TAU = 2 * math.pi
+local INF = math.huge
 local CHEST_RARITIES = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine" }
 local ALL = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Limited" }
--- Durées voulues par le créateur (storyboard du 2026-12-11, mise à jour de 22 h 52), de l'appui à l'objet montré
--- (nom, rareté, boutons). Limited : la cinématique de référence, inchangée.
-local VALIDATED = { Common = 8, Rare = 9, Epic = 10, Legendary = 11.5, Mythic = 13, Divine = 14.5, Limited = 15 }
+-- DEC-188 point 3 : de la chute du coffre à l'objet montré (secondes).
+local DURATION = { Common = 4, Rare = 5, Epic = 7, Legendary = 12, Mythic = 20, Divine = 40, Limited = 40 }
+local SEQUENCE = { Common = "A", Rare = "A", Epic = "A", Legendary = "B", Mythic = "B", Divine = "C", Limited = "C" }
 local FRAME = 1 / 60
 
 local function sameColor(a: Color3, b: Color3, label: string)
@@ -38,567 +38,596 @@ local function contiguous(tl: any, label: string)
 		clock += span.duration
 	end
 	Equal(tl.phases[#tl.phases].phase, "Reveal", `{label} : la révélation est la dernière phase`)
-	Near(tl.total, clock, 1e-9, `{label} : total = fin de la révélation`)
+end
+
+local function hasPhase(tl: any, phase: string): boolean
+	for _, span in tl.phases do
+		if span.phase == phase then
+			return true
+		end
+	end
+	return false
+end
+
+local function request(rarity: string, extra: { [string]: any }?): any
+	local r: { [string]: any } = { winner = { rarity = rarity }, kind = "Pine" }
+	if extra then
+		for key, value in extra do
+			r[key] = value
+		end
+	end
+	return r
 end
 
 return function(test: TestKit.TestFn)
-	test("Config : 8 socles, Épique violet #9650C8, arène loin de la carte, horaire pour chaque rareté", function()
-		Equal(ChestArena.SlotCount, 8)
-		Equal(ChestArena.RarityGlow.Epic:ToHex():upper(), "9650C8")
-		True(ChestArena.HiddenOrigin.Position.Magnitude > 10_000, "position cachée hors de la carte")
-		for _, spec in Rarities.List do
-			True(ChestArena.Timings[spec.id] ~= nil, `horaire {spec.id}`)
-			True(ChestArenaMotion.ByRarity[spec.id] ~= nil, `mouvements {spec.id}`)
-			True(ChestArena.BurstSoundFor[spec.id] ~= nil, `son d'explosion {spec.id}`)
+	test("Config : durées de DEC-188 de la chute à l'objet, horaire pour chaque rareté, Épique violet", function()
+		Equal(ChestArena.RarityGlow.Epic, Color3.fromRGB(150, 80, 200), "Épique = #9650C8")
+		True(ChestArena.HiddenOrigin.Position.Magnitude > 10_000, "arène loin de la carte")
+		for _, rarity in ALL do
+			Equal(ChestArena.Durations[rarity], DURATION[rarity], `{rarity} : durée de DEC-188`)
+			local tl = R.Timeline(rarity)
+			Near(tl.revealAt - tl.trunk.dropStart, DURATION[rarity], 1e-9, `{rarity} : objet montré après la chute`)
+			Equal(tl.sequence, SEQUENCE[rarity], `{rarity} : séquence {SEQUENCE[rarity]}`)
+			Equal(tl.mode, "Full")
+			contiguous(tl, rarity)
+			print(
+				string.format(
+					"[ChestArena.spec] %s : séquence %s, paliers %d, fausse fin %s, sommet %s, ouverture %.2f, objet %.2f s",
+					rarity,
+					tl.sequence,
+					#tl.paliers,
+					if tl.falseEnd < INF then string.format("%.2f", tl.falseEnd) else "-",
+					if tl.summitAt < INF then string.format("%.2f", tl.summitAt) else "-",
+					tl.openAt,
+					tl.revealAt
+				)
+			)
 		end
-		True(
-			ChestArena.RarityGlow.Limited ~= Rarities.List[#Rarities.List].color,
-			"lueur Limited visible (pas le noir)"
-		)
-		Equal(ChestArena.ChestLookFrom, "Kind", "DEC-160 point 2 : coffre du genre acheté")
+		local previous = 0
+		for _, rarity in ALL do
+			True(DURATION[rarity] >= previous, `{rarity} : plus rare, plus long (ou égal)`)
+			previous = DURATION[rarity]
+		end
 	end)
 
 	test(
-		"storyboard du 2026-12-11 : objet montré à la durée voulue (± 0,05 s), plus rare = plus long, déroulé contigu",
-		function()
-			local previous = 0
-			for _, rarity in ALL do
-				local tl = R.Timeline(rarity)
-				contiguous(tl, rarity)
-				Near(tl.revealAt, VALIDATED[rarity], 0.05, `{rarity} : objet à {VALIDATED[rarity]} s`)
-				True(tl.revealAt > previous, `{rarity} plus long que la rareté d'avant`)
-				previous = tl.revealAt
-				Equal(tl.mode, "Full")
-				True(tl.stopAt < tl.burstAt and tl.burstAt < tl.revealAt, `{rarity} : arrêt, explosion, objet`)
-			end
-			Equal(R.Timeline("Inconnue").rarity, "Common", "rareté inconnue : Commun")
-		end
-	)
-
-	test(
-		"même début (DEC-160 point 2) : rien ne trahit la rareté avant l'escalier (images, repères, son)",
+		"même début pour toutes les raretés : chute, tension, tremblements ; rien ne fuit avant le 1er palier",
 		function()
 			local ref = R.Timeline("Common")
-			local refEvents = R.Events(ref, 8)
-			local climb = ChestArena.Trunk.climb
-			Near(climb, 3.6, 1e-9, "tronc commun : 0 à 3,6 s")
-			for _, rarity in ALL do
-				local tl = R.Timeline(rarity)
-				Equal(tl.trunk, ref.trunk, `{rarity} : même tronc commun`)
-				Near(tl.climbStart, climb, 1e-9, `{rarity} : escalier à 3,6 s`)
-				-- Mêmes phases jusqu'à l'escalier.
-				for index = 1, 6 do
-					Equal(tl.phases[index].phase, ref.phases[index].phase, `{rarity} : phase {index}`)
-					Near(tl.phases[index].start, ref.phases[index].start, 1e-9, `{rarity} : début de phase {index}`)
-				end
-				-- Lumière neutre (blanc de glace) partout avant la 1re marche.
-				for k = 0, 35 do
-					local t = k * 0.1
-					Equal(R.ClimbColor(tl, t, 0), ChestArena.Neutral, `{rarity} : neutre à {t} s`)
-					Equal(R.DimLevel(tl, t), 0, `{rarity} : aucune baisse à {t} s`)
-				end
-				-- Mêmes repères (sons, vibrations) avant 3,6 s : en particulier, AUCUN son d'explosion.
-				local events = R.Events(tl, 8)
-				local a, b = {}, {}
-				for _, ev in events do
-					if ev.at < climb then
-						table.insert(a, `{ev.name}@{string.format("%.3f", ev.at)}`)
+			local first = ref.tensionEnd
+			True(first > ref.trunk.impact, "le 1er palier vient après la chute et la tension")
+			Near(first - ref.trunk.dropStart, 2.5, 1e-9, "croquis : tension jusqu'à 2,5 s")
+			local function early(tl: any): string
+				local out = {}
+				for _, ev in R.Events(tl) do
+					if ev.at < first then
+						table.insert(out, string.format("%s@%.3f", ev.name, ev.at))
 					end
 				end
-				for _, ev in refEvents do
-					if ev.at < climb then
-						table.insert(b, `{ev.name}@{string.format("%.3f", ev.at)}`)
-					end
-				end
-				Equal(table.concat(a, ","), table.concat(b, ","), `{rarity} : mêmes repères avant l'escalier`)
+				return table.concat(out, ",")
 			end
-		end
-	)
-
-	test(
-		"escalier des couleurs : une marche par rareté atteinte, jamais de fausse marche, souffle retenu dès l'or",
-		function()
+			local refEvents = early(ref)
 			for _, rarity in ALL do
 				local tl = R.Timeline(rarity)
-				local rank = R.Rank(rarity)
-				Equal(#tl.steps, rank, `{rarity} : {rank} marches`)
-				Equal(tl.steps[#tl.steps].rarity, rarity, `{rarity} : la dernière marche est la rareté gagnée`)
-				for index, step in tl.steps do
-					Equal(step.rarity, ChestArena.Steps[index].rarity, `{rarity} : marche {index} dans l'ordre`)
-					if index >= 2 then
-						local before = tl.steps[index - 1]
-						True(step.start - before.start >= 0.4 - 1e-9, `{rarity} : au plus 2,5 changements par seconde`)
-					end
-					if index >= 4 then
-						True(step.hold > 0, `{rarity} : souffle retenu avant la marche {index}`)
-					else
-						Equal(step.hold, 0, `{rarity} : pas de souffle avant la marche {index}`)
-					end
-				end
-				-- Après la dernière marche : couleur de la rareté (hors teintes animées), plus aucune baisse.
-				if ChestArena.Cycles[rarity] == nil then
-					sameColor(
-						R.ClimbColor(tl, tl.climbEnd + 0.5, 0),
-						ChestArena.RarityGlow[rarity],
-						`{rarity} : couleur finale`
+				Near(tl.tensionEnd, first, 1e-9, `{rarity} : 1er palier au même instant`)
+				Equal(tl.paliers[1].rarity, "Common", `{rarity} : 1er palier Commun`)
+				Equal(early(tl), refEvents, `{rarity} : mêmes repères avant le 1er palier`)
+				for k = 0, math.floor(first / FRAME) do
+					local t = k * FRAME
+					local a = R.TrunkPose(ref.trunk, t)
+					local b = R.TrunkPose(tl.trunk, t)
+					True(
+						a.py == b.py and a.rz == b.rz and a.lid == b.lid,
+						`{rarity} : même pose du coffre à {string.format("%.2f", t)} s`
 					)
+					Equal(R.PhaseAt(tl, t).phase, R.PhaseAt(ref, t).phase, `{rarity} : même phase à {t}`)
 				end
-				for k = 0, 40 do
-					Equal(R.DimLevel(tl, tl.climbEnd + k * 0.1), 0, `{rarity} : pas de souffle qui ne mène à rien`)
-				end
-			end
-			-- Souffles : -40 %, -60 % avant l'obsidienne ; « Réduire les flashs » : baisse douce.
-			local limited = R.Timeline("Limited")
-			Near(R.DimLevel(limited, 5.0), ChestArena.Climb.holdDim, 1e-9, "avant l'or")
-			Near(R.DimLevel(limited, 7.6), ChestArena.Climb.longHoldDim, 1e-9, "avant l'obsidienne")
-			True(R.DimLevel(limited, 7.6, true) <= ChestArena.Climb.reducedDim + 1e-9, "réduit : baisse douce")
-		end
-	)
-
-	test(
-		"son d'explosion : son impact mesuré tombe pile sur l'explosion, jamais avant que la rareté soit connue",
-		function()
-			for _, rarity in ALL do
-				local tl = R.Timeline(rarity)
-				local plan = tl.sound
-				local spec = ChestArena.BurstSounds[plan.key]
-				True(spec ~= nil, `{rarity} : son connu`)
-				Near(plan.impact, spec.impact, 1e-9)
-				-- Instant de l'impact dans la scène = départ + (impact - point de lecture).
+				-- Le son de l'objet ne part jamais avant que la rareté soit connue à l'écran.
+				True(tl.sound.startAt >= tl.climbEnd - 1e-9, `{rarity} : son de l'objet après le dernier palier`)
 				Near(
-					plan.startAt + spec.impact - plan.timePosition,
-					tl.burstAt,
-					FRAME / 4,
-					`{rarity} : impact = explosion`
+					tl.sound.startAt + tl.sound.impact - tl.sound.timePosition,
+					tl.openAt,
+					1e-9,
+					"impact sur l'ouverture"
 				)
-				True(plan.timePosition >= 0 and plan.timePosition <= spec.impact + 1e-9, `{rarity} : point de lecture`)
-				True(plan.startAt >= R.KnownAt(tl.steps) - 1e-9, `{rarity} : le son ne trahit rien`)
 			end
-			-- Valeurs attendues (repères de CREDITS.md).
-			local common = R.Timeline("Common").sound
-			Equal(common.key, "Shimmering")
-			Near(common.startAt, 6.4 - 1.51, 1e-6, "Commun : départ 1,51 s avant l'explosion (6,4 s)")
-			Near(common.timePosition, 0, 1e-9, "Commun : lu depuis le début (sa marche finit à 4,0 s)")
-			local mythic = R.Timeline("Mythic").sound
-			Near(mythic.startAt, 9.1 - 0.49, 1e-6, "Mythique : boom à 0,49 s")
-			Near(mythic.timePosition, 0, 1e-9)
-			local limited = R.Timeline("Limited").sound
-			Equal(limited.key, "EpicHybridLogo")
-			Near(limited.startAt, 7.2, 1e-6, "Limited : départ au long souffle retenu")
-			Near(limited.timePosition, 0.52, 1e-6, "Limited : impact 4,22 s à 10,9 s")
-			local epic = R.Timeline("Epic").sound
-			Near(epic.startAt, 7.8 - 1.03, 1e-6, "Épique : sommet à 1,03 s")
-			-- Attaques mesurées repérées (petits éclats synchronisés), après le point de lecture.
-			local hits = 0
-			for _, ev in R.Events(R.Timeline("Mythic"), 8) do
-				if ev.name == "SoundHit" then
-					hits += 1
-					True(ev.at > 9.1, "éclats du Magic Boom après le boom")
-				end
-			end
-			Equal(hits, 6, "6 éclats du Magic Boom")
 		end
 	)
 
-	test("roue en 3 parties : accélère, pleine vitesse, ralentit et s'arrête PILE sur l'objet gagné", function()
+	test("séquences : A courte, B fausse fin (~1 s), C la grotte se brise, sommet, portes", function()
 		for _, rarity in ALL do
-			for _, chain in { false, true } do
-				local tl = if chain then R.ChainTimeline(rarity, true) else R.Timeline(rarity)
-				for winIndex = 1, 8 do
-					for _, dir in { 1, -1 } do
-						local profile = R.WheelProfile(tl, winIndex, 8, dir, 0)
-						local label = `{rarity} {if chain then "lot" else "complet"} gagné={winIndex} sens={dir}`
-						Equal(R.FrontSlot(R.WheelAngleAt(profile, tl.stopAt), 8), winIndex, `{label} : arrêt pile`)
-						Equal(R.FrontSlot(R.WheelAngleAt(profile, tl.revealAt + 5), 8), winIndex, `{label} : reste`)
-						Near(R.WheelAngleAt(profile, 0), 0, 1e-9, `{label} : immobile avant la roue`)
-						Equal(R.WheelSpeedAt(profile, tl.stopAt), 0, `{label} : vitesse nulle à l'arrêt`)
-						-- Toujours dans le même sens, sans à-coup.
-						local previous = R.WheelAngleAt(profile, tl.trunk.wheel)
-						local steps = 200
-						local span = tl.stopAt - tl.trunk.wheel
-						for k = 1, steps do
-							local t = tl.trunk.wheel + span * k / steps
-							local angle = R.WheelAngleAt(profile, t)
-							True((angle - previous) * dir >= -1e-9, `{label} : sens constant`)
-							True(
-								math.abs(angle - previous) <= math.abs(profile.omega) * span / steps + 1e-6,
-								`{label} : continu`
-							)
-							previous = angle
-						end
-						True(math.abs(profile.plan.totalAngle) >= TAU - 1e-9, `{label} : au moins un tour`)
-					end
+			local tl = R.Timeline(rarity)
+			if tl.sequence == "A" then
+				True(#tl.paliers <= 3, `{rarity} : la montée s'arrête tôt`)
+				Equal(tl.falseEnd, INF, `{rarity} : pas de fausse fin`)
+				Equal(tl.summitAt, INF, `{rarity} : reste dans la grotte`)
+				True(not hasPhase(tl, "FalseEnd") and not hasPhase(tl, "Summit"), `{rarity} : phases A`)
+			else
+				local pause = tl.falseEndUntil - tl.falseEnd
+				True(pause >= 1 - 1e-9 and pause <= 1.5 + 1e-9, `{rarity} : tout s'arrête ~1 s ({pause})`)
+				Near(tl.falseEndUntil, tl.paliers[#tl.paliers].start, 1e-9, `{rarity} : repart d'un cran`)
+				True(tl.falseEnd > tl.paliers[#tl.paliers - 1].start, `{rarity} : fausse fin après l'avant-dernier`)
+				True(hasPhase(tl, "FalseEnd") and hasPhase(tl, "Surge"), `{rarity} : phases B`)
+			end
+			if tl.sequence == "C" then
+				True(
+					tl.climbEnd < tl.shatterAt
+						and tl.shatterAt < tl.summitAt
+						and tl.summitAt < tl.doorsAt
+						and tl.doorsAt < tl.doorPick
+						and tl.doorPick < tl.openAt,
+					`{rarity} : brise, sommet, portes, ouverture`
+				)
+				Near(tl.doorPick - tl.doorsAt, ChestArena.Doors.autoSeconds, 1e-9, `{rarity} : porte seule après 6 s`)
+				Equal(tl.trunk.lid, INF, `{rarity} : le coffre reste fermé (c'est la porte qui s'ouvre)`)
+				for _, phase in { "Shatter", "Summit", "Doors" } do
+					True(hasPhase(tl, phase), `{rarity} : phase {phase}`)
 				end
+			else
+				Equal(tl.shatterAt, INF)
+				Equal(tl.doorsAt, INF)
+				Near(tl.trunk.lid, tl.openAt, 1e-9, `{rarity} : le couvercle saute à l'ouverture`)
 			end
 		end
-		-- Mouvements réduits : roue immobile, déjà sur l'objet gagné.
-		local reduced = R.Timeline("Epic", { reduced = true })
-		local still = R.WheelProfile(reduced, 5, 8, 1, 0, true)
-		Equal(still.omega, 0)
-		Equal(R.FrontSlot(R.WheelAngleAt(still, 0), 8), 5, "réduit : objet gagné devant dès le début")
 	end)
 
 	test(
-		"lot (DEC-160 point 5) : version rapide, objet lisible 1,2 s, le suivant redescend (Swap), un seul changement de couleur",
+		"paliers : du Commun à la rareté gagnée, jamais au-dessus, ≤ 2,5 changements de couleur par seconde",
 		function()
 			for _, rarity in ALL do
-				local first = R.ChainTimeline(rarity, true)
-				local nextOne = R.ChainTimeline(rarity, false)
-				for _, tl in { first, nextOne } do
-					contiguous(tl, `{rarity} lot`)
-					True(tl.total <= ChestArena.FastMaxSeconds + 1e-6, `{rarity} lot : {tl.total} s <= 3,7 s`)
-					True(tl.revealAt <= 2.5 + 1e-9, `{rarity} lot : objet à 2,5 s au plus (version rapide)`)
-					True(tl.total - tl.revealAt >= 1.2 - 1e-9, `{rarity} lot : objet lisible 1,2 s au moins`)
-					Equal(tl.showcaseAt, tl.revealAt, `{rarity} lot : pas de présentation`)
-					Equal(#tl.steps, 1, `{rarity} lot : une seule marche`)
-					Equal(tl.steps[1].rarity, rarity)
-					Equal(R.SpanOf(tl, "Special"), nil, `{rarity} lot : pas de séquence spéciale`)
-					Equal(tl.slowmo, 0, `{rarity} lot : pas de ralenti`)
-					Near(
-						tl.sound.startAt + tl.sound.impact - tl.sound.timePosition,
-						tl.burstAt,
-						1e-6,
-						`{rarity} lot : son calé`
-					)
-					True(tl.sound.startAt >= tl.climbStart - 1e-9, `{rarity} lot : son après la couleur`)
-				end
-				Equal(first.phases[1].phase, "Enter", `{rarity} : 1er coffre, écran noir raccourci`)
-				Equal(nextOne.phases[1].phase, "Swap", `{rarity} : coffre suivant, il redescend`)
-				True(nextOne.trunk.closeEnd <= nextOne.trunk.closeStart, `{rarity} : pas de noir entre deux coffres`)
-				local fast = R.Timeline(rarity, { fast = true })
-				Equal(fast.mode, "Chain", `{rarity} : ouverture rapide = version enchaînée`)
-			end
-			-- Cinématiques courtes : séquence spéciale raccourcie, seulement pour Mythique et plus.
-			Equal(R.SpanOf(R.Timeline("Epic", { short = true }), "Special"), nil)
-			local mythic = R.SpanOf(R.Timeline("Mythic", { short = true }), "Special") :: any
-			True(mythic ~= nil, "Mythique court : séquence spéciale")
-			Near(mythic.duration, ChestArena.Chain.shortSpecial, 1e-9)
-		end
-	)
-
-	test(
-		"mouvements réduits : ≈ 4 s, roue immobile, un seul fondu de couleur, sans ralenti ni séquence spéciale",
-		function()
-			for _, rarity in ALL do
-				local tl = R.Timeline(rarity, { reduced = true })
-				contiguous(tl, `{rarity} réduit`)
-				Near(tl.revealAt, 4, 0.05, `{rarity} réduit : ≈ 4 s`)
-				Equal(#tl.steps, 1)
-				Equal(tl.slowmo, 0)
-				Equal(R.SpanOf(tl, "Special"), nil)
-				True(tl.reduced)
-				Equal(tl.trunk.rattles[1], nil, `{rarity} réduit : pas de tremblement`)
-			end
-		end
-	)
-
-	test(
-		"« Passer » (Rond) : objet montré moins de 0,6 s après l'appui, tout ce qui précède est déjà passé",
-		function()
-			for _, rarity in ALL do
-				local tl = R.SkipTimeline(rarity)
-				contiguous(tl, `{rarity} passer`)
-				True(ChestArena.Skip.fade + tl.revealAt < 0.6, `{rarity} : objet < 0,6 s`)
-				Equal(tl.phases[1].phase, "Burst")
-				Equal(tl.slowmo, 0, "pas de ralenti")
-				Equal(tl.special, 0, "pas de séquence spéciale")
-				-- État final dès t = 0 : couleur gagnée, roue arrêtée, couvercle ouvert.
-				if ChestArena.Cycles[rarity] == nil then
-					sameColor(R.ClimbColor(tl, 0, 0), ChestArena.RarityGlow[rarity], `{rarity} : couleur gagnée`)
-				end
-				Near(R.TrunkPose(tl.trunk, 0).lid, ChestArenaMotion.LidOpenDeg, 0.5, `{rarity} : coffre ouvert`)
-				-- Seuls les repères de la fin sont joués (aucun instant négatif n'est franchi depuis t = 0).
-				for _, ev in R.Events(tl, 8) do
-					if ev.at >= 0 then
+				local tl = R.Timeline(rarity)
+				local paliers = tl.paliers
+				Equal(paliers[#paliers].rarity, rarity, `{rarity} : le dernier palier est la rareté gagnée`)
+				for index, p in paliers do
+					True(R.Rank(p.rarity) <= R.Rank(rarity), `{rarity} : palier {p.rarity} jamais au-dessus`)
+					if index > 1 then
+						True(R.Rank(p.rarity) > R.Rank(paliers[index - 1].rarity), `{rarity} : paliers montants`)
 						True(
-							ev.name == "Burst"
-								or ev.name == "BurstSound"
-								or ev.name == "Reveal"
-								or ev.name == "SoundHit",
-							`{rarity} : repère inattendu après « Passer » : {ev.name}`
+							p.start - paliers[index - 1].start >= ChestArena.ClimbLight.minGap - 1e-9,
+							`{rarity} : paliers espacés de 0,4 s au moins`
 						)
 					end
 				end
-				-- Son lu depuis son impact : il tombe sur l'explosion (t = 0).
-				Near(tl.sound.startAt, 0, 1e-9)
-				Near(tl.sound.timePosition, tl.sound.impact, 1e-9)
+			end
+			local limited = R.Timeline("Limited")
+			for _, p in limited.paliers do
+				True(p.rarity ~= "Divine", "Limited : saute le Divin")
+			end
+			-- Lot : Commun puis directement la rareté gagnée.
+			local chain = R.ChainTimeline("Mythic", true)
+			Equal(#chain.paliers, 2)
+			Equal(chain.paliers[2].rarity, "Mythic")
+			Equal(#R.ChainTimeline("Common", true).paliers, 1, "lot Commun : un palier")
+		end
+	)
+
+	test("couleurs : blanc de glace avant le 1er palier, puis la couleur de la rareté du palier qui domine", function()
+		for _, rarity in ALL do
+			local tl = R.Timeline(rarity)
+			sameColor(R.PalierColor(tl, tl.tensionEnd - 0.01, 0, false, true), ChestArena.Neutral, `{rarity} : glace`)
+			for index, p in tl.paliers do
+				local settled = p.start + ChestArena.ClimbLight.softBlend + 0.01
+				local nextStart = if tl.paliers[index + 1] then tl.paliers[index + 1].start else INF
+				if settled < nextStart then
+					local expected = R.CycleColor(p.rarity, 0, true)
+					sameColor(R.PalierColor(tl, settled, 0, false, true), expected, `{rarity} : palier {p.rarity}`)
+					sameColor(
+						R.PalierColor(tl, settled, 0, true, true),
+						expected,
+						`{rarity} : palier {p.rarity} (doux)`
+					)
+					True(R.TintLevel(tl, settled) > 0, `{rarity} : la couleur gagne l'écran`)
+				end
+			end
+		end
+		sameColor(R.CycleColor("Rare", 0), ChestArena.RarityGlow.Rare, "Rare : bleu du jeu")
+		-- Réduire les flashs : passage plus lent (jamais un changement sec).
+		local tl = R.Timeline("Epic")
+		local p = tl.paliers[2]
+		local _, quick = R.PalierAt(tl, p.start + ChestArena.ClimbLight.blend)
+		local _, slow = R.PalierAt(tl, p.start + ChestArena.ClimbLight.blend, true)
+		Near(quick, 1, 1e-6, "normal : passage court")
+		True(slow < 1, "Réduire les flashs : fondu lent")
+	end)
+
+	test(
+		"lumière : sombre pendant la tension, plus forte à chaque palier ; souffle retenu ; fausse fin presque noire",
+		function()
+			for _, rarity in ALL do
+				local tl = R.Timeline(rarity)
+				Near(R.LightLevel(tl, tl.tensionEnd - 0.05), ChestArena.ClimbLight.dark, 1e-9, `{rarity} : noir autour`)
+				local previous = R.LightLevel(tl, tl.tensionEnd - 0.05)
+				for _, p in tl.paliers do
+					local level = R.LightLevel(tl, p.start + ChestArena.ClimbLight.blend + 0.01)
+					True(level > previous, `{rarity} : plus de lumière au palier {p.rarity}`)
+					previous = level
+					if p.hold > 0 then
+						True(R.DimLevel(tl, p.start - 0.01) > 0.2, `{rarity} : souffle retenu avant {p.rarity}`)
+					end
+				end
+				Equal(R.DimLevel(tl, tl.tensionEnd + 0.01), 0, `{rarity} : pas de baisse au 1er palier`)
+				if tl.falseEnd < INF then
+					local mid = (tl.falseEnd + tl.falseEndUntil) / 2
+					True(
+						R.DimLevel(tl, mid) >= ChestArena.ClimbLight.falseEndDim * 0.95,
+						`{rarity} : fausse fin sombre`
+					)
+					Equal(R.DimLevel(tl, tl.falseEndUntil + 0.01), 0, `{rarity} : ça repart d'un coup`)
+					True(R.DimLevel(tl, tl.falseEndUntil + 0.01, true) > 0, `{rarity} : Réduire les flashs : en fondu`)
+					True(
+						R.LightLevel(tl, tl.openAt - 0.01) >= R.LightLevel(tl, tl.climbEnd + 0.2),
+						`{rarity} : la lumière monte jusqu'à l'ouverture (bornée à 1)`
+					)
+					if rarity == "Legendary" or rarity == "Mythic" then
+						True(
+							R.LightLevel(tl, tl.openAt - 0.01) > R.LightLevel(tl, tl.climbEnd + 0.2) + 0.1,
+							`{rarity} : la lumière monte vraiment`
+						)
+					end
+				end
+			end
+			-- Petits sauts du coffre aux paliers ; rien si mouvements réduits.
+			local tl = R.Timeline("Mythic")
+			True(R.ChestLift(tl, tl.paliers[3].start + 0.15) > 0, "petit saut au palier")
+			Equal(R.ChestLift(tl, tl.paliers[3].start + 0.15, true), 0, "mouvements réduits : immobile")
+		end
+	)
+
+	test(
+		"compteur « 1 sur X » : caché au début, grimpe à chaque palier, finit sur la vraie chance de l'objet",
+		function()
+			for _, rarity in ALL do
+				local req = request(rarity)
+				local tl = R.Timeline(rarity)
+				local values = R.CounterValues(tl, req)
+				Equal(#values.paliers, #tl.paliers, `{rarity} : une valeur par palier`)
+				for index = 2, #values.paliers do
+					True(values.paliers[index] >= values.paliers[index - 1], `{rarity} : jamais en baisse`)
+				end
+				True(values.final >= values.paliers[#values.paliers], `{rarity} : la fin au moins la dernière valeur`)
+				Near(values.final, R.ItemOneIn(req) :: number, 1e-6, `{rarity} : vraie chance de l'objet`)
+				Equal(
+					R.CounterAt(tl, tl.tensionEnd - 0.01, values).visible,
+					false,
+					`{rarity} : rien avant le 1er palier`
+				)
+				local previous = 0
+				for k = 0, math.floor(tl.revealAt / 0.05) do
+					local t = tl.tensionEnd + k * 0.05
+					if t > tl.revealAt then
+						break
+					end
+					local state = R.CounterAt(tl, t, values)
+					True(state.value >= previous - 1e-6, `{rarity} : grimpe ({string.format("%.2f", t)} s)`)
+					previous = state.value
+					True(R.Rank(state.rarity) <= R.Rank(rarity), `{rarity} : couleur jamais au-dessus`)
+				end
+				local final = R.CounterAt(tl, tl.revealAt, values)
+				True(final.visible and final.final, `{rarity} : visible et final à la révélation`)
+				Near(final.value, values.final, 1e-9, `{rarity} : vraie chance affichée`)
+				if tl.sequence == "C" then
+					Equal(R.CounterAt(tl, tl.summitAt + 1, values).visible, false, `{rarity} : caché au sommet`)
+				end
+			end
+			-- Chances affichées du coffre unique (palier de la vallée, DEC-189) : 1 sur total / poids.
+			local odds = ChestRules.TierOdds(0) :: any
+			local total = 0
+			for _, w in odds do
+				total += w
+			end
+			Near(R.RarityOneIn(odds, "Rare") :: number, total / odds.Rare, 1e-9, "Rare : 1 sur total / poids")
+			Nil(R.RarityOneIn(odds, "Limited"), "rareté absente : rien")
+			Near(
+				R.ItemOneIn(request("Rare")) :: number,
+				(total / odds.Rare) * R.DrawableCount("Rare"),
+				1e-6,
+				"objet : chance de la rareté × objets tirables"
+			)
+			Near(
+				R.ItemOneIn(request("Limited")) :: number,
+				EconomyShop.ChestLimitedOneIn.Pine,
+				1e-9,
+				"Limited : chance du genre"
+			)
+			Equal(
+				R.ItemOneIn(request("Epic", { oneIn = 123456 })),
+				123456,
+				"chance donnée par le serveur : prioritaire"
+			)
+			Near(
+				R.CounterValues(R.Timeline("Epic"), request("Epic", { oneIn = 123456 })).final,
+				123456,
+				1e-9,
+				"compteur : chance du serveur"
+			)
+			-- Palier de la vallée : les chances d'un Légendaire montent (1 sur X baisse).
+			local low = R.ItemOneIn(request("Legendary", { tier = 0 })) :: number
+			local high = R.ItemOneIn(request("Legendary", { tier = EconomyShop.SingleChest.LastTier })) :: number
+			True(high <= low, `palier 10 : Légendaire plus facile ({high} <= {low})`)
+		end
+	)
+
+	test("compteur : texte lisible « 1 sur 1 234 »", function()
+		Equal(R.FormatOneIn(1.43), "1 sur 1,4", "une décimale sous 10")
+		Equal(R.FormatOneIn(2), "1 sur 2", "entier sans décimale")
+		Equal(R.FormatOneIn(9.96), "1 sur 10")
+		Equal(R.FormatOneIn(46), "1 sur 46")
+		Equal(R.FormatOneIn(2000), "1 sur 2 000")
+		Equal(R.FormatOneIn(1234.4), "1 sur 1 234")
+		Equal(R.FormatOneIn(25000), "1 sur 25 000")
+		Equal(R.FormatOneIn(1234567), "1 sur 1 234 567")
+		Equal(R.FormatOneIn(0.2), "1 sur 1", "jamais sous 1")
+		Equal(R.FormatOneIn(INF), ChestArena.Texts.OneInUnknown, "infini : inconnu")
+		Equal(R.FormatOneIn(0 / 0), ChestArena.Texts.OneInUnknown, "NaN : inconnu")
+	end)
+
+	test(
+		"portes : choix pendant 6 s, porte seule ensuite, voisines bornées, le choix ne change pas l'objet",
+		function()
+			local count = ChestArena.Doors.count
+			True(count >= 2 and count <= 3, "2 ou 3 portes")
+			for seed = 1, 50 do
+				local door = R.AutoDoor(seed, count)
+				True(door >= 1 and door <= count, "porte automatique valide")
+				Equal(R.AutoDoor(seed, count), door, "déterministe (même graine)")
+			end
+			Equal(R.StepDoor(1, -1, 3), 1, "bornée à gauche")
+			Equal(R.StepDoor(3, 1, 3), 3, "bornée à droite")
+			Equal(R.StepDoor(2, 1, 3), 3)
+			Equal(R.StepDoor(2, -1, 3), 1)
+			for _, rarity in { "Divine", "Limited" } do
+				local tl = R.Timeline(rarity)
+				local ready = tl.doorsAt + ChestArena.Summit.doorRise
+				True(not R.CanPickDoor(tl, ready - 0.01), `{rarity} : pas avant que les portes soient sorties`)
+				True(R.CanPickDoor(tl, ready + 0.01), `{rarity} : choix possible`)
+				True(not R.CanPickDoor(tl, tl.doorPick), `{rarity} : trop tard (porte seule)`)
+				Equal(R.DoorJump(tl, ready - 0.01), 0, "choix impossible : rien ne saute")
+				local t = ready + 1
+				Near(
+					t + R.DoorJump(tl, t),
+					tl.doorPick,
+					1e-9,
+					`{rarity} : un choix rapide saute à l'ouverture prévue`
+				)
+				-- Le déroulé ne dépend d'aucune porte : la rareté finale est celle du serveur.
+				Equal(tl.paliers[#tl.paliers].rarity, rarity)
+			end
+			Equal(R.Timeline("Epic").doorsAt, INF, "A : aucune porte")
+			Equal(R.CanPickDoor(R.Timeline("Epic"), 5), false)
+		end
+	)
+
+	test(
+		"faux bug : coupé tant que le serveur ne marque pas le coffre gratuit ; jamais de « Passer » pendant",
+		function()
+			Equal(ChestArena.FakeBug.enabled, false, "coupé (le résultat du serveur ne dit pas « gratuit »)")
+			for seed = 1, 200 do
+				Equal(R.ShouldBug(request("Epic"), seed), false, "coffre payant : jamais")
+				Equal(R.ShouldBug(request("Epic", { free = true }), seed), false, "coupé : jamais, même gratuit")
+			end
+			True(R.ShouldBug(request("Epic"), 1, true), "essai Studio : forcé")
+			for _, rarity in ALL do
+				local tl = R.BugTimeline(rarity)
+				Equal(tl.mode, "Bug")
+				contiguous(tl, `{rarity} bug`)
+				True(
+					tl.trunk.impact < tl.bugAt and tl.bugAt < tl.blackAt and tl.blackAt < tl.openAt,
+					`{rarity} : ordre`
+				)
+				Near(tl.blackAt - tl.bugAt, ChestArena.FakeBug.freeze, 1e-9, `{rarity} : image figée`)
+				Near(tl.openAt - tl.blackAt, ChestArena.FakeBug.black, 1e-9, `{rarity} : noir`)
+				True(hasPhase(tl, "Glitch") and hasPhase(tl, "Blackout"), `{rarity} : phases du faux bug`)
+				Equal(tl.paliers[1].rarity, rarity, `{rarity} : la couleur gagnée éclate d'un coup`)
+				for _, ev in R.Events(tl) do
+					if ev.name == "Rattle" then
+						True(ev.at < tl.bugAt, `{rarity} : aucun tremblement dans l'image figée`)
+					end
+				end
+				local state = {
+					t = tl.bugAt + 0.5,
+					first = true,
+					revealed = false,
+					revealedFor = 0,
+					more = false,
+					mode = tl.mode,
+					locked = true,
+				}
+				Equal(R.SkipAction(state :: any), "Ignore", `{rarity} : « Passer » ignoré pendant le faux bug`)
+				Equal(
+					R.CounterAt(tl, tl.bugAt + 0.5, R.CounterValues(tl, request(rarity))).visible,
+					false,
+					"compteur caché"
+				)
 			end
 		end
 	)
 
-	test("phase à l'instant t : bornes et avancement", function()
-		local tl = R.Timeline("Epic")
-		local span, alpha = R.PhaseAt(tl, 0)
-		Equal(span.phase, "Enter")
-		Near(alpha, 0, 1e-9)
-		local open = R.SpanOf(tl, "Open") :: any
-		span, alpha = R.PhaseAt(tl, open.start + open.duration / 2)
-		Equal(span.phase, "Open")
-		Near(alpha, 0.5, 1e-6)
-		span = R.PhaseAt(tl, 4.0)
-		Equal(span.phase, "Climb")
-		span, alpha = R.PhaseAt(tl, tl.total + 10)
-		Equal(span.phase, "Reveal")
-		Near(alpha, 1, 1e-9)
-		True(R.SpanOf(R.Timeline("Mythic"), "Special") ~= nil, "Mythique : séquence spéciale")
-		Near((R.SpanOf(R.Timeline("Divine"), "Special") :: any).duration, 2.9, 1e-9, "Divin : 2,9 s")
-		Near((R.SpanOf(R.Timeline("Limited"), "Special") :: any).duration, 2.8, 1e-9, "Limited : 2,8 s (référence)")
-		Near((R.SpanOf(R.Timeline("Legendary"), "Special") :: any).duration, 2.0, 1e-9, "Légendaire : 2,0 s")
-		Equal(R.SpanOf(R.Timeline("Epic"), "Special"), nil, "Épique : pas de séquence spéciale")
-		True(R.SpanOf(R.Timeline("Epic"), "Showcase") ~= nil, "Épique : présentation")
-		Equal(R.SpanOf(R.Timeline("Legendary"), "Showcase"), nil, "Légendaire : pas de présentation")
+	test("« Passer » dès 1,5 s ; lot : objet lisible 1,2 s ; dernier coffre : fermeture", function()
+		Equal(ChestArena.Skip.availableAt, 1.5)
+		local function action(
+			t: number,
+			first: boolean,
+			revealed: boolean,
+			revealedFor: number,
+			more: boolean,
+			mode: any
+		)
+			return R.SkipAction({
+				t = t,
+				first = first,
+				revealed = revealed,
+				revealedFor = revealedFor,
+				more = more,
+				mode = mode,
+			})
+		end
+		Equal(action(0.2, true, false, 0, false, "Full"), "Ignore", "l'appui qui ouvre ne passe rien")
+		Equal(action(1.49, true, false, 0, false, "Full"), "Ignore", "pas avant 1,5 s")
+		Equal(action(1.5, true, false, 0, false, "Full"), "Fade", "dès 1,5 s")
+		Equal(action(20, true, false, 0, false, "Full"), "Fade", "pendant les portes aussi")
+		Equal(action(1.0, true, false, 0, true, "Chain"), "Ignore", "lot : pas avant 1,5 s non plus")
+		Equal(action(0.3, false, false, 0, true, "Chain"), "Fade", "lot : coffres suivants, passer tout de suite")
+		Equal(action(5, true, false, 0, false, "Skip"), "Ignore", "déjà en fin : rien")
+		Equal(action(3, false, true, 0.5, true, "Chain"), "Ignore", "lot : l'objet reste lisible 1,2 s")
+		Equal(action(3, false, true, 1.2, true, "Chain"), "Next", "lot : coffre suivant après 1,2 s")
+		Equal(action(3, false, true, 0.1, false, "Chain"), "Close", "dernier coffre : fermeture (résumé)")
+		Equal(action(9, true, true, 0.1, false, "Full"), "Close", "coffre seul : fermeture")
+		for _, rarity in ALL do
+			local skip = R.SkipTimeline(rarity)
+			contiguous(skip, `{rarity} passer`)
+			True(ChestArena.Skip.fade + skip.revealAt < 0.6, `{rarity} : objet < 0,6 s`)
+			local chain = R.ChainTimeline(rarity, true)
+			contiguous(chain, `{rarity} lot`)
+			Near(chain.revealAt, ChestArena.Chain.reveal, 1e-9, `{rarity} : lot, objet à 2,5 s`)
+			True(chain.revealAt + ChestArena.Chain.hold <= ChestArena.FastMaxSeconds + 1e-9, `{rarity} : lot ≤ 3,7 s`)
+			local fast = R.Timeline(rarity, { fast = true })
+			Equal(fast.mode, "Chain", `{rarity} : ouverture rapide = version enchaînée`)
+			Equal(R.Timeline(rarity, { short = true }).mode, "Chain", `{rarity} : cinématiques courtes`)
+			local nextChest = R.ChainTimeline(rarity, false)
+			True(nextChest.trunk.swap > 0, `{rarity} : le coffre suivant redescend`)
+		end
 	end)
 
-	test("repères : triés, tremblements, 8 objets posés, une marche par rareté, explosion, objet", function()
+	test("repères : triés, un par palier, fausse fin, brise, portes, ouverture et objet une seule fois", function()
 		for _, rarity in ALL do
 			local tl = R.Timeline(rarity)
-			local events = R.Events(tl, 8)
+			local events = R.Events(tl)
 			local counts: { [string]: number } = {}
-			local previous = -math.huge
+			local previous = -INF
 			for _, ev in events do
 				True(ev.at >= previous, `{rarity} : repères triés`)
 				previous = ev.at
 				counts[ev.name] = (counts[ev.name] or 0) + 1
 			end
-			Equal(counts.Rattle, 3, `{rarity} : 3 tremblements`)
-			Equal(counts.ItemLand, 8, `{rarity} : 8 objets posés`)
-			Equal(counts.Step, R.Rank(rarity), `{rarity} : marches`)
-			Equal(counts.Burst, 1)
+			Equal(counts.Palier, #tl.paliers, `{rarity} : un repère par palier`)
+			Equal(counts.Open, 1)
 			Equal(counts.Reveal, 1)
-			Equal(counts.SpecialHit or 0, if tl.special > 0 then 1 else 0, `{rarity} : coup final`)
-			Equal(counts.Showcase or 0, if tl.showcaseAt < tl.revealAt then 1 else 0, `{rarity} : présentation`)
-			Equal(counts.Implode or 0, if rarity == "Limited" then 1 else 0, `{rarity} : implosion du Limited`)
+			Equal(counts.Impact, 1)
+			Equal(counts.Rattle, #tl.trunk.rattles, `{rarity} : tous les tremblements`)
+			Equal(counts.FalseEnd ~= nil, tl.sequence ~= "A", `{rarity} : fausse fin selon la séquence`)
+			Equal(counts.Shatter ~= nil, tl.sequence == "C", `{rarity} : brise selon la séquence`)
+			Equal(counts.DoorAuto ~= nil, tl.sequence == "C", `{rarity} : porte automatique selon la séquence`)
 		end
-		-- Les tremblements accélèrent (0,30 s puis 0,22 s d'écart).
-		local r = ChestArena.Trunk.rattles
-		True(r[3] - r[2] < r[2] - r[1], "tremblements de plus en plus rapprochés")
+		local span, alpha = R.PhaseAt(R.Timeline("Epic"), 0)
+		Equal(span.phase, "Enter")
+		Near(alpha, 0, 1e-9)
+		local tl = R.Timeline("Legendary")
+		Equal(R.PhaseAt(tl, (tl.falseEnd + tl.falseEndUntil) / 2).phase, "FalseEnd")
+		Equal(R.PhaseAt(tl, tl.revealAt + 50).phase, "Reveal")
+		Equal(R.SpanOf(tl, "Climb") ~= nil, true)
 	end)
 
-	test(
-		"coffre (repli procédural) : chute, impact, couvercle à 105°, lot qui s'envole, réduit sans secousse",
-		function()
-			local tr = ChestArena.Trunk
-			Near(R.TrunkPose(tr, 0.5).py, ChestArena.DropHeight, 1e-9, "hors champ avant la chute")
-			Near(R.TrunkPose(tr, tr.impact - 1e-4).py, 0, 0.05, "posé à l'impact")
-			Near(R.TrunkPose(tr, tr.lid - 0.01).lid, 0, 5, "fermé avant l'ouverture")
-			Near(R.TrunkPose(tr, tr.lid + 0.6).lid, ChestArenaMotion.LidOpenDeg, 0.5, "ouvert")
-			True(math.abs(R.TrunkPose(tr, tr.rattles[3] + 0.03).rz) > 0, "il tremble")
-			for k = 0, 60 do
-				local pose = R.TrunkPose(tr, k * 0.05, true)
-				Equal(pose.rx, 0, "réduit : pas de roulis")
-				Equal(pose.rz, 0, "réduit : pas de secousse")
-			end
-			local swap = ChestArena.Chain.next
-			local leaving = R.TrunkPose(swap, swap.swap * 0.5)
-			Near(leaving.lid, ChestArenaMotion.LidOpenDeg, 1e-9, "lot : l'ancien coffre part ouvert")
-			True(leaving.py > 0, "lot : il s'envole")
-			Near(R.TrunkPose(swap, swap.impact + 0.5).py, 0, 0.2, "lot : le suivant est posé")
-		end
-	)
-
-	test("objets : sortent l'un après l'autre en arc, se posent avec un petit rebond", function()
-		local tr = ChestArena.Trunk
-		local stagger = ChestArena.Items.stagger
-		local u, scale = R.ItemFlight(tr, 1, tr.itemsOut - 0.01, stagger)
-		Nil(u, "pas encore sorti")
-		u = R.ItemFlight(tr, 8, tr.itemsOut + 7 * stagger + 0.1, stagger)
-		True(u ~= nil and (u :: number) < 1, "le 8e est en vol")
-		local done = tr.itemsLand + 7 * stagger
-		True(done <= tr.itemsDone + 1e-9, "le cercle est complet à temps")
-		u, scale = R.ItemFlight(tr, 1, tr.itemsLand + ChestArena.Items.landBounce * 0.5, stagger)
-		Equal(u, 1)
-		True(scale > 1, "rebond (Back Out)")
-		u, scale = R.ItemFlight(tr, 1, tr.itemsLand + 1, stagger)
-		Near(scale, 1, 1e-9, "posé")
-		local top = R.Arc(Vector3.zero, Vector3.new(10, 0, 0), 0.5, 4)
-		Near(top.Y, 4, 1e-9, "sommet de l'arc")
-	end)
-
-	test("ralenti : 35 % juste après l'explosion, puis reprise ; jamais ailleurs", function()
+	test("Réduire les mouvements : fondus au noir aux changements de plan, rien ailleurs", function()
+		local fade = ChestArena.ReducedCut.fade
 		for _, rarity in ALL do
 			local tl = R.Timeline(rarity)
-			Equal(R.Slowmo(tl, tl.burstAt - 0.01), 1)
-			Near(R.Slowmo(tl, tl.burstAt + tl.slowmo * 0.3), ChestArena.SlowmoScale, 1e-9, `{rarity} : 35 %`)
-			Equal(R.Slowmo(tl, tl.burstAt + tl.slowmo + 0.01), 1, `{rarity} : reprise`)
-			local previous = R.Slowmo(tl, tl.burstAt + tl.slowmo * 0.5)
-			for k = 1, 20 do
-				local v = R.Slowmo(tl, tl.burstAt + tl.slowmo * (0.5 + 0.5 * k / 20))
-				True(v >= previous - 1e-9, `{rarity} : reprise douce`)
-				previous = v
+			for k = 0, 100 do
+				Equal(R.ReducedVeil(tl, k * 0.4, false), 0, `{rarity} : complet, aucun voile`)
+			end
+			local cuts = { tl.openAt }
+			if tl.doorsAt < INF then
+				table.insert(cuts, tl.doorsAt)
+			end
+			for _, at in cuts do
+				Near(R.ReducedVeil(tl, at, true), 1, 1e-9, `{rarity} réduit : noir au changement de plan ({at} s)`)
+				Equal(R.ReducedVeil(tl, at - fade - 0.01, true), 0, `{rarity} réduit : clair avant`)
+				Equal(R.ReducedVeil(tl, at + fade + 0.01, true), 0, `{rarity} réduit : clair après`)
+				True(R.ReducedVeil(tl, at - fade / 2, true) > 0, `{rarity} réduit : fondu, pas une coupe`)
+			end
+			Near(R.ReducedVeil(tl, tl.revealAt, true), 0, 1e-9, `{rarity} réduit : objet lisible, sans voile`)
+		end
+		local pose = R.TrunkPose(R.Timeline("Epic").trunk, R.Timeline("Epic").trunk.rattles[3] + 0.05, true)
+		Equal(pose.rz, 0, "mouvements réduits : aucun tremblement")
+	end)
+
+	test("vibrations recalées sur la durée réelle des plans ; une par palier, plus forte au rang", function()
+		for _, key in { "Surge", "Shatter" } do
+			local spec = ChestArena.HapticRamps[key]
+			local ramp = R.HapticRamp(key, 1.5)
+			local expected = math.clamp(1.5, spec.minSeconds, spec.maxSeconds)
+			Equal(#ramp, math.max(1, math.floor(expected * 10 + 0.5)), `{key} : une impulsion par 100 ms`)
+			Near(ramp[1].intensity, spec.from, 1e-9)
+			Near(ramp[#ramp].intensity, spec.to, 1e-9)
+		end
+		Equal(#R.HapticRamp("Inconnue", 1), 0, "rampe inconnue : rien")
+		Equal(#R.HapticRamp("Surge", 0 / 0), math.floor(ChestArena.HapticRamps.Surge.minSeconds * 10 + 0.5), "NaN")
+		for _, key in { "Palier", "Restart", "DoorPick", "DoorMove", "SummitWave", "BugBlack", "Impact" } do
+			True(ChestArena.Haptics[key] ~= nil, `vibration {key}`)
+		end
+		local divine = ChestArena.BurstHaptic.Divine[1].intensity
+		True(divine >= ChestArena.BurstHaptic.Common[1].intensity, "ouverture : plus forte pour les plus rares")
+	end)
+
+	test("sons : 6 emplacements, vides = silence, chaque moment relié ; aucun son provisoire", function()
+		for _, name in { "Ice", "Tick", "Drop", "Whoosh", "Lid", "Ding" } do
+			local slot = ChestArena.SoundSlots[name]
+			True(slot ~= nil, `emplacement {name}`)
+			True(typeof(slot.id) == "string", `emplacement {name} : identifiant (vide permis)`)
+		end
+		local used: { [string]: boolean } = {}
+		for key, spec in ChestArena.Sounds do
+			Equal(spec.tone, "", `{key} : aucun son provisoire de l'interface`)
+			local slotName = spec.slot
+			if slotName then
+				used[slotName] = true
+				local slot = ChestArena.SoundSlots[slotName]
+				local expected = if spec.id ~= "" then spec.id else slot.id
+				Equal(R.SoundId(key), expected, `{key} : fichier de son emplacement`)
+			elseif spec.id == "" then
+				Equal(R.SoundId(key), "", `{key} : silence`)
 			end
 		end
-	end)
-
-	test(
-		"caméra : repli de CameraHero sous l'objet (contre-plongée), plongée en arc de la vue large à l'objet",
-		function()
-			local item = Vector3.new(0, 4.85, -10)
-			local zoom = ChestArena.Markers.CameraZoom.Position
-			local c = ChestArena.Camera
-			local eye = R.HeroEye(item, zoom, c.heroDistance, c.heroBelow)
-			Near(eye.Y, item.Y - c.heroBelow, 1e-4, "un peu sous l'objet")
-			Near(Vector3.new(eye.X - item.X, 0, eye.Z - item.Z).Magnitude, c.heroDistance, 1e-4)
-			True(eye.Z < item.Z, "du côté de la caméra de l'Art (-Z)")
-			local from = ChestArena.Markers.CameraStart
-			local aim = item
-			Near((R.DiveFrame(from, eye, aim, 0, c.diveArc, c.diveRoll).Position - from.Position).Magnitude, 0, 1e-6)
-			local arrived = R.DiveFrame(from, eye, aim, 1, c.diveArc, c.diveRoll)
-			Near((arrived.Position - eye).Magnitude, 0, 1e-6, "arrivée à l'œil")
-			local rel = arrived:PointToObjectSpace(aim)
-			Near(rel.X, 0, 1e-4, "regarde l'objet")
-			True(rel.Z < 0)
-			local mid = R.DiveFrame(from, eye, aim, 0.5, c.diveArc, c.diveRoll)
-			True(mid.Position.Y > from.Position:Lerp(eye, 0.5).Y, "en arc, pas en ligne droite")
-			Equal(R.Shake(-1, 0.2, 1, 2), Vector3.zero, "secousse : rien avant")
-			Equal(R.Shake(0.3, 0.2, 1, 2), Vector3.zero, "secousse : rien après")
+		for name in ChestArena.SoundSlots do
+			True(used[name] == true, `emplacement {name} utilisé par au moins un moment`)
 		end
-	)
-
-	test("cercle : place 1 devant la caméra (-Z), sens de la fiche de l'Art", function()
-		local first = R.SlotOffset(1, 8, 10)
-		Near(first.X, 0, 1e-9)
-		Near(first.Z, -10, 1e-9)
-		local third = R.SlotOffset(3, 8, 10) -- 90° : côté -X (comme Slot_02 de la fiche, x < 0)
-		Near(third.X, -10, 1e-9)
-		Near(third.Z, 0, 1e-9)
-		local art = R.SlotOffset(2, 10, 10) -- fiche : Slot_02 (-5,88 ; -8,09) pour 10 places
-		Near(art.X, -5.878, 1e-3)
-		Near(art.Z, -8.090, 1e-3)
-		Equal(R.FrontSlot(0, 8), 1)
-		Equal(R.FrontSlot(-R.SlotAngle(3, 8), 8), 3)
-		Equal(R.FrontSlot(-R.SlotAngle(3, 8) + 0.1, 8), 3, "au plus proche")
-	end)
-
-	test("roue : s'arrête toujours sur l'objet gagné, nombre de tours et sens respectés", function()
-		for _, count in { 8, 10, 12 } do
-			for winIndex = 1, count do
-				for _, turns in { 0, 2, 4 } do
-					for _, dir in { 1, -1 } do
-						for _, start in { 0, 1.3, -4.2 } do
-							local plan = R.WheelPlan(winIndex, count, turns, dir, start)
-							local stop = R.WheelAngle(plan, 1)
-							local label = `N={count} gagné={winIndex} tours={turns} sens={dir} départ={start}`
-							Equal(R.FrontSlot(stop, count), winIndex, label)
-							local amount = math.abs(plan.totalAngle)
-							True(amount >= TAU * turns - 1e-9 and amount < TAU * (turns + 1), `{label} : tours`)
-							True(plan.totalAngle == 0 or (plan.totalAngle > 0) == (dir > 0), `{label} : sens`)
-							Near(R.WheelAngle(plan, 0), start, 1e-9, `{label} : départ`)
-						end
-					end
-				end
-			end
+		Equal(R.SoundId("Inconnu"), "", "moment inconnu : silence")
+		for _, key in { "WhooshIn", "IceCrack", "ChestDrop", "LidBurst", "CounterTick", "Palier", "DoorPick" } do
+			True(ChestArena.Sounds[key].slot ~= nil, `{key} : relié à un emplacement`)
 		end
 	end)
 
-	test("roue : courbe douce (0 -> 1, croissante, ralentit à la fin)", function()
-		Near(R.WheelEase(0), 0, 1e-12)
-		Near(R.WheelEase(1), 1, 1e-12)
-		local previous = -1
-		for k = 0, 100 do
-			local v = R.WheelEase(k / 100)
-			True(v >= previous - 1e-12, `croissante à {k}`)
-			previous = v
-		end
-		-- Dernier dixième : moins de 1 % du chemin (long ralenti), premier quart : plus d'un tiers.
-		True(1 - R.WheelEase(0.9) < 0.01, "ralenti final")
-		True(R.WheelEase(0.25) > 0.33, "élan")
-	end)
-
-	test(
-		"ordre du cercle : 8 places, un seul gagnant (jamais devant au départ), déterministe, voisins de rareté différente",
-		function()
-			local winner = { id = "W", rarity = "Epic" }
-			local decoys = {
-				{ id = "a", rarity = "Common" },
-				{ id = "b", rarity = "Common" },
-				{ id = "c", rarity = "Common" },
-				{ id = "d", rarity = "Common" },
-				{ id = "e", rarity = "Rare" },
-				{ id = "f", rarity = "Rare" },
-				{ id = "g", rarity = "Rare" },
+	test("gros plan : l'objet SEUL, au-dessus du coffre ouvert qui sort du cadre, ≈ 1/3 de la hauteur", function()
+		local c = ChestArena.Camera
+		local spot = ChestArena.Markers.ChestSpot
+		local toward = ChestArena.Markers.CameraZoom.Position
+		local half = math.tan(math.rad(c.heroFov) / 2)
+		local measured = {
+			Common = { 4.95, 4.00, 3.58, 4.04 },
+			Rare = { 5.20, 4.23, 3.67, 4.19 },
+			Epic = { 5.75, 4.65, 4.08, 4.53 },
+			Legendary = { 6.16, 5.27, 4.25, 4.83 },
+			Mythic = { 7.26, 5.74, 5.16, 5.26 },
+			Divine = { 8.44, 6.39, 4.54, 5.72 },
+			Limited = { 6.84, 6.08, 4.75, 5.65 },
+		}
+		for _, rarity in ALL do
+			local m = measured[rarity]
+			local metrics: any = {
+				size = Vector3.new(m[1], m[2], m[3]),
+				reach = 0,
+				top = m[2] + 2.5,
+				bottom = 0,
+				back = m[4],
+				scale = 1,
 			}
-			for seed = 1, 40 do
-				local slots, winIndex = R.Layout(winner, decoys, 8, seed)
-				Equal(#slots, 8)
-				True(winIndex >= 2 and winIndex <= 8, `seed {seed} : gagnant entre 2 et 8`)
-				local winners = 0
-				for index, entry in slots do
-					if entry.winner then
-						winners += 1
-						Equal(index, winIndex)
-						Equal(entry.item.id, "W")
-					end
-				end
-				Equal(winners, 1)
-				-- Leurres seuls, dans l'ordre : 4 Communs et 3 Rares s'alternent.
-				local previous: string? = nil
-				for _, entry in slots do
-					if not entry.winner then
-						True(entry.item.rarity ~= previous, `seed {seed} : deux leurres voisins de même rareté`)
-						previous = entry.item.rarity
-					end
-				end
-				local again, againIndex = R.Layout(winner, decoys, 8, seed)
-				Equal(againIndex, winIndex, "même graine, même place")
-				for index = 1, 8 do
-					Equal(again[index].item, slots[index].item, "même graine, même ordre")
-				end
-			end
-			local alone = R.Layout(winner, {}, 8, 7)
-			Equal(#alone, 8, "sans leurres : places complétées")
+			local item = R.HeroPoint(spot, metrics)
+			True(item.Y > spot.Position.Y + metrics.top, `{rarity} : objet au-dessus du couvercle ouvert`)
+			local eye = R.HeroEye(item, toward, c.heroDistance, c.heroBelow)
+			True(eye.Y < item.Y, `{rarity} : légère contre-plongée`)
+			local frame = R.RevealFrame(eye, item, c.heroFov)
+			local rel = frame:PointToObjectSpace(item)
+			Near((rel.Y / -rel.Z) / (2 * half), ChestArena.Reveal.AboveCenter, 0.01, `{rarity} : un peu au-dessus`)
+			local lid = frame:PointToObjectSpace(spot:PointToWorldSpace(Vector3.new(0, metrics.top, 0)))
+			True(lid.Y / -lid.Z < -half, `{rarity} : le coffre sort du cadre (objet seul)`)
+			local dist = (eye - item).Magnitude
+			local share = R.RevealItemSize(dist, c.heroFov) / (2 * dist * half)
+			True(share >= 0.3 and share <= 0.4, `{rarity} : objet ≈ 1/3 de la hauteur ({share})`)
 		end
-	)
-
-	test("leurres : chances affichées du coffre, sans répétition, jamais l'objet gagné, déterministes", function()
-		local glow = R.OddsFor("Glow", nil) :: any
-		True(glow ~= nil, "chances du coffre de l'aurore")
-		local winnerId: string? = nil
-		local pool = R.DecoyPool(glow, nil)
-		for _, item in pool do
-			True((glow[item.rarity] or 0) > 0, `rareté {item.rarity} absente des chances de l'aurore`)
-			winnerId = winnerId or item.id
-		end
-		local withoutWinner = R.DecoyPool(glow, winnerId)
-		Equal(#withoutWinner, #pool - 1, "l'objet gagné est retiré de la réserve")
-		local picked = R.PickDecoys(withoutWinner, glow, 7, 12345)
-		Equal(#picked, 7)
-		local seen: { [string]: boolean } = {}
-		for _, item in picked do
-			True(item.id ~= winnerId, "jamais l'objet gagné")
-			True(not seen[item.id :: string], "pas de répétition")
-			seen[item.id :: string] = true
-			True((glow[item.rarity] or 0) > 0, "rareté tirable")
-		end
-		local again = R.PickDecoys(withoutWinner, glow, 7, 12345)
-		for index = 1, 7 do
-			Equal(again[index].id, picked[index].id, "même graine, mêmes leurres")
-		end
-		local placeholders = R.PickDecoys({}, { Rare = 1 }, 3, 1)
-		Equal(#placeholders, 3, "réserve vide : leurres sans identifiant")
-		Equal(placeholders[1].rarity, "Rare")
-		Equal(placeholders[1].id, nil)
-		Equal(R.OddsFor(nil, "Epic"), EconomyShop.IceChestEpicOdds, "coffre de glace du 2e cadeau")
-		Equal(R.OddsFor("Pine", "Legendary"), EconomyShop.IceChestOdds, "clé de glace")
-		Equal(R.OddsFor("Inconnu", nil), nil)
+		local tl = R.Timeline("Epic")
+		Equal(R.RiseAt(tl, tl.openAt - 0.01), 0, "l'objet sort à l'ouverture")
+		Near(R.RiseAt(tl, tl.riseEnd), 1, 1e-9, "à sa place avant d'être nommé")
+		True(tl.riseEnd <= tl.revealAt, "monté avant la révélation")
 	end)
-
-	test(
-		"leurres : sur beaucoup d'ouvertures, la répartition suit les chances du coffre de pin (pas de biais vers le rare)",
-		function()
-			local pine = R.OddsFor("Pine", nil) :: any
-			local pool = R.DecoyPool(pine, nil)
-			local counts: { [string]: number } = {}
-			local total = 0
-			for seed = 1, 100 do
-				for _, item in R.PickDecoys(pool, pine, 7, seed) do
-					counts[item.rarity] = (counts[item.rarity] or 0) + 1
-					total += 1
-				end
-			end
-			local commonShare = (counts.Common or 0) / total
-			True(commonShare > 0.6 and commonShare < 0.8, `part de Communs {commonShare} proche de 70 % (DEC-189)`)
-		end
-	)
 
 	test(
 		"coffre du genre acheté (DEC-160 point 2) : jamais la rareté gagnée ; grotte en glace au départ",
@@ -628,24 +657,71 @@ return function(test: TestKit.TestFn)
 			end
 			Equal(R.Look({ winner = { rarity = "Epic" } } :: any, "Epic"), "Ice")
 			Equal(R.Look({ winner = { rarity = "Epic" } } :: any, "Limited"), "Obsidian", "coffre Limited = obsidienne")
-			Equal(
-				R.Look({ winner = { rarity = "Limited" } } :: any, "Divine"),
-				"Ice",
-				"objet Limited : glace au départ"
-			)
-			Equal(
-				R.EndLook({ winner = { rarity = "Limited" } } :: any, "Divine"),
-				"Obsidian",
-				"obsidienne à la 7e marche"
-			)
-			Equal(R.EndLook({ winner = { rarity = "Epic" } } :: any, "Common"), "Ice")
+			Equal(R.Look({ winner = { rarity = "Limited" } } :: any, "Divine"), "Ice", "objet Limited : glace")
 			Equal(R.Look({ winner = { rarity = "Limited" }, look = "Ice" } :: any, "Limited"), "Ice", "demandé")
 		end
 	)
 
-	-- Non-régression du 2026-12-10 (Play, MET_DebugArena "Legendary" puis "Limited") : la finition de l'Art écrit les
-	-- couleurs du look en TEXTE hexadécimal (MET_Obsidian_Color = "1A1622", MET_ObsidianColor des lumières) ; l'arène ne
-	-- lisait que des Color3, ne trouvait aucune pièce à basculer et restait en glace pour un Limited.
+	test("éclairage de la grotte retenu (pas d'image blanche) ; sommet clair ; aucune brume dans la grotte", function()
+		local light = ChestArena.Lighting
+		True(light.ExposureCompensation <= 0, "exposition baissée")
+		True(
+			light.BloomThreshold >= 1.5 and light.BloomIntensity <= 0.35,
+			"Bloom retenu (seuil haut, intensité basse)"
+		)
+		True(light.Ambient.R + light.Ambient.G + light.Ambient.B < 0.6, "ambiance sombre (noir autour)")
+		True(light.RarityLightScale > 0 and light.RarityLightScale < 1, "lumières de rareté retenues")
+		local neon = R.NeonColor(ChestArena.RarityGlow.Mythic)
+		local base = ChestArena.RarityGlow.Mythic
+		Near(neon.R / base.R, light.RarityNeonScale, 1e-6)
+		True(neon.R < base.R, "Neon : même teinte, plus sombre")
+		local c = ChestArena.ClimbLight
+		True(c.tintMax < 0.6, "la couleur domine sans tout saturer")
+		True(c.levelStart > c.dark and c.levelStep > 0, "chaque palier plus lumineux que la tension")
+		True(c.softBlend > c.blend, "Réduire les flashs : passages plus lents")
+		True(ChestArena.Sky.Brightness > light.Brightness, "sommet : plein jour")
+		True(ChestArena.Sky.ClockTime > 6 and ChestArena.Sky.ClockTime < 18, "sommet : soleil levé")
+	end)
+
+	test(
+		"brillance du coffre : visible dès la pose, plus forte à l'ouverture ; rien pendant la chute ni l'envol",
+		function()
+			local tr = R.Timeline("Epic").trunk
+			local b = ChestArena.AuraBudget
+			local before = R.AuraPhase(tr, tr.impact - 0.05)
+			Equal(before.posed, 0, "en chute : rien")
+			Equal(before.open, 0)
+			local posed = R.AuraPhase(tr, tr.impact + b.settle + 0.01)
+			Near(posed.posed, 1, 1e-9, "posé")
+			Equal(posed.open, 0, "fermé")
+			local open = R.AuraPhase(tr, tr.lid + b.openRamp + 0.01)
+			Near(open.open, 1, 1e-9, "ouvert")
+			local soft = R.AuraPhase(tr, tr.lid + b.openRamp, true)
+			True(soft.open < 1, "Réduire les flashs : montée plus douce")
+			local chain = R.ChainTimeline("Epic", false).trunk
+			local flying = R.AuraPhase(chain, chain.swap * 0.5)
+			Equal(flying.posed, 0, "lot : rien pendant l'envol")
+			local skip = R.SkipTimeline("Epic").trunk
+			Near(R.AuraPhase(skip, b.openRamp + 0.01).open, 1, 1e-9, "Passer : coffre ouvert tout de suite")
+			Equal(R.AuraPhase(R.Timeline("Divine").trunk, 30).open, 0, "C : le coffre reste fermé")
+		end
+	)
+
+	test("révélation : lumière d'appoint et pièces Neon assombries, montée douce dès l'ouverture", function()
+		local tl = R.Timeline("Legendary")
+		local light = ChestArena.RevealLight
+		Equal(R.RevealLevel(tl, tl.openAt - 0.01), 0, "avant l'ouverture : rien")
+		Equal(R.RevealLevel(tl, tl.openAt), 0, "départ à 0 (aucun saut)")
+		local mid = R.RevealLevel(tl, tl.openAt + light.ramp / 2)
+		True(mid > 0 and mid < 1, "montée progressive")
+		Near(R.RevealLevel(tl, tl.openAt + light.ramp), 1, 1e-9, "plein après la montée")
+		True(light.neonDim >= 0.4 and light.neonDim <= 0.5, "Neon assombri de 40 à 50 %")
+		local green = Color3.fromRGB(96, 186, 96)
+		Near(R.RevealDim(green, 1).G, green.G * (1 - light.neonDim), 1e-6, "assombri")
+		Equal(R.RevealDim(green, 0), green, "hors révélation : couleur d'origine")
+		True(light.brightness > 0 and light.brightness <= 2, "lumière d'appoint faible")
+	end)
+
 	test("look obsidienne : couleurs en texte hexadécimal (finition de l'Art) ou en Color3 (greybox)", function()
 		Equal(R.LookColor("1A1622"), Color3.fromHex("1A1622"), "texte de la finition")
 		Equal(R.LookColor("#9b5cff"), Color3.fromHex("9B5CFF"), "dièse et minuscules")
@@ -713,24 +789,6 @@ return function(test: TestKit.TestFn)
 			Near(reduced.lid, s1[8], 1e-9)
 		end
 	)
-
-	test("éclair : une montée puis une descente ; Réduire les flashs = lent, bas, jamais blanc (DEC-122)", function()
-		local normal = R.FlashProfile("Divine", false)
-		local soft = R.FlashProfile("Divine", true)
-		True(normal.white, "Divin : cœur blanc")
-		Equal(soft.white, false)
-		True(soft.peak < normal.peak and soft.rise > normal.rise, "réduit : plus bas, plus lent")
-		Equal(R.FlashProfile("Rare", false).white, false, "Rare : pas de blanc")
-		Near(R.FlashAt(normal, 0), 0, 1e-12)
-		Near(R.FlashAt(normal, normal.rise), normal.peak, 1e-9)
-		Near(R.FlashAt(normal, normal.rise + normal.fall + 0.01), 0, 1e-12)
-		local previous = math.huge
-		for k = 0, 20 do
-			local v = R.FlashAt(normal, normal.rise + normal.fall * k / 20)
-			True(v <= previous + 1e-12, "une seule descente (aucun clignotement)")
-			previous = v
-		end
-	end)
 
 	test("particules : budget par rareté, réduites, coupées, plafonnées", function()
 		Equal(R.ParticleCount("Mythic", 2, false), 0, "effets désactivés")
@@ -814,71 +872,6 @@ return function(test: TestKit.TestFn)
 			Equal(gate:Count(), 0)
 		end
 	)
-
-	test("Planche du 2026-12-11 : éclairage retenu (pas d'image blanche), blanc seulement au flash", function()
-		local light = ChestArena.Lighting
-		True(light.ExposureCompensation <= 0, "exposition baissée")
-		True(
-			light.BloomThreshold >= 1.5 and light.BloomIntensity <= 0.35,
-			"Bloom retenu (seuil haut, intensité basse)"
-		)
-		True(
-			light.Ambient.R + light.Ambient.G + light.Ambient.B < 0.6,
-			"ambiance sombre (la grotte garde son contraste)"
-		)
-		True(light.GradeContrast > 0.08 and light.GradeSaturation > 0.1, "contraste et saturation remontés")
-		True(light.RarityLightScale > 0 and light.RarityLightScale < 1, "lumières de rareté retenues")
-		True(light.ColumnOpacity <= 0.4, "colonne moins opaque")
-		-- Neon : même teinte, luminance retenue.
-		local neon = R.NeonColor(ChestArena.RarityGlow.Mythic)
-		local base = ChestArena.RarityGlow.Mythic
-		Near(neon.R / base.R, light.RarityNeonScale, 1e-6)
-		Near(neon.G / base.G, light.RarityNeonScale, 1e-6)
-		True(neon.R < base.R, "plus sombre")
-		-- Lumière de rareté : part de Config, puis souffle retenu.
-		Near(R.RarityLightLevel(3, 0), 3 * light.RarityLightScale, 1e-9)
-		Near(R.RarityLightLevel(3, 0.4), 3 * light.RarityLightScale * 0.6, 1e-9)
-		Equal(R.RarityLightLevel(3, 1), 0)
-		Equal(R.RarityLightLevel(-1, 0), 0, "valeur négative : éteinte")
-		-- Éclair : blanc seulement pendant whiteSeconds (quelques images), jamais avant l'explosion ni en Rare.
-		local f = ChestArena.Flash
-		True(f.whiteSeconds > 0 and f.whiteSeconds <= 0.15, "≤ 9 images à 60 i/s")
-		local mythic = R.FlashProfile("Mythic", false)
-		True(R.FlashWhite(mythic, 0), "blanc à l'impact")
-		True(R.FlashWhite(mythic, f.whiteSeconds / 2))
-		True(not R.FlashWhite(mythic, f.whiteSeconds + FRAME), "puis couleur de la rareté")
-		True(not R.FlashWhite(mythic, -FRAME), "rien avant l'explosion")
-		True(not R.FlashWhite(R.FlashProfile("Rare", false), 0), "Rare : jamais blanc")
-		True(not R.FlashWhite(R.FlashProfile("Divine", true), 0), "Réduire les flashs : jamais blanc")
-		for _, rarity in ALL do
-			True(f.peak[rarity] <= 3.5, `{rarity} : pic de l'éclair retenu`)
-		end
-		True(f.specialHit <= 2, "coup final de la séquence spéciale retenu")
-	end)
-
-	test("Planche du 2026-12-11 : gros plan final (plongée visible, objet grand dans l'image)", function()
-		local c = ChestArena.Camera
-		local item = Vector3.new(0, 4.85, -10)
-		local zoom = ChestArena.Markers.CameraZoom.Position
-		local eye = R.HeroEye(item, zoom, c.heroDistance, c.heroBelow)
-		True((eye - item).Magnitude < (zoom - item).Magnitude * 0.7, "œil bien plus près que le repère de zoom")
-		True(c.diveFov < ChestArena.Fov.Start - 10, "le champ se resserre nettement pendant la plongée")
-		local size = R.RevealItemSize((eye - item).Magnitude, c.diveFov)
-		local visible = 2 * (eye - item).Magnitude * math.tan(math.rad(c.diveFov) / 2)
-		True(size / visible >= 0.3, `objet ≥ 30 % de la hauteur de l'image ({size / visible})`)
-		-- Repère CameraHero de l'Art trop loin : ramené au gros plan, même direction.
-		local far = item + Vector3.new(0, -1, -12)
-		local clamped = R.ClampEye(item, far, 3.35)
-		Near((clamped - item).Magnitude, 3.35, 1e-4, "ramené à la distance du gros plan")
-		Near((clamped - item).Unit:Dot((far - item).Unit), 1, 1e-6, "même direction")
-		local near = item + Vector3.new(0, 0, -2)
-		Equal(R.ClampEye(item, near, 3.35), near, "déjà assez près : inchangé")
-		Equal(R.ClampEye(item, item, 3.35), item, "œil sur l'objet : aucune erreur")
-		local nan = Vector3.new(0 / 0, 0, 0)
-		local out = R.ClampEye(item, nan, 3.35)
-		True(out.X ~= out.X, "NaN : œil inchangé (pas d'erreur)")
-	end)
-
 	test("Planche du 2026-12-11 : médaillon de glace de repli, jamais le paquet cadeau générique", function()
 		local known = { Sled = true, Bench = true, Gift = true }
 		local function has(key: string?): boolean
@@ -1077,163 +1070,6 @@ return function(test: TestKit.TestFn)
 			end
 		end
 	)
-
-	test("Gros plan (Play 2 du 2026-12-11) : objet en vedette, caisse entière sous lui, pour les 7 tailles", function()
-		local measured = {
-			Common = { 4.95, 4.00, 3.58, 4.04 },
-			Rare = { 5.20, 4.23, 3.67, 4.19 },
-			Epic = { 5.75, 4.65, 4.08, 4.53 },
-			Legendary = { 6.16, 5.27, 4.25, 4.83 },
-			Mythic = { 7.26, 5.74, 5.16, 5.26 },
-			Divine = { 8.44, 6.39, 4.54, 5.72 },
-			Limited = { 6.84, 6.08, 4.75, 5.65 },
-		}
-		local cfg = ChestArena.Reveal
-		local c = ChestArena.Camera
-		local spot = ChestArena.Markers.ChestSpot
-		local toward = ChestArena.Markers.CameraZoom.Position
-		local item = Vector3.new(0, 4.85 + ChestArena.Items.heroLift, -10)
-		local half = math.tan(math.rad(c.diveFov) / 2)
-		local distances: { [string]: number } = {}
-		for _, rarity in ALL do
-			local m = measured[rarity]
-			local metrics: any = {
-				size = Vector3.new(m[1], m[2], m[3]),
-				reach = 0,
-				top = m[2] + 2.5,
-				bottom = 0,
-				back = m[4],
-				scale = 1,
-			}
-			for _, aspect in { 16 / 9, 1734 / 584, 4 / 3 } do
-				local d, below = R.HeroFit(item, toward, spot, metrics, c.diveFov, aspect)
-				True(d >= c.heroDistance - 1e-9 and d <= cfg.MaxDistance + 1e-9, `{rarity} : distance bornée ({d})`)
-				True(below >= 0 and below <= cfg.MaxBelow + 1e-9, `{rarity} : contre-plongée bornée ({below})`)
-				local eye = R.HeroEye(item, toward, d, below)
-				True(
-					eye.Y >= spot.Position.Y + cfg.MinEyeAboveSpot - 1e-6,
-					`{rarity} : œil au-dessus du pied du coffre`
-				)
-				local frame = R.RevealFrame(eye, item, c.diveFov)
-				local spread = R.ChestSpread(frame, spot, metrics, c.diveFov, math.min(aspect, 16 / 9))
-				True(
-					spread <= cfg.ChestFill / 2 + 1e-6,
-					`{rarity} ({aspect}) : caisse entière dans l'image ({spread})`
-				)
-				-- L'objet garde sa place et sa part de l'image (taille du médaillon suivant la distance).
-				local rel = frame:PointToObjectSpace(item)
-				Near(
-					(rel.Y / -rel.Z) / (2 * half),
-					cfg.AboveCenter,
-					0.01,
-					`{rarity} : objet un peu au-dessus du centre`
-				)
-				local dist = (eye - item).Magnitude
-				local share = R.RevealItemSize(dist, c.diveFov) / (2 * dist * half)
-				True(share >= 0.3, `{rarity} : objet ≥ 30 % de la hauteur ({share})`)
-				-- Caisse SOUS l'objet : le haut de la caisse fermée passe sous le centre de l'objet.
-				local lid = frame:PointToObjectSpace(spot:PointToWorldSpace(Vector3.new(0, m[2] * 0.62, -m[3] / 2)))
-				True(lid.Y / -lid.Z < rel.Y / -rel.Z, `{rarity} : caisse sous l'objet`)
-				distances[rarity] = d
-			end
-		end
-		True(distances.Divine > distances.Common, "le plus grand coffre recule plus")
-		-- Repli sans coffre mesurable : jamais d'erreur, valeurs de la planche au plus près.
-		local tiny: any = { size = Vector3.new(1, 1, 1), reach = 0, top = 1, bottom = 0, back = 0.5, scale = 1 }
-		local d0, b0 = R.HeroFit(item, toward, spot, tiny, c.diveFov, nil)
-		Near(d0, c.heroDistance, 1e-9, "petit coffre : distance de la planche")
-		True(b0 >= 0, "petit coffre : contre-plongée valide")
-	end)
-
-	test(
-		"Révélation : lumière d'appoint et pièces Neon assombries, montée douce dès l'arrêt de la roue",
-		function()
-			local tl = R.Timeline("Legendary")
-			local light = ChestArena.RevealLight
-			Equal(R.RevealLevel(tl, tl.stopAt - 0.01), 0, "avant l'arrêt : rien")
-			Equal(R.RevealLevel(tl, tl.stopAt), 0, "départ à 0 (aucun saut)")
-			local mid = R.RevealLevel(tl, tl.stopAt + light.ramp / 2)
-			True(mid > 0 and mid < 1, "montée progressive")
-			Near(R.RevealLevel(tl, tl.stopAt + light.ramp), 1, 1e-9, "plein après la montée")
-			Near(R.RevealLevel(tl, tl.revealAt + 5), 1, 1e-9)
-			True(light.neonDim >= 0.4 and light.neonDim <= 0.5, "Neon assombri de 40 à 50 %")
-			local green = Color3.fromRGB(96, 186, 96)
-			local dark = R.RevealDim(green, 1)
-			Near(dark.G, green.G * (1 - light.neonDim), 1e-6, "assombri")
-			Equal(R.RevealDim(green, 0), green, "hors révélation : couleur d'origine")
-			True(light.brightness > 0 and light.brightness <= 2, "lumière d'appoint faible")
-			True(light.color.R >= light.color.B, "blanc chaud")
-			True(light.lidDim > 0 and light.lidDim < 1, "lumière du lit baissée, pas éteinte")
-			True((ChestArena.Aura.Legendary.fill or 1) > 1, "or profond : plus de lumière d'appoint")
-			True((ChestArena.Aura.Divine.fill or 1) < 1, "nacre : moins de lumière d'appoint")
-			local nacre = ChestArena.SkinOverrides.Nacre
-			True(nacre ~= nil, "nacre du Divin remplacée dans l'arène")
-			True(
-				nacre.material ~= Enum.Material.Glass and nacre.material ~= Enum.Material.Neon,
-				"nacre : ni verre ni néon"
-			)
-			True(nacre.reflectance <= 0.1 + 1e-9, "nacre : peu réfléchissante")
-			-- C9BEDB : canal le plus clair 0,86 ; l'ancienne nacre EEE6F3 : 0,93 (brûlée en blanc avec le Bloom).
-			True(math.max(nacre.color.R, nacre.color.G, nacre.color.B) < 0.9, "nacre : pastel, pas blanc")
-			True(nacre.color ~= Color3.fromHex("EEE6F3"), "nacre : plus la teinte d'origine")
-			-- Play 3 : Légendaire noir au gros plan (tout en Metal : aucun diffus dans la grotte sombre).
-			local metals = {
-				[Enum.Material.Metal] = true,
-				[Enum.Material.Foil] = true,
-				[Enum.Material.DiamondPlate] = true,
-				[Enum.Material.CorrodedMetal] = true,
-			}
-			for _, key in { "GiltDeep", "Gilt" } do
-				local o = ChestArena.SkinOverrides[key]
-				True(o ~= nil, `{key} remplacé dans l'arène`)
-				True(
-					not metals[o.material] and o.material ~= Enum.Material.Neon,
-					`{key} : matière éclairée par les lampes`
-				)
-				True(o.color.R > o.color.B and o.color.G > o.color.B, `{key} : reste doré`)
-			end
-			-- Mythique (rubis en verre) et Limited (obsidienne en verre) : même noircissement possible au gros plan.
-			for _, key in { "Ruby", "RubyLight", "ObsidianDark" } do
-				local o = ChestArena.SkinOverrides[key]
-				True(o ~= nil, `{key} remplacé dans l'arène`)
-				True(
-					not metals[o.material] and o.material ~= Enum.Material.Glass and o.material ~= Enum.Material.Neon,
-					`{key} : ni métal, ni verre, ni néon`
-				)
-				True(o.reflectance <= 0.15 + 1e-9, `{key} : peu réfléchissant`)
-			end
-			local ruby = ChestArena.SkinOverrides.Ruby
-			True(ruby.color.R > ruby.color.G * 3 and ruby.color.R > ruby.color.B * 3, "rubis : reste rouge")
-			True(ruby.color.R > Color3.fromHex("9B1426").R, "rubis : un peu plus clair que l'asset")
-			local obsidian = ChestArena.SkinOverrides.ObsidianDark
-			True(obsidian.color.B >= obsidian.color.G, "obsidienne : nuit violette")
-			True(math.max(obsidian.color.R, obsidian.color.G, obsidian.color.B) > 0.2, "obsidienne : pas noire")
-			for _, key in { "RubyGlow", "Violet", "Amethyst", "Prism" } do
-				True(ChestArena.SkinOverrides[key] == nil, `liseré Neon {key} gardé`)
-			end
-		end
-	)
-
-	test("Brillance : visible dès la pose, plus forte à l'ouverture ; rien pendant la chute ni l'envol", function()
-		local tr = ChestArena.Trunk
-		local b = ChestArena.AuraBudget
-		local before = R.AuraPhase(tr, tr.impact - 0.05)
-		Equal(before.posed, 0, "en chute : rien")
-		Equal(before.open, 0)
-		local posed = R.AuraPhase(tr, tr.impact + b.settle + 0.01)
-		Near(posed.posed, 1, 1e-9, "posé")
-		Equal(posed.open, 0, "fermé")
-		local open = R.AuraPhase(tr, tr.lid + b.openRamp + 0.01)
-		Near(open.open, 1, 1e-9, "ouvert")
-		local soft = R.AuraPhase(tr, tr.lid + b.openRamp, true)
-		True(soft.open < 1, "Réduire les flashs : montée plus douce")
-		local chain = ChestArena.Chain.next
-		local flying = R.AuraPhase(chain, chain.swap * 0.5)
-		Equal(flying.posed, 0, "lot : rien pendant l'envol")
-		local skip = R.AuraPhase(R.SkipTimeline("Epic").trunk, 0)
-		Equal(skip.open, 1, "Passer : coffre déjà ouvert")
-	end)
-
 	test("Brillance : échelle par rareté (créateur), budget, réglages", function()
 		local A = ChestArena.Aura
 		for _, rarity in ALL do
@@ -1355,190 +1191,6 @@ return function(test: TestKit.TestFn)
 			)
 		end
 	)
-
-	-- ===== Storyboard du 2026-12-11 (docs/design/STORYBOARD_OUVERTURE_COFFRE.md, mise à jour de 22 h 52) =====
-
-	test("storyboard : durées mesurées par rareté (8 à 15 s), journal des instants clés", function()
-		for _, rarity in ALL do
-			local tl = R.Timeline(rarity)
-			Near(tl.revealAt, VALIDATED[rarity], 1e-9, `{rarity} : objet montré à {VALIDATED[rarity]} s`)
-			print(
-				string.format(
-					"[ChestArena.spec] %s : marches %d, fin de l'escalier %.2f, arrêt %.2f, explosion %.2f, "
-						.. "présentation %.2f, spécial %.2f (%.2f s), objet %.2f s",
-					rarity,
-					#tl.steps,
-					tl.climbEnd,
-					tl.stopAt,
-					tl.burstAt,
-					tl.showcaseAt,
-					tl.specialAt,
-					tl.special,
-					tl.revealAt
-				)
-			)
-		end
-		-- La cinématique Limited (référence de rythme aimée du créateur) ne change pas.
-		local limited = R.Timeline("Limited")
-		Near(limited.stopAt, 10.1, 1e-9)
-		Near(limited.burstAt, 10.9, 1e-9)
-		Near(limited.special, 2.8, 1e-9)
-	end)
-
-	test("storyboard : plus c'est rare, plus il y a d'étages ; jamais un plan vide rallongé", function()
-		local previous = 0
-		for _, rarity in ALL do
-			local tl = R.Timeline(rarity)
-			local hasShowcase = tl.showcaseAt < tl.revealAt
-			local hasSpecial = tl.special > 0
-			True(
-				hasShowcase ~= hasSpecial,
-				`{rarity} : présentation OU séquence spéciale, jamais les deux ni aucune`
-			)
-			local floors = #tl.steps + (if hasShowcase then 1 else 0) + (if hasSpecial then 1 else 0)
-			True(floors > previous, `{rarity} : {floors} étages, plus que la rareté d'avant`)
-			previous = floors
-			-- Spécial dès Légendaire (V3 « type animé » reportée : V1 « la plongée » pour toutes).
-			Equal(hasSpecial, R.Rank(rarity) >= 4, `{rarity} : séquence spéciale dès Légendaire`)
-			-- La roue ralentit longtemps mais tourne encore (tics) : jamais un arrêt sur image avant l'arrêt.
-			local settle = tl.stopAt - tl.climbEnd
-			True(settle >= 1.4 - 1e-9 and settle <= 2.0 + 1e-9, `{rarity} : la roue ralentit 1,4 à 2,0 s`)
-			local profile = R.WheelProfile(tl, 1, 8, 1, 0)
-			True(R.WheelSpeedAt(profile, tl.climbEnd + settle * 0.5) > 0, `{rarity} : la roue tourne encore`)
-			local dive = tl.burstAt - tl.stopAt
-			True(dive >= 0.8 - 1e-9 and dive <= 1.0 + 1e-9, `{rarity} : plongée de 0,8 à 1,0 s`)
-			-- Fin : présentation de 0,4 à 1,8 s, ou un temps calme d'une seconde au plus avant le spécial.
-			local after = tl.burstAt + tl.slowmo
-			if hasShowcase then
-				Near(tl.showcaseAt, after, 1e-9, `{rarity} : présentation dès la fin du ralenti`)
-				local show = tl.revealAt - tl.showcaseAt
-				True(show >= ChestArena.Showcase.minSeconds - 1e-9 and show <= 1.8, `{rarity} : présentation {show} s`)
-			else
-				True(tl.specialAt - after <= 1 + 1e-9, `{rarity} : temps calme d'une seconde au plus`)
-			end
-		end
-	end)
-
-	test("storyboard : « Passer » dès 1,5 s ; lot : objet lisible 1,2 s ; dernier coffre : fermeture", function()
-		Equal(ChestArena.Skip.availableAt, 1.5)
-		local function action(
-			t: number,
-			first: boolean,
-			revealed: boolean,
-			revealedFor: number,
-			more: boolean,
-			mode: any
-		)
-			return R.SkipAction({
-				t = t,
-				first = first,
-				revealed = revealed,
-				revealedFor = revealedFor,
-				more = more,
-				mode = mode,
-			})
-		end
-		Equal(action(0.2, true, false, 0, false, "Full"), "Ignore", "l'appui qui ouvre ne passe rien")
-		Equal(action(1.49, true, false, 0, false, "Full"), "Ignore", "pas avant 1,5 s")
-		Equal(action(1.5, true, false, 0, false, "Full"), "Fade", "dès 1,5 s")
-		Equal(action(1.0, true, false, 0, true, "Chain"), "Ignore", "lot : pas avant 1,5 s non plus")
-		Equal(action(0.3, false, false, 0, true, "Chain"), "Fade", "lot : coffres suivants, passer tout de suite")
-		Equal(action(5, true, false, 0, false, "Skip"), "Ignore", "déjà en fin : rien")
-		Equal(action(3, false, true, 0.5, true, "Chain"), "Ignore", "lot : l'objet reste lisible 1,2 s")
-		Equal(action(3, false, true, 1.2, true, "Chain"), "Next", "lot : coffre suivant après 1,2 s")
-		Equal(action(3, false, true, 0.1, false, "Chain"), "Close", "dernier coffre : fermeture (résumé)")
-		Equal(action(9, true, true, 0.1, false, "Full"), "Close", "coffre seul : fermeture")
-		-- « Passer » montre l'objet vite, pour toutes les raretés.
-		for _, rarity in ALL do
-			True(ChestArena.Skip.fade + R.SkipTimeline(rarity).revealAt < 0.6, `{rarity} : objet < 0,6 s`)
-		end
-	end)
-
-	test("storyboard : Réduire les mouvements = fondus au noir aux changements de plan, rien ailleurs", function()
-		local full = R.Timeline("Epic")
-		for k = 0, 100 do
-			Equal(R.ReducedVeil(full, k * 0.1), 0, "complet : aucun voile")
-		end
-		for _, rarity in ALL do
-			local tl = R.Timeline(rarity, { reduced = true })
-			local fade = ChestArena.ReducedCut.fade
-			for _, at in { tl.trunk.itemsOut, tl.stopAt } do
-				Near(R.ReducedVeil(tl, at), 1, 1e-9, `{rarity} réduit : noir au changement de plan ({at} s)`)
-				Equal(R.ReducedVeil(tl, at - fade - 0.01), 0, `{rarity} réduit : clair avant`)
-				Equal(R.ReducedVeil(tl, at + fade + 0.01), 0, `{rarity} réduit : clair après`)
-				True(R.ReducedVeil(tl, at - fade / 2) > 0, `{rarity} réduit : fondu, pas une coupe`)
-			end
-			Near(R.ReducedVeil(tl, tl.revealAt), 0, 1e-9, `{rarity} réduit : objet lisible, sans voile`)
-			Equal(tl.showcaseAt, tl.revealAt, `{rarity} réduit : pas de présentation (rien ne bouge)`)
-		end
-	end)
-
-	test("storyboard : au plus UN flash blanc doux ; Réduire les flashs = jamais de blanc", function()
-		for _, rarity in ALL do
-			for _, soft in { false, true } do
-				local tl = R.Timeline(rarity)
-				local profile = R.FlashProfile(rarity, soft)
-				local runs, inWhite = 0, false
-				for k = 0, math.floor(tl.revealAt * 60) do
-					local white = R.FlashWhite(profile, k / 60 - tl.burstAt)
-					if white and not inWhite then
-						runs += 1
-					end
-					inWhite = white
-				end
-				if soft then
-					Equal(runs, 0, `{rarity} : Réduire les flashs, aucun blanc`)
-				else
-					True(runs <= 1, `{rarity} : un flash blanc au plus ({runs})`)
-				end
-			end
-		end
-		True(ChestArena.Flash.whiteSeconds <= 0.15, "flash blanc : quelques images seulement (doux)")
-	end)
-
-	test("storyboard : vibrations recalées sur la durée réelle des plans", function()
-		for _, rarity in ALL do
-			local tl = R.Timeline(rarity)
-			local dive = R.HapticRamp("Dive", tl.burstAt - tl.stopAt - 0.08)
-			local spec = ChestArena.HapticRamps.Dive
-			local expected = math.clamp(tl.burstAt - tl.stopAt - 0.08, spec.minSeconds, spec.maxSeconds)
-			Equal(#dive, math.max(1, math.floor(expected * 10 + 0.5)), `{rarity} : plongée, une impulsion par 100 ms`)
-			Near(dive[1].intensity, spec.from, 1e-9)
-			Near(dive[#dive].intensity, spec.to, 1e-9, `{rarity} : la rampe finit à l'explosion`)
-			True(#dive * 0.1 <= tl.burstAt - tl.stopAt + 1e-9, `{rarity} : la rampe ne dépasse pas l'explosion`)
-		end
-		Equal(#R.HapticRamp("Inconnue", 1), 0, "rampe inconnue : rien")
-		Equal(#R.HapticRamp("Dive", 0 / 0), math.floor(ChestArena.HapticRamps.Dive.minSeconds * 10 + 0.5), "NaN")
-		True(ChestArena.Haptics.Showcase ~= nil, "présentation : petite vibration")
-	end)
-
-	test("storyboard : 6 emplacements de sons, vides = silence, chaque moment relié", function()
-		for _, name in { "Ice", "Tick", "Drop", "Whoosh", "Lid", "Ding" } do
-			local slot = ChestArena.SoundSlots[name]
-			True(slot ~= nil, `emplacement {name}`)
-			True(typeof(slot.id) == "string", `emplacement {name} : identifiant (vide permis)`)
-		end
-		local used: { [string]: boolean } = {}
-		for key, spec in ChestArena.Sounds do
-			local slotName = spec.slot
-			if slotName then
-				used[slotName] = true
-				local slot = ChestArena.SoundSlots[slotName]
-				local expected = if spec.id ~= "" then spec.id else slot.id
-				Equal(R.SoundId(key), expected, `{key} : fichier de son emplacement`)
-			elseif spec.id == "" then
-				Equal(R.SoundId(key), "", `{key} : silence`)
-			end
-		end
-		for name in ChestArena.SoundSlots do
-			True(used[name] == true, `emplacement {name} utilisé par au moins un moment`)
-		end
-		Equal(R.SoundId("Inconnu"), "", "moment inconnu : silence")
-		for _, key in { "WhooshIn", "IceCrack", "ChestDrop", "LidBurst", "WheelTick", "ColorStep", "DiveWhoosh" } do
-			True(ChestArena.Sounds[key].slot ~= nil, `{key} : relié à un emplacement`)
-		end
-	end)
-
 	test("storyboard : téléphone, l'objet gagné occupe environ un tiers de la hauteur de l'image", function()
 		local h = ChestArena.Reveal.ScreenHeight
 		True(h >= 0.3 and h <= 0.36, `objet à {h} de la hauteur (≈ 1/3)`)

@@ -19,7 +19,11 @@
 --   remplacée pendant une scène) : son affectation est protégée, l'arène ne reste jamais bloquée en erreur.
 -- Aucune boucle par image : tout est posé une fois, les rallumages sont suivis par événement.
 --
+-- DEC-188 (16/12) : pendant la scène, la couleur du palier gagne l'ambiance (SetCave : la couleur domine l'écran, noir
+-- autour pendant la tension) ; séquence C : éclairage du sommet au-dessus des nuages (SetSky). End rend tout pareil.
+--
 -- API : ArenaLight.Begin(low: boolean) ; ArenaLight.End() ; ArenaLight.IsHolding(): boolean ;
+--       ArenaLight.SetCave(color: Color3, tint: number, level: number) ; ArenaLight.SetSky(on: boolean) ;
 --       ArenaLight.WriteEffect(effect: PostEffect, enabled: boolean)  -- écriture d'Enabled respectée pendant la scène
 --       ArenaLight.Released: Signal<()> ; ArenaLight.GetDebug(): { [string]: any }
 
@@ -53,6 +57,8 @@ local ArenaLight = {}
 ArenaLight.Released = Signal.new() :: Signal.Signal<()>
 
 local holding = false
+local sky = false
+local caveKey = ""
 local savedLighting: { [string]: any } = {}
 local atmosphere: Atmosphere? = nil
 local savedAtmosphere: { [string]: any } = {}
@@ -176,6 +182,38 @@ function ArenaLight.IsHolding(): boolean
 	return holding
 end
 
+-- Éclairage de la grotte (Config.ChestArena.Lighting), sans teinte de palier.
+local function caveLighting()
+	sky = false
+	caveKey = ""
+	local cfg = ChestArena.Lighting
+	Lighting.ClockTime = cfg.ClockTime
+	Lighting.Brightness = cfg.Brightness
+	Lighting.ExposureCompensation = cfg.ExposureCompensation
+	Lighting.Ambient = cfg.Ambient
+	Lighting.OutdoorAmbient = cfg.OutdoorAmbient
+	Lighting.ColorShift_Top = cfg.ColorShiftTop
+	Lighting.ColorShift_Bottom = cfg.ColorShiftBottom
+	Lighting.FogEnd = cfg.FogEnd
+	local atm = atmosphere
+	if atm and atm.Parent then
+		local saved = savedAtmosphere
+		pcall(function()
+			atm.Density = cfg.AtmosphereDensity
+			atm.Haze = cfg.AtmosphereHaze
+			atm.Glare = cfg.AtmosphereGlare
+			atm.Offset = cfg.AtmosphereOffset
+			-- Couleurs du monde (la brume est nulle dans la grotte) : celles notées à l'entrée.
+			if saved.Color ~= nil then
+				atm.Color = saved.Color
+			end
+			if saved.Decay ~= nil then
+				atm.Decay = saved.Decay
+			end
+		end)
+	end
+end
+
 -- Pose l'éclairage de la grotte. `low` : qualité basse (pas de Bloom propre). Sans effet si déjà posé.
 function ArenaLight.Begin(low: boolean)
 	if holding then
@@ -193,7 +231,45 @@ function ArenaLight.Begin(low: boolean)
 	if camera then
 		watchContainer(camera)
 	end
+	caveLighting()
+	ownBloom(low)
+end
+
+-- Couleur du palier dans l'ambiance de la grotte : `tint` 0..1 (part de la couleur), `level` 0..1 (lumière : noir
+-- autour à 0). Écrit seulement au changement ; sans effet hors scène ou au sommet.
+function ArenaLight.SetCave(color: Color3, tint: number, level: number)
+	if not holding or sky then
+		return
+	end
+	local k = math.clamp(math.floor(tint * 100 + 0.5) / 100, 0, 1)
+	local l = math.clamp(math.floor(level * 100 + 0.5) / 100, 0, 1)
+	local key = `{color:ToHex()}|{k}|{l}`
+	if key == caveKey then
+		return
+	end
+	caveKey = key
 	local cfg = ChestArena.Lighting
+	local dark = 0.35 + 0.65 * l
+	local function scaled(c: Color3): Color3
+		return Color3.new(c.R * dark, c.G * dark, c.B * dark)
+	end
+	Lighting.Ambient = scaled(cfg.Ambient:Lerp(color, k))
+	Lighting.OutdoorAmbient = scaled(cfg.OutdoorAmbient:Lerp(color, k))
+	Lighting.ColorShift_Top = cfg.ColorShiftTop:Lerp(color, k)
+	Lighting.ExposureCompensation = cfg.ExposureCompensation - 0.5 * (1 - l)
+end
+
+-- Éclairage du sommet au-dessus des nuages (séquence C) ou retour à celui de la grotte. Sans effet hors scène.
+function ArenaLight.SetSky(on: boolean)
+	if not holding or sky == on then
+		return
+	end
+	if not on then
+		caveLighting()
+		return
+	end
+	sky = true
+	local cfg = ChestArena.Sky
 	Lighting.ClockTime = cfg.ClockTime
 	Lighting.Brightness = cfg.Brightness
 	Lighting.ExposureCompensation = cfg.ExposureCompensation
@@ -202,13 +278,17 @@ function ArenaLight.Begin(low: boolean)
 	Lighting.ColorShift_Top = cfg.ColorShiftTop
 	Lighting.ColorShift_Bottom = cfg.ColorShiftBottom
 	Lighting.FogEnd = cfg.FogEnd
-	if atm then
-		atm.Density = cfg.AtmosphereDensity
-		atm.Haze = cfg.AtmosphereHaze
-		atm.Glare = cfg.AtmosphereGlare
-		atm.Offset = cfg.AtmosphereOffset
+	local atm = atmosphere
+	if atm and atm.Parent then
+		pcall(function()
+			atm.Density = cfg.AtmosphereDensity
+			atm.Haze = cfg.AtmosphereHaze
+			atm.Glare = cfg.AtmosphereGlare
+			atm.Offset = cfg.AtmosphereOffset
+			atm.Color = cfg.AtmosphereColor
+			atm.Decay = cfg.AtmosphereDecay
+		end)
 	end
-	ownBloom(low)
 end
 
 -- Rend l'éclairage du monde. Chaque étape sous pcall : rien ne reste bloqué. Sans effet si rien n'est posé.
@@ -217,6 +297,8 @@ function ArenaLight.End()
 		return
 	end
 	holding = false
+	sky = false
+	caveKey = ""
 	for _, connection in connections do
 		connection:Disconnect()
 	end
@@ -259,7 +341,7 @@ function ArenaLight.GetDebug(): { [string]: any }
 	for _ in effects do
 		count += 1
 	end
-	return { holding = holding, silenced = count, restoreErrors = restoreErrors }
+	return { holding = holding, sky = sky, silenced = count, restoreErrors = restoreErrors }
 end
 
 return ArenaLight

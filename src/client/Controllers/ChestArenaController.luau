@@ -1,54 +1,50 @@
 --!strict
--- ChestArenaController : met en scène l'ouverture d'un coffre (ou d'un lot) dans l'arène 3D « grotte de glace » cachée hors de la carte, selon le storyboard validé (DEC-160) : l'image se resserre, ligne de glace, le coffre du genre acheté tombe, tremble, s'ouvre (colonne de lumière), les objets jaillissent en arcs sur leurs socles, la roue accélère, l'escalier des couleurs monte jusqu'à la rareté gagnée (tirée par le SERVEUR), la roue ralentit et s'arrête pile, plongée en arc, explosion propre à la rareté au ralenti calée sur l'impact du son, séquence spéciale (Mythique, Divin, Limited), objet en 3D qui tourne ; lot : le coffre suivant redescend à la place de l'ancien. Caméra et contrôles toujours rendus. Propriétaire : lead-luau-developer.
+-- ChestArenaController : met en scène l'ouverture d'un coffre (ou d'un lot) dans l'arène 3D « grotte de glace » cachée hors de la carte (DEC-133), selon DEC-188 et DEC-189 (storyboard accepté du 2026-12-15, croquis du 2026-12-16) : l'image se resserre, ligne de glace, le coffre tombe, tremble, puis « la montée » : les parois de la grotte prennent la couleur de chaque palier jusqu'à la rareté gagnée (tirée par le SERVEUR), le compteur « 1 sur X » grimpe ; A courte (Commun, Rare, Épique), B avec fausse fin (Légendaire, Mythique), C : la grotte se brise, sommet au-dessus des nuages, le joueur choisit une porte (Divin, Limited) ; le couvercle (ou la porte) s'ouvre, l'objet monte, seul, grand, au centre, et tourne. Caméra et contrôles toujours rendus. Propriétaire : lead-luau-developer.
 -- Contrat : Types/ChestArena ; valeurs : Config/ChestArena ; règles pures : Utilities/ChestArenaRules (testées par
--- tests/unit/ChestArena.spec) ; scène : client/ChestArena/ArenaScene ; effets : ArenaFx ; sons : ArenaAudio ;
--- transition : ArenaOverlay ; éclairage : ArenaLight ; brillance du coffre et teintes irisées : ChestAura.
--- Storyboard : docs/ui/STORYBOARD_COFFRE.md. Coffre posé = peau du coffre ACHETÉ (DEC-160 point 6 : genre de la
--- boutique via Config.KindChest, plancher du coffre de glace pour Marcel et les cadeaux, sinon KindChestDefault),
--- gardée toute l'ouverture ; seule la lumière monte l'escalier. CameraChest recule pour les grands coffres.
+-- tests/unit/ChestArena.spec) ; scène : client/ChestArena/ArenaScene ; particules : ArenaFx ; sons : ArenaAudio ;
+-- écran (noir, compteur, fissures, portes, faux bug) : ArenaOverlay ; éclairage : ArenaLight ; brillance du coffre :
+-- ChestAura. Coffre posé = peau du coffre ACHETÉ (DEC-160 point 6), gardée toute l'ouverture.
 --
 -- Règles :
 -- - Mise en scène SEULEMENT : le résultat arrive déjà tiré (Remote ChestResult -> ChestController -> UI/ChestOpening ->
---   ici). Les leurres du cercle suivent les chances AFFICHÉES du coffre, sans biais. Aucune intention envoyée.
--- - Même début pour toutes les raretés (0 à 3,6 s) ; durées jusqu'à l'objet (storyboard du 2026-12-11, mise à jour du
---   créateur de 22 h 52) : 8 / 9 / 10 / 11,5 / 13 / 14,5 / 15 s ; V1 « la plongée » pour toutes ; plus c'est rare, plus
---   il y a d'étages (marches, roue qui ralentit, plongée, explosion, présentation ou séquence spéciale).
--- - Une ouverture (ou un lot) à la fois. Skip() (« Passer », Rond) : possible dès Config.Skip.availableAt (1,5 s) ;
---   fondu de 0,15 s puis explosion courte, objet en moins de 0,6 s ; pendant la révélation : coffre suivant du lot
---   (après ses 1,2 s de lecture), ou Close() pour le dernier (ChestArenaRules.SkipAction).
--- - Lot : version rapide (objet à 2,5 s, lisible 1,2 s au moins, Chain).
--- - Accessibilité : « Réduire les mouvements » (≈ 4 s, la caméra change de plan derrière un fondu au noir, rien ne
---   bouge) ; « Réduire les flashs » (jamais de blanc, baisses et montées douces) ; effets visuels Réduits / Désactivés ;
---   cinématiques courtes (version enchaînée) ou désactivées (comme « Passer » dès le départ) ; vibrations par
---   UI/Feedback (manette seulement, réglages), rampes recalées sur la durée réelle des plans (HapticRamps).
--- - Pendant la scène : caméra Scriptable, contrôles coupés (ControlModule s'il existe ; sinon, contrôles du moteur, le
---   gel suffit : marche et saut à 0, skis en pause), invites coupées (PromptGate), gel propre à l'arène
---   (BuildController.SetPaused("ChestArena")) ; tout est RENDU à la fin, en cas d'erreur (pcall à chaque image) et au
---   plus tard RevealHoldMax secondes après la révélation si l'interface n'appelle pas Close().
--- - HUD (planche du 2026-12-11 : argent, barre Réveil, boutons, réputation, Vitesse ×2 restaient affichés) : caché ici,
---   sous le noir d'ouverture (mise en place de la scène), par le masquage des cinématiques (Cinematic/Heritage/UiHider :
---   écrans de PlayerGui, interface de Roblox, messages en file) ; écrans gardés : Config.HudKeep + ArenaKeep de
---   UI/ChestOpeningRules. Rendu à la fin (Close, Passer puis fermeture, fin d'un lot, erreur), sous le noir de sortie.
---   UI/ChestOpening masque aussi de son côté : UiHider accepte les appels imbriqués (rendu au dernier End).
--- - Replis (demandes à l'Art) : mouvement d'ouverture commun = ChestArenaRules.TrunkPose (procédural) ; repère
---   CameraHero absent = ChestArenaRules.HeroEye ; modèle 3D de l'objet absent = médaillon de glace (ArenaScene.Hero).
+--   ici). La montée ne dépasse jamais la rareté gagnée ; la porte choisie ne change rien à l'objet. Aucune intention
+--   envoyée au serveur.
+-- - Même début pour toutes les raretés (chute, tension, tremblements) ; durées de la chute à l'objet (DEC-188) : 4 / 5 /
+--   7 / 12 / 20 / 40 / 40 s (Config.Durations).
+-- - Une ouverture (ou un lot) à la fois. Skip() (« Passer », Rond) : possible dès Config.Skip.availableAt (1,5 s), SAUF
+--   pendant le faux bug ; fondu au noir puis la fin seule ; pendant la révélation : coffre suivant du lot (après ses
+--   1,2 s de lecture), ou Close() pour le dernier (ChestArenaRules.SkipAction).
+-- - Lot, « Ouverture rapide », « Cinématiques courtes » : version enchaînée (objet à 2,5 s, lisible 1,2 s, Chain).
+-- - Faux bug (image figée, son coupé, noir, puis l'objet) : seulement pour un coffre GRATUIT marqué par le serveur
+--   (ArenaRequest.free) et si Config.FakeBug.enabled ; coupé aujourd'hui (le résultat du serveur ne porte pas cette
+--   information). Studio : MET_DebugArena « :bug ».
+-- - Portes (séquence C) : manette d'abord (croix gauche / droite, Croix), clavier (gauche / droite, A / Q / D, 1 2 3,
+--   E), tactile et souris (zones de ArenaOverlay) ; sans choix en Config.Doors.autoSeconds s, une porte s'ouvre seule.
+--   Contexte d'entrée MET_ChestArenaDoors (Input Action System, D6), actif seulement pendant le choix.
+-- - Accessibilité : « Réduire les mouvements » (caméra fixe par plan, changements derrière un fondu au noir, ni
+--   secousse ni à-coup, ni neige soufflée) ; « Réduire les flashs » (couleurs en fondus lents, jamais de blanc, bandes
+--   du faux bug sombres) ; effets visuels Réduits / Désactivés ; cinématiques désactivées (comme « Passer » dès le
+--   départ) ; vibrations par UI/Feedback (manette seulement, réglages).
+-- - Pendant la scène : caméra Scriptable, contrôles coupés (ControlModule s'il existe ; sinon le gel suffit), invites
+--   coupées (PromptGate), gel propre à l'arène (BuildController.SetPaused("ChestArena")), HUD caché (UiHider) ; tout est
+--   RENDU à la fin, en cas d'erreur (pcall à chaque image) et au plus tard RevealHoldMax s après la révélation. Le
+--   sommet (séquence C) est construit sous le noir d'entrée et DÉTRUIT à la fin (ArenaScene.Hide).
 --
 -- API publique (pour l'ui-ux, UI/ChestOpening) :
 --   ChestArenaController.Play(request, options?): PlayHandle?         -- un coffre ; nil si refusé
---   ChestArenaController.PlayBatch(requests, options?): PlayHandle?   -- lot (DEC-160 point 5) : on reste dans la grotte
+--   ChestArenaController.PlayBatch(requests, options?): PlayHandle?   -- lot : on reste dans la grotte
 --     PlayHandle : { Revealed: Signal<()> (dernier coffre), ChestRevealed: Signal<number> (n° du coffre montré),
 --                    Finished: Signal<ArenaOutcome>, PhaseChanged: Signal<ArenaPhase>, Await: () -> ArenaOutcome }
---   ChestArenaController.Skip()  ChestArenaController.Close()  ChestArenaController.OpenNow() (sans effet, DEC-160)
---   ChestArenaController.IsPlaying()  IsRevealed()  Preload()  GetDebug()
+--   ChestArenaController.Skip()  ChestArenaController.Close()  ChestArenaController.OpenNow() (sans effet)
+--   ChestArenaController.IsPlaying()  IsRevealed()  EnsureReleased()  Preload()  GetDebug()
 --   Signaux : PhaseChanged (ArenaPhase), Cue (ArenaCue), Revealed (), Finished (ArenaOutcome)
 --
 -- Studio (MET_Debug client) : attribut LOCAL « MET_DebugArena » du joueur (Config.DebugAttribute) :
---   game.Players.LocalPlayer:SetAttribute("MET_DebugArena", "Epic")   -- barre de commande, vue Client
---   "<Rareté>[:reduced][:fast][:short][:off][:noflash][:hold][:obsidian][:kind=Pine][:ice=Epic][:chest=Limited]"
---   "Lot" (3 coffres au hasard), "Lot=Common,Epic,Limited", "All" (les 7 raretés à la suite, une par une),
---   "Chests" (les 7 peaux de coffre à la suite, DEC-160 point 6), "Skip", "Close". `chest=<Rareté>` : peau posée
---   (ex. "Common:chest=Divine" : coffre Divin, objet Commun). Ce qui suit « # » est ignoré (rejouer la même
---   valeur : "Epic#2").
+--   game.Players.LocalPlayer:SetAttribute("MET_DebugArena", "Legendary")   -- barre de commande, vue Client
+--   Raretés : Common, Rare, Epic, Legendary, Mythic, Divine, Limited.
+--   "<Rareté>[:reduced][:fast][:short][:off][:noflash][:hold][:bug][:free][:obsidian][:kind=Pine][:ice=Epic]
+--   [:tier=3][:oneIn=1234][:chest=Limited]", "Lot" (3 coffres au hasard), "Lot=Common,Epic,Limited", "All" (les 7
+--   raretés à la suite), "Chests" (les 7 peaux), "Skip", "Close". Ce qui suit « # » est ignoré ("Epic#2").
 
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -62,6 +58,7 @@ local Config = Shared:WaitForChild("Config")
 local Utilities = Shared:WaitForChild("Utilities")
 local Catalog = require(Config:WaitForChild("Catalog"))
 local ChestArena = require(Config:WaitForChild("ChestArena"))
+local InputActions = require(Config:WaitForChild("InputActions"))
 local ChestArenaRules = require(Utilities:WaitForChild("ChestArenaRules"))
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
 local Signal = require(Utilities:WaitForChild("Signal"))
@@ -78,6 +75,7 @@ local ChestAura = require(ArenaFolder:WaitForChild("ChestAura"))
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(Client:WaitForChild("UI"):WaitForChild("Strings"))
 
+local InputController = require(script.Parent:WaitForChild("InputController"))
 local PromptGate = require(script.Parent:WaitForChild("PromptGate"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
 
@@ -87,9 +85,8 @@ type ArenaOutcome = Types.ArenaOutcome
 type ArenaPhase = Types.ArenaPhase
 type ArenaLook = Types.ArenaLook
 type Timeline = Types.Timeline
-type SlotEntry = Types.SlotEntry
-type WheelProfile = Types.WheelProfile
 type Scene = ArenaScene.Scene
+type Summit = ArenaScene.Summit
 type ChestRig = ArenaScene.ChestRig
 type Fx = ArenaFx.Fx
 type TimedEvent = ChestArenaRules.TimedEvent
@@ -112,6 +109,7 @@ type Resolved = {
 	holdAtReveal: boolean,
 	transition: boolean,
 	low: boolean,
+	forceBug: boolean,
 }
 
 type Saved = {
@@ -126,17 +124,16 @@ type Saved = {
 
 type Stage = "In" | "Scene" | "Out" | "OutFade"
 
--- Un coffre du lot, préparé (leurres, cercle, roue, déroulé, repères).
+-- Un coffre du lot, préparé.
 type ChestPlan = {
 	request: ArenaRequest,
 	rarity: string,
 	chestRarity: string,
-	startLook: ArenaLook,
-	endLook: ArenaLook,
+	look: ArenaLook,
 	color: Color3,
-	slots: { SlotEntry },
-	winIndex: number,
 	seed: number,
+	bug: boolean, -- faux bug (coffre gratuit marqué par le serveur, ou essai Studio)
+	autoDoor: number, -- porte qui s'ouvre seule (séquence C)
 }
 
 type Playback = {
@@ -145,15 +142,15 @@ type Playback = {
 	opts: Resolved,
 	plan: ChestPlan,
 	timeline: Timeline,
-	wheel: WheelProfile,
+	counter: ChestArenaRules.CounterValues,
 	events: { TimedEvent },
 	cursor: number,
 	scene: Scene?,
 	fx: Fx?,
 	chest: ChestRig?,
 	chestView: CFrame, -- CameraChest adaptée à la taille du coffre posé (ChestArenaRules.ChestView)
-	heroFit: { distance: number, below: number }?, -- œil du gros plan (ChestArenaRules.HeroFit), une fois par coffre
 	prevChest: ChestRig?,
+	summit: Summit?,
 	stage: Stage,
 	stageAt: number,
 	sceneAt: number,
@@ -170,19 +167,18 @@ type Playback = {
 	shown: number,
 	fxClock: number,
 	burstSoundOk: boolean,
-	ringAt: number?,
-	ringColor: Color3,
-	ringRadius: number,
-	ringSeconds: number,
 	heroShown: boolean,
-	slotKeys: { string },
 	colorKey: string,
 	chestKey: string,
 	lastColorAt: number,
-	lastFront: number,
 	lastTickAt: number,
-	haloAngle: number,
+	counterText: string,
+	popAt: number,
+	door: number, -- porte sélectionnée (1..n)
+	doorPicked: number?, -- porte ouverte (choix du joueur ou automatique)
+	pushFrom: CFrame?, -- caméra au moment où l'objet sort (début du plan de l'objet)
 	lightBase: { [Light]: number },
+	ambientBase: { [Light]: number },
 	swapFrom: CFrame?,
 	swapFov: number,
 	pose: ChestArenaRules.Pose,
@@ -197,10 +193,14 @@ type Playback = {
 }
 
 local RENDER_STEP = "MET_ChestArena"
-local TICK_GAP = 0.045 -- au plus un tic de roue toutes les 45 ms
-local CYCLE_GAP = 0.1 -- teintes animées : 10 fois par seconde
+local CYCLE_GAP = 0.1 -- teintes animées (Divin, Limited) : 10 fois par seconde
 local MAX_BATCH = 10
-local SCALE = { 0, 2, 4, 5, 7, 9, 11, 12 } -- gamme majeure (demi-tons) : notes des objets qui se posent
+local SPIN_SECONDS = 7 -- l'objet montré fait un tour en 7 s
+local DOOR_CONTEXT = "MET_ChestArenaDoors"
+local DOOR_PRIORITY = 3000 -- au-dessus de tous les contextes du jeu (Config/InputActions), Sink
+local INF = math.huge
+local BLACK = Color3.new(0, 0, 0)
+local WHITE = Color3.new(1, 1, 1)
 
 local ChestArenaController = {}
 
@@ -241,6 +241,7 @@ local function resolve(options: ArenaOptions?): Resolved
 		holdAtReveal = o.holdAtReveal ~= false,
 		transition = o.transition ~= false,
 		low = flag(o.lowQuality, settings ~= nil and settings.perf == true),
+		forceBug = o.forceBug == true and RunService:IsStudio(), -- essai Studio seulement (MET_DebugArena « :bug »)
 	}
 end
 
@@ -425,9 +426,85 @@ local function takeOver(p: Playback, camera: Camera)
 	checkFrozen()
 end
 
+-- ===== Choix d'une porte : entrées (Input Action System, D6) =====
+
+local doorContext: InputContext? = nil
+local doorTried = false
+local onDoorInput: (kind: string) -> () = function(_kind: string) end
+
+local DOOR_BINDINGS: { [string]: { string } } = {
+	Left = { "DPadLeft", "Left", "A", "Q" },
+	Right = { "DPadRight", "Right", "D" },
+	Pick = { "ButtonA", "E" },
+	One = { "One", "KeypadOne" },
+	Two = { "Two", "KeypadTwo" },
+	Three = { "Three", "KeypadThree" },
+}
+
+local function buildDoorInput()
+	if doorTried then
+		return
+	end
+	doorTried = true
+	local ok, err = pcall(function()
+		local context = Instance.new("InputContext")
+		context.Name = DOOR_CONTEXT
+		context.Priority = DOOR_PRIORITY
+		context.Sink = true
+		context.Enabled = false
+		for name, keys in DOOR_BINDINGS do
+			local action = Instance.new("InputAction")
+			action.Name = `Door{name}`
+			action.Type = Enum.InputActionType.Bool
+			for index, keyName in keys do
+				local made = pcall(function()
+					local binding = Instance.new("InputBinding")
+					binding.Name = `{name}_{index}`
+					binding.KeyCode = (Enum.KeyCode :: any)[keyName] -- `any` : énumération indexée par son nom
+					binding.Parent = action
+				end)
+				if not made then
+					warn(`[ChestArena] portes : touche {keyName} non liée`)
+				end
+			end
+			action.Parent = context
+			action.Pressed:Connect(function()
+				onDoorInput(name)
+			end)
+		end
+		context.Parent = ReplicatedStorage:FindFirstChild(InputActions.FolderName) or script
+		doorContext = context
+	end)
+	if not ok then
+		warn(`[ChestArena] contexte des portes non créé : {err} (tactile et souris seulement)`)
+	end
+end
+
+local function setDoorInput(on: boolean)
+	if on then
+		buildDoorInput()
+	end
+	local context = doorContext
+	if context and context.Enabled ~= on then
+		context.Enabled = on
+	end
+end
+
+local function doorHint(): string
+	local texts = ChestArena.Texts
+	local ok, device = pcall(InputController.GetDevice)
+	if ok and device == "Gamepad" then
+		return texts.DoorHintPad
+	elseif ok and device == "Touch" then
+		return texts.DoorHintTouch
+	end
+	return texts.DoorHintKeys
+end
+
 local function giveBack(p: Playback)
 	local saved = p.saved
 	p.saved = nil
+	setDoorInput(false)
 	pcall(ArenaAudio.StopAll)
 	local scene = p.scene
 	local fx = p.fx
@@ -436,16 +513,19 @@ local function giveBack(p: Playback)
 			pcall(ArenaFx.Reset, fx, scene)
 		end
 		pcall(ChestAura.OffAll)
-		pcall(ArenaScene.Hide, scene)
-		-- Lumières d'ambiance rendues à leur intensité (souffles retenus).
+		-- Lumières rendues à leur intensité (paliers, souffles retenus, fausse fin).
 		for light, base in p.lightBase do
 			pcall(function()
 				light.Brightness = base
 			end)
 		end
-		pcall(function()
-			scene.grade.Brightness = 0
-		end)
+		for light, base in p.ambientBase do
+			pcall(function()
+				light.Brightness = base
+			end)
+		end
+		pcall(ArenaScene.Hide, scene) -- parois rendues, sommet détruit
+		p.summit = nil
 	end
 	local lightOk, lightErr = pcall(ArenaLight.End)
 	if not lightOk then
@@ -539,82 +619,54 @@ local function validItem(item: unknown): boolean
 	return typeof(item) == "table" and R.IsRarity((item :: any).rarity)
 end
 
-local function preparePlan(request: ArenaRequest): ChestPlan
-	local winner = request.winner
-	local rarity = winner.rarity
+local function preparePlan(request: ArenaRequest, opts: Resolved): ChestPlan
+	local rarity = request.winner.rarity
 	local chestRarity = R.ChestRarity(request)
 	local rawSeed: unknown = request.seed
 	local seed = if typeof(rawSeed) == "number" and rawSeed == rawSeed then math.floor(rawSeed) else newSeed()
-	local count = ChestArena.SlotCount
-	local decoys: { Types.ArenaItem } = {}
-	if typeof(request.decoys) == "table" then
-		for _, item in request.decoys :: { Types.ArenaItem } do
-			if validItem(item) then
-				table.insert(decoys, item)
-			end
-		end
-	end
-	if #decoys == 0 then
-		local odds = R.OddsFor(request.kind, request.ice)
-		decoys = R.PickDecoys(R.DecoyPool(odds, winner.id), odds, count - 1, seed)
-	end
-	local slots, winIndex = R.Layout(winner, decoys, count, seed + 1)
 	return {
 		request = request,
 		rarity = rarity,
 		chestRarity = chestRarity,
-		startLook = R.Look(request, chestRarity),
-		endLook = R.EndLook(request, chestRarity),
+		look = R.Look(request, chestRarity),
 		color = ChestArena.RarityGlow[rarity] or ChestArena.RarityGlow.Common,
-		slots = slots,
-		winIndex = winIndex,
 		seed = seed,
+		bug = R.ShouldBug(request, seed, opts.forceBug),
+		autoDoor = R.AutoDoor(seed, ChestArena.Doors.count),
 	}
 end
 
 local function timelineFor(p: Playback, rarity: string, first: boolean): Timeline
 	local o = p.opts
-	if o.reduced then
-		return R.Timeline(rarity, { reduced = true })
-	end
 	if #p.queue > 1 or o.fast or o.short then
-		local special = if o.short and not o.fast and #p.queue == 1 then ChestArena.Chain.shortSpecial else 0
-		return R.ChainTimeline(rarity, first, special)
+		return R.ChainTimeline(rarity, first)
+	end
+	if p.plan.bug then
+		return R.BugTimeline(rarity)
 	end
 	return R.Timeline(rarity)
 end
 
--- Déroulé courant : repères, roue, curseur ; `t0` = première valeur de t (repères d'avant ignorés).
-local function useTimeline(p: Playback, timeline: Timeline, static: boolean?)
+-- Déroulé courant : repères, compteur, curseur.
+local function useTimeline(p: Playback, timeline: Timeline)
 	p.timeline = timeline
-	local plan = p.plan
-	local direction = if plan.seed % 2 == 0 then 1 else -1
-	p.wheel = R.WheelProfile(timeline, plan.winIndex, ChestArena.SlotCount, direction, 0, static or p.opts.reduced)
-	p.events = R.Events(timeline, ChestArena.SlotCount)
+	p.counter = R.CounterValues(timeline, p.plan.request)
+	p.events = R.Events(timeline)
 	p.cursor = 1
 	p.lastT = -1e-6
 	p.phase = nil
 	p.revealed = false
-	p.ringAt = nil
 	p.heroShown = false
 	p.colorKey = ""
 	p.chestKey = ""
-	table.clear(p.slotKeys)
+	p.counterText = ""
+	p.popAt = -INF
+	p.door = math.ceil(ChestArena.Doors.count / 2)
+	p.doorPicked = nil
+	p.pushFrom = nil
 	table.clear(p.shakes)
 	table.clear(p.fovKicks)
 	p.burstSoundOk = false
-end
-
--- Met les objets du coffre sur les socles (cachés jusqu'à leur sortie du coffre).
-local function applySlots(p: Playback, scene: Scene)
-	for index, display in scene.slots do
-		local entry = p.plan.slots[index]
-		if entry then
-			ArenaScene.SetItem(display, entry.item, ChestArena.Neutral) -- caché jusqu'à sa sortie du coffre
-		else
-			ArenaScene.ShowItem(display, false)
-		end
-	end
 end
 
 -- ===== Mise en place (sous l'écran noir) =====
@@ -627,6 +679,19 @@ local function chestViewFor(scene: Scene, chest: ChestRig): CFrame
 	return R.ChestView(scene.markers.CameraChest, scene.markers.ChestSpot, chest.metrics, aspect)
 end
 
+-- Sommet de la séquence C : construit sous le noir (aucun à-coup au moment où la grotte se brise), portes sous la neige.
+local function prepareSummit(p: Playback, scene: Scene)
+	if p.timeline.sequence ~= "C" or p.timeline.mode ~= "Full" then
+		return
+	end
+	local summit = ArenaScene.Summit(scene)
+	p.summit = summit
+	for _, door in summit.doors do
+		ArenaScene.PoseDoor(door, 0, 0, 0, ChestArena.Neutral, 0, 0)
+	end
+	summit.clouds.Enabled = false
+end
+
 local function setup(p: Playback)
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
@@ -637,16 +702,16 @@ local function setup(p: Playback)
 	local fx = ArenaFx.Get(scene)
 	p.fx = fx
 	ArenaFx.Reset(fx, scene)
-	ArenaScene.SetLook(scene, p.plan.startLook)
+	ArenaFx.MoveTo(fx, scene.markers.ChestSpot)
+	ArenaScene.SetLook(scene, p.plan.look)
 	ArenaScene.SetRarityColor(scene, ChestArena.Neutral)
 	ArenaScene.SetLowQuality(scene, p.opts.low)
 	local chest = ArenaScene.Chest(scene, p.plan.chestRarity)
 	p.chest = chest
 	p.chestView = chestViewFor(scene, chest)
-	p.heroFit = nil
 	ArenaScene.LightChest(chest, nil, 0)
 	ChestAura.Off(chest)
-	-- Sons d'explosion du lot préchauffés dès maintenant (≥ 4 s avant le premier) : départ net, sans clic.
+	-- Sons de l'objet du lot préchauffés dès maintenant : départ net, sans clic.
 	local rarities: { string } = {}
 	for _, request in p.queue do
 		local rarity = request.winner.rarity
@@ -655,18 +720,23 @@ local function setup(p: Playback)
 		end
 	end
 	pcall(ArenaAudio.PrepareBurst, rarities)
-	applySlots(p, scene)
 	local dustOn = p.opts.effects ~= 2 and not p.opts.reduced
 	for _, e in scene.dust do
 		e.Rate = if p.opts.low then ChestArena.Particles.dustRate / 2 else ChestArena.Particles.dustRate
 		e.Enabled = dustOn
 	end
 	scene.flash.Brightness = 0
+	scene.flash.Range = 14
 	scene.winnerLight.Brightness = 0
 	table.clear(p.lightBase)
 	for _, light in scene.rarityLights do
 		p.lightBase[light] = light.Brightness
 	end
+	table.clear(p.ambientBase)
+	for _, light in scene.ambientLights do
+		p.ambientBase[light] = light.Brightness
+	end
+	prepareSummit(p, scene)
 	takeOver(p, camera)
 	ArenaScene.Show(scene, camera)
 	ArenaLight.Begin(p.opts.low)
@@ -678,15 +748,21 @@ local function switchToSkip(p: Playback, now: number)
 	p.skipped = true
 	p.skipAt = nil
 	pcall(ArenaAudio.StopAll)
+	setDoorInput(false)
 	local scene = p.scene
 	local fx = p.fx
 	if scene and fx then
 		ArenaFx.Reset(fx, scene)
-		for _, ray in scene.rays do
-			ray.Transparency = 1
+		ArenaFx.MoveTo(fx, scene.markers.ChestSpot)
+		-- La fin seule se joue dans la grotte : retour à son éclairage, sommet rangé.
+		pcall(ArenaLight.SetSky, false)
+		local summit = p.summit
+		if summit then
+			summit.clouds.Enabled = false
 		end
+		ArenaScene.HideHero(scene)
 	end
-	useTimeline(p, R.SkipTimeline(p.plan.rarity), true)
+	useTimeline(p, R.SkipTimeline(p.plan.rarity))
 	p.sceneAt = now
 end
 
@@ -696,9 +772,7 @@ local function ease(name: string, x: number): number
 	return R.Ease(name, x)
 end
 
-local function window(t: number, a: number, b: number): number
-	return math.clamp((t - a) / math.max(b - a, 1e-6), 0, 1)
-end
+local window = R.Window
 
 local function addShake(p: Playback, t: number, duration: number, amplitude: number, oscillations: number)
 	if not p.opts.reduced and amplitude > 0 then
@@ -707,49 +781,9 @@ local function addShake(p: Playback, t: number, duration: number, amplitude: num
 end
 
 local function addKick(p: Playback, t: number, amount: number, duration: number)
-	if not p.opts.reduced then
+	if not p.opts.reduced and amount ~= 0 then
 		table.insert(p.fovKicks, { at = t, amount = amount, duration = duration })
 	end
-end
-
-local function winnerDisplay(p: Playback, scene: Scene): ArenaScene.ItemDisplay
-	return scene.slots[p.plan.winIndex]
-end
-
--- Point de l'objet gagné (au-dessus de son socle, levé pendant la plongée).
-local function winnerPoint(p: Playback, scene: Scene, t: number): Vector3
-	local display = winnerDisplay(p, scene)
-	local top = (display.plinth:GetPivot() * CFrame.new(display.spot)).Position
-	local tl = p.timeline
-	local lift = ChestArena.Items.heroLift * ease("OutCubic", window(t, tl.stopAt, tl.burstAt))
-	return top + Vector3.new(0, 0.5 + ChestArena.ItemHover + lift, 0)
-end
-
--- Œil du gros plan. Dès l'arrêt de la roue (objet gagné à sa place), calculé UNE fois par coffre pour que la caisse
--- entière tienne sous l'objet (ChestArenaRules.HeroFit, Play 2 du 2026-12-11) ; avant : repli d'origine.
-local function heroEye(p: Playback, scene: Scene, item: Vector3, t: number): Vector3
-	local c = ChestArena.Camera
-	local marker = scene.markers[ChestArena.Assets.HeroMarker]
-	local toward = if marker then marker.Position else scene.markers.CameraZoom.Position
-	local fit = p.heroFit
-	local chest = p.chest
-	if fit == nil and chest and t >= p.timeline.stopAt then
-		local final = winnerPoint(p, scene, p.timeline.burstAt)
-		local camera = Workspace.CurrentCamera
-		local size = if camera then camera.ViewportSize else Vector2.new(16, 9)
-		local aspect = if size.Y > 0 then size.X / size.Y else nil
-		local distance, below = R.HeroFit(final, toward, scene.markers.ChestSpot, chest.metrics, c.diveFov, aspect)
-		fit = { distance = distance, below = below }
-		p.heroFit = fit
-	end
-	if fit then
-		return R.HeroEye(item, toward, fit.distance, fit.below)
-	end
-	if marker then
-		-- Repère de l'Art : sa direction, ramené au gros plan (planche du 2026-12-11).
-		return R.ClampEye(item, marker.Position, c.heroDistance + c.heroBelow)
-	end
-	return R.HeroEye(item, toward, c.heroDistance, c.heroBelow)
 end
 
 local function orbitAround(cf: CFrame, pivot: Vector3, degrees: number): CFrame
@@ -759,7 +793,85 @@ local function orbitAround(cf: CFrame, pivot: Vector3, degrees: number): CFrame
 	return CFrame.new(pivot) * CFrame.Angles(0, math.rad(degrees), 0) * CFrame.new(-pivot) * cf
 end
 
-local function cameraAt(p: Playback, scene: Scene, t: number): (CFrame, number)
+-- Le coffre est-il au sommet (séquence C, après le changement de monde) ?
+local function onSummit(p: Playback, t: number): boolean
+	return p.summit ~= nil and t >= p.timeline.summitAt
+end
+
+local function pickedDoor(p: Playback): ArenaScene.Door?
+	local summit = p.summit
+	if summit == nil then
+		return nil
+	end
+	return summit.doors[p.doorPicked or p.door]
+end
+
+-- Départ et arrivée de l'objet : du coffre ouvert (A, B) ou de la porte choisie (C), jusqu'au point de présentation.
+local function itemPath(p: Playback, scene: Scene): (Vector3, Vector3, Vector3)
+	local chest = p.chest :: ChestRig
+	local door = pickedDoor(p)
+	if door and p.timeline.sequence == "C" and p.timeline.mode == "Full" then
+		local center = ArenaScene.DoorCenter(door).Position
+		local summit = p.summit :: Summit
+		local toward = summit.spot:PointToWorldSpace(ChestArena.Summit.camDoors)
+		return center + Vector3.new(0, 0, 0.5), center + Vector3.new(0, 0.2, -4), toward
+	end
+	local spot: CFrame = scene.markers.ChestSpot
+	local marker = scene.markers[ChestArena.Assets.HeroMarker]
+	local toward = if marker then marker.Position else scene.markers.CameraZoom.Position
+	return spot:PointToWorldSpace(chest.burst), R.HeroPoint(spot, chest.metrics), toward
+end
+
+local function itemPoint(p: Playback, scene: Scene, t: number): (Vector3, Vector3, Vector3)
+	local from, hero, toward = itemPath(p, scene)
+	return from:Lerp(hero, R.RiseAt(p.timeline, t)), hero, toward
+end
+
+-- Cadrage de l'objet montré (au point de présentation) : œil devant lui, légère contre-plongée.
+local function heroFrame(p: Playback, scene: Scene): (CFrame, Vector3)
+	local c = ChestArena.Camera
+	local _, hero, toward = itemPath(p, scene)
+	local eye = R.HeroEye(hero, toward, c.heroDistance, c.heroBelow)
+	return R.RevealFrame(eye, hero, c.heroFov), hero
+end
+
+-- Caméra du sommet (séquence C) avant l'ouverture : plan large, approche, portes, poussée vers la porte choisie.
+local function summitCamera(p: Playback, t: number): (CFrame, number)
+	local summit = p.summit :: Summit
+	local spec = ChestArena.Summit
+	local tl = p.timeline
+	local spot = summit.spot
+	local doorAim = spot.Position + Vector3.new(0, spec.doorSize.Y * 0.5, spec.doorDepth)
+	local chestAim = spot.Position + Vector3.new(0, spec.lookUp, 0)
+	local wide = spot:PointToWorldSpace(spec.camWide)
+	local near = spot:PointToWorldSpace(spec.camNear)
+	local doorsEye = spot:PointToWorldSpace(spec.camDoors)
+	if p.opts.reduced then
+		if t < tl.doorsAt then
+			return CFrame.lookAt(near, chestAim), spec.fov
+		end
+		return CFrame.lookAt(doorsEye, doorAim), spec.fov
+	end
+	if t < tl.doorsAt then
+		local k = ease("InOutSine", window(t, tl.summitAt, tl.doorsAt))
+		local bob = 0.15 * math.sin(2 * math.pi * t / 5)
+		return CFrame.lookAt(wide:Lerp(near, k) + Vector3.new(0, bob, 0), chestAim), spec.fov
+	end
+	local k = ease("InOutSine", window(t, tl.doorsAt, tl.doorsAt + spec.doorRise + 0.4))
+	local eye = near:Lerp(doorsEye, k)
+	local aim = chestAim:Lerp(doorAim, k)
+	local door = pickedDoor(p)
+	if door and p.doorPicked and t >= tl.doorPick then
+		local center = ArenaScene.DoorCenter(door).Position
+		local u = ease("InOutSine", window(t, tl.doorPick, tl.doorPick + ChestArena.Doors.pickPush))
+		eye = eye:Lerp(Vector3.new(center.X, eye.Y, eye.Z), 0.7 * u)
+		aim = aim:Lerp(center, u)
+	end
+	return CFrame.lookAt(eye, aim), spec.fov
+end
+
+-- Caméra de la grotte avant l'ouverture : coffre, recul pendant la montée (les parois se voient), poussée finale.
+local function caveCamera(p: Playback, scene: Scene, t: number): (CFrame, number)
 	local m = scene.markers
 	local c = ChestArena.Camera
 	local f = scene.fov
@@ -767,66 +879,76 @@ local function cameraAt(p: Playback, scene: Scene, t: number): (CFrame, number)
 	local tr = tl.trunk
 	local start: CFrame = m.CameraStart
 	local chestView: CFrame = p.chestView
-	local wide = chestView:Lerp(start, c.wideMix)
-	local item = winnerPoint(p, scene, t)
-	local eye = heroEye(p, scene, item, t)
-	local hero = R.RevealFrame(eye, item, c.diveFov)
 	if p.opts.reduced then
-		-- Caméra qui coupe : coffre, plan large, révélation.
-		if t < tr.itemsOut then
-			return chestView, f.Chest
-		elseif t < tl.stopAt then
-			return wide, f.Start
-		end
-		return hero, c.diveFov
+		return chestView, c.approachFov
 	end
+	if tr.swap > 0 and t < tr.impact then
+		local from = p.swapFrom or chestView
+		local k = ease("InOutSine", window(t, 0, tr.impact))
+		return from:Lerp(chestView, k), p.swapFov + (c.approachFov - p.swapFov) * k
+	end
+	if t < tl.tensionEnd then
+		local k = ease("InOutSine", window(t, tr.dropStart, tl.tensionEnd))
+		local a = ease("InOutSine", window(t, tr.impact, tl.tensionEnd))
+		return start:Lerp(chestView, k), f.Start + (c.approachFov - f.Start) * a
+	end
+	-- Montée : la caméra recule (fausse fin : elle se fige), puis revient sur le coffre jusqu'à l'ouverture.
+	local pullEnd = if tl.falseEnd < INF then tl.falseEnd else tl.climbEnd
+	local k = ease("Smooth", window(math.min(t, pullEnd), tl.tensionEnd, math.max(pullEnd, tl.tensionEnd + 0.4)))
+	local pull = c.climbPull * k
+	local pulled = orbitAround(chestView:Lerp(start, pull), m.ChestSpot.Position, c.orbitDeg * math.sin(math.pi * k))
+	local fov = c.approachFov + (c.climbFov - c.approachFov) * k
+	local pushFrom = if tl.falseEndUntil < INF then tl.falseEndUntil else tl.climbEnd
+	local pushTo = math.min(tl.openAt, tl.shatterAt)
+	if t >= pushFrom and pushTo < INF then
+		local u = ease("InOutSine", window(t, pushFrom, pushTo))
+		return pulled:Lerp(chestView, u), fov + (c.approachFov - fov) * u
+	end
+	return pulled, fov
+end
+
+local function cameraAt(p: Playback, scene: Scene, t: number): (CFrame, number)
+	local c = ChestArena.Camera
+	local tl = p.timeline
 	local cf: CFrame
 	local fov: number
-	if t >= tl.burstAt then
-		cf = hero
-		fov = c.diveFov
-		-- Présentation (Commun à Épique) : la caméra s'approche doucement de l'objet, et le reste à la révélation.
-		if tl.showcaseAt < tl.revealAt then
-			fov -= ChestArena.Showcase.fovPush * ease("InOutSine", window(t, tl.showcaseAt, tl.revealAt))
+	if t < tl.openAt then
+		if onSummit(p, t) then
+			cf, fov = summitCamera(p, t)
+		else
+			cf, fov = caveCamera(p, scene, t)
 		end
-		if t >= tl.revealAt then
-			-- Respiration de la révélation : orbite ± et champ ± (InOut Sine).
-			local x = math.sin(2 * math.pi * (t - tl.revealAt) / c.revealPeriod)
-			cf = orbitAround(hero, item, c.revealOrbit * x)
-			fov += c.revealFov * x
-		end
-		local slow = R.Slowmo(tl, t)
-		fov += c.slowmoFov * (1 - slow) / (1 - ChestArena.SlowmoScale)
-	elseif t >= tl.stopAt then
-		-- Plongée en arc ; le regard finit sur le cadrage de révélation (objet un peu au-dessus du centre).
-		local k = ease("OutQuint", window(t, tl.stopAt, tl.burstAt))
-		local aim = hero.Position + hero.LookVector * (item - eye).Magnitude
-		cf = R.DiveFrame(wide, eye, aim, k, c.diveArc, c.diveRoll)
-		fov = f.Start + (c.diveFov - f.Start) * k
-	elseif tr.swap > 0 and t < tr.itemsOut then
-		-- Lot : de la révélation précédente au coffre qui redescend.
-		local from = p.swapFrom or wide
-		local k = ease("InOutSine", window(t, 0, tr.impact))
-		cf = from:Lerp(chestView, k)
-		fov = p.swapFov + (f.Chest - p.swapFov) * k
-	elseif t < tr.lid then
-		local k = ease("InOutSine", window(t, tr.dropStart, tr.lid))
-		cf = start:Lerp(chestView, k)
-		local approachFrom = if #tr.rattles > 0 then tr.rattles[1] else tr.squash
-		local a = ease("InOutSine", window(t, approachFrom, tr.lid))
-		fov = f.Start + (c.approachFov - f.Start) * a
+		p.pushFrom = nil
 	else
-		local k = ease("OutCubic", window(t, tr.itemsOut, tr.itemsDone))
-		cf = chestView:Lerp(wide, k)
-		local lidFov = c.approachFov
-			- c.lidKick * ease("OutQuint", window(t, tr.lid, tr.lid + c.lidKickSeconds))
-			+ c.lidBreath * ease("OutQuint", window(t, tr.lid + c.lidKickSeconds, tr.lid + c.lidBreathSeconds))
-		fov = lidFov + (f.Start - lidFov) * k
-		-- Orbite lente pendant la roue, qui revient face au socle de devant à l'arrêt.
-		local x = window(t, tr.wheel, tl.stopAt)
-		cf = orbitAround(cf, m.RingCenter.Position, c.orbitDeg * math.sin(math.pi * x))
+		local hero, item = heroFrame(p, scene)
+		if p.opts.reduced or tl.mode == "Skip" then
+			cf, fov = hero, c.heroFov
+		else
+			-- De la dernière vue (coffre ou porte) au cadrage de l'objet, pendant qu'il monte.
+			local from = p.pushFrom
+			if from == nil then
+				local lastCf: CFrame
+				if onSummit(p, t) then
+					lastCf = summitCamera(p, tl.openAt)
+				else
+					lastCf = caveCamera(p, scene, tl.openAt)
+				end
+				from = lastCf
+				p.pushFrom = lastCf
+			end
+			local k = ease("OutCubic", window(t, tl.openAt, tl.riseEnd))
+			cf = (from :: CFrame):Lerp(hero, k)
+			local startFov = if onSummit(p, t) then ChestArena.Summit.fov else c.approachFov
+			fov = startFov + (c.heroFov - startFov) * k
+			fov -= c.lidKick * math.sin(math.pi * window(t, tl.openAt, tl.openAt + 0.25))
+			if t >= tl.revealAt then
+				-- Respiration de la révélation : orbite ± et champ ± (InOut Sine).
+				local x = math.sin(2 * math.pi * (t - tl.revealAt) / c.revealPeriod)
+				cf = orbitAround(hero, item, c.revealOrbit * x)
+				fov += c.revealFov * x
+			end
+		end
 	end
-	-- À-coups de champ (marches) et secousses (impact, tremblements, marches dès l'or, explosion, coup final).
 	for _, kick in p.fovKicks do
 		local x = t - kick.at
 		if x >= 0 and x < kick.duration then
@@ -843,40 +965,59 @@ local function cameraAt(p: Playback, scene: Scene, t: number): (CFrame, number)
 	return cf, fov
 end
 
--- Coffre : pose du tronc commun ; lot : l'ancien coffre (s'il est différent) s'envole pendant le Swap.
-local function poseChest(p: Playback, scene: Scene, t: number)
+local function placeRig(rig: ChestRig, body: CFrame, lidDeg: number)
+	rig.model:PivotTo(body)
+	local lid = rig.lid
+	if lid then
+		lid:PivotTo(body * rig.hingeLocal * CFrame.Angles(math.rad(lidDeg), 0, 0) * rig.lidRestLocal)
+	end
+end
+
+-- Coffre : pose du début commun et petits sauts des paliers (grotte) ; au sommet, il flotte puis s'enfonce dans les
+-- nuages quand les portes sortent ; lot : l'ancien coffre s'envole pendant le Swap.
+local function poseChest(p: Playback, scene: Scene, t: number, color: Color3)
 	local chest = p.chest :: ChestRig
-	local tr = p.timeline.trunk
-	local rest: CFrame = scene.markers.ChestSpot
-	local function place(rig: ChestRig, pose: ChestArenaRules.Pose)
-		local body = rest
+	local tl = p.timeline
+	local tr = tl.trunk
+	local o = p.opts
+	if onSummit(p, t) then
+		local spec = ChestArena.Summit
+		local summit = p.summit :: Summit
+		local sink = (spec.chestHover + 8) * ease("InQuad", window(t, tl.doorsAt, tl.doorsAt + spec.doorRise))
+		if sink >= spec.chestHover + 8 - 1e-3 then
+			chest.model:PivotTo(scene.chestHome)
+		else
+			local bob = if o.reduced then 0 else spec.bob * math.sin(2 * math.pi * t / spec.bobPeriod)
+			local sway = if o.reduced then 0 else math.rad(6) * math.sin(2 * math.pi * t / (spec.bobPeriod * 1.7))
+			placeRig(chest, summit.spot * CFrame.new(0, spec.chestHover + bob - sink, 0) * CFrame.Angles(0, sway, 0), 0)
+		end
+	else
+		local pose = R.TrunkPose(tr, t, o.reduced, p.pose)
+		pose.py += R.ChestLift(tl, t, o.reduced)
+		local previous = p.prevChest
+		if previous and previous ~= chest and tr.swap > 0 and t < tr.swap then
+			local body = scene.markers.ChestSpot * CFrame.new(0, pose.py, 0)
+			placeRig(previous, body, pose.lid)
+			pose.py, pose.lid, pose.rx, pose.rz = ChestArena.DropHeight, 0, 0, 0
+		elseif previous and previous ~= chest and t >= tr.swap then
+			previous.model:PivotTo(scene.chestHome)
+			p.prevChest = nil
+		end
+		local body = scene.markers.ChestSpot
 			* CFrame.new(pose.px, pose.py, pose.pz)
 			* CFrame.Angles(math.rad(pose.rx), math.rad(pose.ry), math.rad(pose.rz))
-		rig.model:PivotTo(body)
-		local lid = rig.lid
-		if lid then
-			lid:PivotTo(body * rig.hingeLocal * CFrame.Angles(math.rad(pose.lid), 0, 0) * rig.lidRestLocal)
-		end
+		placeRig(chest, body, pose.lid)
 	end
-	local pose = R.TrunkPose(tr, t, p.opts.reduced, p.pose)
-	local previous = p.prevChest
-	if previous and previous ~= chest and tr.swap > 0 and t < tr.swap then
-		place(previous, pose)
-		pose.py, pose.lid, pose.rx, pose.rz = ChestArena.DropHeight, 0, 0, 0
-	elseif previous and previous ~= chest and t >= tr.swap then
-		previous.model:PivotTo(scene.chestHome)
-		p.prevChest = nil
-	end
-	place(chest, pose)
-	-- Lueur du coffre : filet blanc aux tremblements, pleine à l'ouverture, couleur de l'escalier ensuite.
+	-- Lueur du coffre : filet aux tremblements, couleur du palier pendant la montée, pleine à l'ouverture.
 	local level = 0
 	for index, at in tr.rattles do
 		if t >= at then
-			level = 0.15 * index
+			level = 0.12 * index
 		end
 	end
-	if t >= tr.squash and t < tr.lid then
-		level *= 0.7 -- on retient son souffle
+	local palier = R.PalierAt(tl, t)
+	if palier > 0 then
+		level = 0.3 + 0.08 * R.Rank(tl.paliers[palier].rarity)
 	end
 	if t >= tr.lid then
 		level = 1
@@ -884,20 +1025,18 @@ local function poseChest(p: Playback, scene: Scene, t: number)
 	if tr.swap > 0 and t < tr.swap then
 		level = 0
 	end
-	local color = R.ClimbColor(p.timeline, t, os.clock(), p.opts.reduceFlashes, p.opts.reduced)
-	-- Révélation : lit Neon assombri et lumière du lit baissée (Play 2 : Commun vert fluo, Divin brûlé).
-	local reveal = R.RevealLevel(p.timeline, t)
+	level *= 1 - R.DimLevel(tl, t, o.reduceFlashes)
+	local reveal = R.RevealLevel(tl, t)
+	local glow = if palier > 0 then color else ChestArena.Neutral
 	if reveal > 0 then
-		color = R.RevealDim(color, reveal)
+		glow = R.RevealDim(glow, reveal)
 		level *= 1 - ChestArena.RevealLight.lidDim * reveal
 	end
-	local key = string.format("%.2f|%s", level, color:ToHex())
+	local key = string.format("%.2f|%s", level, glow:ToHex())
 	if key ~= p.chestKey then
 		p.chestKey = key
-		ArenaScene.LightChest(chest, if level > 0 then color else nil, level)
+		ArenaScene.LightChest(chest, if level > 0 then glow else nil, level)
 	end
-	-- Brillance de la peau (dès la pose, plus forte à l'ouverture) et teintes irisées (MET_ColorCycle).
-	local o = p.opts
 	ChestAura.Step(chest, {
 		phase = R.AuraPhase(tr, t, o.reduceFlashes),
 		clock = os.clock(),
@@ -909,267 +1048,145 @@ local function poseChest(p: Playback, scene: Scene, t: number)
 	})
 end
 
--- Socles, objets en vol, roue, couleurs des socles, objet gagné en 3D.
-local function placeItems(p: Playback, scene: Scene, t: number, now: number)
+-- Objet gagné en 3D : apparaît à l'ouverture, sort du coffre (ou de la porte), monte, grandit, tourne lentement.
+local function placeHero(p: Playback, scene: Scene, t: number)
 	local tl = p.timeline
-	local tr = tl.trunk
-	local count = #scene.slots
-	local ring: CFrame = scene.markers.RingCenter
-	local radius = ChestArena.RingRadius
-	local chain = tl.mode == "Chain"
-	local stagger = if chain then ChestArena.Chain.itemStagger else ChestArena.Items.stagger
-	local arc = if chain then ChestArena.Chain.itemArc else ChestArena.Items.arc
-	local chest = p.chest :: ChestRig
-	local origin = scene.markers.ChestSpot:PointToWorldSpace(chest.burst)
-	-- Socles : sous le sol, puis montent pendant la sortie des objets ; lot : redescendent pendant le Swap.
-	local rise: number
-	if tr.swap > 0 and t < tr.itemsOut then
-		rise = 1 - ease("InQuad", window(t, 0, tr.swap))
-	else
-		rise = ease("OutCubic", window(t, tr.itemsOut, tr.itemsLand))
+	if t < tl.openAt then
+		return
 	end
-	local yOffset = -(ChestArena.RiseDepth + 3) * (1 - rise)
-	local angle = R.WheelAngleAt(p.wheel, t)
-	local climb = R.ClimbAt(tl, t)
-	local stepRank = if climb.step > 0 then R.Rank(tl.steps[climb.step].rarity) else 0
-	local winnerRarity = p.plan.rarity
-	local swapping = tr.swap > 0 and t < tr.itemsOut
-	local camera = Workspace.CurrentCamera
-	local camEye = if camera then camera.CFrame.Position else ring.Position
-	local swayAmp = if p.opts.reduced then 0 else ChestArena.Medallion.sway
-	for index, display in scene.slots do
-		local entry = p.plan.slots[index]
-		local offset = R.SlotOffset(index, count, radius, angle)
-		local position = ring:PointToWorldSpace(offset + Vector3.new(0, yOffset, 0))
-		display.plinth:PivotTo(CFrame.new(position) * ring.Rotation)
-		local isWinner = index == p.plan.winIndex
-		local u, scale = R.ItemFlight(tr, index, t, stagger)
-		local top = (display.plinth:GetPivot() * CFrame.new(display.spot)).Position + Vector3.new(0, 0.5, 0)
-		local visible = u ~= nil and not swapping and not (isWinner and t >= tl.stopAt)
-		if visible then
-			local at = if (u :: number) < 1 then R.Arc(origin, top, u :: number, arc) else top
-			at += Vector3.new(0, ChestArena.ItemHover, 0)
-			-- Médaillon tourné vers la caméra, qui se balance doucement (tourner sur lui-même montrerait sa tranche).
-			local sway = swayAmp * math.sin(2 * math.pi * now / ChestArena.Items.spinSeconds + index)
-			ArenaScene.PlaceItem(display, at, camEye, sway, scale)
+	if not p.heroShown then
+		p.heroShown = true
+		ArenaScene.Hero(scene, p.plan.request.winner, p.plan.color)
+	end
+	local hero = scene.hero
+	if hero == nil then
+		return
+	end
+	local c = ChestArena.Camera
+	local item, _, toward = itemPoint(p, scene, t)
+	local target = R.RevealItemSize(c.heroDistance, c.heroFov)
+	local size = target * (0.35 + 0.65 * R.RiseAt(tl, t))
+	local turn = p.fxClock * 2 * math.pi / SPIN_SECONDS
+	-- Modèle 3D : un tour en SPIN_SECONDS ; médaillon : balancement (un tour complet montrerait sa tranche).
+	local spin = if p.opts.reduced
+		then 0
+		elseif hero.medallion then math.rad(ChestArena.Medallion.sway) * math.sin(turn)
+		else turn
+	local face = CFrame.lookAt(item, Vector3.new(toward.X, item.Y, toward.Z))
+	ArenaScene.PlaceHero(hero, face * CFrame.Angles(0, spin, 0), size)
+end
+
+-- Portes du sommet : sortent de la neige, la porte sélectionnée avance et s'éclaire, la porte choisie s'ouvre.
+local function placeDoors(p: Playback, t: number, color: Color3, now: number)
+	local summit = p.summit
+	local tl = p.timeline
+	if summit == nil or tl.mode ~= "Full" or t < tl.doorsAt - 0.05 then
+		return
+	end
+	local spec = ChestArena.Summit
+	local rise = ease("OutCubic", window(t, tl.doorsAt, tl.doorsAt + spec.doorRise))
+	if p.opts.reduced then
+		rise = if t >= tl.doorsAt then 1 else 0
+	end
+	for index, door in summit.doors do
+		local selected = index == (p.doorPicked or p.door)
+		local opened = p.doorPicked == index
+		local open = if opened then ease("OutBack", window(t, tl.openAt, tl.openAt + spec.doorOpenSeconds)) else 0
+		local pulse = if selected
+				and p.doorPicked == nil
+				and not p.opts.reduced
+			then 0.15 * math.sin(2 * math.pi * now / 1.2)
+			else 0
+		local pop = if selected then 0.4 + pulse else 0
+		local glow = if selected then 1 else 0.25
+		if p.doorPicked and not opened then
+			glow = 0.1
 		end
-		ArenaScene.ShowItem(display, visible)
-		-- Couleur et éclat : neutres avant l'escalier ; puis rareté de l'objet ; pâles quand dépassés.
-		local rank = if entry then R.Rank(entry.item.rarity) else 0
-		local fade = 0
-		if climb.step > 0 and rank < stepRank then
-			fade = ChestArena.Climb.passedFade
-		end
-		if t >= tl.climbEnd and entry and entry.item.rarity ~= winnerRarity then
-			fade = math.max(fade, ChestArena.Climb.passedFade)
-		end
-		if t >= tl.stopAt and not isWinner then
-			fade = 0.6
-		end
-		local colored = t >= tl.climbStart and entry ~= nil
-		local key = string.format(
-			"%s|%s|%.2f",
-			tostring(visible),
-			if colored then (entry :: SlotEntry).item.rarity else "N",
-			fade
+		ArenaScene.PoseDoor(
+			door,
+			rise,
+			open,
+			pop,
+			color,
+			glow,
+			if opened then window(t, tl.openAt, tl.openAt + 0.4) else 0
 		)
-		if key ~= p.slotKeys[index] then
-			p.slotKeys[index] = key
-			local color = if colored
-				then ChestArena.RarityGlow[(entry :: SlotEntry).item.rarity] or ChestArena.Neutral
-				else ChestArena.Neutral
-			ArenaScene.TintItem(display, color, fade)
-		end
-	end
-	-- Objet gagné en 3D : dès l'arrêt de la roue (plongée), tourne sur lui-même (ralenti compris).
-	if t >= tl.stopAt then
-		if not p.heroShown then
-			p.heroShown = true
-			ArenaScene.Hero(scene, p.plan.request.winner, p.plan.color)
-		end
-		local hero = scene.hero
-		if hero then
-			local item = winnerPoint(p, scene, t)
-			local eye = heroEye(p, scene, item, t)
-			local target = R.RevealItemSize((eye - item).Magnitude, ChestArena.Camera.diveFov)
-			-- Part de la taille du médaillon du socle (aucun saut à l'arrêt), finit à la taille du gros plan.
-			local from = ChestArena.Medallion.diameter
-			local size = from + (target - from) * ease("OutCubic", window(t, tl.stopAt, tl.burstAt))
-			local turn = p.fxClock * 2 * math.pi / ChestArena.Items.spinSeconds
-			-- Modèle 3D : un tour en spinSeconds ; médaillon : balancement (un tour complet montrerait sa tranche).
-			local spin = if p.opts.reduced
-				then 0
-				elseif hero.medallion then math.rad(ChestArena.Medallion.sway) * math.sin(turn)
-				else turn
-			local face = CFrame.lookAt(item, Vector3.new(eye.X, item.Y, eye.Z))
-			ArenaScene.PlaceHero(hero, face * CFrame.Angles(0, spin, 0), size)
-		end
-	end
-	-- Tic à chaque objet qui passe devant la caméra (au plus un toutes les 45 ms).
-	if t > tr.wheel and t < tl.stopAt and not p.opts.reduced then
-		local front = R.FrontSlot(angle, count)
-		if front ~= p.lastFront then
-			p.lastFront = front
-			if now - p.lastTickAt >= TICK_GAP then
-				p.lastTickAt = now
-				ArenaAudio.Play(
-					"WheelTick",
-					1 + 0.3 * R.WheelSpeedAt(p.wheel, t) / math.max(math.abs(p.wheel.omega), 1e-3)
-				)
-			end
-		end
 	end
 end
 
--- Couleur de la grotte, souffles retenus, colonne, anneau, onde d'obsidienne, lumières, rayons, aurore.
-local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number, slow: number)
+-- Couleur de la grotte (parois, lumières, ambiance), souffles retenus, fausse fin, lumière par en dessous, particules
+-- continues. Au sommet : éclairage du ciel, parois non teintées.
+local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number, color: Color3)
 	local tl = p.timeline
-	local tr = tl.trunk
 	local o = p.opts
-	local color = R.ClimbColor(tl, t, now, o.reduceFlashes, o.reduced)
-	local blending = R.ClimbAt(tl, t).blend < 1
+	local soft = o.reduceFlashes
+	local index, blend = R.PalierAt(tl, t, soft)
+	local level = R.LightLevel(tl, t, soft)
+	local dim = R.DimLevel(tl, t, soft)
+	local tint = R.TintLevel(tl, t, soft)
+	local lit = level * (1 - dim)
+	local cycling = index > 0 and ChestArena.Cycles[tl.paliers[index].rarity] ~= nil
 	local key = color:ToHex()
-	if key ~= p.colorKey and (blending or now - p.lastColorAt >= CYCLE_GAP) then
+	if key ~= p.colorKey and (blend < 1 or not cycling or now - p.lastColorAt >= CYCLE_GAP) then
 		p.colorKey = key
 		p.lastColorAt = now
 		ArenaScene.SetRarityColor(scene, color)
 	end
-	-- Souffle retenu : lumières et sons baissent.
-	local dim = R.DimLevel(tl, t, o.reduceFlashes)
-	scene.grade.Brightness = -0.3 * dim
+	-- Révélation : noir autour de l'objet (lumières d'ambiance baissées pendant qu'il monte).
+	local around = 1 - 0.6 * R.RiseAt(tl, t)
 	for light, base in p.lightBase do
-		light.Brightness = R.RarityLightLevel(base, dim)
+		light.Brightness = base * (0.2 + 1.1 * lit) * (0.5 + 0.5 * around)
 	end
-	ArenaAudio.Duck(1 - 0.8 * dim)
-	-- Colonne de lumière : du couvercle à l'arrêt de la roue.
-	local columnAlpha = window(t, tr.lid, tr.lid + 0.1) * (1 - window(t, tl.stopAt, tl.stopAt + 0.3)) * (1 - dim)
-	if tr.swap > 0 and t < tr.lid then
-		columnAlpha = 0
+	local ambient = (0.35 + 0.65 * level) * math.clamp(1 - 1.4 * tint, 0.25, 1) * (1 - dim) * around
+	for light, base in p.ambientBase do
+		light.Brightness = base * ambient
 	end
-	local base = scene.markers.ChestSpot.Position + Vector3.new(0, 1.5, 0)
-	ArenaFx.Column(fx, base, color, columnAlpha, math.sin(now * 4))
-	-- Anneau de couleur au sol (marches, givre, onde de choc).
-	local ringAt = p.ringAt
-	if ringAt then
-		local k = (t - ringAt) / p.ringSeconds
-		local center =
-			Vector3.new(scene.markers.ChestSpot.Position.X, scene.origin.Position.Y, scene.markers.ChestSpot.Position.Z)
-		if k >= 1 then
-			p.ringAt = nil
-			ArenaFx.Wave(fx, center, 0, p.ringColor, 0)
-		else
-			ArenaFx.Wave(fx, center, 2 + ease("OutCubic", k) * (p.ringRadius - 2), p.ringColor, 1 - k)
-		end
-	end
-	-- Onde d'obsidienne (7e marche) ; lot : la grotte revient à son look de départ pendant le Swap.
-	local plan = p.plan
-	if plan.endLook ~= plan.startLook then
-		local last = tl.steps[#tl.steps]
-		if last and last.rarity == "Limited" and t >= last.start then
-			local k = window(t, last.start, last.start + math.min(ChestArena.Climb.obsidianSeconds, last.duration))
-			ArenaScene.SpreadLook(scene, plan.endLook, ArenaScene.LookRadius(scene) * k)
-		end
-	end
-	if tr.swap > 0 and t < tr.swap and scene.spreadLook ~= plan.startLook then
-		ArenaScene.SpreadLook(scene, plan.startLook, ArenaScene.LookRadius(scene) * window(t, 0, tr.swap))
-	elseif tr.swap > 0 and t >= tr.swap and scene.look ~= plan.startLook and t < tl.climbStart then
-		ArenaScene.SetLook(scene, plan.startLook)
-	end
-	-- Lumière de l'objet gagné et éclair.
-	local item = winnerPoint(p, scene, t)
-	if t >= tl.stopAt then
-		scene.fxPart.CFrame = CFrame.new(item)
-		scene.winnerLight.Color = R.StepColor(plan.rarity, now, o.reduced)
-		scene.winnerLight.Brightness = 1.5 * ease("Smooth", window(t, tl.stopAt, tl.burstAt))
+	-- Parois : couleur fixe du palier (première teinte des raretés irisées : aucune écriture à chaque image).
+	local wallColor = R.PalierColor(tl, t, 0, soft, true)
+	if onSummit(p, t) then
+		ArenaScene.TintWalls(scene, wallColor, 0)
 	else
-		scene.winnerLight.Brightness = 0
+		ArenaScene.TintWalls(scene, wallColor, math.min(0.75, tint * 1.6))
+		ArenaLight.SetCave(wallColor, tint, lit)
 	end
-	local flash = R.FlashProfile(plan.rarity, o.reduceFlashes)
-	local since = t - tl.burstAt
-	local level = R.FlashAt(flash, since)
-	local hitAt = if tl.special > 0 then R.SpecialHitAt(tl) else math.huge
-	if t >= hitAt then
-		local hit = if o.reduceFlashes then ChestArena.Flash.reducedPeak else ChestArena.Flash.specialHit
-		level = math.max(level, hit * (1 - window(t, hitAt, hitAt + 0.4)))
-	end
-	scene.flash.Brightness = level
-	-- Blanc seulement pendant Flash.whiteSeconds après l'explosion (quelques images), puis couleur de la rareté.
-	scene.flash.Color = if R.FlashWhite(flash, since) and t < hitAt then Color3.new(1, 1, 1) else plan.color
-	-- Rayons de l'explosion (dans le plan de l'image, autour de l'objet) ; séquence spéciale : orbiteurs.
-	local camera = Workspace.CurrentCamera
-	local recipe = R.TimingFor(plan.rarity).recipe
-	local raysEnd = math.min(tl.specialAt, tl.burstAt + 0.9)
-	local n = math.min(R.TimingFor(plan.rarity).rays, #scene.rays)
-	if tl.special > 0 and t >= tl.specialAt then
-		local x = window(t, tl.specialAt, tl.revealAt)
-		if o.effects == 2 then
-			x = 1
-		end
-		ArenaFx.Orbiters(scene, recipe, item, x, p.fxClock, plan.color, o.reduced)
-	elseif since >= 0 and t < raysEnd and camera and o.effects ~= 2 then
-		local e = window(t, tl.burstAt, raysEnd)
-		local right = camera.CFrame.RightVector
-		local up = camera.CFrame.UpVector
-		local soft = o.reduceFlashes
-		local spin = if o.reduced then 0 else (p.fxClock * (if recipe == "Prism" then 1.6 else 0.6))
-		local reach = if soft then 3 + 3 * e else 2 + 10 * (1 - (1 - e) ^ 3)
-		local transparency = if soft then 0.6 + 0.4 * e else 0.1 + 0.9 * e ^ 1.5
-		local rayColor = if R.FlashWhite(flash, since) then plan.color:Lerp(Color3.new(1, 1, 1), 0.3) else plan.color
-		for index, ray in scene.rays do
-			if index <= n then
-				local a = (index / n) * 2 * math.pi + spin
-				local dir = right * math.cos(a) + up * math.sin(a)
-				local len = reach * (if index % 2 == 0 then 0.7 else 1)
-				ray.Size = Vector3.new(0.22, 0.22, len)
-				ray.CFrame = CFrame.lookAt(item + dir * (0.8 + len / 2), item + dir * (1 + len))
-				if recipe == "Prism" then
-					local colors = ChestArena.Cycles.Divine.colors
-					ray.Color = colors[(index - 1) % #colors + 1]
-				else
-					ray.Color = rayColor
-				end
-				ray.Transparency = transparency
-			else
-				ray.Transparency = 1
-			end
-		end
+	local lookGrade = (if scene.look == "Obsidian" then ChestArena.Looks.Obsidian else ChestArena.Looks.Ice).grade
+	if onSummit(p, t) then
+		scene.grade.TintColor = WHITE:Lerp(color, 0.08)
+		scene.grade.Brightness = 0
 	else
-		for _, ray in scene.rays do
-			if ray.Transparency < 1 then
-				ray.Transparency = 1
-			end
-		end
+		scene.grade.TintColor = lookGrade:Lerp(color, tint * 0.6)
+		scene.grade.Brightness = -0.35 * dim
 	end
-	-- Aurore (Divin) : à l'explosion, puis elle descend sur l'objet pendant la séquence spéciale.
-	if recipe == "Prism" and not o.low and o.effects ~= 2 and t >= tl.burstAt then
-		local ceiling = scene.markers.HaloCenter.Position + Vector3.new(0, 6, -10)
-		local descend = if tl.special > 0 then window(t, tl.specialAt, tl.specialAt + tl.special * 0.8) else 0
-		local fade = 1 - 0.5 * window(t, tl.revealAt, tl.revealAt + 1)
-		ArenaFx.Aurora(fx, ceiling, item, window(t, tl.burstAt, tl.burstAt + 0.3) * fade, descend, p.fxClock)
+	ArenaAudio.Duck(1 - 0.85 * dim)
+	-- Lumière par en dessous : sous le coffre pendant la montée, sous l'objet ensuite (intensité fixe, jamais une bulle).
+	if t >= tl.openAt then
+		local item = itemPoint(p, scene, t)
+		scene.fxPart.CFrame = CFrame.new(item - Vector3.new(0, 1.8, 0.6))
+		scene.flash.Color = color
+		scene.flash.Brightness = 1.4 * ease("Smooth", window(t, tl.openAt, tl.openAt + 0.3))
+	elseif onSummit(p, t) then
+		scene.flash.Brightness = 0
 	else
-		ArenaFx.Aurora(fx, Vector3.zero, Vector3.zero, 0, 0, 0)
+		scene.fxPart.CFrame = scene.markers.ChestSpot * CFrame.new(0, 0.4, -1.4)
+		scene.flash.Color = if index > 0 then color else ChestArena.Neutral
+		scene.flash.Brightness = if index > 0 then 0.6 + 2.2 * lit else 0.35 * (1 - dim)
 	end
-	-- Braises (séquence spéciale du Mythique), jusqu'au coup final.
-	local embers = recipe == "Shock" and tl.special > 0 and t >= tl.specialAt and t < hitAt and o.effects ~= 2
-	ArenaFx.Embers(fx, if embers then (if o.effects == 1 or o.low then 12 else 30) else 0)
-	ArenaFx.SetTimeScale(fx, scene, slow)
-	if tl.slowmo > 0 and since >= 0 and since < tl.slowmo then
-		ArenaAudio.SetMuffle((1 - slow) / (1 - ChestArena.SlowmoScale))
-	else
-		ArenaAudio.SetMuffle(0)
-	end
+	-- Neige soufflée pendant la montée (plus forte à chaque palier) ; étincelles du sol pendant que la lumière monte.
+	local rank = if index > 0 then R.Rank(tl.paliers[index].rarity) else 0
+	local climbing = index > 0
+		and t < tl.openAt
+		and t < tl.shatterAt
+		and not (t >= tl.falseEnd and t < tl.falseEndUntil)
+	local gust = if climbing and not o.reduced then ArenaFx.RateFor(2 + 1.5 * rank, o.effects, o.low) else 0
+	ArenaFx.Gust(fx, color, gust)
+	local riseFrom = if tl.falseEndUntil < INF then tl.falseEndUntil else tl.climbEnd
+	local rising = t >= riseFrom and t < math.min(tl.openAt, tl.shatterAt) and tl.mode == "Full"
+	ArenaFx.Rise(fx, color, if rising then ArenaFx.RateFor(6 + 2 * rank, o.effects, o.low) else 0)
 end
 
-local function ambient(p: Playback, scene: Scene, t: number, now: number, dt: number)
+local function ambient(p: Playback, scene: Scene, now: number)
 	if p.opts.reduced then
 		return
-	end
-	local speed = 1 + 5 * R.WheelSpeedAt(p.wheel, t) / math.max(math.abs(p.wheel.omega), 1e-3)
-	p.haloAngle = (p.haloAngle + dt * speed * 2 * math.pi / ChestArena.HaloTurnSeconds) % (2 * math.pi)
-	local halo = scene.halo
-	if halo then
-		local hc: CFrame = scene.markers.HaloCenter
-		halo.target:PivotTo(hc * CFrame.Angles(0, 0, p.haloAngle) * hc:Inverse() * halo.rest)
 	end
 	for index, f in scene.floats do
 		local phase = if index % 2 == 0 then math.pi else 0
@@ -1178,10 +1195,30 @@ local function ambient(p: Playback, scene: Scene, t: number, now: number, dt: nu
 	end
 end
 
+-- Point des gerbes de l'ouverture : couvercle du coffre, ou porte choisie.
+local function burstPoint(p: Playback, scene: Scene): Vector3
+	local from = itemPath(p, scene)
+	return from
+end
+
+local function emit(p: Playback, kind: "Sparks" | "Shards", at: Vector3, color: Color3, count: number)
+	local fx = p.fx
+	if fx == nil then
+		return
+	end
+	local n = R.Budget(count, p.opts.effects, p.opts.low)
+	if kind == "Sparks" then
+		ArenaFx.Sparks(fx, at, color, n)
+	else
+		ArenaFx.Shards(fx, at, color, 0.35, n)
+	end
+end
+
 -- Repère ponctuel franchi : son, vibration, particules, secousse.
-local function onEvent(p: Playback, scene: Scene, fx: Fx, ev: TimedEvent, t: number)
+local function onEvent(p: Playback, scene: Scene, ev: TimedEvent, t: number)
 	local o = p.opts
 	local tl = p.timeline
+	local c = ChestArena.Camera
 	local name = ev.name
 	local index = ev.index or 1
 	local plan = p.plan
@@ -1194,144 +1231,132 @@ local function onEvent(p: Playback, scene: Scene, fx: Fx, ev: TimedEvent, t: num
 	elseif name == "CaveIn" then
 		ArenaAudio.Loop("CaveAmbience", 1)
 	elseif name == "SwapOut" then
-		ArenaAudio.Play("ItemWhoosh", 0.8)
+		ArenaAudio.Play("ChestDrop", 1.2)
 	elseif name == "ChestDrop" then
 		ArenaAudio.Play("ChestDrop")
 	elseif name == "Impact" then
 		ArenaAudio.Play("ChestImpact")
 		haptic("Impact")
-		addShake(p, t, 0.15, ChestArena.Camera.impactShake, 2)
-		if o.effects ~= 2 then
-			scene.chestEmitterAttachment.WorldPosition = scene.markers.ChestSpot.Position
-			scene.chestEmitter.Color = ColorSequence.new(Color3.fromHex("EAF6FF"))
-			scene.chestEmitter:Emit(if o.effects == 1 then 3 else 8)
-		end
+		addShake(p, t, 0.15, c.impactShake, 2)
+		emit(p, "Shards", scene.markers.ChestSpot.Position, ChestArena.Neutral, 8)
 	elseif name == "Rattle" then
 		ArenaAudio.Play("ChestRattle", 1 + 0.12 * (index - 1))
-		haptic(`Rattle{math.clamp(index, 1, 3)}`)
-		addShake(p, t, 0.12, ChestArena.Camera.rattleShake[index] or 0, 2)
+		haptic(`Rattle{math.clamp(index, 1, 5)}`)
+		addShake(p, t, 0.12, c.rattleShake[index] or 0, 2)
 		if index == 1 then
 			ArenaAudio.Loop("Pulse", 0.6)
 		end
-	elseif name == "LidBurst" then
-		ArenaAudio.Play("LidBurst")
-		haptic("Lid")
-		local chest = p.chest
-		if o.effects ~= 2 and chest then
-			scene.chestEmitterAttachment.WorldPosition = scene.markers.ChestSpot:PointToWorldSpace(chest.burst)
-			scene.chestEmitter.Color = ColorSequence.new(ChestArena.Neutral)
-			scene.chestEmitter:Emit(if o.effects == 1 or o.low then 8 else 20)
-		end
-	elseif name == "ItemsOut" then
-		ArenaAudio.Play("ItemWhoosh")
-	elseif name == "ItemLand" then
-		local semitone = SCALE[(index - 1) % #SCALE + 1]
-		ArenaAudio.Play("ItemLand", 2 ^ (semitone / 12))
-		if index % 2 == 0 then
-			haptic("ItemLand")
-		end
-	elseif name == "WheelStart" then
-		ArenaAudio.Loop("WheelSpin", 0.8)
-		hapticRamp("WheelRumble", tl.climbStart - tl.trunk.wheel)
 	elseif name == "Hold" then
-		if ev.rarity == "Limited" then
-			ArenaAudio.Play("DeepIceGroan")
-			haptic("Groan")
-		end
-	elseif name == "Step" then
+		ArenaAudio.Play("Hold")
+	elseif name == "Palier" then
 		local rarity = ev.rarity or plan.rarity
-		ArenaAudio.Play("ColorStep", 2 ^ ((index - 1) * 2 / 12))
-		haptic("Heartbeat", math.clamp(0.8 + 0.05 * index, 0, 1))
-		addKick(p, t, ChestArena.Camera.stepKick, ChestArena.Camera.stepBreath)
-		if R.Rank(rarity) >= 4 then
-			addShake(p, t, 0.15, ChestArena.Camera.stepShake, 2)
-		end
-		p.ringAt = t
-		p.ringColor = R.StepColor(rarity, os.clock(), o.reduced)
-		p.ringRadius = ChestArena.Climb.waveRadius
-		p.ringSeconds = ChestArena.Climb.waveSeconds
-		if rarity == "Limited" and plan.endLook ~= plan.startLook then
-			ArenaAudio.Play("ObsidianSpread")
-			haptic("ObsidianRoll")
-		end
-		-- 6 étincelles de la couleur sur le cadre (halo) : une petite émission au-dessus du coffre.
-		if o.effects == 0 and not o.low then
-			scene.chestEmitterAttachment.WorldPosition = scene.markers.HaloCenter.Position
-			scene.chestEmitter.Color = ColorSequence.new(p.ringColor)
-			scene.chestEmitter:Emit(6)
-		end
-	elseif name == "Stop" then
-		ArenaAudio.Loop("WheelSpin", 0)
-		ArenaAudio.Play("WheelStop")
-		haptic("WheelStop")
-		ArenaAudio.Play("DiveWhoosh")
-		task.delay(0.08, hapticRamp, "Dive", tl.burstAt - tl.stopAt - 0.08)
-	elseif name == "Implode" then
-		if o.effects ~= 2 then
-			ArenaFx.Implode(
-				fx,
-				winnerPoint(p, scene, t),
-				math.floor(R.ParticleCount(plan.rarity, o.effects, o.low) / 2)
-			)
-		end
-	elseif name == "BurstSound" then
-		p.burstSoundOk = ArenaAudio.Burst(tl.sound, plan.rarity)
-	elseif name == "Burst" then
+		local rank = R.Rank(rarity)
+		local color = R.CycleColor(rarity, os.clock(), o.reduced)
+		ArenaAudio.Play("Palier", 2 ^ ((rank - 1) * 2 / 12))
+		haptic("Palier", math.clamp(0.35 + 0.11 * rank, 0, 1))
+		addKick(p, t, c.palierKick, c.palierKickSeconds)
+		addShake(p, t, 0.25, c.palierShake * rank, 2)
+		local chest = p.chest
+		local top = if chest
+			then scene.markers.ChestSpot:PointToWorldSpace(chest.burst)
+			else scene.markers.ChestSpot.Position
+		emit(p, "Sparks", top, color, 6 + 3 * rank)
+		p.popAt = t
+	elseif name == "FalseEnd" then
+		ArenaAudio.Play("FalseEnd")
 		ArenaAudio.Loop("Pulse", 0)
-		ArenaAudio.Play("IceShatter")
+	elseif name == "Restart" then
+		local color = R.CycleColor(ev.rarity or plan.rarity, os.clock(), o.reduced)
+		ArenaAudio.Play("Restart")
+		haptic("Restart")
+		addShake(p, t, 0.35, c.restartShake, 4)
+		addKick(p, t, c.palierKick * 2, c.palierKickSeconds * 1.5)
+		local chest = p.chest
+		local top = if chest
+			then scene.markers.ChestSpot:PointToWorldSpace(chest.burst)
+			else scene.markers.ChestSpot.Position
+		emit(p, "Shards", top, color, 18)
+		emit(p, "Sparks", top, color, 18)
+		ArenaAudio.Loop("Pulse", 0.9, 1.15)
+		local until_ = math.min(tl.openAt, tl.shatterAt - ChestArena.Shatter.crackSeconds)
+		hapticRamp("Surge", until_ - t)
+	elseif name == "Cracks" then
+		ArenaAudio.Play("Cracks")
+		hapticRamp("Shatter", ChestArena.Shatter.crackSeconds)
+		addShake(p, t, ChestArena.Shatter.crackSeconds, 0.12, 14)
+	elseif name == "Shatter" then
+		ArenaAudio.Play("Shatter")
+		ArenaAudio.Loop("Pulse", 0)
+		ArenaAudio.Loop("CaveAmbience", 0)
+		addShake(p, t, 0.4, 0.3, 6)
+		local color = R.CycleColor(plan.rarity, os.clock(), o.reduced)
+		emit(p, "Shards", burstPoint(p, scene), color, ChestArena.Shatter.shards)
+	elseif name == "Summit" then
+		pcall(ArenaLight.SetSky, true)
+		ArenaAudio.Loop("SummitWind", 1)
+		haptic("SummitWave")
+		local summit = p.summit
+		if summit then
+			summit.clouds.Enabled = o.effects ~= 2
+			local fx = p.fx
+			if fx then
+				ArenaFx.MoveTo(fx, summit.spot)
+			end
+		end
+		for _, e in scene.dust do
+			e.Enabled = false
+		end
+	elseif name == "Doors" then
+		ArenaAudio.Play("DoorsIn")
+	elseif name == "DoorAuto" then
+		if p.doorPicked == nil then
+			p.doorPicked = plan.autoDoor
+			p.door = plan.autoDoor
+		end
+		setDoorInput(false)
+		ArenaAudio.Play("DoorPick")
+		haptic("DoorPick")
+	elseif name == "Bug" then
+		-- Faux bug : image figée, son coupé (les particules s'arrêtent net).
+		pcall(ArenaAudio.StopAll)
+		local fx = p.fx
+		if fx then
+			ArenaFx.SetTimeScale(fx, 0)
+		end
+	elseif name == "Black" then
+		haptic("BugBlack")
+	elseif name == "BurstSound" then
+		-- Un choix de porte rapide fait sauter la scène : le son de l'objet reprend d'autant plus loin.
+		p.burstSoundOk = ArenaAudio.Burst(tl.sound, plan.rarity, math.max(0, t - ev.at))
+	elseif name == "Open" then
+		local fx = p.fx
+		if fx then
+			ArenaFx.SetTimeScale(fx, 1)
+		end
+		ArenaAudio.Loop("Pulse", 0)
+		ArenaAudio.Loop("SummitWind", 0.5)
+		ArenaAudio.Play("LidBurst")
+		ArenaAudio.Play("ItemRise")
 		local pulses = ChestArena.BurstHaptic[plan.rarity]
 		if pulses then
 			pcall(Feedback.PlayPulses, pulses, 1)
 		end
-		local timing = R.TimingFor(plan.rarity)
+		local story = R.StoryFor(plan.rarity)
 		local short = tl.mode == "Skip" or tl.mode == "Chain"
-		addShake(p, t, if short then 0.25 else 0.4, timing.shake * (if short then 0.6 else 1), 4)
+		addShake(p, t, if short then 0.25 else 0.4, story.shake * (if short then 0.6 else 1), 4)
 		local count = R.ParticleCount(plan.rarity, o.effects, o.low)
-		local item = winnerPoint(p, scene, t)
-		local ring = ArenaFx.Burst(fx, scene, timing.recipe, plan.color, count, item, o.reduceFlashes)
-		if ring then
-			p.ringAt = t
-			p.ringColor = plan.color
-			p.ringRadius = if timing.recipe == "Shock" then 14 else 7
-			p.ringSeconds = if timing.recipe == "Shock" then 0.6 else 0.45
-		end
-	elseif name == "SoundHit" then
-		if o.effects == 0 then
-			scene.chestEmitterAttachment.WorldPosition = winnerPoint(p, scene, t)
-			scene.chestEmitter.Color = ColorSequence.new(plan.color)
-			scene.chestEmitter:Emit(4)
-		end
-	elseif name == "SpecialIn" then
-		ArenaAudio.Play("SpecialIn")
-		haptic("SpecialIn")
-	elseif name == "SpecialHit" then
-		ArenaAudio.Play("SpecialHit")
-		haptic("SpecialHit")
-		addShake(p, t, 0.25, 0.15, 3)
-		if o.effects ~= 2 then
-			scene.burstEmitter.Color = ColorSequence.new(plan.color)
-			scene.burstEmitter:Emit(math.min(20, R.ParticleCount(plan.rarity, o.effects, o.low)))
-		end
-	elseif name == "Showcase" then
-		-- Présentation : anneau de la couleur au sol, quelques étincelles autour de l'objet, double tap, ding.
-		ArenaAudio.Play("Showcase", 1, plan.rarity)
-		haptic("Showcase")
-		local spec = ChestArena.Showcase
-		p.ringAt = t
-		p.ringColor = R.StepColor(plan.rarity, os.clock(), o.reduced)
-		p.ringRadius = spec.waveRadius
-		p.ringSeconds = spec.waveSeconds
-		if o.effects ~= 2 then
-			local count = spec.sparkles * (if o.effects == 1 then ChestArena.Particles.reducedFactor else 1)
-			count *= if o.low then ChestArena.Particles.lowFactor else 1
-			scene.chestEmitterAttachment.WorldPosition = winnerPoint(p, scene, t)
-			scene.chestEmitter.Color = ColorSequence.new(p.ringColor)
-			scene.chestEmitter:Emit(math.max(1, math.floor(count)))
+		local at = burstPoint(p, scene)
+		local color = R.CycleColor(plan.rarity, os.clock(), o.reduced)
+		local fx2 = p.fx
+		if fx2 then
+			ArenaFx.Sparks(fx2, at, color, math.ceil(count * 0.6))
+			ArenaFx.Shards(fx2, at, color, 0.35, math.floor(count * 0.4))
 		end
 	elseif name == "Reveal" then
 		haptic("RevealName")
 		ArenaAudio.Play("RevealSting", 1, plan.rarity)
 		ArenaAudio.Loop("ItemLoop", 1)
+		p.popAt = t
 	end
 end
 
@@ -1437,28 +1462,192 @@ local function revealLog(p: Playback, scene: Scene)
 	end
 end
 
-local function renderScene(p: Playback, scene: Scene, t: number, now: number, dt: number)
-	local fx = p.fx :: Fx
+-- Zones à toucher des portes : centre et taille de chaque porte à l'écran (pixels, écran entier).
+local function doorRects(p: Playback, camera: Camera): { ArenaOverlay.DoorRect }
+	local summit = p.summit
+	local rects: { ArenaOverlay.DoorRect } = {}
+	if summit == nil then
+		return rects
+	end
+	local h = ChestArena.Summit.doorSize.Y
+	local w = ChestArena.Summit.doorSize.X
+	for _, door in summit.doors do
+		local center = ArenaScene.DoorCenter(door)
+		local mid = camera:WorldToViewportPoint(center.Position)
+		local top = camera:WorldToViewportPoint(center.Position + Vector3.new(0, h / 2, 0))
+		local bottom = camera:WorldToViewportPoint(center.Position - Vector3.new(0, h / 2, 0))
+		local height = math.abs(bottom.Y - top.Y) * 1.1
+		table.insert(rects, { center = Vector2.new(mid.X, mid.Y), size = Vector2.new(height * w / h * 1.1, height) })
+	end
+	return rects
+end
+
+local function pickDoor(p: Playback, index: number)
+	local now = os.clock()
+	local t = now - p.sceneAt
 	local tl = p.timeline
-	-- Ralenti (et arrêt sur image du coup final de la séquence spéciale).
-	local slow = R.Slowmo(tl, t)
-	if tl.special > 0 then
-		local hit = R.SpecialHitAt(tl)
-		if t >= hit and t < hit + 0.2 and not p.opts.reduced then
-			slow = 0
+	if p.doorPicked ~= nil or tl.mode ~= "Full" or not R.CanPickDoor(tl, t) then
+		return
+	end
+	local summit = p.summit
+	if summit == nil or summit.doors[index] == nil then
+		return
+	end
+	p.doorPicked = index
+	p.door = index
+	-- La scène saute à l'ouverture prévue : un choix rapide raccourcit l'attente, jamais la suite (DoorAuto joue le son).
+	p.sceneAt -= R.DoorJump(tl, t)
+	setDoorInput(false)
+end
+
+local function moveDoor(p: Playback, delta: number)
+	local tl = p.timeline
+	if p.doorPicked ~= nil or not R.CanPickDoor(tl, os.clock() - p.sceneAt) then
+		return
+	end
+	local nextDoor = R.StepDoor(p.door, delta, ChestArena.Doors.count)
+	if nextDoor ~= p.door then
+		p.door = nextDoor
+		ArenaAudio.Play("DoorMove", 1 + 0.06 * (nextDoor - 1))
+		haptic("DoorMove")
+	end
+end
+
+onDoorInput = function(kind: string)
+	local p = current
+	if p == nil or p.stage ~= "Scene" then
+		return
+	end
+	if kind == "Left" then
+		moveDoor(p, -1)
+	elseif kind == "Right" then
+		moveDoor(p, 1)
+	elseif kind == "Pick" then
+		pickDoor(p, p.door)
+	elseif kind == "One" then
+		pickDoor(p, 1)
+	elseif kind == "Two" then
+		pickDoor(p, 2)
+	elseif kind == "Three" then
+		pickDoor(p, 3)
+	end
+end
+
+local function onDoorTouch(index: number)
+	local p = current
+	if p and p.stage == "Scene" then
+		pickDoor(p, index)
+	end
+end
+
+-- Écran de l'histoire : compteur « 1 sur X », fissures et éclats (C), portes (C), bandes du faux bug.
+local function drawStory(p: Playback, t: number, now: number, color: Color3)
+	local tl = p.timeline
+	local o = p.opts
+	local cfg = ChestArena.Counter
+	-- Compteur.
+	local state = R.CounterAt(tl, t, p.counter)
+	if state.visible then
+		local label = R.FormatOneIn(state.value)
+		if label ~= p.counterText then
+			p.counterText = label
+			if now - p.lastTickAt >= cfg.tickGap and not state.final then
+				p.lastTickAt = now
+				ArenaAudio.Play("CounterTick", 1 + 0.05 * R.Rank(state.rarity))
+			end
+		end
+		local base = R.CycleColor(state.rarity, now, o.reduced)
+		local tint = WHITE:Lerp(base, 1 - cfg.whiten)
+		local appear = window(t, tl.tensionEnd, tl.tensionEnd + 0.2)
+		if tl.mode == "Skip" or tl.mode == "Bug" then
+			appear = window(t, tl.openAt, tl.openAt + 0.2)
+		end
+		local settle = ease("InOutSine", window(t, tl.riseEnd, tl.revealAt))
+		local y = cfg.y + (cfg.finalY - cfg.y) * settle
+		local height = cfg.height + (cfg.finalHeight - cfg.height) * settle
+		local pop = if o.reduced
+			then 1
+			else 1 + cfg.pop * (1 - ease("OutCubic", window(t, p.popAt, p.popAt + cfg.popSeconds)))
+		local alpha = appear * (if t >= tl.falseEnd and t < tl.falseEndUntil then 0.55 else 1)
+		ArenaOverlay.SetCounter(label, tint, alpha, y, height, pop)
+	else
+		ArenaOverlay.SetCounter("", WHITE, 0, cfg.y, cfg.height, 1)
+	end
+	-- Fissures puis éclats (la grotte se brise).
+	local crackFrom = tl.shatterAt - ChestArena.Shatter.crackSeconds
+	local cracking = tl.shatterAt < INF and t >= crackFrom and t < tl.shatterAt
+	ArenaOverlay.SetCracks(
+		if cracking then ease("OutCubic", window(t, crackFrom, tl.shatterAt)) else 0,
+		color,
+		if cracking then 1 else 0,
+		p.plan.seed
+	)
+	local shatter = if tl.shatterAt < INF then window(t, tl.shatterAt, tl.shatterAt + 0.9) else 0
+	ArenaOverlay.SetShatter(shatter, color, p.plan.seed, o.reduced)
+	-- Portes : titre, aide, zones à toucher, pendant le choix seulement.
+	local choosing = p.stage == "Scene" and p.summit ~= nil and p.doorPicked == nil and R.CanPickDoor(tl, t)
+	local camera = Workspace.CurrentCamera
+	if choosing and camera then
+		setDoorInput(true)
+		ArenaOverlay.SetDoors(true, doorHint(), doorRects(p, camera), p.door, color, onDoorTouch)
+	else
+		ArenaOverlay.SetDoors(false, "", {}, 0, color, nil)
+	end
+	-- Faux bug : bandes immobiles (elles changent de place au plus 2 fois par seconde).
+	if t >= tl.bugAt and t < tl.blackAt then
+		local f = ChestArena.FakeBug
+		local stepIndex = math.floor((t - tl.bugAt) / f.bandPeriod)
+		local g = ChestArena.RarityGlow
+		ArenaOverlay.SetGlitch(
+			1,
+			stepIndex,
+			{ g.Rare, g.Epic, g.Mythic, g.Common, ChestArena.Neutral },
+			o.reduceFlashes
+		)
+	else
+		ArenaOverlay.SetGlitch(0, 0, {}, o.reduceFlashes)
+	end
+end
+
+-- Voile noir de l'histoire : la grotte se brise (noir, puis le sommet apparaît), faux bug (écran noir), mouvements
+-- réduits (changements de plan derrière un fondu).
+local function storyVeil(p: Playback, t: number): number
+	local tl = p.timeline
+	local veil = 0
+	if tl.shatterAt < INF then
+		local fade = ChestArena.Shatter.fade
+		if t >= tl.shatterAt and t < tl.summitAt then
+			veil = ease("Smooth", window(t, tl.shatterAt, tl.shatterAt + fade))
+		elseif t >= tl.summitAt then
+			veil = 1 - ease("Smooth", window(t, tl.summitAt, tl.summitAt + 0.6))
 		end
 	end
-	p.fxClock += dt * slow
-	ArenaFx.Step(fx, scene, dt * slow)
-	poseChest(p, scene, t)
-	placeItems(p, scene, t, now)
-	-- Repères franchis (après le placement : l'explosion part de la position de l'objet gagné de cette image).
+	if t >= tl.blackAt and t < tl.openAt then
+		veil = 1
+	elseif t >= tl.openAt and tl.blackAt < INF then
+		veil = math.max(veil, 1 - window(t, tl.openAt, tl.openAt + 0.15))
+	end
+	return math.max(veil, R.ReducedVeil(tl, t, p.opts.reduced))
+end
+
+local function renderScene(p: Playback, scene: Scene, t: number, now: number, dt: number)
+	local tl = p.timeline
+	-- Faux bug : l'image reste figée de bugAt à l'ouverture (seuls les repères avancent).
+	local view = if t >= tl.bugAt and t < tl.openAt then tl.bugAt else t
+	if view == t then
+		p.fxClock += dt
+	end
+	local color = R.PalierColor(tl, view, now, p.opts.reduceFlashes, p.opts.reduced)
+	poseChest(p, scene, view, color)
+	placeHero(p, scene, view)
+	placeDoors(p, view, color, now)
+	-- Repères franchis (après le placement : les gerbes partent du coffre ou de la porte de cette image).
 	local events = p.events
 	while p.cursor <= #events and events[p.cursor].at <= t do
 		local ev = events[p.cursor]
 		p.cursor += 1
 		if ev.at > p.lastT then
-			onEvent(p, scene, fx, ev, t)
+			onEvent(p, scene, ev, t)
 		end
 	end
 	p.lastT = t
@@ -1470,12 +1659,13 @@ local function renderScene(p: Playback, scene: Scene, t: number, now: number, dt
 	local camera = Workspace.CurrentCamera
 	if camera then
 		camera.CameraType = Enum.CameraType.Scriptable
-		local cf, fov = cameraAt(p, scene, t)
+		local cf, fov = cameraAt(p, scene, view)
 		camera.CFrame = cf
 		camera.FieldOfView = math.clamp(fov, 20, 80)
 	end
-	lights(p, scene, fx, t, now, slow)
-	ambient(p, scene, t, now, dt)
+	lights(p, scene, p.fx :: Fx, view, now, color)
+	drawStory(p, t, now, color)
+	ambient(p, scene, now)
 	if t >= tl.revealAt and not p.revealed then
 		p.revealed = true
 		p.anyRevealed = true
@@ -1492,20 +1682,22 @@ local function renderScene(p: Playback, scene: Scene, t: number, now: number, dt
 	end
 end
 
--- Coffre suivant du lot : il redescend à la place de l'ancien (DEC-160 point 5).
+-- Coffre suivant du lot : il redescend à la place de l'ancien.
 local function nextChest(p: Playback, now: number)
 	local scene = p.scene :: Scene
 	local fx = p.fx :: Fx
 	p.index += 1
-	p.plan = preparePlan(p.queue[p.index])
+	p.plan = preparePlan(p.queue[p.index], p.opts)
 	p.prevChest = p.chest
 	local chest = ArenaScene.Chest(scene, p.plan.chestRarity)
 	p.chest = chest
 	p.chestView = chestViewFor(scene, chest)
-	p.heroFit = nil
 	local previous = p.prevChest
 	if previous and previous ~= chest then
 		ChestAura.Off(previous) -- l'ancien coffre s'envole éteint
+	end
+	if scene.look ~= p.plan.look then
+		ArenaScene.SetLook(scene, p.plan.look)
 	end
 	ArenaScene.HideHero(scene)
 	ArenaFx.Reset(fx, scene)
@@ -1513,7 +1705,6 @@ local function nextChest(p: Playback, now: number)
 	local camera = Workspace.CurrentCamera
 	p.swapFrom = if camera then camera.CFrame else nil
 	p.swapFov = if camera then camera.FieldOfView else scene.fov.Chest
-	applySlots(p, scene)
 	useTimeline(p, timelineFor(p, p.plan.rarity, false))
 	p.sceneAt = now
 	p.skipAt = nil
@@ -1522,11 +1713,7 @@ end
 -- ===== Boucle =====
 
 local function overlayColor(p: Playback): Color3
-	return if p.opts.reduceFlashes then ChestArena.Neutral:Lerp(Color3.new(0, 0, 0), 0.4) else ChestArena.Neutral
-end
-
-local function veilColor(p: Playback): Color3
-	return if p.opts.reduceFlashes then Color3.new(0, 0, 0) else ChestArena.Neutral
+	return if p.opts.reduceFlashes then ChestArena.Neutral:Lerp(BLACK, 0.4) else ChestArena.Neutral
 end
 
 local function drawOverlay(p: Playback, t: number)
@@ -1590,15 +1777,18 @@ local function stepPlayback(p: Playback, dt: number)
 	end
 	if p.stage == "Scene" then
 		local scene = p.scene :: Scene
+		local tl = p.timeline
 		if p.skipRequested then
 			p.skipRequested = false
+			local t = now - p.sceneAt
 			local action = R.SkipAction({
-				t = now - p.sceneAt,
+				t = t,
 				first = p.index == 1,
 				revealed = p.revealed,
 				revealedFor = if p.revealed then now - p.revealedAt else 0,
 				more = p.index < #p.queue,
-				mode = p.timeline.mode,
+				mode = tl.mode,
+				locked = tl.mode == "Bug" and t < tl.openAt,
 			})
 			if action == "Next" then
 				nextChest(p, now)
@@ -1609,32 +1799,35 @@ local function stepPlayback(p: Playback, dt: number)
 				p.skipAt = now
 			end
 		end
-		-- Fondu du « Passer » : la scène continue sous le voile, puis bascule sur la fin.
+		local t = now - p.sceneAt
+		p.t = t
+		-- Fondu au noir du « Passer » : la scène continue sous le voile, puis bascule sur la fin.
+		local veil = storyVeil(p, t)
 		local skipAt = p.skipAt
 		if skipAt then
 			local k = window(now - skipAt, 0, ChestArena.Skip.fade)
-			ArenaOverlay.SetVeil(k, veilColor(p))
+			veil = math.max(veil, k)
 			if k >= 1 then
 				switchToSkip(p, now)
+				t = 0
+				p.t = 0
 			end
 		elseif p.timeline.mode == "Skip" then
-			ArenaOverlay.SetVeil(1 - window(now - p.sceneAt, 0, ChestArena.Skip.fade), veilColor(p))
-		elseif p.opts.reduced then
-			-- Mouvements réduits : changement de plan derrière un fondu au noir (jamais de coupe sèche).
-			ArenaOverlay.SetVeil(R.ReducedVeil(p.timeline, now - p.sceneAt), Color3.new(0, 0, 0))
+			veil = math.max(veil, 1 - window(t, 0, ChestArena.Skip.fade))
 		end
-		local t = now - p.sceneAt
-		p.t = t
+		ArenaOverlay.SetVeil(veil, BLACK)
 		drawOverlay(p, t)
 		renderScene(p, scene, t, now, dt)
 		if p.revealed then
-			local tl = p.timeline
+			local current_ = p.timeline
 			if p.index < #p.queue then
 				if now - p.revealedAt >= ChestArena.Chain.hold then
 					nextChest(p, now)
 				end
 			else
-				local limit = if p.opts.holdAtReveal then ChestArena.RevealHoldMax else tl.total - tl.revealAt
+				local limit = if p.opts.holdAtReveal
+					then ChestArena.RevealHoldMax
+					else current_.total - current_.revealAt
 				if now - p.revealedAt >= limit then
 					beginOut(p)
 				end
@@ -1646,7 +1839,8 @@ local function stepPlayback(p: Playback, dt: number)
 		local e = now - p.stageAt
 		local out = ChestArena.Transition.out * (if p.timeline.mode == "Chain" then 0.5 else 1)
 		local k = math.clamp(e / math.max(out, 1e-3), 0, 1)
-		ArenaOverlay.SetVeil(0, veilColor(p))
+		ArenaOverlay.SetVeil(0, BLACK)
+		ArenaOverlay.SetDoors(false, "", {}, 0, WHITE, nil)
 		if p.opts.transition then
 			ArenaOverlay.Set(k, 0, 0, 0, overlayColor(p), true)
 		end
@@ -1664,6 +1858,7 @@ local function stepPlayback(p: Playback, dt: number)
 		local e = now - p.stageAt
 		local out = ChestArena.Transition.out
 		local k = math.clamp(e / math.max(out, 1e-3), 0, 1)
+		ArenaOverlay.SetCounter("", WHITE, 0, 0, 0.1, 1)
 		if p.opts.transition then
 			ArenaOverlay.Set(1 - k, 0, 0, 0, overlayColor(p), true)
 		end
@@ -1735,17 +1930,17 @@ function ChestArenaController.PlayBatch(requests: { ArenaRequest }, options: Are
 		queue = queue,
 		index = 1,
 		opts = opts,
-		plan = preparePlan(queue[1]),
+		plan = preparePlan(queue[1], opts),
 		timeline = nil :: any, -- posé par useTimeline juste après
-		wheel = nil :: any,
+		counter = { paliers = {}, final = 1 },
 		events = {},
 		cursor = 1,
 		scene = nil,
 		fx = nil,
 		chest = nil,
 		chestView = ChestArena.Markers.CameraChest,
-		heroFit = nil,
 		prevChest = nil,
+		summit = nil,
 		stage = "In",
 		stageAt = now,
 		sceneAt = now,
@@ -1762,19 +1957,18 @@ function ChestArenaController.PlayBatch(requests: { ArenaRequest }, options: Are
 		shown = 0,
 		fxClock = 0,
 		burstSoundOk = false,
-		ringAt = nil,
-		ringColor = ChestArena.Neutral,
-		ringRadius = ChestArena.Climb.waveRadius,
-		ringSeconds = ChestArena.Climb.waveSeconds,
 		heroShown = false,
-		slotKeys = {},
 		colorKey = "",
 		chestKey = "",
 		lastColorAt = 0,
-		lastFront = 1,
 		lastTickAt = 0,
-		haloAngle = 0,
+		counterText = "",
+		popAt = -INF,
+		door = 1,
+		doorPicked = nil,
+		pushFrom = nil,
 		lightBase = {},
+		ambientBase = {},
 		swapFrom = nil,
 		swapFov = ChestArena.Fov.Chest,
 		pose = { px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0, lid = 0 },
@@ -1879,6 +2073,7 @@ end
 
 function ChestArenaController.GetDebug(): { [string]: any }
 	local p = current
+	local tl = if p then p.timeline else nil
 	return {
 		playing = p ~= nil,
 		stage = if p then p.stage else nil,
@@ -1888,26 +2083,31 @@ function ChestArenaController.GetDebug(): { [string]: any }
 		chest = if p then p.plan.chestRarity else nil,
 		chestSource = if p and p.chest then p.chest.source else nil,
 		chestScale = if p and p.chest then p.chest.metrics.scale else nil,
-		heroDistance = if p and p.heroFit then p.heroFit.distance else nil,
-		heroBelow = if p and p.heroFit then p.heroFit.below else nil,
-		look = if p then p.plan.startLook else nil,
-		endLook = if p then p.plan.endLook else nil,
-		winIndex = if p then p.plan.winIndex else nil,
+		look = if p then p.plan.look else nil,
 		index = if p then p.index else nil,
 		count = if p then #p.queue else nil,
-		mode = if p then p.timeline.mode else nil,
-		total = if p then p.timeline.total else nil,
-		revealAt = if p then p.timeline.revealAt else nil,
-		burstAt = if p then p.timeline.burstAt else nil,
-		soundAt = if p then p.timeline.sound.startAt else nil,
-		soundFrom = if p then p.timeline.sound.timePosition else nil,
+		mode = if tl then tl.mode else nil,
+		sequence = if tl then tl.sequence else nil,
+		dropAt = if tl then tl.trunk.dropStart else nil,
+		openAt = if tl then tl.openAt else nil,
+		revealAt = if tl then tl.revealAt else nil,
+		total = if tl then tl.total else nil,
+		soundAt = if tl then tl.sound.startAt else nil,
+		soundFrom = if tl then tl.sound.timePosition else nil,
 		burstSoundOk = if p then p.burstSoundOk else nil,
+		bug = if p then p.plan.bug else nil,
+		door = if p then p.door else nil,
+		doorPicked = if p then p.doorPicked else nil,
+		counterFinal = if p then p.counter.final else nil,
+		counterText = if p then p.counterText else nil,
 		built = ArenaScene.IsBuilt(),
 		greybox = if p and p.scene then p.scene.greybox else nil,
+		summit = if p then p.summit ~= nil else nil,
 		missingSounds = ArenaAudio.MissingIds(),
 		hudHidden = if p and p.saved then p.saved.hud ~= nil else nil,
 		controlsModule = if p and p.saved then p.saved.controls ~= nil else nil,
 		frozen = frozenCheck,
+		light = ArenaLight.GetDebug(),
 	}
 end
 
@@ -1931,26 +2131,20 @@ end
 local function report(handle: PlayHandle, label: string)
 	local started = os.clock()
 	local info = ChestArenaController.GetDebug()
+	local fromDrop = (info.revealAt or 0) - (info.dropAt or 0)
 	print(
-		`[ChestArena] essai {label} : coffre {info.chest}, look {info.look} -> {info.endLook}, place {info.winIndex}/`
-			.. `{ChestArena.SlotCount}, mode {info.mode}, objet attendu à {string.format("%.2f", info.revealAt)} s, `
-			.. `son à {string.format("%.2f", info.soundAt)} s (lu depuis {string.format("%.2f", info.soundFrom)} s)`
+		`[ChestArena] essai {label} : séquence {info.sequence}, mode {info.mode}, coffre {info.chest}, faux bug {info.bug}, `
+			.. `objet à {string.format("%.2f", info.revealAt or 0)} s ({string.format("%.1f", fromDrop)} s après la chute), `
+			.. `compteur final {R.FormatOneIn(info.counterFinal or 1)}, son à {string.format("%.2f", info.soundAt or 0)} s`
 	)
 	handle.ChestRevealed:Connect(function(index: number)
 		local now = ChestArenaController.GetDebug()
 		local frozen = now.frozen or {}
 		print(
-			`[ChestArena] coffre {index} montré après {string.format("%.2f", os.clock() - started)} s ; peau `
-				.. `{now.chest} ({now.chestSource}, échelle {now.chestScale}) ; HUD caché {now.hudHidden} ; gel `
-				.. `{frozen.paused}, marche {frozen.walkSpeed}, saut {frozen.jump}`
+			`[ChestArena] coffre {index} montré après {string.format("%.2f", os.clock() - started)} s ; porte `
+				.. `{now.doorPicked or "-"} ; compteur « {now.counterText} » ; peau {now.chest} ({now.chestSource}, échelle `
+				.. `{now.chestScale}) ; HUD caché {now.hudHidden} ; gel {frozen.paused}, marche {frozen.walkSpeed}`
 		)
-		local hero = ChestArenaController.GetDebug()
-		if hero.heroDistance then
-			print(
-				`[ChestArena] gros plan : œil à {string.format("%.2f", hero.heroDistance)} studs de l'objet, `
-					.. `{string.format("%.2f", hero.heroBelow)} sous lui`
-			)
-		end
 	end)
 	handle.Finished:Once(function(outcome: ArenaOutcome)
 		print(
@@ -1974,7 +2168,7 @@ local function debugCommand(raw: string)
 		return
 	end
 	local options: ArenaOptions = { holdAtReveal = false }
-	local base: ArenaRequest = { winner = { rarity = "Common" }, kind = "Alpine" }
+	local base: ArenaRequest = { winner = { rarity = "Common" }, kind = "Pine" }
 	for index = 2, #parts do
 		local flag = parts[index]
 		local key, value = string.match(flag, "^(%a+)=(.+)$")
@@ -1990,12 +2184,20 @@ local function debugCommand(raw: string)
 			options.reduceFlashes = true
 		elseif flag == "hold" then
 			options.holdAtReveal = true
+		elseif flag == "bug" then
+			options.forceBug = true
+		elseif flag == "free" then
+			base.free = true
 		elseif flag == "obsidian" then
 			base.look = "Obsidian"
 		elseif key == "kind" then
 			base.kind = value
 		elseif key == "ice" then
 			base.ice = value :: any
+		elseif key == "tier" then
+			base.tier = tonumber(value)
+		elseif key == "oneIn" then
+			base.oneIn = tonumber(value)
 		elseif key == "chest" then
 			if not R.IsRarity(value) then
 				warn(
@@ -2032,34 +2234,20 @@ local function debugCommand(raw: string)
 		end
 		return
 	end
-	if command == "Chests" then
-		-- Les 7 peaux de coffre (DEC-160 point 6), chacune avec un objet de sa rareté (brillance au complet).
+	if command == "Chests" or command == "All" then
+		-- « Chests » : les 7 peaux de coffre, chacune avec un objet de sa rareté ; « All » : les 7 raretés à la suite.
 		task.spawn(function()
 			for _, rarity in CHAIN_ALL do
 				local r = request(rarity)
-				r.chestRarity = rarity :: any
-				local handle = ChestArenaController.Play(r, options)
-				if handle == nil then
-					warn(`[ChestArena] MET_DebugArena : coffre {rarity} refusé`)
-					return
+				if command == "Chests" then
+					r.chestRarity = rarity :: any
 				end
-				report(handle, `peau {rarity}`)
-				handle.Await()
-				task.wait(ChestArena.Transition.out + 0.5)
-			end
-		end)
-		return
-	end
-	if command == "All" then
-		-- Les 7 raretés, une ouverture complète après l'autre.
-		task.spawn(function()
-			for _, rarity in CHAIN_ALL do
-				local handle = ChestArenaController.Play(request(rarity), options)
+				local handle = ChestArenaController.Play(r, options)
 				if handle == nil then
 					warn(`[ChestArena] MET_DebugArena : {rarity} refusée`)
 					return
 				end
-				report(handle, rarity)
+				report(handle, if command == "Chests" then `peau {rarity}` else rarity)
 				handle.Await()
 				task.wait(ChestArena.Transition.out + 0.5)
 			end
@@ -2067,7 +2255,7 @@ local function debugCommand(raw: string)
 		return
 	end
 	if not R.IsRarity(command) then
-		warn(`[ChestArena] MET_DebugArena : rareté inconnue « {command} »`)
+		warn(`[ChestArena] MET_DebugArena : rareté inconnue « {command} » ({table.concat(CHAIN_ALL, ", ")})`)
 		return
 	end
 	local handle = ChestArenaController.Play(request(command), options)
@@ -2100,8 +2288,8 @@ function ChestArenaController.Start()
 		end
 	end)
 	print(
-		`[ChestArena] Studio : attribut {attribute} = « Epic », « Limited », « Mythic:reduced », « Lot », « All », `
-			.. `« Chests », « Epic:chest=Divine »…`
+		`[ChestArena] Studio : attribut {attribute} = « Common », « Legendary », « Divine », « Limited », `
+			.. `« Epic:bug », « Mythic:noflash », « Lot », « All »…`
 	)
 end
 

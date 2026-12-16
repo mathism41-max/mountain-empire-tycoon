@@ -1,59 +1,51 @@
 --!strict
--- ChestArenaRules : règles PURES de l'arène 3D d'ouverture des coffres (DEC-133, DEC-160 : storyboard validé) : déroulé (tronc commun identique, escalier des couleurs, roue en 3 parties, plongée, explosion, ralenti, séquence spéciale), versions enchaînée (lot), réduite et « Passer », calage du son d'explosion sur son impact mesuré, repères ponctuels (sons, vibrations), pose du coffre, vol des objets, caméra (secousses, arc de la plongée, repli de CameraHero), leurres, coffre et look de la grotte, éclair, particules, teintes animées, peau du coffre acheté (balayage du couvercle, mise à l'échelle de sécurité, recul de CameraChest, teintes nacre et caméléon) et sa brillance (phases, débits plafonnés, aura qui pulse). Propriétaire : lead-luau-developer.
+-- ChestArenaRules : règles PURES de l'arène 3D d'ouverture des coffres (DEC-133 ; mise en scène DEC-188 et DEC-189) : déroulé par rareté (chute, tension, montée des couleurs, fausse fin, sommet au-dessus des nuages et portes, faux bug), versions enchaînée (lot) et « Passer », calage du son de l'objet sur son impact mesuré, repères ponctuels (sons, vibrations, particules), couleur, lumière et baisse de lumière de la grotte, compteur « 1 sur X » (chances affichées du coffre), choix d'une porte, pose du coffre, caméra, peau du coffre acheté (balayage du couvercle, mise à l'échelle de sécurité, recul de CameraChest, teintes) et sa brillance. Propriétaire : lead-luau-developer.
 -- Module PUR : aucun service, aucune Instance (seulement des valeurs : CFrame, Vector3, Color3, Random, Enum). Appelé par
 -- client/Controllers/ChestArenaController et client/ChestArena/* ; testé par tests/unit/ChestArena.spec.
--- Le RÉSULTAT vient du serveur : ces règles ne tirent jamais l'objet gagné, seulement la mise en scène (leurres
--- d'après les chances AFFICHÉES du coffre, sans biais « presque gagné »).
---
--- Repère du cercle (fiche de l'Art) : vu de dessus, la caméra est côté -Z ; la place i (1..N) est à l'angle
--- θi = 2π (i - 1) / N, position RingCenter * CFrame.Angles(0, θi, 0) * (0, 0, -R) ; i = 1 devant la caméra. La roue
--- tourne de φ autour de l'axe vertical de RingCenter : la place i est devant quand θi + φ ≡ 0 (mod 2π).
+-- Le RÉSULTAT vient du serveur : ces règles ne tirent jamais l'objet gagné, seulement la mise en scène. La montée
+-- s'arrête toujours à la rareté gagnée ; la porte choisie ne change rien à l'objet.
 
 local Catalog = require(script.Parent.Parent.Config.Catalog)
 local ChestArena = require(script.Parent.Parent.Config.ChestArena)
 local ChestArenaMotion = require(script.Parent.Parent.Config.ChestArenaMotion)
+local ChestRules = require(script.Parent.ChestRules)
 local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
 local LaunchPool = require(script.Parent.LaunchPool)
 local Rarities = require(script.Parent.Parent.Config.Rarities)
 local Types = require(script.Parent.Parent.Types.ChestArena)
 
-type ArenaItem = Types.ArenaItem
 type ArenaLook = Types.ArenaLook
 type ArenaPhase = Types.ArenaPhase
 type ArenaRequest = Types.ArenaRequest
 type BurstSoundPlan = Types.BurstSoundPlan
-type ClimbStep = Types.ClimbStep
+type CounterState = Types.CounterState
+type Palier = Types.Palier
 type PhaseSpan = Types.PhaseSpan
-type RarityTiming = Types.RarityTiming
-type SlotEntry = Types.SlotEntry
 type Timeline = Types.Timeline
 type TrunkTimes = Types.TrunkTimes
-type WheelPlan = Types.WheelPlan
-type WheelProfile = Types.WheelProfile
 
-export type TimelineMode = {
-	reduced: boolean?,
-	fast: boolean?, -- « Ouverture rapide » : version enchaînée, sans séquence spéciale
-	short: boolean?, -- « Cinématiques courtes » : version enchaînée, séquence spéciale raccourcie
+export type TimelineOptions = {
+	fast: boolean?, -- « Ouverture rapide » : version enchaînée
+	short: boolean?, -- « Cinématiques courtes » : version enchaînée
 	chain: boolean?, -- coffre d'un lot
 	first: boolean?, -- premier coffre du lot (écran noir raccourci) ; sinon le coffre redescend (Swap)
-	special: number?, -- ignoré (durée fixe par rareté, DEC-160)
+	reduced: boolean?, -- ignoré (« Réduire les mouvements » garde l'horaire, sans secousse : contrôleur)
 }
 
 export type Pose = { px: number, py: number, pz: number, rx: number, ry: number, rz: number, lid: number }
 
-export type FlashProfile = { peak: number, rise: number, fall: number, white: boolean }
-
--- Repère ponctuel du déroulé (son, vibration, particules) : `at` en secondes de la scène ; `index` : n° du tremblement,
--- de la marche, de l'objet ou de l'éclat ; `rarity` : couleur de la marche.
+-- Repère ponctuel du déroulé (son, vibration, particules) : `at` en secondes de la scène ; `index` : n° du tremblement
+-- ou du palier ; `rarity` : couleur du palier.
 export type TimedEvent = { at: number, name: string, index: number?, rarity: string? }
 
--- État de l'escalier à l'instant t : marche courante (0 = lumière neutre), avancement du fondu, baisse des lumières
--- (0..1, souffle retenu) et la marche qui suit (0 = aucune).
-export type ClimbState = { step: number, blend: number, dim: number, next: number }
+-- Chances « 1 sur X » d'un coffre : une valeur par palier (croissantes), et la vraie chance de l'objet.
+export type CounterValues = { paliers: { number }, final: number }
 
+local INF = math.huge
 local TAU = 2 * math.pi
 local LID_OPEN = ChestArenaMotion.LidOpenDeg
+local OPEN_SPAN = 0.3 -- phase « Open » : le couvercle saute, éclats ; puis « Rise »
+local DOOR_LATE = 0.05 -- s : un choix arrivé moins de 50 ms avant l'ouverture automatique ne la décale plus
 
 local RANK: { [string]: number } = {}
 for index, spec in Rarities.List do
@@ -85,6 +77,12 @@ function ChestArenaRules.Ease(name: string, x: number): number
 	return a
 end
 
+local function window(t: number, a: number, b: number): number
+	return math.clamp((t - a) / math.max(b - a, 1e-6), 0, 1)
+end
+
+ChestArenaRules.Window = window
+
 -- ===== Raretés =====
 
 function ChestArenaRules.Rank(rarity: string?): number
@@ -95,180 +93,150 @@ function ChestArenaRules.IsRarity(rarity: unknown): boolean
 	return typeof(rarity) == "string" and RANK[rarity] ~= nil
 end
 
-function ChestArenaRules.TimingFor(rarity: string?): RarityTiming
-	return (if rarity then ChestArena.Timings[rarity] else nil) or ChestArena.Timings.Common
+-- Horaire de la rareté (Config.Story), Commun par défaut.
+function ChestArenaRules.StoryFor(rarity: string?): ChestArena.StorySpec
+	return (if rarity then ChestArena.Story[rarity] else nil) or ChestArena.Story.Common
 end
 
--- Mouvements de l'Art par rareté (Config/ChestArenaMotion). Depuis DEC-160, le tronc commun utilise TrunkPose (même
--- mouvement pour tous) ; gardé pour le jour où l'Art livre un clip commun.
+-- Paliers montés jusqu'à la rareté gagnée (jamais au-dessus).
+function ChestArenaRules.ClimbOf(rarity: string?): { string }
+	return (if rarity then ChestArena.Climb[rarity] else nil) or ChestArena.Climb.Common
+end
+
+-- Mouvements de l'Art par rareté (Config/ChestArenaMotion) : gardés pour le jour où l'Art livre un clip commun.
 function ChestArenaRules.MotionFor(rarity: string?): ChestArenaMotion.RarityMotion
 	return (if rarity then ChestArenaMotion.ByRarity[rarity] else nil) or ChestArenaMotion.ByRarity.Common
 end
 
--- ===== Escalier des couleurs =====
+-- ===== Son de l'objet =====
 
--- Marches jusqu'à la rareté gagnée (version complète) : horaire de Config.Steps, souffle retenu = écart avec la marche
--- précédente. Jamais de marche au-dessus de la rareté gagnée (aucune fausse marche).
-function ChestArenaRules.Steps(rarity: string): { ClimbStep }
-	local rank = math.max(1, ChestArenaRules.Rank(rarity))
-	local out: { ClimbStep } = {}
-	local previousEnd = ChestArena.Steps[1].start
-	for index = 1, math.min(rank, #ChestArena.Steps) do
-		local spec = ChestArena.Steps[index]
-		table.insert(out, {
-			rarity = spec.rarity :: any,
-			start = spec.start,
-			duration = spec.duration,
-			hold = math.max(0, spec.start - previousEnd),
-		})
-		previousEnd = spec.start + spec.duration
-	end
-	return out
-end
-
--- Instant où la rareté devient connue à l'écran : fin de sa marche (la suivante ne vient pas) ; pour la plus haute,
--- début de son long souffle retenu (fin de la marche d'avant). Le son de l'explosion ne démarre jamais avant.
-function ChestArenaRules.KnownAt(steps: { ClimbStep }): number
-	local count = #steps
-	if count == 0 then
-		return 0
-	end
-	local last = steps[count]
-	if count >= #ChestArena.Steps and count > 1 then
-		local before = steps[count - 1]
-		return before.start + before.duration
-	end
-	return last.start + last.duration
-end
-
--- Plan du son de l'explosion : il démarre `impact` s avant l'explosion pour que l'impact tombe pile dessus ; s'il
--- devait démarrer avant `notBefore`, il démarre à `notBefore`, lu plus loin dans le fichier (timePosition).
-function ChestArenaRules.BurstSound(rarity: string, burstAt: number, notBefore: number): BurstSoundPlan
+-- Le son démarre `impact` s avant l'ouverture pour que son impact tombe pile dessus ; s'il devait démarrer avant
+-- `notBefore` (rareté pas encore connue à l'écran), il démarre à `notBefore`, lu plus loin dans le fichier.
+function ChestArenaRules.BurstSound(rarity: string, openAt: number, notBefore: number): BurstSoundPlan
 	local key = ChestArena.BurstSoundFor[rarity] or ChestArena.BurstSoundFor.Common
 	local spec = ChestArena.BurstSounds[key]
 	local impact = if spec then spec.impact else 0
-	local startAt = burstAt - impact
+	local startAt = openAt - impact
 	local timePosition = 0
 	if startAt < notBefore then
 		timePosition = math.min(notBefore - startAt, impact)
-		startAt = burstAt - impact + timePosition
+		startAt = openAt - impact + timePosition
 	end
 	return { key = key, startAt = startAt, timePosition = timePosition, impact = impact }
 end
 
 -- ===== Déroulé =====
 
-local function phasesFrom(bounds: { { any } }, revealAt: number, hold: number): { PhaseSpan }
-	local phases: { PhaseSpan } = {}
-	for index, entry in bounds do
-		local phase = entry[1] :: ArenaPhase
-		local start = entry[2] :: number
-		local nextStart = if index < #bounds then bounds[index + 1][2] :: number else revealAt
-		local duration = nextStart - start
-		if duration > 1e-9 then
-			table.insert(phases, { phase = phase, start = start, duration = duration })
-		end
-	end
-	table.insert(phases, { phase = "Reveal", start = revealAt, duration = hold })
-	return phases
+local function trunkWith(base: TrunkTimes, lid: number): TrunkTimes
+	local out = table.clone(base) :: TrunkTimes
+	out.lid = lid
+	out.squash = if lid < INF then lid - 0.12 else INF
+	return out
 end
 
-local function build(
-	rarity: string,
-	mode: Types.TimelineMode,
-	trunk: TrunkTimes,
-	steps: { ClimbStep },
-	stopAt: number,
-	burstAt: number,
-	revealAt: number,
-	special: number,
-	slowmo: number,
-	hold: number,
-	notBefore: number
-): Timeline
-	local climbStart = if #steps > 0 then steps[1].start else trunk.climb
-	local last = steps[#steps]
-	local climbEnd = if last then last.start + last.duration else climbStart
-	local specialAt = revealAt - special
-	-- Présentation (storyboard du 2026-12-11) : sans séquence spéciale, la fin du ralenti jusqu'à l'objet montré.
-	local showcaseAt = revealAt
-	if mode == "Full" and special <= 0 then
-		local from = burstAt + slowmo
-		if revealAt - from >= ChestArena.Showcase.minSeconds - 1e-9 then
-			showcaseAt = from
-		end
-	end
-	local first: ArenaPhase = if trunk.swap > 0 then "Swap" else "Enter"
-	local idleAt = if #trunk.rattles > 0 then trunk.rattles[1] else trunk.squash
-	local bounds: { { any } } = {
-		{ first, 0 },
-		{ "Land", trunk.dropStart },
-		{ "Idle", idleAt },
-		{ "Open", trunk.lid },
-		{ "Rise", trunk.itemsOut },
-		{ "Spin", trunk.wheel },
-		{ "Climb", climbStart },
-		{ "Settle", climbEnd },
-		{ "Zoom", stopAt },
-		{ "Burst", burstAt },
-	}
-	if special > 0 then
-		table.insert(bounds, { "Special", specialAt })
-	end
-	if showcaseAt < revealAt then
-		table.insert(bounds, { "Showcase", showcaseAt })
-	end
-	if mode == "Skip" then
-		bounds = { { "Burst", 0 } }
-	end
+local function blank(rarity: string, mode: Types.TimelineMode, trunk: TrunkTimes, paliers: { Palier }): Timeline
+	local first = paliers[1]
+	local last = paliers[#paliers]
 	return {
 		rarity = rarity :: any,
 		mode = mode,
-		phases = phasesFrom(bounds, revealAt, hold),
+		sequence = "A",
+		phases = {},
 		trunk = trunk,
-		steps = steps,
-		climbStart = climbStart,
-		climbEnd = climbEnd,
-		stopAt = stopAt,
-		burstAt = burstAt,
-		specialAt = specialAt,
-		special = special,
-		showcaseAt = showcaseAt,
-		slowmo = slowmo,
-		revealAt = revealAt,
-		total = revealAt + hold,
-		sound = ChestArenaRules.BurstSound(rarity, burstAt, notBefore),
-		clipSpeed = 1,
-		turns = 0,
-		reduced = mode == "Reduced",
+		paliers = paliers,
+		tensionEnd = if first then first.start else trunk.impact,
+		climbEnd = if last then last.start else trunk.impact,
+		falseEnd = INF,
+		falseEndUntil = INF,
+		shatterAt = INF,
+		summitAt = INF,
+		doorsAt = INF,
+		doorPick = INF,
+		bugAt = INF,
+		blackAt = INF,
+		openAt = INF,
+		riseEnd = INF,
+		revealAt = INF,
+		total = INF,
+		sound = { key = "", startAt = INF, timePosition = 0, impact = 0 },
 		fast = mode == "Chain",
 	}
 end
 
-local function oneStep(rarity: string, start: number, duration: number): { ClimbStep }
-	return { { rarity = rarity :: any, start = start, duration = duration, hold = 0 } }
-end
-
--- Coffre d'un lot, « Ouverture rapide » ou « Cinématiques courtes » : 3 s par coffre, révélation comprise (storyboard
--- §5). `first` : écran noir et ligne raccourcis ; sinon le coffre redescend à la place de l'ancien (Swap). Un seul
--- changement de couleur, directement à la rareté gagnée ; pas de ralenti ; séquence spéciale seulement si `special`.
-function ChestArenaRules.ChainTimeline(rarity: string?, first: boolean?, special: number?): Timeline
-	local id = if ChestArenaRules.IsRarity(rarity) then rarity :: string else "Common"
-	local c = ChestArena.Chain
-	local trunk = if first == false then c.next else c.first
-	local extra = 0
-	if typeof(special) == "number" and special == special and ChestArenaRules.TimingFor(id).special > 0 then
-		extra = math.clamp(special, 0, c.shortSpecial)
+-- Phases dans l'ordre, sans trou ; la révélation dure `hold`.
+local function phasesOf(tl: Timeline, hold: number): { PhaseSpan }
+	local tr = tl.trunk
+	local bounds: { { any } } = {}
+	local function add(phase: ArenaPhase, at: number)
+		if at < INF then
+			table.insert(bounds, { phase, at })
+		end
 	end
-	local steps = oneStep(id, trunk.climb, c.stepSeconds)
-	return build(id, "Chain", trunk, steps, c.stop, c.burst, c.reveal + extra, extra, 0, c.hold, trunk.climb)
+	if tl.mode == "Skip" then
+		add("Open", 0)
+		add("Rise", math.min(OPEN_SPAN / 2, tl.riseEnd))
+	else
+		add(if tr.swap > 0 then "Swap" else "Enter", 0)
+		add("Land", tr.dropStart)
+		add("Tension", tr.impact)
+		if tl.mode == "Bug" then
+			add("Glitch", tl.bugAt)
+			add("Blackout", tl.blackAt)
+		else
+			add("Climb", tl.tensionEnd)
+			add("FalseEnd", tl.falseEnd)
+			add("Surge", tl.falseEndUntil)
+			add("Shatter", tl.shatterAt)
+			add("Summit", tl.summitAt)
+			add("Doors", tl.doorsAt)
+		end
+		add("Open", tl.openAt)
+		add("Rise", math.min(tl.openAt + OPEN_SPAN, tl.riseEnd))
+	end
+	local phases: { PhaseSpan } = {}
+	for index, entry in bounds do
+		local start = entry[2] :: number
+		local nextStart = if index < #bounds then bounds[index + 1][2] :: number else tl.revealAt
+		if nextStart - start > 1e-9 then
+			table.insert(phases, { phase = entry[1] :: ArenaPhase, start = start, duration = nextStart - start })
+		end
+	end
+	table.insert(phases, { phase = "Reveal", start = tl.revealAt, duration = hold })
+	return phases
 end
 
--- « Passer » : déroulé de la fin seule, compté depuis la fin du fondu (t = 0) : explosion courte sans ralenti, objet
--- montré après Config.Skip.burst. Tout ce qui précède est déjà « passé » (instants négatifs) : la grotte est dans
--- son état final (couleur gagnée, obsidienne, roue arrêtée, caméra de la révélation).
+local function finish(tl: Timeline, hold: number, notBefore: number): Timeline
+	tl.phases = phasesOf(tl, hold)
+	tl.total = tl.revealAt + hold
+	tl.sound = ChestArenaRules.BurstSound(tl.rarity, tl.openAt, notBefore)
+	return tl
+end
+
+local function rarityOr(rarity: string?): string
+	return if ChestArenaRules.IsRarity(rarity) then rarity :: string else "Common"
+end
+
+-- Coffre d'un lot, « Ouverture rapide » ou « Cinématiques courtes » (3 s par coffre, objet lisible Chain.hold s) :
+-- palier Commun, puis directement la rareté gagnée. `first` : écran noir raccourci ; sinon le coffre redescend (Swap).
+function ChestArenaRules.ChainTimeline(rarity: string?, first: boolean?): Timeline
+	local id = rarityOr(rarity)
+	local c = ChestArena.Chain
+	local trunk = trunkWith(if first == false then c.next else c.first, c.open)
+	local paliers: { Palier } = { { rarity = "Common" :: any, start = c.paliers[1], hold = 0 } }
+	if id ~= "Common" then
+		table.insert(paliers, { rarity = id :: any, start = c.paliers[2], hold = 0 })
+	end
+	local tl = blank(id, "Chain", trunk, paliers)
+	tl.openAt = c.open
+	tl.riseEnd = c.rise
+	tl.revealAt = c.reveal
+	return finish(tl, c.hold, tl.climbEnd)
+end
+
+-- « Passer » : la fin seule, comptée depuis la fin du fondu (t = 0) : le couvercle saute dans la couleur gagnée, l'objet
+-- monte, objet montré à Skip.reveal. Tout ce qui précède est déjà « passé » (instants négatifs, jamais joués).
 function ChestArenaRules.SkipTimeline(rarity: string?): Timeline
-	local id = if ChestArenaRules.IsRarity(rarity) then rarity :: string else "Common"
+	local id = rarityOr(rarity)
 	local past = -10
 	local trunk: TrunkTimes = {
 		closeStart = past,
@@ -280,55 +248,68 @@ function ChestArenaRules.SkipTimeline(rarity: string?): Timeline
 		impact = past,
 		rattles = {},
 		squash = past,
-		lid = past,
-		itemsOut = past,
-		itemsLand = past,
-		itemsDone = past,
-		wheel = past,
-		climb = past,
+		lid = 0,
 	}
-	local steps = oneStep(id, -3, 0.1)
-	local burst = ChestArena.Skip.burst
-	return build(id, "Skip", trunk, steps, -1, 0, burst, 0, 0, ChestArenaRules.TimingFor(id).revealHold, 0)
+	local tl = blank(id, "Skip", trunk, { { rarity = id :: any, start = -3, hold = 0 } })
+	tl.openAt = 0
+	tl.riseEnd = ChestArena.Skip.rise
+	tl.revealAt = ChestArena.Skip.reveal
+	return finish(tl, ChestArena.RevealHold, 0)
 end
 
--- Déroulé d'une ouverture (t = 0 : l'appui qui ouvre le coffre ; transition comprise). Règles :
--- - complet : tronc commun de Config.Trunk (0 à 3,6 s, identique pour tous), escalier jusqu'à la rareté gagnée, puis
---   la roue qui ralentit, plongée, explosion, ralenti, et présentation (Commun à Épique) ou séquence spéciale
---   (Légendaire et plus) de Config.Timings ; objet montré à la durée voulue (storyboard du 2026-12-11 : 8 à 15 s) ;
--- - reduced (« Réduire les mouvements ») : Config.Reduced, ≈ 4 s, un seul fondu de couleur, sans ralenti ni spécial ;
--- - fast / short / chain : ChainTimeline (3 s par coffre).
-function ChestArenaRules.Timeline(rarity: string?, mode: TimelineMode?): Timeline
-	local m: TimelineMode = mode or {}
-	local id = if ChestArenaRules.IsRarity(rarity) then rarity :: string else "Common"
-	local t = ChestArenaRules.TimingFor(id)
-	if m.reduced == true then
-		local r = ChestArena.Reduced
-		local steps = oneStep(id, r.trunk.climb, r.stepSeconds)
-		return build(id, "Reduced", r.trunk, steps, r.stop, r.burst, r.reveal, 0, 0, t.revealHold, r.trunk.climb)
-	end
+-- Faux bug (coffre gratuit seulement) : tout commence pareil, l'image se fige pendant la tension, écran noir, puis la
+-- couleur gagnée éclate d'un coup (un seul palier) et l'objet sort.
+function ChestArenaRules.BugTimeline(rarity: string?): Timeline
+	local id = rarityOr(rarity)
+	local f = ChestArena.FakeBug
+	local base = ChestArena.Trunk
+	local bugAt = base.dropStart + f.at
+	local blackAt = bugAt + f.freeze
+	local openAt = blackAt + f.black
+	local tl = blank(id, "Bug", trunkWith(base, openAt), { { rarity = id :: any, start = openAt, hold = 0 } })
+	tl.bugAt = bugAt
+	tl.blackAt = blackAt
+	tl.openAt = openAt
+	tl.riseEnd = openAt + f.rise
+	tl.revealAt = openAt + f.reveal
+	return finish(tl, ChestArena.RevealHold, openAt)
+end
+
+-- Déroulé d'une ouverture (t = 0 : l'appui ; transition comprise). Complet : horaire de Config.Story (séquence A, B ou
+-- C), compté depuis la chute (Trunk.dropStart) ; fast / short / chain : ChainTimeline.
+function ChestArenaRules.Timeline(rarity: string?, mode: TimelineOptions?): Timeline
+	local m: TimelineOptions = mode or {}
+	local id = rarityOr(rarity)
 	if m.fast == true or m.short == true or m.chain == true then
-		local special = if m.short == true and m.fast ~= true then ChestArena.Chain.shortSpecial else 0
-		return ChestArenaRules.ChainTimeline(id, m.first ~= false, special)
+		return ChestArenaRules.ChainTimeline(id, m.first ~= false)
 	end
-	local steps = ChestArenaRules.Steps(id)
-	return build(
-		id,
-		"Full",
-		ChestArena.Trunk,
-		steps,
-		t.stop,
-		t.burst,
-		t.reveal,
-		t.special,
-		t.slowmo,
-		t.revealHold,
-		ChestArenaRules.KnownAt(steps)
-	)
+	local s = ChestArenaRules.StoryFor(id)
+	local d = ChestArena.Trunk.dropStart
+	local function at(x: number?): number
+		return if x then d + x else INF
+	end
+	local paliers: { Palier } = {}
+	for index, r in ChestArenaRules.ClimbOf(id) do
+		table.insert(paliers, { rarity = r :: any, start = d + s.paliers[index], hold = s.holds[index] })
+	end
+	local openAt = d + s.open
+	-- C : le coffre reste fermé (il s'enfonce dans les nuages quand les portes sortent) ; c'est la porte qui s'ouvre.
+	local lid = if s.sequence == "C" then INF else openAt
+	local tl = blank(id, "Full", trunkWith(ChestArena.Trunk, lid), paliers)
+	tl.sequence = s.sequence
+	tl.falseEnd = at(s.falseEnd)
+	tl.falseEndUntil = at(s.restart)
+	tl.shatterAt = at(s.shatter)
+	tl.summitAt = at(s.summit)
+	tl.doorsAt = at(s.doors)
+	tl.doorPick = at(s.doorPick)
+	tl.openAt = openAt
+	tl.riseEnd = d + s.rise
+	tl.revealAt = d + s.reveal
+	return finish(tl, ChestArena.RevealHold, tl.climbEnd)
 end
 
--- Phase en cours à l'instant t et avancement 0..1 dans cette phase. Avant la première : la première, avancement 0 ;
--- au-delà de la fin : la dernière ("Reveal"), avancement 1.
+-- Phase en cours à l'instant t et avancement 0..1 dans cette phase.
 function ChestArenaRules.PhaseAt(timeline: Timeline, t: number): (PhaseSpan, number)
 	local phases = timeline.phases
 	for index = #phases, 1, -1 do
@@ -354,11 +335,14 @@ end
 
 -- Repères du déroulé, triés : le contrôleur joue ceux qu'il franchit (instant dans ]précédent, t]). Les instants
 -- négatifs (déroulé « Passer ») ne sont jamais joués.
-function ChestArenaRules.Events(timeline: Timeline, count: number?): { TimedEvent }
-	local tr = timeline.trunk
+function ChestArenaRules.Events(timeline: Timeline): { TimedEvent }
+	local tl = timeline
+	local tr = tl.trunk
 	local events: { TimedEvent } = {}
 	local function add(at: number, name: string, index: number?, rarity: string?)
-		table.insert(events, { at = at, name = name, index = index, rarity = rarity })
+		if at < INF then
+			table.insert(events, { at = at, name = name, index = index, rarity = rarity })
+		end
 	end
 	if tr.closeEnd > tr.closeStart then
 		add(tr.closeStart, "WhooshIn")
@@ -373,50 +357,34 @@ function ChestArenaRules.Events(timeline: Timeline, count: number?): { TimedEven
 	end
 	add(tr.impact, "Impact")
 	for index, at in tr.rattles do
-		add(at, "Rattle", index)
-	end
-	add(tr.squash, "Squash")
-	add(tr.lid, "LidBurst")
-	add(tr.itemsOut, "ItemsOut")
-	local n = count or ChestArena.SlotCount
-	local stagger = if timeline.mode == "Chain" then ChestArena.Chain.itemStagger else ChestArena.Items.stagger
-	local flight = tr.itemsLand - tr.itemsOut
-	for index = 1, n do
-		add(tr.itemsOut + flight + (index - 1) * stagger, "ItemLand", index)
-	end
-	add(tr.wheel, "WheelStart")
-	for index, step in timeline.steps do
-		if step.hold > 0 then
-			add(step.start - step.hold, "Hold", index, step.rarity)
-		end
-		add(step.start, "Step", index, step.rarity)
-	end
-	add(timeline.climbEnd, "Settle")
-	add(timeline.stopAt, "Stop")
-	local recipe = ChestArenaRules.TimingFor(timeline.rarity).recipe
-	if recipe == "Eclipse" and timeline.mode ~= "Skip" then
-		add(timeline.burstAt - 0.2, "Implode")
-	end
-	add(timeline.burstAt, "Burst")
-	local sound = timeline.sound
-	add(sound.startAt, "BurstSound")
-	local spec = ChestArena.BurstSounds[sound.key]
-	if spec then
-		for index, hit in spec.hits do
-			-- Attaques audibles (après le point de départ dans le fichier), sauf l'impact lui-même (= Burst).
-			if hit > sound.timePosition + 1e-6 and math.abs(hit - spec.impact) > 1e-6 then
-				add(sound.startAt + hit - sound.timePosition, "SoundHit", index)
-			end
+		if at < tl.bugAt and at < tl.openAt then
+			add(at, "Rattle", index)
 		end
 	end
-	if timeline.special > 0 then
-		add(timeline.specialAt, "SpecialIn")
-		add(ChestArenaRules.SpecialHitAt(timeline), "SpecialHit")
+	for index, p in tl.paliers do
+		if p.hold > 0 then
+			add(p.start - p.hold, "Hold", index, p.rarity)
+		end
+		add(p.start, "Palier", index, p.rarity)
 	end
-	if timeline.showcaseAt < timeline.revealAt then
-		add(timeline.showcaseAt, "Showcase")
+	if tl.falseEnd < INF then
+		local last = tl.paliers[#tl.paliers]
+		add(tl.falseEnd, "FalseEnd")
+		add(tl.falseEndUntil, "Restart", #tl.paliers, if last then last.rarity else nil)
 	end
-	add(timeline.revealAt, "Reveal")
+	if tl.shatterAt < INF then
+		add(tl.shatterAt - ChestArena.Shatter.crackSeconds, "Cracks")
+		add(tl.shatterAt, "Shatter")
+		add(tl.summitAt, "Summit")
+		add(tl.doorsAt, "Doors")
+		add(tl.doorPick, "DoorAuto")
+	end
+	add(tl.bugAt, "Bug")
+	add(tl.blackAt, "Black")
+	add(tl.sound.startAt, "BurstSound")
+	add(tl.openAt, "Open")
+	add(tl.riseEnd, "RiseEnd")
+	add(tl.revealAt, "Reveal")
 	table.sort(events, function(a, b)
 		if a.at == b.at then
 			return a.name < b.name
@@ -426,7 +394,7 @@ function ChestArenaRules.Events(timeline: Timeline, count: number?): { TimedEven
 	return events
 end
 
--- ===== « Passer », mouvements réduits, vibrations, sons =====
+-- ===== « Passer », faux bug, portes =====
 
 export type SkipState = {
 	t: number, -- secondes depuis l'appui (premier coffre) ou depuis le début du coffre (suivants d'un lot)
@@ -435,12 +403,16 @@ export type SkipState = {
 	revealedFor: number, -- depuis combien de secondes (0 si pas montré)
 	more: boolean, -- d'autres coffres suivent dans le lot
 	mode: Types.TimelineMode,
+	locked: boolean?, -- faux bug : on ne passe pas (DEC-188 point 2)
 }
 
--- Que fait un « Passer » ? "Ignore" : trop tôt (avant Skip.availableAt au 1er coffre ; ou pendant les 1,2 s de
--- lecture d'un objet du lot), ou déjà en fin ; "Fade" : fondu puis la fin seule ; "Next" : coffre suivant du lot ;
--- "Close" : l'objet du dernier coffre est montré, la scène se ferme.
+-- Que fait un « Passer » ? "Ignore" : trop tôt (avant Skip.availableAt au 1er coffre ; pendant les Chain.hold s de
+-- lecture d'un objet du lot), pendant le faux bug, ou déjà en fin ; "Fade" : fondu puis la fin seule ; "Next" : coffre
+-- suivant du lot ; "Close" : l'objet du dernier coffre est montré, la scène se ferme.
 function ChestArenaRules.SkipAction(state: SkipState): "Ignore" | "Fade" | "Next" | "Close"
+	if state.locked == true and not state.revealed then
+		return "Ignore"
+	end
 	if state.revealed then
 		if not state.more then
 			return "Close"
@@ -456,11 +428,333 @@ function ChestArenaRules.SkipAction(state: SkipState): "Ignore" | "Fade" | "Next
 	return "Fade"
 end
 
--- « Réduire les mouvements » : la caméra change de plan (coffre -> plan large à la sortie des objets ; plan large ->
--- objet à l'arrêt de la roue) derrière un fondu au noir (0..1) de Config.ReducedCut.fade s de part et d'autre, au lieu
--- d'une coupe sèche. Hors mode réduit : 0.
-function ChestArenaRules.ReducedVeil(timeline: Timeline, t: number): number
-	if not timeline.reduced then
+-- Faux bug pour ce coffre ? Seulement si le SERVEUR l'a marqué gratuit (request.free), que le réglage est allumé
+-- (Config.FakeBug.enabled, coupé tant que le serveur ne l'envoie pas) et 1 fois sur FakeBug.oneIn (graine). `force` :
+-- essai Studio (MET_DebugArena « :bug »).
+function ChestArenaRules.ShouldBug(request: ArenaRequest, seed: number, force: boolean?): boolean
+	if force == true then
+		return true
+	end
+	local f = ChestArena.FakeBug
+	if not f.enabled or request.free ~= true then
+		return false
+	end
+	return Random.new(seed):NextInteger(1, math.max(1, math.floor(f.oneIn))) == 1
+end
+
+-- Porte qui s'ouvre seule si le joueur ne choisit pas (graine) : 1..count.
+function ChestArenaRules.AutoDoor(seed: number, count: number): number
+	return Random.new(seed + 7):NextInteger(1, math.max(1, count))
+end
+
+-- Porte voisine (croix gauche / droite) : bornée, sans boucle.
+function ChestArenaRules.StepDoor(index: number, delta: number, count: number): number
+	return math.clamp(index + (if delta < 0 then -1 elseif delta > 0 then 1 else 0), 1, math.max(1, count))
+end
+
+-- Choix possible à l'instant t : les portes sont sorties de la neige, la porte ne s'est pas encore ouverte seule.
+function ChestArenaRules.CanPickDoor(timeline: Timeline, t: number): boolean
+	return t >= timeline.doorsAt + ChestArena.Summit.doorRise and t < timeline.doorPick - DOOR_LATE
+end
+
+-- Choix fait à l'instant t : de combien la scène avance (elle saute à l'ouverture prévue : un choix rapide raccourcit
+-- l'attente, jamais la suite). 0 si le choix n'est pas possible.
+function ChestArenaRules.DoorJump(timeline: Timeline, t: number): number
+	if not ChestArenaRules.CanPickDoor(timeline, t) then
+		return 0
+	end
+	return timeline.doorPick - t
+end
+
+-- ===== Montée des couleurs =====
+
+-- Palier atteint à l'instant t (0 = aucun) et avancement 0..1 du passage de couleur (« Réduire les flashs » : plus lent).
+function ChestArenaRules.PalierAt(timeline: Timeline, t: number, soft: boolean?): (number, number)
+	local index = 0
+	for i, p in timeline.paliers do
+		if t >= p.start then
+			index = i
+		end
+	end
+	if index == 0 then
+		return 0, 1
+	end
+	local c = ChestArena.ClimbLight
+	local blend = if soft == true then c.softBlend else c.blend
+	return index, math.clamp((t - timeline.paliers[index].start) / math.max(blend, 1e-3), 0, 1)
+end
+
+-- Couleur d'une rareté (Divin et Limited : teinte animée à l'instant `clock`, figée si mouvements réduits).
+function ChestArenaRules.CycleColor(rarity: string?, t: number, reducedMotion: boolean?): Color3
+	local base = (if rarity then ChestArena.RarityGlow[rarity] else nil) or ChestArena.RarityGlow.Common
+	local cycle = if rarity then ChestArena.Cycles[rarity] else nil
+	if cycle == nil or #cycle.colors == 0 then
+		return base
+	end
+	local colors = cycle.colors
+	if reducedMotion == true then
+		return colors[1]
+	end
+	local n = #colors
+	local x = ((t % cycle.period) / cycle.period) * n
+	local i = math.floor(x) % n + 1
+	local j = i % n + 1
+	return colors[i]:Lerp(colors[j], x - math.floor(x))
+end
+
+-- Couleur de la grotte : blanc de glace avant le 1er palier, puis la couleur de chaque palier (fondu court ;
+-- « Réduire les flashs » : fondu lent).
+function ChestArenaRules.PalierColor(
+	timeline: Timeline,
+	t: number,
+	clock: number,
+	soft: boolean?,
+	reduced: boolean?
+): Color3
+	local index, blend = ChestArenaRules.PalierAt(timeline, t, soft)
+	if index == 0 then
+		return ChestArena.Neutral
+	end
+	local p = timeline.paliers
+	local current = ChestArenaRules.CycleColor(p[index].rarity, clock, reduced)
+	local previous = if index > 1
+		then ChestArenaRules.CycleColor(p[index - 1].rarity, clock, reduced)
+		else ChestArena.Neutral
+	return previous:Lerp(current, ChestArenaRules.Ease("Smooth", blend))
+end
+
+local function levelOf(rarity: string?): number
+	local c = ChestArena.ClimbLight
+	return math.clamp(c.levelStart + c.levelStep * (ChestArenaRules.Rank(rarity) - 1), 0, 1)
+end
+
+local function tintOf(rarity: string?): number
+	local c = ChestArena.ClimbLight
+	return math.clamp(c.tintStart + c.tintStep * (ChestArenaRules.Rank(rarity) - 1), 0, c.tintMax)
+end
+
+-- Niveau de lumière de la grotte (0..1, avant baisse) : sombre pendant la tension (noir autour), plus haut à chaque
+-- palier (selon son rang : un palier Mythique est toujours plus lumineux qu'un Rare), puis la lumière monte jusqu'à
+-- l'ouverture.
+function ChestArenaRules.LightLevel(timeline: Timeline, t: number, soft: boolean?): number
+	local c = ChestArena.ClimbLight
+	local index, blend = ChestArenaRules.PalierAt(timeline, t, soft)
+	if index == 0 then
+		return c.dark
+	end
+	local p = timeline.paliers
+	local previous = if index > 1 then levelOf(p[index - 1].rarity) else c.dark
+	local level = previous + (levelOf(p[index].rarity) - previous) * ChestArenaRules.Ease("Smooth", blend)
+	if timeline.openAt > timeline.climbEnd and timeline.openAt < INF then
+		level += c.surge * ChestArenaRules.Ease("InOutSine", window(t, timeline.climbEnd, timeline.openAt))
+	end
+	return math.clamp(level, 0, 1)
+end
+
+-- Part de la couleur du palier dans l'étalonnage et l'ambiance (la couleur domine l'écran) : 0 avant le 1er palier.
+function ChestArenaRules.TintLevel(timeline: Timeline, t: number, soft: boolean?): number
+	local index, blend = ChestArenaRules.PalierAt(timeline, t, soft)
+	if index == 0 then
+		return 0
+	end
+	local p = timeline.paliers
+	local previous = if index > 1 then tintOf(p[index - 1].rarity) else 0
+	return previous + (tintOf(p[index].rarity) - previous) * ChestArenaRules.Ease("Smooth", blend)
+end
+
+-- Baisse des lumières (0 = aucune) : souffle retenu avant un palier, fausse fin (presque noir). « Réduire les flashs » :
+-- baisses lentes, et la reprise après la fausse fin remonte en fondu.
+function ChestArenaRules.DimLevel(timeline: Timeline, t: number, soft: boolean?): number
+	local c = ChestArena.ClimbLight
+	local tl = timeline
+	if t >= tl.falseEnd and t < tl.falseEndUntil then
+		local fade = if soft == true then c.softFalseEndFade else c.falseEndFade
+		return c.falseEndDim * ChestArenaRules.Ease("Smooth", (t - tl.falseEnd) / math.max(fade, 1e-3))
+	end
+	if soft == true and t >= tl.falseEndUntil and t < tl.falseEndUntil + c.softBlend then
+		return c.falseEndDim * (1 - ChestArenaRules.Ease("Smooth", (t - tl.falseEndUntil) / c.softBlend))
+	end
+	local index = ChestArenaRules.PalierAt(tl, t, soft)
+	local nextPalier = tl.paliers[index + 1]
+	if nextPalier and nextPalier.hold > 0 then
+		local from = nextPalier.start - nextPalier.hold
+		if t >= from and t < nextPalier.start then
+			local fade = if soft == true then nextPalier.hold else math.min(0.12, nextPalier.hold)
+			return c.holdDim * ChestArenaRules.Ease("Smooth", (t - from) / math.max(fade, 1e-3))
+		end
+	end
+	return 0
+end
+
+-- ===== Compteur « 1 sur X » =====
+
+-- Chances affichées du coffre (sur 10 000) : glace du cadeau du jour, coffre unique au palier de la vallée (DEC-189,
+-- ChestRules.TierOdds), sinon le genre (anciens coffres). nil : genre inconnu.
+function ChestArenaRules.OddsFor(kind: string?, ice: string?, tier: number?): { [string]: number }?
+	if ice == "Epic" then
+		return EconomyShop.IceChestEpicOdds
+	elseif ice == "Legendary" then
+		return EconomyShop.IceChestOdds
+	end
+	if kind == EconomyShop.SingleChest.Kind then
+		return ChestRules.TierOdds(tier) :: any
+	end
+	for _, spec in EconomyShop.Chests do
+		if spec.kind == kind then
+			return spec.odds
+		end
+	end
+	return nil
+end
+
+-- « 1 sur X » d'une rareté (toute la rareté) ; nil si elle ne sort pas de ce coffre.
+function ChestArenaRules.RarityOneIn(odds: { [string]: number }?, rarity: string): number?
+	if odds == nil then
+		return nil
+	end
+	local total, weight = 0, 0
+	for key, w in odds do
+		if typeof(w) == "number" and w > 0 then
+			total += w
+			if key == rarity then
+				weight = w
+			end
+		end
+	end
+	if weight <= 0 or total <= 0 then
+		return nil
+	end
+	return total / weight
+end
+
+local drawableCounts: { [string]: number }? = nil
+
+-- Objets tirables par rareté (Utilities/LaunchPool, liste de lancement), calculés une fois.
+function ChestArenaRules.DrawableCount(rarity: string): number
+	local counts = drawableCounts
+	if counts == nil then
+		local made = LaunchPool.Counts(Catalog.Items)
+		drawableCounts = made
+		counts = made
+	end
+	return math.max(1, (counts :: { [string]: number })[rarity] or 1)
+end
+
+local function limitedOneIn(kind: string?): number
+	local by = EconomyShop.ChestLimitedOneIn :: { [string]: number }
+	return (if kind then by[kind] else nil) or by[EconomyShop.SingleChest.Kind] or 25_000
+end
+
+-- Vraie chance de l'objet (« 1 sur N ») : donnée par l'appelant (request.oneIn, résultat du serveur), sinon chance de
+-- sa rareté × objets tirables de cette rareté (même chance pour chaque objet d'une rareté, ChestOddsRules) ; Limited :
+-- EconomyShop.ChestLimitedOneIn du genre. nil : rareté absente des chances affichées.
+function ChestArenaRules.ItemOneIn(request: ArenaRequest): number?
+	local raw: unknown = request.oneIn
+	if typeof(raw) == "number" and raw == raw and raw >= 1 and raw < INF then
+		return raw
+	end
+	local rarity = request.winner.rarity
+	if rarity == "Limited" then
+		return limitedOneIn(request.kind)
+	end
+	local odds = ChestArenaRules.OddsFor(request.kind, request.ice, request.tier)
+		or ChestArenaRules.OddsFor(EconomyShop.SingleChest.Kind, nil, request.tier)
+	local oneIn = ChestArenaRules.RarityOneIn(odds, rarity)
+	if oneIn == nil then
+		return nil
+	end
+	return oneIn * ChestArenaRules.DrawableCount(rarity)
+end
+
+-- Valeurs du compteur pour un déroulé : une par palier (jamais en baisse : un palier absent des chances garde la
+-- valeur d'avant), puis la vraie chance de l'objet (au moins la dernière).
+function ChestArenaRules.CounterValues(timeline: Timeline, request: ArenaRequest): CounterValues
+	local odds = ChestArenaRules.OddsFor(request.kind, request.ice, request.tier)
+		or ChestArenaRules.OddsFor(EconomyShop.SingleChest.Kind, nil, request.tier)
+	local values: { number } = {}
+	local previous = 1
+	for _, p in timeline.paliers do
+		local v = if p.rarity == "Limited"
+			then limitedOneIn(request.kind)
+			else ChestArenaRules.RarityOneIn(odds, p.rarity)
+		previous = math.max(previous, v or previous)
+		table.insert(values, previous)
+	end
+	return { paliers = values, final = math.max(previous, ChestArenaRules.ItemOneIn(request) or previous) }
+end
+
+local function logLerp(a: number, b: number, k: number): number
+	local lo = math.max(a, 1)
+	local hi = math.max(b, 1)
+	return lo * (hi / lo) ^ math.clamp(k, 0, 1)
+end
+
+-- Compteur à l'instant t : caché avant le 1er palier (personne ne devine rien), pendant le changement de monde et le
+-- faux bug ; il GRIMPE à chaque palier (Counter.climb s) et se fige pendant la fausse fin ; après l'ouverture (C : quand
+-- l'objet est sorti de la porte) il grimpe jusqu'à la vraie chance de l'objet, atteinte à la révélation.
+function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: CounterValues): CounterState
+	local tl = timeline
+	local index = ChestArenaRules.PalierAt(tl, t)
+	if index == 0 then
+		return { value = 1, rarity = nil, visible = false, final = false }
+	end
+	local p = tl.paliers
+	local current = values.paliers[index] or 1
+	local previous = if index > 1 then values.paliers[index - 1] or 1 else 1
+	local nextStart = if p[index + 1] then p[index + 1].start else INF
+	local climb = math.min(ChestArena.Counter.climb, (nextStart - p[index].start) * 0.8)
+	local value =
+		logLerp(previous, current, ChestArenaRules.Ease("OutCubic", (t - p[index].start) / math.max(climb, 1e-3)))
+	local from = if tl.sequence == "C" and tl.mode == "Full" then tl.riseEnd else tl.openAt
+	if t >= from and values.final > current then
+		value = logLerp(current, values.final, ChestArenaRules.Ease("InOutSine", window(t, from, tl.revealAt)))
+	end
+	local hidden = (t >= tl.shatterAt and t < tl.riseEnd) or (t >= tl.bugAt and t < tl.openAt)
+	return {
+		value = if t >= tl.revealAt then values.final else value,
+		rarity = p[index].rarity,
+		visible = not hidden,
+		final = t >= tl.revealAt,
+	}
+end
+
+-- « 1 sur 1 234 » : en dessous de 10, une décimale (« 1 sur 1,4 ») ; sinon entier, milliers séparés par une espace.
+function ChestArenaRules.FormatOneIn(n: number): string
+	local texts = ChestArena.Texts
+	if typeof(n) ~= "number" or n ~= n or n >= INF then
+		return texts.OneInUnknown
+	end
+	local v = math.max(1, n)
+	local text: string
+	if v < 9.95 then
+		local rounded = math.floor(v * 10 + 0.5) / 10
+		if rounded == math.floor(rounded) then
+			text = tostring(math.floor(rounded))
+		else
+			text = (string.gsub(string.format("%.1f", rounded), "%.", ","))
+		end
+	else
+		local digits = tostring(math.floor(v + 0.5))
+		local grouped = ""
+		local count = 0
+		for i = #digits, 1, -1 do
+			grouped = string.sub(digits, i, i) .. grouped
+			count += 1
+			if count % 3 == 0 and i > 1 then
+				grouped = " " .. grouped
+			end
+		end
+		text = grouped
+	end
+	return (string.gsub(texts.OneIn, "{n}", text))
+end
+
+-- ===== Mouvements réduits, vibrations, sons =====
+
+-- « Réduire les mouvements » : la caméra change de plan derrière un fondu au noir (0..1) de Config.ReducedCut.fade s de
+-- part et d'autre de chaque changement (ouverture, portes) ; jamais de coupe sèche. Hors mode réduit : 0.
+function ChestArenaRules.ReducedVeil(timeline: Timeline, t: number, reduced: boolean): number
+	if not reduced then
 		return 0
 	end
 	local fade = ChestArena.ReducedCut.fade
@@ -468,10 +762,12 @@ function ChestArenaRules.ReducedVeil(timeline: Timeline, t: number): number
 		return 0
 	end
 	local level = 0
-	for _, at in { timeline.trunk.itemsOut, timeline.stopAt } do
-		local x = math.abs(t - at)
-		if x < fade then
-			level = math.max(level, 1 - ChestArenaRules.Ease("Smooth", x / fade))
+	for _, at in { timeline.openAt, timeline.doorsAt } do
+		if at < INF then
+			local x = math.abs(t - at)
+			if x < fade then
+				level = math.max(level, 1 - ChestArenaRules.Ease("Smooth", x / fade))
+			end
 		end
 	end
 	return level
@@ -509,235 +805,16 @@ function ChestArenaRules.SoundId(key: string): string
 	return if slot then slot.id else ""
 end
 
--- Coup final de la séquence spéciale : 0,5 s avant l'objet montré (arrêt sur image 0,2 s, puis sortie 0,3 s).
-function ChestArenaRules.SpecialHitAt(timeline: Timeline): number
-	return timeline.revealAt - math.min(0.5, timeline.special * 0.5)
-end
+-- ===== Coffre, objet, caméra =====
 
--- ===== Escalier : état et couleur =====
-
-function ChestArenaRules.ClimbAt(timeline: Timeline, t: number): ClimbState
-	local steps = timeline.steps
-	local current = 0
-	for index, step in steps do
-		if t >= step.start then
-			current = index
-		end
-	end
-	local blend = 1
-	if current > 0 then
-		local step = steps[current]
-		blend = math.clamp((t - step.start) / math.max(ChestArena.Climb.blend, 1e-3), 0, 1)
-	end
-	local dim = 0
-	local nextIndex = if current < #steps then current + 1 else 0
-	if nextIndex > 0 then
-		local nextStep = steps[nextIndex]
-		local from = nextStep.start - nextStep.hold
-		if nextStep.hold > 0 and t >= from and t < nextStep.start then
-			dim = math.clamp((t - from) / math.max(ChestArena.Climb.dimFade, 1e-3), 0, 1)
-		end
-	end
-	return { step = current, blend = blend, dim = dim, next = nextIndex }
-end
-
--- Couleur d'une marche (Divin et Limited : teinte animée à l'instant `clock`).
-function ChestArenaRules.StepColor(rarity: string?, clock: number, reducedMotion: boolean?): Color3
-	if rarity == nil then
-		return ChestArena.Neutral
-	end
-	return ChestArenaRules.CycleColor(rarity, clock, reducedMotion)
-end
-
--- Couleur de la grotte à l'instant t : blanc de glace avant la 1re marche, puis fondu court vers chaque marche.
--- « Réduire les flashs » : fondu sur toute la marche (aucun saut de luminosité).
-function ChestArenaRules.ClimbColor(
-	timeline: Timeline,
-	t: number,
-	clock: number,
-	soft: boolean?,
-	reduced: boolean?
-): Color3
-	local state = ChestArenaRules.ClimbAt(timeline, t)
-	if state.step == 0 then
-		return ChestArena.Neutral
-	end
-	local steps = timeline.steps
-	local step = steps[state.step]
-	local current = ChestArenaRules.StepColor(step.rarity, clock, reduced)
-	local previous = if state.step > 1
-		then ChestArenaRules.StepColor(steps[state.step - 1].rarity, clock, reduced)
-		else ChestArena.Neutral
-	local k = state.blend
-	if soft == true then
-		k = math.clamp((t - step.start) / math.max(step.duration, 1e-3), 0, 1)
-	end
-	return previous:Lerp(current, ChestArenaRules.Ease("Smooth", k))
-end
-
--- Baisse des lumières pendant un souffle retenu (0 = aucune) : -40 %, -60 % avant l'obsidienne ; « Réduire les
--- flashs » : baisse douce et lente.
-function ChestArenaRules.DimLevel(timeline: Timeline, t: number, soft: boolean?): number
-	local state = ChestArenaRules.ClimbAt(timeline, t)
-	if state.next == 0 then
-		return 0
-	end
-	local nextStep = timeline.steps[state.next]
-	if nextStep.hold <= 0 or t < nextStep.start - nextStep.hold then
-		return 0
-	end
-	local c = ChestArena.Climb
-	if soft == true then
-		local k = math.clamp((t - (nextStep.start - nextStep.hold)) / c.reducedDimFade, 0, 1)
-		return c.reducedDim * k
-	end
-	local level = if nextStep.rarity == "Limited" then c.longHoldDim else c.holdDim
-	return level * state.dim
-end
-
--- ===== Roue =====
-
-function ChestArenaRules.SlotAngle(index: number, count: number): number
-	return TAU * (index - 1) / count
-end
-
-function ChestArenaRules.SlotOffset(index: number, count: number, radius: number, wheel: number?): Vector3
-	local theta = ChestArenaRules.SlotAngle(index, count) + (wheel or 0)
-	return Vector3.new(-radius * math.sin(theta), 0, -radius * math.cos(theta))
-end
-
--- Rotation totale qui amène winIndex devant la caméra après `turns` tours complets, dans le sens `direction`
--- (+1 ou -1), depuis startAngle. La part en plus des tours est dans [0, 2π).
-function ChestArenaRules.WheelPlan(
-	winIndex: number,
-	count: number,
-	turns: number,
-	direction: number?,
-	startAngle: number?
-): WheelPlan
-	local dir = if direction ~= nil and direction < 0 then -1 else 1
-	local start = startAngle or 0
-	local target = -ChestArenaRules.SlotAngle(winIndex, count)
-	local extra = ((target - start) * dir) % TAU
-	if extra > TAU - 1e-9 then
-		extra = 0
-	end
-	return {
-		count = count,
-		winIndex = winIndex,
-		startAngle = start,
-		totalAngle = dir * (TAU * math.max(0, math.floor(turns)) + extra),
-	}
-end
-
--- Courbe d'un seul élan (ancienne roue) : gardée pour la compatibilité des appelants.
-function ChestArenaRules.WheelEase(alpha: number): number
-	local a = math.clamp(alpha, 0, 1)
-	return 1 - (1 - a) ^ 4 * (1 + 4 * a)
-end
-
-function ChestArenaRules.WheelAngle(plan: WheelPlan, alpha: number): number
-	return plan.startAngle + plan.totalAngle * ChestArenaRules.WheelEase(alpha)
-end
-
--- Roue en 3 parties : accélère (t0 -> t1, montée linéaire de la vitesse), pleine vitesse (t1 -> t2), ralentit
--- (t2 -> t3, courbe cubique, vitesse nulle à l'arrêt). La vitesse est réglée pour que l'arrêt tombe PILE sur l'objet
--- gagné après un nombre entier de tours proche de Config.Wheel.turnsPerSecond. `static` : roue immobile (mouvements
--- réduits), déjà arrêtée sur l'objet gagné.
-function ChestArenaRules.WheelProfile(
-	timeline: Timeline,
-	winIndex: number,
-	count: number,
-	direction: number?,
-	startAngle: number?,
-	static: boolean?
-): WheelProfile
-	local start = startAngle or 0
-	local t0 = timeline.trunk.wheel
-	local t1 = math.max(t0, timeline.climbStart)
-	local t2 = math.max(t1, timeline.climbEnd)
-	local t3 = math.max(t2, timeline.stopAt)
-	if static == true or t3 <= t0 then
-		local stop = -ChestArenaRules.SlotAngle(winIndex, count)
-		return {
-			plan = { count = count, winIndex = winIndex, startAngle = stop, totalAngle = 0 },
-			t0 = t0,
-			t1 = t0,
-			t2 = t0,
-			t3 = t0,
-			omega = 0,
-		}
-	end
-	local dir = if direction ~= nil and direction < 0 then -1 else 1
-	local length = (t1 - t0) / 2 + (t2 - t1) + (t3 - t2) / 3
-	local base = ChestArenaRules.WheelPlan(winIndex, count, 0, dir, start)
-	local extra = math.abs(base.totalAngle)
-	local nominal = TAU * ChestArena.Wheel.turnsPerSecond * length
-	local turns = math.max(ChestArena.Wheel.minTurns, math.floor((nominal - extra) / TAU + 0.5))
-	local plan = ChestArenaRules.WheelPlan(winIndex, count, turns, dir, start)
-	local omega = if length > 0 then plan.totalAngle / length else 0
-	return { plan = plan, t0 = t0, t1 = t1, t2 = t2, t3 = t3, omega = omega }
-end
-
-function ChestArenaRules.WheelAngleAt(profile: WheelProfile, t: number): number
-	local plan = profile.plan
-	local w = profile.omega
-	local a0 = plan.startAngle
-	if w == 0 or t <= profile.t0 then
-		return if w == 0 then a0 + plan.totalAngle else a0
-	end
-	if t >= profile.t3 then
-		return a0 + plan.totalAngle
-	end
-	local ta = profile.t1 - profile.t0
-	if t < profile.t1 then
-		local x = t - profile.t0
-		return a0 + w * x * x / (2 * math.max(ta, 1e-6))
-	end
-	local angle = a0 + w * ta / 2
-	if t < profile.t2 then
-		return angle + w * (t - profile.t1)
-	end
-	angle += w * (profile.t2 - profile.t1)
-	local td = profile.t3 - profile.t2
-	local u = math.clamp((t - profile.t2) / math.max(td, 1e-6), 0, 1)
-	return angle + w * td * (1 - (1 - u) ^ 3) / 3
-end
-
--- Vitesse de la roue (rad/s, valeur absolue) : halo, tics, grondement.
-function ChestArenaRules.WheelSpeedAt(profile: WheelProfile, t: number): number
-	local w = math.abs(profile.omega)
-	if w == 0 or t <= profile.t0 or t >= profile.t3 then
-		return 0
-	end
-	if t < profile.t1 then
-		return w * (t - profile.t0) / math.max(profile.t1 - profile.t0, 1e-6)
-	elseif t < profile.t2 then
-		return w
-	end
-	local u = (t - profile.t2) / math.max(profile.t3 - profile.t2, 1e-6)
-	return w * (1 - u) ^ 2
-end
-
--- Place qui passe devant la caméra quand la roue est à l'angle `angle` (la plus proche).
-function ChestArenaRules.FrontSlot(angle: number, count: number): number
-	local step = TAU / count
-	local k = math.floor((-angle % TAU) / step + 0.5) % count
-	return k + 1
-end
-
--- ===== Coffre et objets : mouvements procéduraux du tronc commun =====
-
--- Pose du coffre à l'instant t (même mouvement pour toutes les raretés, storyboard plans 3 à 5) : chute accélérée,
--- tassement à l'impact, 3 tremblements qui accélèrent (couvercle soulevé d'un cheveu), tassement, couvercle qui saute
--- (rebond Back Out), petit saut. Lot : l'ancien coffre s'envole d'abord (Swap). reduced : sans secousse ni roulis.
--- Repli du « mouvement d'ouverture commun » demandé à l'Art. `out` : table réutilisée (aucune allocation par image).
+-- Pose du coffre à l'instant t (même mouvement pour toutes les raretés) : chute accélérée, tassement à l'impact,
+-- tremblements de plus en plus forts (couvercle soulevé d'un cheveu), tassement, couvercle qui saute (rebond Back Out).
+-- Lot : l'ancien coffre s'envole d'abord (Swap). reduced : sans secousse ni roulis. `out` : table réutilisée.
 function ChestArenaRules.TrunkPose(trunk: TrunkTimes, t: number, reduced: boolean?, out: Pose?): Pose
 	local pose: Pose = out or { px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0, lid = 0 }
 	pose.px, pose.py, pose.pz, pose.rx, pose.ry, pose.rz, pose.lid = 0, 0, 0, 0, 0, 0, 0
 	local height = ChestArena.DropHeight
 	if trunk.swap > 0 and t < trunk.swap then
-		-- L'ancien coffre (ouvert) s'envole hors du cadre.
 		local k = math.clamp(t / trunk.swap, 0, 1)
 		pose.py = height * k * k
 		pose.lid = LID_OPEN
@@ -753,14 +830,12 @@ function ChestArenaRules.TrunkPose(trunk: TrunkTimes, t: number, reduced: boolea
 		return pose
 	end
 	local calm = reduced == true
-	-- Tassement de l'impact (amorti).
 	local since = t - trunk.impact
 	if not calm and since < 0.4 then
 		local decay = math.exp(-10 * since)
 		pose.py = -0.1 * decay * math.cos(28 * since)
 		pose.rx = 1.5 * decay * math.sin(26 * since)
 	end
-	-- Tremblements : chacun plus fort que le précédent.
 	if not calm then
 		local rattles = trunk.rattles
 		for index, at in rattles do
@@ -769,19 +844,17 @@ function ChestArenaRules.TrunkPose(trunk: TrunkTimes, t: number, reduced: boolea
 			local x = t - at
 			if x >= 0 and x < span then
 				local env = math.sin(math.pi * x / span)
-				local amp = 1.2 * index ^ 0.75
+				local amp = 1.0 * index ^ 0.75
 				pose.rz += amp * math.sin(TAU * 16 * x) * env
-				pose.py += 0.03 * index * env
-				pose.lid += (index - 1) * 2.5 * env
+				pose.py += 0.025 * index * env
+				pose.lid += math.min(index - 1, 3) * 2 * env
 			end
 		end
 	end
-	-- Tassement avant l'ouverture (anticipation).
 	if t >= trunk.squash and t < trunk.lid then
 		local k = math.clamp((t - trunk.squash) / math.max(trunk.lid - trunk.squash, 1e-6), 0, 1)
 		pose.py -= (if calm then 0 else 0.12) * ChestArenaRules.Ease("Smooth", k)
 	end
-	-- Le couvercle saute, le coffre fait un petit saut.
 	if t >= trunk.lid then
 		local x = t - trunk.lid
 		local open = if calm then ChestArenaRules.Ease("Smooth", x / 0.3) else ChestArenaRules.Ease("OutBack", x / 0.12)
@@ -794,51 +867,33 @@ function ChestArenaRules.TrunkPose(trunk: TrunkTimes, t: number, reduced: boolea
 	return pose
 end
 
--- Vol de l'objet `index` du coffre vers son socle : avancement 0..1 (nil avant le départ), et échelle du rebond à
--- l'arrivée (Back Out, dépassement ≈ 10 %).
-function ChestArenaRules.ItemFlight(trunk: TrunkTimes, index: number, t: number, stagger: number): (number?, number)
-	local leave = trunk.itemsOut + (index - 1) * stagger
-	if t < leave then
-		return nil, 0
+-- Petit saut du coffre à chaque palier (plus haut pour les rangs élevés) et lévitation pendant la lumière qui monte
+-- (B, C) : hauteur en studs à ajouter à la pose. Mouvements réduits : 0.
+function ChestArenaRules.ChestLift(timeline: Timeline, t: number, reduced: boolean?): number
+	if reduced == true then
+		return 0
 	end
-	local flight = trunk.itemsLand - trunk.itemsOut
-	if flight <= 1e-6 then
-		return 1, 1
+	local lift = 0
+	for _, p in timeline.paliers do
+		local x = t - p.start
+		if x >= 0 and x < 0.3 then
+			lift += 0.05 * ChestArenaRules.Rank(p.rarity) * math.sin(math.pi * x / 0.3)
+		end
 	end
-	local u = math.clamp((t - leave) / flight, 0, 1)
-	if u < 1 then
-		return u, 0.4 + 0.6 * u
+	if timeline.sequence ~= "A" and timeline.falseEndUntil < INF and t >= timeline.falseEndUntil then
+		local stop = math.min(timeline.openAt, timeline.shatterAt)
+		local k = ChestArenaRules.Ease("InOutSine", window(t, timeline.falseEndUntil, stop))
+		lift += 0.6 * k + 0.08 * k * math.sin(TAU * t / 1.4)
 	end
-	local after = t - (leave + flight)
-	return 1, ChestArenaRules.Ease("OutBack", after / ChestArena.Items.landBounce)
+	return lift
 end
 
--- Position sur un arc (parabole) de `from` à `to`, sommet `arc` studs au-dessus du milieu.
-function ChestArenaRules.Arc(from: Vector3, to: Vector3, u: number, arc: number): Vector3
-	local k = math.clamp(u, 0, 1)
-	return from:Lerp(to, k) + Vector3.new(0, 4 * arc * k * (1 - k), 0)
-end
-
--- ===== Ralenti, secousses, caméra =====
-
--- Vitesse de l'horloge des effets (1 = normale) : chute à Config.SlowmoScale juste après l'explosion, tenue, puis
--- reprise douce (InOut Sine). Les durées validées restent du temps réel.
-function ChestArenaRules.Slowmo(timeline: Timeline, t: number): number
-	local s = timeline.slowmo
-	local x = t - timeline.burstAt
-	if s <= 0 or x < 0 or x >= s then
-		return 1
+-- Montée de l'objet 0..1 (de l'ouverture à `riseEnd`) : sort du coffre (ou de la porte) et ralentit en arrivant.
+function ChestArenaRules.RiseAt(timeline: Timeline, t: number): number
+	if t < timeline.openAt then
+		return 0
 	end
-	local low = ChestArena.SlowmoScale
-	local fall = math.min(0.06, s * 0.2)
-	if x < fall then
-		return 1 + (low - 1) * (x / fall)
-	end
-	local holdUntil = s * 0.5
-	if x < holdUntil then
-		return low
-	end
-	return low + (1 - low) * ChestArenaRules.Ease("InOutSine", (x - holdUntil) / (s - holdUntil))
+	return ChestArenaRules.Ease("OutCubic", window(t, timeline.openAt + 0.05, timeline.riseEnd))
 end
 
 -- Secousse (studs, repère de la caméra) : `oscillations` allers-retours sur `duration`, amortie ; 0 hors fenêtre.
@@ -853,214 +908,68 @@ function ChestArenaRules.Shake(since: number, duration: number, amplitude: numbe
 	return Vector3.new(x, y, 0)
 end
 
--- Repli du repère CameraHero (demandé à l'Art) : devant l'objet gagné, du côté du repère de révélation de l'Art
--- (CameraZoom), à `distance` studs à l'horizontale et `below` studs SOUS l'objet (légère contre-plongée).
-function ChestArenaRules.HeroEye(item: Vector3, zoomEye: Vector3, distance: number, below: number): Vector3
-	local flat = Vector3.new(zoomEye.X - item.X, 0, zoomEye.Z - item.Z)
+-- Point où l'objet est montré : au-dessus du coffre OUVERT (couvercle compris), de Camera.heroLift studs : le coffre
+-- sort du cadre, l'objet reste seul.
+function ChestArenaRules.HeroPoint(spot: CFrame, metrics: Types.ChestMetrics): Vector3
+	return spot.Position + Vector3.new(0, math.max(metrics.top, metrics.size.Y) + ChestArena.Camera.heroLift, 0)
+end
+
+-- Œil du gros plan : devant l'objet, du côté de `toward` (repère de l'Art), à `distance` studs à l'horizontale et
+-- `below` studs SOUS l'objet (légère contre-plongée).
+function ChestArenaRules.HeroEye(item: Vector3, toward: Vector3, distance: number, below: number): Vector3
+	local flat = Vector3.new(toward.X - item.X, 0, toward.Z - item.Z)
 	local dir = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.new(0, 0, -1)
 	return item + dir * distance - Vector3.new(0, below, 0)
 end
 
--- Repère CameraHero de l'Art trop loin de l'objet (gros plan demandé, planche du 2026-12-11) : on garde sa direction
--- et on le ramène à `maxDistance` studs au plus. Œil sur l'objet ou valeur invalide : œil inchangé.
-function ChestArenaRules.ClampEye(item: Vector3, eye: Vector3, maxDistance: number): Vector3
-	local offset = eye - item
-	local distance = offset.Magnitude
-	if distance ~= distance or distance <= maxDistance or distance < 1e-3 or not (maxDistance > 0) then
-		return eye
-	end
-	return item + offset.Unit * maxDistance
+local function positiveFinite(x: unknown): boolean
+	return typeof(x) == "number" and x == x and x > 0 and x < INF
 end
 
--- Plongée en arc (pas en ligne droite) : de `from` à l'œil `toEye`, sommet `arc` studs au-dessus du milieu ; le
--- regard glisse du point visé au départ vers `aim` ; inclinaison `rollDeg` qui se redresse à l'arrivée.
-function ChestArenaRules.DiveFrame(
-	from: CFrame,
-	toEye: Vector3,
-	aim: Vector3,
-	alpha: number,
-	arc: number,
-	rollDeg: number
-): CFrame
-	local k = math.clamp(alpha, 0, 1)
-	local p0 = from.Position
-	local mid = p0:Lerp(toEye, 0.5) + Vector3.new(0, arc, 0)
-	local a = p0:Lerp(mid, k)
-	local b = mid:Lerp(toEye, k)
-	local position = a:Lerp(b, k)
-	local startAim = p0 + from.LookVector * math.max((aim - p0).Magnitude, 1)
-	local look = startAim:Lerp(aim, ChestArenaRules.Ease("Smooth", k))
-	if (look - position).Magnitude < 1e-3 then
-		return CFrame.new(position)
+-- Taille de l'objet montré (studs) pour qu'il occupe Reveal.ScreenHeight de la hauteur de l'image à cette distance.
+function ChestArenaRules.RevealItemSize(distance: number, fovDeg: number): number
+	local cfg = ChestArena.Reveal
+	if not positiveFinite(distance) or not positiveFinite(fovDeg) or fovDeg >= 179 then
+		return ChestArena.ItemSize
 	end
-	return CFrame.lookAt(position, look) * CFrame.Angles(0, 0, math.rad(rollDeg * (1 - k)))
+	local visible = 2 * distance * math.tan(math.rad(fovDeg) / 2)
+	local low = math.min(cfg.MinItemStuds, ChestArena.ItemSize)
+	return math.clamp(cfg.ScreenHeight * visible, low, ChestArena.ItemSize)
 end
 
--- ===== Objets du cercle =====
-
-function ChestArenaRules.OddsFor(kind: string?, ice: string?): { [string]: number }?
-	if ice == "Epic" then
-		return EconomyShop.IceChestEpicOdds
-	elseif ice == "Legendary" then
-		return EconomyShop.IceChestOdds
+-- Cadrage de l'objet montré : la caméra reste en `eye` et vise un peu sous l'objet (il est un peu au-dessus du centre).
+function ChestArenaRules.RevealFrame(eye: Vector3, item: Vector3, fovDeg: number): CFrame
+	local distance = (item - eye).Magnitude
+	if distance < 1e-3 or not positiveFinite(fovDeg) or fovDeg >= 179 then
+		return CFrame.new(eye)
 	end
-	for _, spec in EconomyShop.Chests do
-		if spec.kind == kind then
-			return spec.odds
-		end
-	end
-	return nil
+	local straight = CFrame.lookAt(eye, item)
+	local drop = ChestArena.Reveal.AboveCenter * 2 * distance * math.tan(math.rad(fovDeg) / 2)
+	return CFrame.lookAt(eye, item - straight.UpVector * drop)
 end
 
--- Objets de coffre (Config/Catalog.Items) qui peuvent sortir de ce coffre, sauf `excludeId` (l'objet gagné). DEC-156 :
--- seulement les objets tirables (Utilities/LaunchPool) : jamais un objet « à venir » ni un objet offert en leurre.
-function ChestArenaRules.DecoyPool(odds: { [string]: number }?, excludeId: string?): { ArenaItem }
-	local pool: { ArenaItem } = {}
-	for _, item in LaunchPool.Drawable(Catalog.Items) do
-		local weight = 0
-		if odds then
-			weight = odds[item.rarity] or 0
-		else
-			local rank = RANK[item.rarity]
-			weight = if rank and Rarities.List[rank].inChests then 1 else 0
-		end
-		if weight > 0 and item.id ~= excludeId then
-			table.insert(pool, { id = item.id, rarity = item.rarity, category = item.category })
-		end
+-- Révélation (lumière d'appoint de la peau, ChestAura) : 0 avant l'ouverture, monte en RevealLight.ramp s.
+function ChestArenaRules.RevealLevel(timeline: Timeline, t: number): number
+	if t < timeline.openAt then
+		return 0
 	end
-	return pool
-end
-
--- `count` leurres : rareté tirée selon les chances affichées (parmi les raretés qui ont encore des objets), puis un
--- objet de cette rareté au hasard, sans répétition. Pool vide : objets sans identifiant (rareté seule). Déterministe
--- pour une graine donnée. Aucun biais vers les raretés au-dessus de l'objet gagné.
-function ChestArenaRules.PickDecoys(
-	pool: { ArenaItem },
-	odds: { [string]: number }?,
-	count: number,
-	seed: number
-): { ArenaItem }
-	local rng = Random.new(seed)
-	local groups: { [string]: { ArenaItem } } = {}
-	for _, item in pool do
-		local list = groups[item.rarity]
-		if list == nil then
-			list = {}
-			groups[item.rarity] = list
-		end
-		table.insert(list, item)
-	end
-	local function weightOf(rarity: string): number
-		if odds then
-			local w = odds[rarity]
-			return if typeof(w) == "number" and w > 0 then w else 0
-		end
+	local ramp = ChestArena.RevealLight.ramp
+	if ramp <= 0 then
 		return 1
 	end
-	local out: { ArenaItem } = {}
-	local placeholders = #pool == 0
-	for _ = 1, math.max(0, math.floor(count)) do
-		local total = 0
-		for _, spec in Rarities.List do
-			local list = groups[spec.id]
-			if placeholders or (list ~= nil and #list > 0) then
-				total += weightOf(spec.id)
-			end
-		end
-		if total <= 0 then
-			break
-		end
-		local roll = rng:NextNumber() * total
-		local chosen: string? = nil
-		for _, spec in Rarities.List do
-			local list = groups[spec.id]
-			if placeholders or (list ~= nil and #list > 0) then
-				local w = weightOf(spec.id)
-				if w > 0 then
-					chosen = spec.id
-					if roll < w then
-						break
-					end
-					roll -= w
-				end
-			end
-		end
-		if chosen == nil then
-			break
-		end
-		if placeholders then
-			table.insert(out, { rarity = chosen })
-		else
-			local list = groups[chosen] :: { ArenaItem }
-			local pick = rng:NextInteger(1, #list)
-			table.insert(out, table.remove(list, pick) :: ArenaItem)
-		end
-	end
-	return out
+	return ChestArenaRules.Ease("OutCubic", math.clamp((t - timeline.openAt) / ramp, 0, 1))
 end
 
--- Ordre du cercle : `count` places, l'objet gagné à une place tirée entre 2 et count (jamais devant au départ :
--- la roue doit l'amener), les leurres mélangés puis répartis pour que deux voisins n'aient pas la même rareté
--- quand c'est possible. Moins de leurres que de places : les leurres sont répétés ; aucun : rareté de l'objet gagné.
-function ChestArenaRules.Layout(
-	winner: ArenaItem,
-	decoys: { ArenaItem },
-	count: number,
-	seed: number
-): ({ SlotEntry }, number)
-	local n = math.max(2, math.floor(count))
-	local rng = Random.new(seed)
-	local list: { ArenaItem } = {}
-	for index = 1, n - 1 do
-		if #decoys > 0 then
-			table.insert(list, decoys[(index - 1) % #decoys + 1])
-		else
-			table.insert(list, { rarity = winner.rarity })
-		end
-	end
-	for i = #list, 2, -1 do
-		local j = rng:NextInteger(1, i)
-		list[i], list[j] = list[j], list[i]
-	end
-	local spread: { ArenaItem } = {}
-	local previous: string? = nil
-	while #list > 0 do
-		local remaining: { [string]: number } = {}
-		for _, item in list do
-			remaining[item.rarity] = (remaining[item.rarity] or 0) + 1
-		end
-		local take = 1
-		local best = -1
-		for k, item in list do
-			local n2 = remaining[item.rarity]
-			if item.rarity ~= previous and n2 > best then
-				best = n2
-				take = k
-			end
-		end
-		local item = table.remove(list, take) :: ArenaItem
-		table.insert(spread, item)
-		previous = item.rarity
-	end
-	local winIndex = rng:NextInteger(2, n)
-	local slots: { SlotEntry } = {}
-	local d = 0
-	for index = 1, n do
-		if index == winIndex then
-			table.insert(slots, { item = winner, winner = true })
-		else
-			d += 1
-			table.insert(slots, { item = spread[d], winner = false })
-		end
-	end
-	return slots, winIndex
+-- Pièce Neon de la peau pendant la révélation : couleur assombrie de RevealLight.neonDim au plus.
+function ChestArenaRules.RevealDim(color: Color3, level: number): Color3
+	local k = ChestArena.RevealLight.neonDim * math.clamp(level, 0, 1)
+	return Color3.new(color.R * (1 - k), color.G * (1 - k), color.B * (1 - k))
 end
 
 -- ===== Coffre et grotte =====
 
--- Rareté du coffre posé au centre : demandée, sinon selon Config.ChestLookFrom (ou `from`). "Kind" (DEC-160 point 2) :
--- plancher du coffre de glace, ou Config.KindChest[genre], sinon KindChestDefault : JAMAIS la rareté gagnée (le coffre
--- n'annonce rien). "Winner" (ancien réglage) : rareté de l'objet gagné.
+-- Rareté du coffre posé : demandée, sinon selon Config.ChestLookFrom (ou `from`). "Kind" : plancher du coffre de glace,
+-- ou Config.KindChest[genre], sinon KindChestDefault : JAMAIS la rareté gagnée (le coffre n'annonce rien).
 function ChestArenaRules.ChestRarity(request: ArenaRequest, from: ("Winner" | "Kind")?): string
 	if ChestArenaRules.IsRarity(request.chestRarity) then
 		return request.chestRarity :: string
@@ -1077,22 +986,12 @@ function ChestArenaRules.ChestRarity(request: ArenaRequest, from: ("Winner" | "K
 	return if winner and ChestArenaRules.IsRarity(winner.rarity) then winner.rarity else "Common"
 end
 
--- Look de DÉPART de la grotte : demandé, sinon obsidienne pour un coffre Limited (DEC-133 point 6), sinon glace, même
--- pour un objet Limited (même début pour tous, DEC-160 point 2 : l'obsidienne vient à la 7e marche).
+-- Look de la grotte : demandé, sinon obsidienne pour une peau Limited, sinon glace (même pour un objet Limited).
 function ChestArenaRules.Look(request: ArenaRequest, chestRarity: string): ArenaLook
 	if request.look == "Ice" or request.look == "Obsidian" then
 		return request.look :: ArenaLook
 	end
 	return if chestRarity == "Limited" then "Obsidian" else "Ice"
-end
-
--- Look de FIN : obsidienne si la grotte l'est déjà ou si l'objet gagné est Limited.
-function ChestArenaRules.EndLook(request: ArenaRequest, chestRarity: string): ArenaLook
-	local winner = request.winner
-	if winner ~= nil and winner.rarity == "Limited" then
-		return "Obsidian"
-	end
-	return ChestArenaRules.Look(request, chestRarity)
 end
 
 -- ===== Look des pièces (attributs de la finition de l'Art) =====
@@ -1203,57 +1102,14 @@ end
 
 -- ===== Lumière, particules, teintes =====
 
-function ChestArenaRules.FlashProfile(rarity: string?, reduceFlashes: boolean?): FlashProfile
-	local f = ChestArena.Flash
-	if reduceFlashes == true then
-		return { peak = f.reducedPeak, rise = f.reducedRise, fall = f.reducedFall, white = false }
-	end
-	local id = if ChestArenaRules.IsRarity(rarity) then rarity :: string else "Common"
-	return {
-		peak = f.peak[id] or f.peak.Common,
-		rise = f.rise,
-		fall = f.fall,
-		white = ChestArenaRules.Rank(id) >= f.whiteFromRank,
-	}
-end
-
-function ChestArenaRules.FlashAt(profile: FlashProfile, t: number): number
-	if t <= 0 then
-		return 0
-	end
-	local function smooth(x: number): number
-		local c = math.clamp(x, 0, 1)
-		return c * c * (3 - 2 * c)
-	end
-	if t < profile.rise then
-		return profile.peak * smooth(t / profile.rise)
-	end
-	local down = t - profile.rise
-	if down < profile.fall then
-		return profile.peak * (1 - smooth(down / profile.fall))
-	end
-	return 0
-end
-
--- Planche du 2026-12-11 : le blanc ne domine qu'au flash de l'explosion, quelques images au plus (`since` = secondes
--- depuis l'explosion) ; ensuite l'éclair prend la couleur de la rareté.
-function ChestArenaRules.FlashWhite(profile: FlashProfile, since: number): boolean
-	return profile.white and since >= 0 and since < ChestArena.Flash.whiteSeconds
-end
-
--- Lumière de rareté retenue (planche du 2026-12-11) : intensité d'origine × part de Config × (1 - souffle retenu).
-function ChestArenaRules.RarityLightLevel(base: number, dim: number): number
-	return math.max(0, base) * ChestArena.Lighting.RarityLightScale * (1 - math.clamp(dim, 0, 1))
-end
-
 -- Couleur posée sur les pièces Neon de rareté : même teinte, luminance retenue (le Bloom ne la brûle pas en blanc).
 function ChestArenaRules.NeonColor(color: Color3): Color3
 	local k = math.clamp(ChestArena.Lighting.RarityNeonScale, 0, 1)
 	return Color3.new(color.R * k, color.G * k, color.B * k)
 end
 
--- Contenu d'une face de médaillon : image de l'objet, sinon son icône CONNUE (clé `icon`, puis catégorie), sinon rien
--- (le cœur lumineux teinté de la rareté se voit à travers la glace ; jamais le paquet cadeau générique).
+-- Contenu d'une face de médaillon (objet sans modèle 3D) : image de l'objet, sinon son icône CONNUE (clé `icon`, puis
+-- catégorie), sinon rien (le cœur lumineux teinté de la rareté ; jamais le paquet cadeau générique).
 function ChestArenaRules.MedallionFace(
 	item: unknown,
 	hasIcon: (string?) -> boolean
@@ -1277,43 +1133,31 @@ function ChestArenaRules.MedallionFace(
 	return "Core", nil
 end
 
-function ChestArenaRules.ParticleCount(rarity: string?, visualEffects: number?, low: boolean?): number
-	if visualEffects == 2 then
+-- Particules d'une émission après réglages (effets Réduits, mode performance, Désactivés), plafonnées au budget.
+function ChestArenaRules.Budget(count: number, visualEffects: number?, low: boolean?): number
+	if visualEffects == 2 or not (count > 0) then
 		return 0
 	end
 	local p = ChestArena.Particles
-	local count = ChestArenaRules.TimingFor(rarity).burstParticles
+	local n = count
 	if visualEffects == 1 then
-		count *= p.reducedFactor
+		n *= p.reducedFactor
 	end
 	if low == true then
-		count *= p.lowFactor
+		n *= p.lowFactor
 	end
-	return math.clamp(math.floor(count), 0, p.maxBurst)
+	return math.clamp(math.floor(n + 0.5), 0, p.maxBurst)
 end
 
-function ChestArenaRules.CycleColor(rarity: string?, t: number, reducedMotion: boolean?): Color3
-	local base = (if rarity then ChestArena.RarityGlow[rarity] else nil) or ChestArena.RarityGlow.Common
-	local cycle = if rarity then ChestArena.Cycles[rarity] else nil
-	if cycle == nil or #cycle.colors == 0 then
-		return base
-	end
-	local colors = cycle.colors
-	if reducedMotion == true then
-		return colors[1]
-	end
-	local n = #colors
-	local x = ((t % cycle.period) / cycle.period) * n
-	local i = math.floor(x) % n + 1
-	local j = i % n + 1
-	return colors[i]:Lerp(colors[j], x - math.floor(x))
+-- Étincelles et éclats de l'ouverture (Config.Story.particles), après réglages.
+function ChestArenaRules.ParticleCount(rarity: string?, visualEffects: number?, low: boolean?): number
+	return ChestArenaRules.Budget(ChestArenaRules.StoryFor(rarity).particles, visualEffects, low)
 end
 
 -- ===== Peau du coffre acheté (DEC-160 point 6) : teintes, pose, cadrage, brillance =====
 
--- Teinte irisée d'une pièce MET_ColorCycle (clé = valeur de l'attribut) : Config.SkinCycles, sinon Config.Cycles
--- (anciens coffres) ; fondu InOut Sine d'une couleur à la suivante (effet nacre ou caméléon) ; « Réduire les
--- mouvements » : première couleur, figée. nil : clé inconnue (la pièce garde sa couleur).
+-- Teinte irisée d'une pièce MET_ColorCycle (clé = valeur de l'attribut) : Config.SkinCycles, sinon Config.Cycles ;
+-- fondu InOut Sine ; « Réduire les mouvements » : première couleur, figée. nil : clé inconnue.
 function ChestArenaRules.SkinCycleColor(key: unknown, t: number, reducedMotion: boolean?): Color3?
 	if typeof(key) ~= "string" then
 		return nil
@@ -1334,9 +1178,8 @@ function ChestArenaRules.SkinCycleColor(key: unknown, t: number, reducedMotion: 
 end
 
 -- Balayage du couvercle : `corners` = coins des pièces du couvercle dans le repère de la charnière AU REPOS ; `hinge`
--- = charnière dans le repère du pivot du coffre. Le couvercle tourne de 0 à `maxDeg` (angle positif : le bord avant
--- se lève, contrat de l'Art) en `steps` pas. Rend la plus grande distance horizontale à l'axe du coffre, le point le
--- plus haut, le plus bas et le plus en arrière (+Z ; repère du pivot, studs).
+-- = charnière dans le repère du pivot du coffre. Rend la plus grande distance horizontale à l'axe du coffre, le point
+-- le plus haut, le plus bas et le plus en arrière (+Z ; repère du pivot, studs).
 function ChestArenaRules.LidSweep(
 	hinge: CFrame,
 	corners: { Vector3 },
@@ -1347,7 +1190,7 @@ function ChestArenaRules.LidSweep(
 		return 0, 0, 0, 0
 	end
 	local n = math.max(1, math.floor(steps))
-	local reach, top, bottom, back = 0, -math.huge, math.huge, -math.huge
+	local reach, top, bottom, back = 0, -INF, INF, -INF
 	for index = 0, n do
 		local turned = hinge * CFrame.Angles(math.rad(maxDeg * index / n), 0, 0)
 		for _, corner in corners do
@@ -1362,7 +1205,7 @@ function ChestArenaRules.LidSweep(
 end
 
 -- Mise à l'échelle de sécurité (Config.ChestFit) : 1 si le coffre (caisse et couvercle sur toute son ouverture) reste
--- loin des socles du cercle et sous le cadre de la caméra ; sinon le facteur qui l'y ramène (jamais sous minScale).
+-- dans sa place et sous le cadre de la caméra ; sinon le facteur qui l'y ramène (jamais sous minScale).
 function ChestArenaRules.ChestFitScale(size: Vector3, reach: number, top: number): number
 	local cfg = ChestArena.ChestFit
 	local body = math.sqrt((size.X / 2) ^ 2 + (size.Z / 2) ^ 2)
@@ -1378,12 +1221,7 @@ function ChestArenaRules.ChestFitScale(size: Vector3, reach: number, top: number
 	return math.max(cfg.minScale, k)
 end
 
--- Vue CameraChest adaptée au coffre posé sur `spot` (Play du 2026-12-11 : coffre qui remplissait l'image, bas de la
--- caisse coupé). Même direction de visée que `base` ; la caméra vise le CENTRE de l'emprise du coffre (caisse fermée
--- et couvercle sur toute son ouverture, ChestArenaRules.ChestBounds) et recule jusqu'à ce que les 8 coins tiennent
--- dans `fill` du demi-champ, au champ le plus serré du plan (Camera.approachFov - lidKick) et au format `aspect`
--- (borné à Config.ChestFit.minAspect .. maxAspect : une fenêtre plus large que 16:9 est cadrée comme du 16:9).
--- Jamais plus près que `base`, au plus maxPull studs plus loin.
+-- Emprise du coffre (caisse fermée et couvercle sur toute son ouverture) dans le repère de son pivot.
 function ChestArenaRules.ChestBounds(metrics: Types.ChestMetrics): (Vector3, Vector3)
 	local size = metrics.size
 	local lo = Vector3.new(-size.X / 2, 0, -size.Z / 2)
@@ -1391,6 +1229,9 @@ function ChestArenaRules.ChestBounds(metrics: Types.ChestMetrics): (Vector3, Vec
 	return lo, hi
 end
 
+-- Vue CameraChest adaptée au coffre posé sur `spot` : même direction de visée que `base`, la caméra vise le centre de
+-- l'emprise du coffre et recule jusqu'à ce que ses 8 coins tiennent dans `fill` du demi-champ, au champ le plus serré
+-- du plan (Camera.approachFov - lidKick) et au format `aspect` (borné). Jamais plus près que `base`.
 function ChestArenaRules.ChestView(base: CFrame, spot: CFrame, metrics: Types.ChestMetrics, aspect: number?): CFrame
 	local cfg = ChestArena.ChestFit
 	local cam = ChestArena.Camera
@@ -1434,7 +1275,7 @@ function ChestArenaRules.ChestView(base: CFrame, spot: CFrame, metrics: Types.Ch
 end
 
 -- Éclat du coffre à l'instant t : `posed` monte après l'impact (Config.AuraBudget.settle), `open` à l'ouverture
--- (openRamp ; « Réduire les flashs » : softRamp, plus douce). Rien pendant la chute ni pendant l'envol d'un lot.
+-- (openRamp ; « Réduire les flashs » : softRamp). Rien pendant la chute ni pendant l'envol d'un lot.
 function ChestArenaRules.AuraPhase(trunk: TrunkTimes, t: number, soft: boolean?): Types.AuraPhase
 	if trunk.swap > 0 and t < trunk.swap then
 		return { posed = 0, open = 0 }
@@ -1452,9 +1293,8 @@ function ChestArenaRules.AuraPhase(trunk: TrunkTimes, t: number, soft: boolean?)
 	return { posed = posed, open = open }
 end
 
--- Débits des couches (particules / s, dans l'ordre de spec.layers) : posé -> ouvert, réglages (effets Réduits ×
--- reducedFactor, qualité basse × lowFactor), plafond de particules vivantes (Config.AuraBudget.maxAlive). « Réduire
--- les mouvements » ou effets Désactivés : aucune particule.
+-- Débits des couches (particules / s, dans l'ordre de spec.layers) : posé -> ouvert, réglages, plafond de particules
+-- vivantes (Config.AuraBudget.maxAlive). « Réduire les mouvements » ou effets Désactivés : aucune particule.
 function ChestArenaRules.AuraRates(
 	spec: ChestArena.AuraSpec,
 	phase: Types.AuraPhase,
@@ -1517,137 +1357,12 @@ function ChestArenaRules.AuraGlow(
 	end
 	local b = ChestArena.AuraBudget
 	local boost = glow.openBoost * (if soft == true then b.softBoost else 1) * math.clamp(phase.open, 0, 1)
-	-- Play du 2026-12-11 (couleurs aplaties) : le VOILE ne dépasse jamais fillTransparency (ni pulsation ni montée
-	-- d'ouverture : matières et ferrures restent lisibles) ; seul le CONTOUR pulse et monte à l'ouverture.
 	local strength = posed
 		* (1 + boost)
 		* ChestArenaRules.AuraPulse(glow.period, glow.depth, clock, soft, reducedMotion)
 	local fill = math.clamp(1 - (1 - glow.fillTransparency) * posed, glow.fillTransparency, 1)
 	local outline = math.clamp(1 - (1 - glow.outlineTransparency) * strength, 0, 1)
 	return fill, outline
-end
-
--- ===== Cadrage de la révélation =====
-
-local function positiveFinite(x: unknown): boolean
-	return typeof(x) == "number" and x == x and x > 0 and x < math.huge
-end
-
-function ChestArenaRules.RevealItemSize(distance: number, fovDeg: number): number
-	local cfg = ChestArena.Reveal
-	if not positiveFinite(distance) or not positiveFinite(fovDeg) or fovDeg >= 179 then
-		return ChestArena.ItemSize
-	end
-	local visible = 2 * distance * math.tan(math.rad(fovDeg) / 2)
-	local low = math.min(cfg.MinItemStuds, ChestArena.ItemSize)
-	return math.clamp(cfg.ScreenHeight * visible, low, ChestArena.ItemSize)
-end
-
-function ChestArenaRules.RevealFrame(eye: Vector3, item: Vector3, fovDeg: number): CFrame
-	local distance = (item - eye).Magnitude
-	if distance < 1e-3 or not positiveFinite(fovDeg) or fovDeg >= 179 then
-		return CFrame.new(eye)
-	end
-	local straight = CFrame.lookAt(eye, item)
-	local drop = ChestArena.Reveal.AboveCenter * 2 * distance * math.tan(math.rad(fovDeg) / 2)
-	return CFrame.lookAt(eye, item - straight.UpVector * drop)
-end
-
--- Part de l'image (-0,5..0,5 de la hauteur ; largeur ramenée au même repère par le format) la plus éloignée du
--- centre parmi les 8 coins de la caisse (socle -> couvercle ouvert, ChestBounds), vue depuis `frame` au champ
--- `fovDeg`. Un coin derrière la caméra : math.huge.
-function ChestArenaRules.ChestSpread(
-	frame: CFrame,
-	spot: CFrame,
-	metrics: Types.ChestMetrics,
-	fovDeg: number,
-	aspect: number
-): number
-	local lo, hi = ChestArenaRules.ChestBounds(metrics)
-	local tanV = math.tan(math.rad(fovDeg) / 2)
-	local worst = 0
-	for _, x in { lo.X, hi.X } do
-		for _, y in { lo.Y, hi.Y } do
-			for _, z in { lo.Z, hi.Z } do
-				local p = frame:PointToObjectSpace(spot:PointToWorldSpace(Vector3.new(x, y, z)))
-				local depth = -p.Z
-				if depth <= 0.1 then
-					return math.huge
-				end
-				local v = math.abs(p.Y) / depth / (2 * tanV)
-				local h = math.abs(p.X) / depth / (2 * tanV * aspect)
-				worst = math.max(worst, v, h)
-			end
-		end
-	end
-	return worst
-end
-
--- Œil du gros plan : l'objet garde sa place (RevealFrame : un peu au-dessus du centre, RevealItemSize : même part de
--- l'image), la caisse entière tient dans Reveal.ChestFill de l'image, derrière et sous l'objet. Plus petite distance
--- qui y arrive (Camera.heroDistance au moins), contre-plongée la mieux centrée ; sinon le meilleur essai. Format
--- `aspect` borné à Config.ChestFit.minAspect .. maxAspect (absent : 16:9). Rend (distance, below).
-function ChestArenaRules.HeroFit(
-	item: Vector3,
-	toward: Vector3,
-	spot: CFrame,
-	metrics: Types.ChestMetrics,
-	fovDeg: number,
-	aspect: number?
-): (number, number)
-	local cfg = ChestArena.Reveal
-	local cam = ChestArena.Camera
-	local fit = ChestArena.ChestFit
-	local ratio = if typeof(aspect) == "number" and aspect == aspect and aspect > 0 then aspect else fit.maxAspect
-	ratio = math.clamp(ratio, fit.minAspect, fit.maxAspect)
-	local limit = cfg.ChestFill / 2
-	local bestD, bestB, bestSpread = cam.heroDistance, cam.heroBelow, math.huge
-	local maxBelow = math.min(cfg.MaxBelow, item.Y - (spot.Position.Y + cfg.MinEyeAboveSpot))
-	local d = cam.heroDistance
-	while d <= cfg.MaxDistance + 1e-6 do
-		local foundB, foundSpread = nil :: number?, math.huge
-		local b = 0
-		while b <= math.max(0, maxBelow) + 1e-6 do
-			local eye = ChestArenaRules.HeroEye(item, toward, d, b)
-			local spread = ChestArenaRules.ChestSpread(
-				ChestArenaRules.RevealFrame(eye, item, fovDeg),
-				spot,
-				metrics,
-				fovDeg,
-				ratio
-			)
-			if spread < foundSpread then
-				foundB, foundSpread = b, spread
-			end
-			b += cfg.BelowStep
-		end
-		if foundB and foundSpread < bestSpread then
-			bestD, bestB, bestSpread = d, foundB, foundSpread
-		end
-		if foundB and foundSpread <= limit then
-			return d, foundB
-		end
-		d += cfg.DistanceStep
-	end
-	return bestD, bestB
-end
-
--- Révélation : 0 avant l'arrêt de la roue, monte en RevealLight.ramp s (OutCubic), 1 ensuite.
-function ChestArenaRules.RevealLevel(timeline: Timeline, t: number): number
-	local ramp = ChestArena.RevealLight.ramp
-	if t < timeline.stopAt then
-		return 0
-	end
-	if ramp <= 0 then
-		return 1
-	end
-	return ChestArenaRules.Ease("OutCubic", math.clamp((t - timeline.stopAt) / ramp, 0, 1))
-end
-
--- Pièce Neon de la peau pendant la révélation : couleur assombrie de RevealLight.neonDim au plus.
-function ChestArenaRules.RevealDim(color: Color3, level: number): Color3
-	local k = ChestArena.RevealLight.neonDim * math.clamp(level, 0, 1)
-	return Color3.new(color.R * (1 - k), color.G * (1 - k), color.B * (1 - k))
 end
 
 function ChestArenaRules.EffectWrite(
