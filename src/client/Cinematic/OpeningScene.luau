@@ -1198,7 +1198,7 @@ function OpeningScene.Disabled(ctx: SceneContext)
 	if camera then
 		camera.CFrame = landing
 	end
-	SequencePlayer.ShowBanner(ctx.text("DisabledBanner"), 3, true)
+	-- DEC-190 : plus de bannière « Une lettre de Steve : Suis la Lueur bleue » (les empreintes le montrent, Marcel parle).
 end
 
 return OpeningScene

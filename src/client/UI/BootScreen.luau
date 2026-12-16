@@ -1365,7 +1365,7 @@ local function buildWarning(screen: Components.ScaledScreen)
 	local lines: { { any } } = {
 		{ "Title", F.Hand, SIZES.WarningTitle, floors.WarningTitle, K.Ink, T.Warning.Title, 0.94 },
 		{ "Body", F.Body, SIZES.WarningBody, floors.WarningBody, K.Ink, T.Warning.Body, 0.9 },
-		{ "Note", F.Body, SIZES.WarningNote, floors.WarningNote, K.InkSoft, T.Warning.Note, 0.9 },
+		-- DEC-190 : la note « Paramètres > Confort » est coupée (3e info de la même fenêtre).
 	}
 	for index, spec in lines do
 		local text = make("TextLabel", {
@@ -2342,7 +2342,11 @@ function BootScreen.Show(dependencies: Deps)
 		cleanup()
 		return
 	end
-	tips = BootRules.OrderTips(BootRules.SelectTips(BootConfig.Tips :: any, flags()) :: any, os.time()) :: any
+	-- DEC-190 (16/12, textes des 5 premières minutes) : plus d'astuces au chargement, seulement le logo et la barre. Les
+	-- astuces restent écrites (BootConfig.Tips) ; BootConfig.ShowTips les rallume.
+	tips = if BootConfig.ShowTips
+		then BootRules.OrderTips(BootRules.SelectTips(BootConfig.Tips :: any, flags()) :: any, os.time()) :: any
+		else {}
 	showTip(1, false)
 	if calm() then
 		placeStill()

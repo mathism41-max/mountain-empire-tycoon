@@ -460,6 +460,13 @@ local function refreshBoard()
 	if not awakening then
 		return
 	end
+	-- DEC-190 : « Réveil 0 / 25 » ne veut rien dire avant le 1er achat : lanterne, titre, compte et barre cachés ;
+	-- le prochain achat (nextChip) reste.
+	for _, child in board:GetChildren() do
+		if child:IsA("GuiObject") and child ~= nextChip then
+			child.Visible = bought > 0
+		end
+	end
 	boardCount.Text = `{bought} / {total}`
 	Components.tween(boardFill, 0.4, { Size = UDim2.fromScale(math.clamp(bought / total, 0, 1), 1) })
 end
@@ -672,11 +679,22 @@ local function retireEarly()
 end
 
 -- Relu à chaque changement d'attribut (ou signal Changed du contrôleur) : affichage + retour à la pression.
+local EARLY_SPEED_PADS = 2
+
 local function refreshEarlySpeed()
 	if earlyTile == nil then
 		return
 	end
 	local state = readEarlySpeed()
+	-- DEC-190 (textes des 5 premières minutes) : tuile « Vitesse ×2 » montrée seulement quand le joueur doit marcher
+	-- loin (à partir de la 3e plaque, EARLY_SPEED_PADS achats faits) ; la vitesse elle-même marche déjà avant.
+	if
+		state ~= "Hidden"
+		and (earlyState == nil or earlyState == "Hidden")
+		and RefonteView.Number(ATTR.PadsBought) < EARLY_SPEED_PADS
+	then
+		state = "Hidden"
+	end
 	local change = SpeedTileRules.ChangeOf(earlyState, state)
 	earlyState = state
 	if state == "Hidden" then
@@ -1568,7 +1586,10 @@ function RefonteHud.Init(dependencies: Deps)
 			refreshBoard()
 			refreshBuildTile()
 		end,
-		[ATTR.PadsBought] = refreshBoard,
+		[ATTR.PadsBought] = function()
+			refreshBoard()
+			refreshEarlySpeed() -- DEC-190 : tuile Vitesse ×2 à partir de la 3e plaque
+		end,
 		[ATTR.PadsTotal] = refreshBoard,
 		[ATTR.BoostStock] = refreshBoosts,
 		[ATTR.PartyEndsAt] = refreshBoosts,

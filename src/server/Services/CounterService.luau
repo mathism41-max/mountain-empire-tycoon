@@ -19,6 +19,14 @@
 --   (ServeTicket, XP, compteurs, ActionResult « CounterServe » qui déclenche le geste et la vibration côté client,
 --   Controllers/AutoServeController). La Remote CounterServe reste déclarée mais n'est plus acceptée
 --   (AutoServeRules.Enabled) : le client n'envoie rien. Diagnostic : attribut AutoServeSlow du guichet.
+-- - DEC-190 (Play du 16/12, choix du créateur : « mode guichet », comme une machine de musculation) : la zone derrière le
+--   guichet est remplacée. CounterServe hors du guichet, à DOCK_REACH du tapis ou du comptoir : le SERVEUR place le
+--   personnage sur le tapis, tourné vers les clients (MovementService.NoteTeleport), attribut joueur AtCounter vrai.
+--   Placé : encaissement automatique (cadence et ralentissement d'avant, AutoServeRules) ; chaque CounterServe sert
+--   tout de suite le client suivant, au plus un toutes les PRESS_MIN s (geste, son et vibration du client sur
+--   l'ActionResult « CounterServe ») et compte comme un mouvement (pas de ralentissement à 150 s). Le personnage
+--   s'éloigne du tapis de plus de DOCK_LEAVE studs : il quitte le guichet. Économie inchangée : le plafond des
+--   arrivées reste celui de la cadence automatique (SetPlayerServeRate) ; appuyer vide la file plus vite.
 -- - Attributs du comptoir (ClientContract.CounterAttributes) écrits seulement s'ils changent (1 fois par seconde).
 -- - DEC-056, lot V1 : le panneau d'accueil suit sa version d'apparence (ligne "Look" de la clé "WelcomeSign", achetée
 --   sur une plaque, LookService) : version 1 = greybox, version 2 ou 3 = modèle de l'Art (LookRules.FixtureAssets,
@@ -112,6 +120,9 @@ local BATTR = ClientContract.BuildingAttributes
 -- seule valeur) : 4 m -> 5 m (12,5 studs) ; zone d'encaissement élargie du client (UI/ServeZoneRules : 8,5 studs, 10
 -- pour en sortir), marge de retard réseau au-dessus. Le côté (joueur ou clients) n'est filtré que par le client.
 local MAT_REACH = World.MetersToStuds(5)
+local DOCK_REACH = 14 -- studs : distance (à plat) au tapis ou au comptoir pour se placer au guichet (DEC-190)
+local DOCK_LEAVE = 3 -- studs : éloigné du tapis de plus que ça, le joueur quitte le guichet
+local PRESS_MIN = 0.45 -- s : un appui sert au plus un client toutes les 0,45 s
 local SIGN_KEY = "WelcomeSign"
 local SIGN_SHOWN_ATTR = "WelcomeShown" -- panneau d'accueil montré (portique retiré) ; diagnostic
 local ARCH_ATTR = "NewStartArch" -- true : le modèle du genre WelcomeSign est l'arche du nouveau début (lot 2)
@@ -870,6 +881,8 @@ local heldServe: { [Player]: boolean } = {} -- un appui trop tôt, servi à la f
 local autoInside: { [Player]: boolean } = {} -- DEC-179 : dans la zone au dernier pas (hystérésis)
 local autoIdle: { [Player]: AutoServeRules.Idle } = {} -- DEC-179 : repère d'immobilité dans la zone
 local autoEmptyUntil: { [Player]: number } = {} -- DEC-179 : file vide au dernier essai -> prochain essai à cette heure
+local docked: { [Player]: boolean } = {} -- DEC-190 : placé au guichet (mode guichet)
+local lastPressAt: { [Player]: number } = {} -- DEC-190 : dernier appui servi
 local EMPTY_RETRY = 0.5 -- s : un client arrivé dans une file vide est servi au plus 0,5 s plus tard
 
 -- Un client servi (zone et cadence déjà vérifiées) ; false : personne au comptoir (aucune réponse, aucun son).
@@ -925,17 +938,78 @@ local function forgetAuto(player: Player)
 	autoInside[player] = nil
 	autoIdle[player] = nil
 	autoEmptyUntil[player] = nil
+	if docked[player] then
+		docked[player] = nil
+		if player.Parent ~= nil then
+			player:SetAttribute(ClientContract.PlayerAttributes.AtCounter, false)
+		end
+	end
+end
+
+-- DEC-190 : E / Carré près du guichet : le serveur place le personnage sur le tapis, tourné vers les clients.
+local function dock(player: Player)
+	local state = built[player]
+	if state == nil or docked[player] or not ValleyService.IsOccupiedBy(player) then
+		return
+	end
+	local here = ValleyService.GetCharacterLocal(player)
+	if here == nil or not MovementService.IsPositionTrusted(player) then
+		return
+	end
+	local spots = NewStartLayout.Spots()
+	local matLocal, counterLocal = studs(spots.CounterMat), studs(spots.Counter)
+	if (here - matLocal).Magnitude > DOCK_REACH and (here - counterLocal).Magnitude > DOCK_REACH then
+		return
+	end
+	local matWorld = ValleyService.ToWorld(state.index, matLocal)
+	local counterWorld = ValleyService.ToWorld(state.index, counterLocal)
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if matWorld == nil or counterWorld == nil or humanoid == nil or root == nil or not root:IsA("BasePart") then
+		return
+	end
+	local flat = Vector3.new(counterWorld.X - matWorld.X, 0, counterWorld.Z - matWorld.Z)
+	local look = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, -1)
+	local at = matWorld + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2 + 0.1, 0)
+	MovementService.NoteTeleport(player)
+	root.AssemblyLinearVelocity = Vector3.zero
+	local model = character :: Model
+	model:PivotTo(CFrame.lookAt(at, at + look))
+	docked[player] = true
+	autoIdle[player] = nil
+	player:SetAttribute(ClientContract.PlayerAttributes.AtCounter, true)
+end
+
+-- DEC-190 : appui au guichet : le client suivant tout de suite (au plus un toutes les PRESS_MIN s).
+local function pressServe(player: Player)
+	local now = os.clock()
+	local last = lastPressAt[player]
+	if last ~= nil and now - last < PRESS_MIN then
+		return
+	end
+	lastPressAt[player] = now
+	autoIdle[player] = nil -- un appui compte comme un mouvement (pas de ralentissement)
+	if serveOne(player, function(): number
+		return now
+	end) then
+		autoEmptyUntil[player] = nil
+	end
 end
 
 -- DEC-179 : un pas de l'encaissement automatique (zone, immobilité et cadence décidées ici, position du SERVEUR).
 local function autoStep(player: Player, state: Built, now: number)
 	local feet = if ValleyService.IsOccupiedBy(player) then ValleyService.GetCharacterLocal(player) else nil
+	if feet ~= nil and docked[player] and not MovementService.IsPositionTrusted(player) then
+		return -- DEC-190 : juste après la mise en place (déplacement du serveur), la position redevient sûre : on attend
+	end
 	if feet == nil or not MovementService.IsPositionTrusted(player) then
 		forgetAuto(player)
 		return
 	end
 	local spots = NewStartLayout.Spots()
-	if not AutoServeRules.Inside(feet, studs(spots.CounterMat), studs(spots.Counter), autoInside[player] == true) then
+	-- DEC-190 : plus de zone : seulement placé au guichet (E / Carré), tant qu'il reste sur le tapis.
+	if not docked[player] or (feet - studs(spots.CounterMat)).Magnitude > DOCK_LEAVE then
 		forgetAuto(player)
 		setIfChanged(state.counter, "AutoServeSlow", false)
 		return
@@ -965,8 +1039,17 @@ end
 
 local function onCounterServe(player: Player, postArg: unknown)
 	local post = postArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
-	if post ~= "Tickets" or AutoServeRules.Enabled then
-		return -- DEC-179 : encaissement automatique, aucune touche acceptée (cadence et ralentissement côté serveur)
+	if post ~= "Tickets" then
+		return
+	end
+	if AutoServeRules.Enabled then
+		-- DEC-190 : hors du guichet, l'appui y place le joueur ; placé, il sert le client suivant plus vite.
+		if docked[player] then
+			pressServe(player)
+		else
+			dock(player)
+		end
+		return
 	end
 	-- QA M1 : un appui déjà gardé -> celui-ci est ignoré ; l'appui gardé revérifie la cadence au moment de servir.
 	local decision, wait = WelcomeRules.HandServeDecision(lastServeAt[player], os.clock(), heldServe[player] == true)
@@ -996,6 +1079,8 @@ function CounterService.Start()
 		lastServeAt[player] = nil
 		heldServe[player] = nil
 		forgetAuto(player)
+		docked[player] = nil
+		lastPressAt[player] = nil
 	end)
 	UpgradeService.StepsChanged:Connect(function(player: Player, key: string)
 		local state = built[player]

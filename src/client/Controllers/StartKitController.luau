@@ -1661,7 +1661,7 @@ tarpGlance = function(sign: Model)
 			);
 			(goIn :: Tween):Play()
 		end
-		showLine((CFG.Lines :: { [string]: string }).TarpGlance)
+		-- DEC-190 (16/12) : plus de « La piste se réveille ! » au 1er achat : ça se voit (une info par achat).
 		waitUntil(plan.backAt)
 		if goIn then
 			goIn:Cancel() -- passé pendant l'aller : la caméra ne continue pas vers le panneau

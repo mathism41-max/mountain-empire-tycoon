@@ -155,18 +155,14 @@ local function newStartEvent(input: Input, memory: Memory): LineId?
 	if not said.N5 and input.boltPending == true then
 		return "N5"
 	end
-	if not said.N3 and input.cafeAffordable == true then
-		return "N3"
-	end
+	-- DEC-190 (16/12, textes des 5 premières minutes validés) : N3 (vieux café) et N7 (buvette) coupées : ambiance,
+	-- aucune action, le bâtiment se voit.
 	local overNow = input.welcomeOver == true and memory.welcomeOverAtStart == false
 	if not said.N6 and overNow then
 		return "N6"
 	end
 	if not said.N8 and said.N6 and input.archArrow == true then
 		return "N8"
-	end
-	if not said.N7 and said.N8 and input.buvetteAffordable == true then
-		return "N7"
 	end
 	return nil
 end
@@ -271,9 +267,8 @@ function MarcelRules.NextNewStart(input: Input, memory: Memory): LineId?
 			if not memory.said.N9 then
 				chosen = "N9"
 			end
-		elseif not memory.said.N10 then
-			chosen = "N10"
 		end
+		-- DEC-190 : N10 (« suis les empreintes bleues ») coupée : les empreintes se voient.
 	end
 	if chosen then
 		memory.lastAt = now

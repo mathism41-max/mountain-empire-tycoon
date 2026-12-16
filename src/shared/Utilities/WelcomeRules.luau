@@ -48,7 +48,7 @@ local WelcomeRules = {}
 
 WelcomeRules.MaxPlaySeconds = 600 -- 10:00 de jeu : l'accueil finit au plus tard ici (§3.5 point 5)
 WelcomeRules.AckGraceSeconds = 90 -- réparé sans accusé de la cinématique (21 s, passable) : fin quand même
-WelcomeRules.LevelShownSeconds = 210 -- 3:30 (DEC-110 C)
+WelcomeRules.LevelShownSeconds = 300 -- 5:00 (DEC-190 ; avant 3:30, DEC-110 C)
 WelcomeRules.LookTarget = "Counter" -- seule apparence avant la fin de l'accueil (§3.5 point 6)
 WelcomeRules.HandServeSeconds = 2.5 -- un client toutes les 2,5 s à la main (§3.5 point 3, DEC-110 B)
 WelcomeRules.HandServeSlack = 0.2 -- tolérance réseau (un appui pile à 2,5 s côté client)
@@ -94,7 +94,10 @@ function WelcomeRules.IsOver(input: OverInput): boolean
 end
 
 function WelcomeRules.LevelVisible(playSeconds: number, over: boolean): boolean
-	return over or (finite(playSeconds) and playSeconds >= WelcomeRules.LevelShownSeconds)
+	-- DEC-190 : niveau, XP et skieurs/min seulement après 5 min de jeu (temps de jeu TOTAL : un joueur qui revient les
+	-- voit tout de suite) ; la fin de l'accueil ne les montre plus plus tôt (`over` gardé pour les appelants).
+	local _ = over
+	return finite(playSeconds) and playSeconds >= WelcomeRules.LevelShownSeconds
 end
 
 -- `welcoming` : Réveil en cours ET accueil pas encore fini (QA m5). Sinon : toutes les apparences.

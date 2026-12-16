@@ -484,10 +484,10 @@ return function(test: TestKit.TestFn)
 		Equal(MarcelRules.PadNearby(at, { hidden }, 500), false, "plaque invisible sous les pieds : non")
 		Equal(MarcelRules.PadNearby(at, { near }, 499), false, "trop chère : non")
 		Equal(MarcelRules.PadNearby(nil, { near }, 500), false, "sans personnage : non")
-		-- Plaque payable ailleurs seulement : N10 (« suis les empreintes »), jamais N9.
+		-- Plaque payable ailleurs seulement : jamais N9 (N10 coupée depuis DEC-190).
 		local memory = MarcelRules.NewMemory(0, 0)
 		MarcelRules.Next(marcelInput(0), memory) -- N1
-		Equal(MarcelRules.Next(marcelInput(21, { affordable = true, padNearby = false }), memory), "N10")
+		Nil(MarcelRules.Next(marcelInput(21, { affordable = true, padNearby = false }), memory))
 		local other = MarcelRules.NewMemory(0, 0)
 		MarcelRules.Next(marcelInput(0), other) -- N1
 		Equal(MarcelRules.Next(marcelInput(21, { affordable = true, padNearby = true }), other), "N9")

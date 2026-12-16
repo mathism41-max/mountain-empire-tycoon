@@ -1726,3 +1726,21 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 4. **Pas de coffre en Robux** : « payer en Robux ne doit pas être du hasard, ça doit être garanti ». Remplace DEC-188 §6
    sur ce point ; DEC-097 point 14 reste valable. Le coffre est gagné en jouant ou acheté en euros du jeu (achat en €
    toujours bloqué par PolicyService pour les joueurs concernés). Produits Robux : après une étude à part.
+
+## DEC-190 — 5 premières minutes allégées et « mode guichet » (2026-12-16, 16 h 54 à 16 h 59, choix du créateur)
+
+1. **Textes du début validés** (`docs/design/TEXTES_5_PREMIERES_MINUTES_2026-12-15.md`) : une info par achat. Marcel
+   raccourci (N1, N2, N4, N5, N6, N8 et la cloche du téléski) ; N3 (vieux café), N7 (buvette), N10 (empreintes) et la
+   bannière « Suis la Lueur bleue » coupées ; N11 (servir rapporte 2,5 fois plus) gardée. Chargement sans astuces
+   (`BootConfig.ShowTips`), fenêtre flashs en une phrase, sans la note « Paramètres > Confort ». Plus de
+   « La piste se réveille ! » au 1er achat.
+2. **Affichages retardés** : « Réveil x / 25 » après le 1er achat ; niveau, XP et skieurs/min après 5 min de jeu
+   (`WelcomeRules.LevelShownSeconds` 300, la fin de l'accueil ne les montre plus plus tôt) ; tuile « Vitesse ×2 » à
+   partir de la 3e plaque (la vitesse marche avant).
+3. **Mode guichet** (remplace la zone derrière le guichet du 14/12, DEC-179) : près du guichet, E / Carré (bouton à
+   l'écran sur mobile) place le personnage derrière le comptoir ; il encaisse alors tout seul (2,5 s, ralenti après
+   150 s sans rien faire) ; chaque appui sert le client suivant tout de suite (au plus un toutes les 0,45 s), avec le
+   geste, le son et la vibration ; bouger fait quitter le guichet. Économie inchangée : le bonus ×2,5 au comptoir
+   (`AutoShare` 0,4) reste ; le plafond des arrivées reste celui de la cadence automatique, appuyer vide seulement la
+   file plus vite. Pas de contradiction relevée.
+4. **Plus tard** : arrivée des skieurs plus lente au tout début, seulement après la refonte de la vallée.

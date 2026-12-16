@@ -326,8 +326,11 @@ local function chooseKind(): string?
 	-- invite, et « Encaisser · en attente » ne revient qu'à défaut (fin de la fonction).
 	-- DEC-179 (Lead, 2026-12-14) : encaissement automatique derrière le guichet (Services/CounterService) : plus
 	-- d'invite « Encaisser » ni de Carré / E ; les bulles des clients (UI/CounterPrompt) restent.
-	local serveOffer = if AutoServeRules.Enabled then nil else CounterPrompt.GetOffer()
-	if serveOffer and (serveOffer.ready or serveOffer.onMat) then
+	-- DEC-190 (16/12) : « mode guichet » : près du guichet, E / Carré y place le personnage (« Tenir le guichet ») ;
+	-- placé, l'encaissement est automatique et chaque appui sert plus vite (« Encaisser plus vite »).
+	local serveOffer = CounterPrompt.GetOffer()
+	local atCounter = RefonteView.Bool(ATTR.AtCounter)
+	if serveOffer and (atCounter or not AutoServeRules.Enabled or serveOffer.ready or serveOffer.onMat) then
 		return "Serve"
 	end
 	local pad = PadGuide.GetOffer()
@@ -393,10 +396,16 @@ local function refreshPrompt()
 		-- cible donne son point d'ancrage (UI/WorldPrompt.AnchorAbove) et son identité ; sans point (sommet), l'invite
 		-- reste en bas de l'écran.
 		if kind == "Serve" and serve then
+			local atCounter = RefonteView.Bool(ATTR.AtCounter)
+			local verb = if not AutoServeRules.Enabled
+				then S.Prompt.Serve
+				elseif atCounter then S.Prompt.ServeFaster
+				else S.Prompt.Dock
+			local ready = serve.ready or (AutoServeRules.Enabled and not atCounter)
 			RefonteHud.SetPrompt({
-				verb = S.Prompt.Serve,
-				ready = serve.ready,
-				detail = if serve.ready then nil else S.Prompt.Waiting,
+				verb = verb,
+				ready = ready,
+				detail = if ready then nil else S.Prompt.Waiting,
 				onPress = Refonte.Interact,
 				id = `Serve:{serve.post}`,
 				-- Au-dessus du comptoir, sous la bulle du client (+10 studs, UI/CounterPrompt).
@@ -703,6 +712,9 @@ local function onProgress(event: any)
 	elseif kind == "Xp" and typeof(event.xp) == "number" then
 		RefonteHud.FloatXp(event.xp)
 	elseif kind == "Arrivals" and typeof(event.perMinute) == "number" then
+		if not RefonteView.Bool(ATTR.LevelVisible) then
+			return -- DEC-190 : « skieurs/min » comme le niveau et l'XP : seulement après 5 min de jeu
+		end
 		local perMinute = string.gsub(string.format("%.1f", event.perMinute), "%.", ",")
 		RefonteHud.Info(Strings.Fill(S.Hud.Arrivals, { perMinute = perMinute }), "Arrivals", INFO, INFO_WAIT)
 	elseif kind == "Group" and typeof(event.count) == "number" then

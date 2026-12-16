@@ -69,7 +69,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
-local AutoServeRules = require(Utilities:WaitForChild("AutoServeRules"))
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
 local ClientContract = require(Types:WaitForChild("ClientContract"))
 local GuideSeenRules = require(Utilities:WaitForChild("GuideSeenRules"))
@@ -259,10 +258,8 @@ local function evaluate(): ({ [string]: boolean }, { [string]: boolean }, { [str
 	local waiting = typeof(front) == "number" and front > 0
 	eligible.HintServe = quiet and waiting and counter ~= nil and counter:GetAttribute(CATTR.Staffed) ~= true
 	if counterAt then
-		-- DEC-179 : encaissement automatique derrière le guichet : plus de touche à montrer.
-		targets.HintServe = if AutoServeRules.Enabled
-			then { position = counterAt }
-			else { position = counterAt, keyCode = Enum.KeyCode.ButtonX, letter = "E" }
+		-- DEC-190 : « mode guichet » : E / Carré place le personnage derrière le guichet : la touche revient.
+		targets.HintServe = { position = counterAt, keyCode = Enum.KeyCode.ButtonX, letter = "E" }
 	end
 
 	-- HintHire

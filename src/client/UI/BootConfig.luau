@@ -98,6 +98,7 @@ return table.freeze({
 	-- 2e astuce soit restée TipReadSeconds à l'écran (au plus MinTipsRead × 7 + 1 s ; la Croix passe toujours).
 	-- Avec le chargement de 20 à 25 s du Lead, c'est déjà le cas : ce n'est qu'un filet pour un chargement court.
 	MinTipsRead = 2,
+	ShowTips = false, -- DEC-190 : aucune astuce au chargement (logo et barre seulement)
 	-- Fondus d'une astuce à l'autre (papier calme, skill motion-design) : sortie Sine In, entrée Sine Out avec une
 	-- montée de quelques pixels. « Réduire les mouvements » : fondus de 0,15 s, sans montée.
 	TipFadeOut = 0.35,

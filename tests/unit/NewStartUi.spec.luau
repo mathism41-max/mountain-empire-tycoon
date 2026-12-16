@@ -245,13 +245,15 @@ return function(test: TestKit.TestFn)
 	test("Marcel : café, réparation du téléski, fin de l'accueil, flèche, buvette (dans l'ordre)", function()
 		local memory = MarcelRules.NewMemory(0, 0)
 		MarcelRules.Next(marcelInput(0), memory) -- N1
-		Equal(MarcelRules.Next(marcelInput(10, { cafeAffordable = true }), memory), "N3")
+		Nil(MarcelRules.Next(marcelInput(10, { cafeAffordable = true }), memory), "DEC-190 : N3 coupée")
 		Equal(MarcelRules.Next(marcelInput(20, { boltPending = true }), memory), "N5")
 		-- Accueil déjà fini au 1er passage (joueur qui revient) : pas de N6 ; ici il finit PENDANT la session.
 		Equal(MarcelRules.Next(marcelInput(30, { welcomeOver = true }), memory), "N6")
-		Nil(MarcelRules.Next(marcelInput(40, { welcomeOver = true, buvetteAffordable = true }), memory), "N7 après N8")
 		Equal(MarcelRules.Next(marcelInput(50, { welcomeOver = true, archArrow = true }), memory), "N8")
-		Equal(MarcelRules.Next(marcelInput(60, { welcomeOver = true, buvetteAffordable = true }), memory), "N7")
+		Nil(
+			MarcelRules.Next(marcelInput(60, { welcomeOver = true, buvetteAffordable = true }), memory),
+			"DEC-190 : N7 coupée"
+		)
 	end)
 
 	test("Marcel : joueur qui revient (accueil fini au chargement) -> pas de N6", function()
@@ -266,7 +268,7 @@ return function(test: TestKit.TestFn)
 		Equal(MarcelRules.Next(marcelInput(21, { affordable = true }), memory), "N9")
 		Nil(MarcelRules.Next(marcelInput(45, { affordable = true }), memory), "une relance par achat")
 		Equal(MarcelRules.Next(marcelInput(70, { padsBought = 1 }), memory), nil, "achat : délai remis à zéro")
-		Equal(MarcelRules.Next(marcelInput(81, { padsBought = 1 }), memory), "N10")
+		Nil(MarcelRules.Next(marcelInput(81, { padsBought = 1 }), memory), "DEC-190 : N10 coupée")
 		-- Drapeau éteint : M1 comme avant.
 		local old = MarcelRules.NewMemory(0, 0)
 		Equal(MarcelRules.Next(marcelInput(0, { newStart = false }), old), "M1")

@@ -168,6 +168,10 @@ function RefonteView.Number(name: string): number
 	return if typeof(value) == "number" and value == value then value else 0
 end
 
+function RefonteView.Bool(name: string): boolean
+	return player:GetAttribute(name) == true
+end
+
 function RefonteView.Text(name: string): string
 	local value = player:GetAttribute(name)
 	return if typeof(value) == "string" then value else ""

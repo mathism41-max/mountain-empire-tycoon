@@ -1882,14 +1882,14 @@ Strings.Story = deepFreeze({
 			SnowmobileReady = "Ta motoneige t'attend, {player} ! {key} pour la sortir, où que tu sois dans ta vallée.",
 			-- Nouveau début (DEC-137 ; docs/narrative/NOUVEAU_DEBUT_TEXTES.md §2 v2, narrative-designer ; choix :
 			-- Utilities/MarcelRules.NextNewStart). Aucune touche nommée ; défilent seules (ligne du bas, UI/SubtitleBar).
-			N1 = "Te voilà, {player} ! Avance sur la plaque : la piste de Steve s'ouvre !",
-			N2 = "Les lanternes s'allument, la navette arrive : voici tes premiers skieurs !",
+			N1 = "Te voilà ! Avance sur la plaque.", -- DEC-190 (raccourcie)
+			N2 = "Voici tes premiers skieurs !",
 			N3 = "Le vieux café de Steve servait le meilleur chocolat de la vallée !", -- dite au café (QA m-8)
-			N4 = "Ho là ! Un skieur ! Vite au guichet, il veut son forfait !",
-			N5 = "Viens avec moi, {player}. Je vais te montrer la station de Steve.",
-			N6 = "La cloche du téléski… Trente ans que je ne l'avais pas entendue !",
+			N4 = "Un skieur ! Vite, au guichet !",
+			N5 = "Viens, je te montre !",
+			N6 = "Trente ans sans cette cloche !",
 			N7 = "Une buvette, pour réchauffer les skieurs qui redescendent !",
-			N8 = "La flèche verte, là-haut : elle fait venir encore plus de skieurs !",
+			N8 = "La flèche verte attire des skieurs !",
 			N9 = "Ho là ! La plaque, juste devant toi !",
 			N10 = "Suis les empreintes bleues : elles mènent où ça compte.",
 			-- DEC-163 (Studio Director, consigne de l'agent économie) : part automatique au guichet, le joueur ne sert
@@ -1923,7 +1923,7 @@ Strings.Story = deepFreeze({
 		},
 		-- Bulles d'une ligne aux plaques du Réveil (CHAPITRE_01_HERITAGE v2.0 §5 ; CINEMATIQUE_OUVERTURE_V2 §4.2 et §6) :
 		-- une par plaque, au plus une bulle toutes les 20 s, jamais pendant une fenêtre ou une cinématique.
-		TBarOpen = "La cloche du téléski… Trente ans que je ne l'avais pas entendue !", -- OpenTBar, après « La station rouvre »
+		TBarOpen = "Trente ans sans cette cloche !", -- OpenTBar, après « La station rouvre »
 		Rental = "La cabane de Steve ! Personne ne repartira sans skis.", -- RentalCabin
 		LeaHired = "Léa ! Ta grand-mère serait fière. Hum.", -- HireTickets, après la boîte de Léa
 		CafeCrepes = "Brr ! La vieille buvette de Steve servait le meilleur chocolat de la vallée.", -- plaque CafeCrepes visible
@@ -2613,6 +2613,8 @@ Strings.Refonte = table.freeze({
 		Offered = "Offert",
 		OfferedEnglish = "Free gift", -- traduction future (non affichée)
 		Serve = "Encaisser",
+		Dock = "Tenir le guichet", -- DEC-190 : E / Carré place le personnage derrière le guichet
+		ServeFaster = "Encaisser plus vite", -- DEC-190 : placé, chaque appui sert le client suivant tout de suite
 		Upgrade = "Améliorer",
 		Hold = "Reste dessus…",
 		Missing = "Encore {amount}",
@@ -5781,7 +5783,7 @@ Strings.Boot = deepFreeze({
 	Version = "v{v}",
 	Warning = {
 		Title = "Attention : lumières qui clignotent",
-		Body = "Ce jeu contient des lumières vives et des éclats (feux d'artifice, aurores, étincelles). Si tu es sensible aux flashs lumineux, réduis-les.",
+		Body = "Lumières vives dans le jeu. Tu peux les réduire.", -- DEC-190
 		Note = "Tu pourras changer ce choix dans Paramètres > Confort.",
 		Reduce = "Réduire les flashs",
 		Reduced = "Flashs réduits",

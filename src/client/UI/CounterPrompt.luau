@@ -28,6 +28,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local WelcomeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("WelcomeRules"))
+local AutoServeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("AutoServeRules"))
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
@@ -343,7 +345,12 @@ end
 -- Carré sur le tapis : un client servi. Personne au comptoir : rien, aucun son.
 function CounterPrompt.Activate()
 	local current = offer
-	if current == nil or not current.ready then
+	if current == nil then
+		return
+	end
+	-- DEC-190 : hors du guichet, l'appui y place le personnage même sans client (le serveur décide).
+	local docking = AutoServeRules.Enabled and RefonteView.Bool(ClientContract.PlayerAttributes.AtCounter) ~= true
+	if not current.ready and not docking then
 		return
 	end
 	if not deps.send("CounterServe", current.post) then
