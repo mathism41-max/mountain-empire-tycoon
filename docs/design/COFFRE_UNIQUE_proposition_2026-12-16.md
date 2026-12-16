@@ -94,3 +94,25 @@ automatique, par 3), d'où leurs raretés extrêmes ; chez nous on ouvre bien mo
 descendre plus bas. Proposition gardée telle quelle.
 Sources : allthings.how (Adopt Me), bee-swarm-simulator.fandom.com (Royal Jelly), twinfinite / sportskeeda (PS99),
 gamezebo (Anime Defenders pity).
+
+## 5. Décisions du 16/12 après-midi (Mathis)
+- Chances par palier **validées** telles quelles (§2), garantie Légendaire au **30e**.
+- Prix en euros **provisoire ~1 min 30 de recette**, dans un réglage facile à retoucher ; réglage final et contenu
+  (plus de 40 objets) à la refonte de la vallée.
+
+## 6. Coffre en Robux : règles et classification (recherche du 16/12)
+- **Roblox** : tout objet au hasard payé en Robux, **ou avec une monnaie achetable en Robux**, est un « paid random
+  item » ; les **boosts de chance** vendus en Robux aussi. Obligations : chances affichées, blocage par
+  `PolicyService` (`ArePaidRandomItemsRestricted`, ex. moins de 18 ans au Brésil), déclaration au questionnaire de
+  maturité (non exigée si PolicyService bloque bien). Le code bloque déjà l'achat en € des joueurs concernés.
+- **PEGI (juin 2026)** : les jeux avec objets au hasard payants sont classés **16 minimum**. PEGI classe les jeux
+  soumis (Roblox lui-même), pas chaque expérience Roblox ; mais c'est le signal du marché européen pour un public
+  10-16 ans.
+- **Contradiction** : DEC-097 point 14 (« les coffres ne sont jamais vendus en Robux », repris dans DEC-101) contre
+  DEC-188 §6 (coffre Robux accepté en principe). À trancher par Mathis.
+- **Alternatives sans hasard payant** : objets choisis vendus en Robux (vitrine : on sait ce qu'on achète),
+  passes et confort (déjà prévus, DEC-101), coffres seulement gagnés ou achetés en euros du jeu.
+- **Avis du studio** : pas de coffre en Robux (on reste sur DEC-097) ; vitrine Robux d'objets connus à la place.
+Sources : create.roblox.com/docs/production/monetization/paid-random-items ;
+create.roblox.com/docs/production/promotion/content-maturity ; osborneclarke.com (PEGI loot boxes 16+) ;
+videogameschronicle.com (PEGI 16, juin 2026).
