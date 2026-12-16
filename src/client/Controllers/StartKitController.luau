@@ -1287,7 +1287,14 @@ local function updateFinds(seen: { [string]: true })
 		local wanted = if pending then "Fallback" else "Crate"
 		local base = placeFrame(valley, if pending then CFG.KeyFallback else CFG.KeyCrate)
 		local item = finds[keyId]
-		local moved = item ~= nil and item.base ~= nil and flat((item.base :: Vector3) - base.Position).Magnitude > 1.5
+		-- Test du 16/12 (Mathis : « il y a pas la clé ») : posée avant que le terrain soit chargé, la caisse restait à la
+		-- hauteur de l'origine, enterrée sous la neige ; on compare aussi la hauteur pour la reposer sur le sol.
+		local moved = item ~= nil
+			and item.base ~= nil
+			and (
+				flat((item.base :: Vector3) - base.Position).Magnitude > 1.5
+				or math.abs((item.base :: Vector3).Y - base.Position.Y) > 0.5
+			)
 		if item == nil or item.place ~= wanted or moved then
 			if closeup == nil or closeup.id ~= keyId then
 				dropFind(keyId)
