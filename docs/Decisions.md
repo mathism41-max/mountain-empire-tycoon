@@ -1707,3 +1707,11 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 4. **Monde du Divin et du Limited : le sommet au-dessus des nuages.**
 5. **Croquis avant tout code** : `docs/design/croquis-coffres-2026-12-16.png` (planche plan par plan, à valider).
    Ce que « un seul coffre » touche ailleurs : `docs/design/UN_SEUL_COFFRE_impacts_2026-12-16.md` (rien changé).
+6. **Suite (14 h 44 à 14 h 50)** : le coffre s'achète **en euros du jeu ET en Robux** ; le coffre Robux a de meilleures
+   chances, affichées (principe accepté par Mathis ; chaque produit Robux reste à créer avec son accord). Le prix en euros
+   **monte avec la partie**. Les **chances montent un peu à chaque palier de la vallée**, et le jeu l'annonce
+   (« Coffre amélioré ! »). **Garantie** : après N ouvertures sans Légendaire, la suivante en donne un (N à chiffrer).
+   « L'escalier » devient **« la montée »** : aucune marche visible, les murs de la grotte changent de couleur par paliers.
+   ⚠ **À confirmer avec Mathis** : l'idée « l'argent d'un coffre vaut X minutes de tes €/s » contredit sa décision du
+   14/12 (« pas d'argent dans les coffres pour le moment ») et D11 ; il a dit ne pas l'avoir comprise. Non retenue tant
+   qu'il ne l'a pas tranchée.
