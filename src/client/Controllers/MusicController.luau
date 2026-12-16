@@ -7,6 +7,8 @@
 --   sec) : CROSS_SECONDS avant sa fin, une nouvelle « voix » démarre à 0 et monte pendant que l'ancienne descend.
 -- - Volume = BASE_VOLUME x réglage « Musique » du joueur (Paramètres > Audio, 0 = coupée), suivi en douceur.
 -- - Se tait en fondu pendant une cinématique qui a sa propre musique (MET_CinematicMusic dans SoundService).
+-- - Se tait aussi pendant l'ouverture d'un coffre (ChestArenaController.IsPlaying, demande de Mathis le 2026-12-16) :
+--   descente rapide (ARENA_FADE_IN) au début, retour en fondu normal à la fin.
 -- - Pistes gratuites de la bibliothèque audio de Roblox (Creator Store, DistrokidOfficial), aucune musique copiée
 --   d'un autre jeu.
 -- - Navette « waouh » (DEC-110 n° 6, « la musique change ») : PlayRush, appelé par EarlyMomentController. Valeurs :
@@ -37,6 +39,26 @@ local CROSS_SECONDS = 8 -- fondu enchaîné entre deux pistes
 local LEVEL_SECONDS = 2 -- suivi d'un changement de volume (réglage, cinématique)
 local TICK = 0.25
 local CINEMATIC_MUSIC = "MET_CinematicMusic"
+local ARENA_FADE_IN = 0.4 -- la musique s'efface vite quand le coffre tombe
+
+-- Chargé à la demande (évite tout ordre de chargement entre contrôleurs) ; nil si indisponible.
+local arenaModule: any = nil
+local function arenaPlaying(): boolean
+	if arenaModule == nil then
+		local found = script.Parent:FindFirstChild("ChestArenaController")
+		if found == nil then
+			return false
+		end
+		local ok, mod = pcall(require, found)
+		if not ok then
+			return false
+		end
+		arenaModule = mod
+	end
+	local ok, playing = pcall(arenaModule.IsPlaying)
+	return ok and playing == true
+end
+local wasArena = false
 
 local RUSH_NAME = "MET_Music_Rush"
 local RUSH_LOAD_TICK = 0.1
@@ -130,7 +152,12 @@ end
 local function update()
 	local state = DayCycleController.GetState()
 	local wanted = if state and state.phase == "Night" then "Night" else "Day"
-	local silent = SoundService:FindFirstChild(CINEMATIC_MUSIC) ~= nil
+	local arena = arenaPlaying()
+	if arena and not wasArena then
+		fadeNext = ARENA_FADE_IN
+	end
+	wasArena = arena
+	local silent = arena or SoundService:FindFirstChild(CINEMATIC_MUSIC) ~= nil
 	local target = ambientTarget(silent)
 	local fade = fadeNext or LEVEL_SECONDS
 	fadeNext = nil

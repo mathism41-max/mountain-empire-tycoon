@@ -113,6 +113,9 @@ export type Scene = {
 	dust: { ParticleEmitter },
 	flash: PointLight, -- lumière par en dessous, couleur du palier (jamais blanche, jamais en bulle qui grossit)
 	winnerLight: PointLight,
+	-- Lumière douce devant le coffre (Play du 16/12 : coffre noir au début de la montée). Brillance posée par le
+	-- contrôleur ; aucune ombre.
+	keyLight: PointLight,
 	grade: ColorCorrectionEffect,
 	look: ArenaLook,
 	hero: Hero?,
@@ -492,15 +495,28 @@ local function adoptArtCave(
 		end
 	end
 	-- Halo de l'Art (anneau lumineux derrière le coffre) : caché (DEC-188 point 9 : plus de halo ni de bulle de lumière).
-	local haloInstance = cave:FindFirstChild("Halo", true)
-	if haloInstance then
-		for _, d in haloInstance:GetDescendants() do
-			if d:IsA("BasePart") then
-				d.Transparency = 1
-				local at = table.find(s.rarityParts, d)
-				if at then
-					table.remove(s.rarityParts, at)
+	-- La grotte A de l'Art livre le halo en pièces séparées (HaloRunes, HaloGold, HaloGoldGlow, HaloRarity) et non dans
+	-- un dossier « Halo » : tout ce dont le nom commence par « Halo » est caché (Play du 16/12 : cadre à runes resté).
+	local function hide(d: Instance)
+		if d:IsA("BasePart") then
+			d.Transparency = 1
+			local at = table.find(s.rarityParts, d)
+			if at then
+				table.remove(s.rarityParts, at)
+			end
+			-- Sorti aussi des looks : SetLook rendrait sinon sa transparence d'origine.
+			for index = #s.looks, 1, -1 do
+				if s.looks[index].target == d then
+					table.remove(s.looks, index)
 				end
+			end
+		end
+	end
+	for _, d in cave:GetDescendants() do
+		if string.sub(d.Name, 1, 4) == "Halo" then
+			hide(d)
+			for _, inner in d:GetDescendants() do
+				hide(inner)
 			end
 		end
 	end
@@ -849,6 +865,14 @@ local function build(): Scene
 	winnerLight.Range = 10
 	winnerLight.Shadows = false
 	winnerLight.Parent = fxPart
+	local keyAt = (localMarkers.ChestSpot or CFrame.new()) * CFrame.new(0, 3.2, -4.5)
+	local keyPart = part({ Name = "ChestKey", Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1, CFrame = keyAt }, fx)
+	local keyLight = Instance.new("PointLight")
+	keyLight.Name = "ChestKeyLight"
+	keyLight.Brightness = 0
+	keyLight.Range = 9
+	keyLight.Shadows = false
+	keyLight.Parent = keyPart
 	local chestFx = part({ Name = "ChestFx", Size = Vector3.new(0.2, 0.2, 0.2), Transparency = 1 }, fx)
 	local chestAttachment = Instance.new("Attachment")
 	chestAttachment.Name = "LidSpark"
@@ -919,6 +943,7 @@ local function build(): Scene
 		dust = dust,
 		flash = flash,
 		winnerLight = winnerLight,
+		keyLight = keyLight,
 		grade = grade,
 		look = "Ice",
 		hero = nil,
@@ -1296,27 +1321,52 @@ end
 local SNOW = Color3.fromHex("F2F6FB")
 local ROCK = Color3.fromHex("6B6F78")
 local CLOUD = Color3.fromHex("F4F8FF")
+local CLOUD_DEEP = Color3.fromHex("A9BDD8") -- creux de la mer de nuages
 local DOOR_FRAME = Color3.fromHex("C9E6FF")
 local DOOR_PANEL = Color3.fromHex("E6EDF5")
 
--- Arête lointaine qui perce la mer de nuages : bloc de roche tourné de 45° (pointe en haut), coiffe de neige.
+-- Sommet lointain qui perce la mer de nuages : pyramide de 4 coins (CornerWedgePart) dont la pointe se rejoint au
+-- centre, coiffe de neige faite pareil (Play du 16/12 : les blocs tournés de 45° se lisaient comme des cubes).
+local function pyramid(parent: Instance, base: CFrame, width: number, height: number, color: Color3, mat: Enum.Material)
+	local a = width / 2
+	for i = 0, 3 do
+		local w = Instance.new("CornerWedgePart")
+		w.Anchored = true
+		w.CanCollide = false
+		w.CanQuery = false
+		w.CanTouch = false
+		w.CastShadow = false
+		w.Material = mat
+		w.Color = color
+		w.Size = Vector3.new(a, height, a)
+		-- Pointe d'un CornerWedgePart : coin (+X, haut, -Z) ; chaque quart est posé pour que sa pointe tombe au centre.
+		w.CFrame = base * CFrame.Angles(0, i * math.pi / 2, 0) * CFrame.new(-a / 2, height / 2, a / 2)
+		w.Parent = parent
+	end
+end
+
 local function farPeak(parent: Instance, at: Vector3, size: number, yaw: number)
-	local tilt = CFrame.Angles(0, yaw, math.rad(45))
-	part({
-		Name = "FarPeak",
-		Size = Vector3.new(size, size, size * 0.8),
-		CFrame = CFrame.new(at) * tilt,
-		Material = Enum.Material.Slate,
-		Color = ROCK,
-	}, parent)
-	local cap = size * 0.42
-	part({
-		Name = "FarPeakSnow",
-		Size = Vector3.new(cap, cap, size * 0.82),
-		CFrame = CFrame.new(at + Vector3.new(0, size * 0.707 - cap * 0.707 + 0.2, 0)) * tilt,
-		Material = Enum.Material.Snow,
-		Color = SNOW,
-	}, parent)
+	local base = CFrame.new(at) * CFrame.Angles(0, yaw, 0)
+	local height = size * 1.1
+	pyramid(parent, base, size * 1.5, height, ROCK, Enum.Material.Slate)
+	-- Épaule plus basse à côté : un massif, pas une pyramide seule.
+	pyramid(
+		parent,
+		base * CFrame.new(size * 0.7, -height * 0.25, size * 0.2),
+		size,
+		height * 0.75,
+		ROCK,
+		Enum.Material.Slate
+	)
+	local cap = 0.36
+	pyramid(
+		parent,
+		base * CFrame.new(0, height * (1 - cap) + 0.2, 0),
+		size * 1.5 * cap + 0.8,
+		height * cap,
+		SNOW,
+		Enum.Material.Snow
+	)
 end
 
 local function buildDoor(parent: Instance, base: CFrame, index: number): Door
@@ -1424,62 +1474,66 @@ local function buildSummit(s: Scene): Summit
 	local at = function(x: number, y: number, z: number): CFrame
 		return spot * CFrame.new(x, y, z)
 	end
-	-- Plateau de neige et pentes de roche jusqu'aux nuages.
+	-- Pic : plateau de neige, puis des anneaux de roche de plus en plus larges jusque dans les nuages (Play du 16/12 :
+	-- plus de blocs cubiques, le sommet doit dépasser nettement de la mer de nuages).
 	local plateau = cylinder("Plateau", at(0, -1.5, 3), 30, 3, root)
 	plateau.Material = Enum.Material.Snow
 	plateau.Color = SNOW
-	local slope = cylinder("Slope", at(0, -6.5, 4), 44, 7, root)
-	slope.Material = Enum.Material.Slate
-	slope.Color = ROCK
-	local skirt = cylinder("SlopeSnow", at(0, -3.4, 4), 36, 1.2, root)
-	skirt.Material = Enum.Material.Snow
-	skirt.Color = SNOW
-	local base = cylinder("Base", at(0, spec.cloudY + 2, 5), 70, 8, root)
-	base.Material = Enum.Material.Slate
-	base.Color = ROCK
-	local rng = Random.new(4242)
-	for index = 1, 7 do
-		local angle = math.rad(-70 + index * 40)
-		local radius = 14 + rng:NextNumber() * 3
-		local height = 4 + rng:NextNumber() * 5
-		local rock = part({
-			Name = `Crag{index}`,
-			Size = Vector3.new(3 + rng:NextNumber() * 2, height, 3),
-			CFrame = at(math.sin(angle) * radius, height / 2 - 2, 6 + math.cos(angle) * radius)
-				* CFrame.Angles(math.rad(rng:NextNumber() * 16 - 8), angle, math.rad(rng:NextNumber() * 16 - 8)),
-			Material = Enum.Material.Slate,
-			Color = ROCK,
-		}, root)
-		rock.CastShadow = false
+	local tiers = spec.peakTiers
+	for index = 1, tiers do
+		local k = index / tiers
+		local top = -3 - (index - 1) * (-spec.cloudY - 3) / tiers
+		local height = (-spec.cloudY - 3) / tiers + 1
+		local ring = cylinder(`Slope{index}`, at(0, top - height / 2, 4 + index * 1.5), 32 + k * 80, height, root)
+		ring.Material = Enum.Material.Slate
+		ring.Color = ROCK:Lerp(SNOW, 0.15 * (1 - k))
+		local skirt = cylinder(`SlopeSnow{index}`, at(0, top + 0.2, 4 + index * 1.5), 28 + k * 76, 0.8, root)
+		skirt.Material = Enum.Material.Snow
+		skirt.Color = SNOW
 	end
-	-- Mer de nuages, boules qui la soulèvent, arêtes lointaines.
+	local rng = Random.new(4242)
+	-- Mer de nuages : nappe légèrement bleutée, puis des boules blanches qui se chevauchent (moutonnement), quelques
+	-- unes plus hautes près du pic. Pas d'ombres, pas de collisions.
 	part({
 		Name = "CloudSea",
 		Size = Vector3.new(2048, 1, 2048),
-		CFrame = at(0, spec.cloudY, 0),
+		CFrame = at(0, spec.cloudY - 3, 0),
 		Material = Enum.Material.SmoothPlastic,
-		Color = CLOUD,
+		Color = CLOUD_DEEP,
 	}, root)
 	local puffs: { BasePart } = {}
+	-- Amas de 3 boules aplaties de tailles différentes (un nuage = plusieurs bosses, pas un dôme seul).
 	for index = 1, spec.cloudPuffs do
 		local angle = rng:NextNumber() * 2 * math.pi
-		local radius = 40 + rng:NextNumber() * 260
-		local d = 18 + rng:NextNumber() * 30
-		table.insert(
-			puffs,
-			part({
-				Name = `CloudPuff{index}`,
-				Shape = Enum.PartType.Ball,
-				Size = Vector3.new(d, d, d),
-				CFrame = at(math.sin(angle) * radius, spec.cloudY - d * 0.25, math.cos(angle) * radius),
-				Material = Enum.Material.SmoothPlastic,
-				Color = CLOUD,
-			}, root)
-		)
+		local radius = 45 + rng:NextNumber() ^ 0.8 * 300
+		local center = Vector3.new(math.sin(angle) * radius, 0, math.cos(angle) * radius)
+		-- Plus gros au loin (ils gardent la même taille à l'écran) : la nappe entière moutonne. Tout reste à moins de
+		-- ~500 studs (Play du 16/12 : objets lointains qui disparaissaient, coupés par la qualité graphique).
+		local d = (34 + rng:NextNumber() * 40) * (1 + radius / 300)
+		for bump = 1, 3 do
+			local k = if bump == 1 then 1 else 0.55 + rng:NextNumber() * 0.3
+			local offset = if bump == 1
+				then Vector3.zero
+				else Vector3.new((rng:NextNumber() - 0.5) * d, 0, (rng:NextNumber() - 0.5) * d * 0.6)
+			local size = d * k
+			local shade = CLOUD_DEEP:Lerp(CLOUD, 0.6 + rng:NextNumber() * 0.4)
+			local where = center + offset
+			table.insert(
+				puffs,
+				part({
+					Name = `CloudPuff{index}_{bump}`,
+					Shape = Enum.PartType.Ball,
+					Size = Vector3.new(size, size * 0.6, size),
+					CFrame = at(where.X, spec.cloudY - size * 0.05, where.Z),
+					Material = Enum.Material.SmoothPlastic,
+					Color = shade,
+				}, root)
+			)
+		end
 	end
-	farPeak(root, at(-180, spec.cloudY + 6, 420).Position, 90, 0.4)
-	farPeak(root, at(230, spec.cloudY - 4, 520).Position, 120, -0.3)
-	farPeak(root, at(40, spec.cloudY - 10, 760).Position, 150, 0.1)
+	farPeak(root, at(-170, spec.cloudY - 20, 340).Position, 80, 0.4)
+	farPeak(root, at(200, spec.cloudY - 25, 400).Position, 110, -0.3)
+	farPeak(root, at(20, spec.cloudY - 30, 500).Position, 150, 0.1)
 	-- Volutes au ras des nuages (budget : Rate × durée de vie ≈ 30 particules).
 	local layer = part({
 		Name = "CloudLayer",
@@ -1579,6 +1633,7 @@ function ArenaScene.Hide(s: Scene)
 	s.chestEmitter:Clear()
 	s.flash.Brightness = 0
 	s.winnerLight.Brightness = 0
+	s.keyLight.Brightness = 0
 	for _, r in s.chests do
 		r.model:PivotTo(s.chestHome)
 	end

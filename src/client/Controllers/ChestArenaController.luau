@@ -864,7 +864,8 @@ local function summitCamera(p: Playback, t: number): (CFrame, number)
 	if door and p.doorPicked and t >= tl.doorPick then
 		local center = ArenaScene.DoorCenter(door).Position
 		local u = ease("InOutSine", window(t, tl.doorPick, tl.doorPick + ChestArena.Doors.pickPush))
-		eye = eye:Lerp(Vector3.new(center.X, eye.Y, eye.Z), 0.7 * u)
+		-- Caméra bien en face de la porte choisie (Play du 16/12 : à 70 %, l'objet sortait contre le montant).
+		eye = eye:Lerp(Vector3.new(center.X, eye.Y, eye.Z), u)
 		aim = aim:Lerp(center, u)
 	end
 	return CFrame.lookAt(eye, aim), spec.fov
@@ -1146,7 +1147,9 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	if onSummit(p, t) then
 		ArenaScene.TintWalls(scene, wallColor, 0)
 	else
-		ArenaScene.TintWalls(scene, wallColor, math.min(0.75, tint * 1.6))
+		-- Plafond 0,5 (autocritique du 16/12 : à 0,75 le bleu de la glace mélangé à l'or donnait un jaune-vert terne et
+		-- effaçait le relief de la grotte).
+		ArenaScene.TintWalls(scene, wallColor, math.min(0.5, tint * 1.6))
 		ArenaLight.SetCave(wallColor, tint, lit)
 	end
 	local lookGrade = (if scene.look == "Obsidian" then ChestArena.Looks.Obsidian else ChestArena.Looks.Ice).grade
@@ -1158,6 +1161,15 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 		scene.grade.Brightness = -0.35 * dim
 	end
 	ArenaAudio.Duck(1 - 0.85 * dim)
+	-- Lumière douce devant le coffre : on le voit dès la chute (Play du 16/12 : coffre noir), un peu plus à chaque
+	-- palier, baissée pendant la fausse fin (jamais une silhouette noire), puis elle s'efface quand l'objet sort.
+	if onSummit(p, t) then
+		scene.keyLight.Brightness = 0
+	else
+		local fade = 1 - ease("Smooth", window(t, tl.openAt, tl.openAt + 0.6))
+		scene.keyLight.Color = WHITE:Lerp(color, 0.25)
+		scene.keyLight.Brightness = (0.8 + 0.7 * level) * (1 - 0.55 * dim) * fade
+	end
 	-- Lumière par en dessous : sous le coffre pendant la montée, sous l'objet ensuite (intensité fixe, jamais une bulle).
 	if t >= tl.openAt then
 		local item = itemPoint(p, scene, t)

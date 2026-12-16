@@ -22,7 +22,7 @@ local INF = math.huge
 local CHEST_RARITIES = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine" }
 local ALL = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Limited" }
 -- DEC-188 point 3 : de la chute du coffre à l'objet montré (secondes).
-local DURATION = { Common = 4, Rare = 5, Epic = 7, Legendary = 12, Mythic = 20, Divine = 40, Limited = 40 }
+local DURATION = { Common = 6, Rare = 8, Epic = 11, Legendary = 16, Mythic = 24, Divine = 40, Limited = 40 }
 local SEQUENCE = { Common = "A", Rare = "A", Epic = "A", Legendary = "B", Mythic = "B", Divine = "C", Limited = "C" }
 local FRAME = 1 / 60
 
