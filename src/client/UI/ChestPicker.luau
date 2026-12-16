@@ -92,6 +92,7 @@ export type Data = {
 	-- renommée, ChestUnlock déjà vérifiés par le serveur) ; absent = pas d'achat.
 	prices: { [string]: number }?,
 	restricted: boolean?, -- PolicyService : achat en € interdit à ce joueur (coffres gagnés ouvrables)
+	upgrade: { now: number, next: number }?, -- DEC-189 : chance Légendaire (sur 10 000) au palier actuel / suivant
 }
 
 export type Deps = {
@@ -229,13 +230,32 @@ local function variantLines(kind: string): { string }
 	return lines
 end
 
+-- DEC-189 (Play du 16/12) : sous le coffre unique, ce que le palier suivant apporte (« donne envie d'avancer »).
+local function upgradeLine(kind: string): string?
+	local d = data
+	local up = if d then d.upgrade else nil
+	if kind ~= EconomyShop.SingleChest.Kind or typeof(up) ~= "table" then
+		return nil
+	end
+	local now, nxt = (up :: any).now, (up :: any).next
+	if typeof(now) ~= "number" or typeof(nxt) ~= "number" or now <= 0 or nxt <= now then
+		return nil
+	end
+	local mult = string.gsub(string.format("%.1f", nxt / now), "%.", ",")
+	return Strings.Fill(C.NextTierOdds, { pct = ChestOddsRules.Pct(nxt / 100), mult = mult })
+end
+
 local function oddsText(kind: string): string
 	-- Chances du serveur (OddsView) : celles du tirage, garantie et chocolat compris (afficher = tirer).
 	local view = oddsViews[kind]
+	local upgrade = upgradeLine(kind)
 	if view then
 		local lines = ChestOddsRules.SummaryLines(view, O, R, C.OddsLine)
 		for _, line in variantLines(kind) do
 			table.insert(lines, line)
+		end
+		if upgrade then
+			table.insert(lines, upgrade)
 		end
 		return table.concat(lines, "\n")
 	end

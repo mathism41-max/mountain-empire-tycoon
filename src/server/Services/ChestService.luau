@@ -85,6 +85,7 @@ local ChestBuyRules = require(Shared.Utilities.ChestBuyRules)
 local ChestOddsRules = require(Shared.Utilities.ChestOddsRules)
 local ChestOpenRules = require(Shared.Utilities.ChestOpenRules)
 local ChestRules = require(Shared.Utilities.ChestRules)
+local EconomyShop = require(Shared.Config.EconomyShop)
 local ClientContract = require(Shared.Types.ClientContract)
 local ATTR = ClientContract.PlayerAttributes
 local Limits = require(Shared.Config.Limits)
@@ -255,6 +256,14 @@ local function pickerState(player: Player): Chest.PickerState?
 	})
 	state.prices = shopPrices(data, currentIncome(player))
 	state.restricted = RegionPolicyService.IsPaidRandomRestricted(player)
+	-- DEC-189 : ce que le prochain palier de la vallée apporte au coffre unique (chance Légendaire).
+	local tier = RenownTier.TierOf(data)
+	if tier < EconomyShop.SingleChest.LastTier then
+		state.upgrade = {
+			now = (ChestRules.TierOdds(tier) :: any).Legendary or 0,
+			next = (ChestRules.TierOdds(tier + 1) :: any).Legendary or 0,
+		}
+	end
 	return state
 end
 

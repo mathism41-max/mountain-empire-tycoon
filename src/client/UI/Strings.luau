@@ -4900,6 +4900,8 @@ Strings.Chest = deepFreeze({
 	Empty = "Aucun coffre en réserve. Les quêtes et le cadeau du jour en donnent.",
 	OddsTitle = "Chances de ce coffre",
 	OddsLine = "{rarity} : {pct}",
+	-- DEC-189 (Play du 16/12) : sous le coffre unique, ce que le palier suivant de la vallée apporte.
+	NextTierOdds = "🔒 Palier suivant : Légendaire {pct} (×{mult})",
 	FrostOdds = "Givré : {pct}",
 	DiamondOdds = "Diamant givré : {pct} des Légendaires ou mieux",
 	-- CHANCES_PAR_OBJET §6.4 (hors des 100 %) ; QA m-4 (2026-12-10) : le pourcentage en plus du « 1 sur N » (règle

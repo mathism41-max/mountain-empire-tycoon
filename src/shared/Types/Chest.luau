@@ -327,6 +327,9 @@ export type PickerState = {
 	-- bouton d'achat (le serveur refuse "RegionRestricted" de toute façon).
 	prices: { [string]: number }?,
 	restricted: boolean?,
+	-- DEC-189 (Play du 16/12) : chance Légendaire du coffre unique (sur 10 000) au palier actuel et au suivant, pour la
+	-- ligne « palier suivant » sous le coffre ; absent au dernier palier.
+	upgrade: { now: number, next: number }?,
 }
 
 -- Rayon de lumière (Remote RarityBeam, serveur -> clients) : joueur qui a ouvert (UserId), rareté, diamant (rayon
