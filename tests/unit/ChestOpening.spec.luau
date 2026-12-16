@@ -73,17 +73,18 @@ return function(test: TestKit.TestFn)
 		if Rules == nil then
 			return
 		end
-		local odds = chestSpec("Pine").odds -- Common 8600, Rare 1100, Epic 250, Legendary 45, Mythic 5
+		-- DEC-189 : Common 7000, Rare 2000, Epic 700, Legendary 240, Mythic 50, Divine 10
+		local odds = chestSpec("Pine").odds
 		Equal(Rules.DrawRarity(odds, 0), "Common")
-		Equal(Rules.DrawRarity(odds, 0.8599), "Common")
-		Equal(Rules.DrawRarity(odds, 0.8601), "Rare")
-		Equal(Rules.DrawRarity(odds, 0.99999), "Mythic")
-		Equal(Rules.DrawRarity(odds, 1), "Mythic", "roll 1 borné")
+		Equal(Rules.DrawRarity(odds, 0.6999), "Common")
+		Equal(Rules.DrawRarity(odds, 0.7001), "Rare")
+		Equal(Rules.DrawRarity(odds, 0.99995), "Divine")
+		Equal(Rules.DrawRarity(odds, 1), "Divine", "roll 1 borné")
 		Nil(Rules.DrawRarity(nil, 0.5))
 		Nil(Rules.DrawRarity({}, 0.5))
 		Equal(Rules.LidBase(odds), "Common")
 		Equal(Rules.LidBase(chestSpec("Glow").odds), "Rare", "le coffre de l'aurore n'a pas de Commun")
-		Equal(Rules.TopRarity(odds), "Mythic")
+		Equal(Rules.TopRarity(odds), "Divine")
 		Equal(Rules.TopRarity(chestSpec("Glow").odds), "Divine")
 	end)
 

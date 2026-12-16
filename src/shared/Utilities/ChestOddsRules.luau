@@ -54,6 +54,7 @@ export type OddsInput = {
 	restricted: boolean, -- RegionPolicyService.IsPaidRandomRestricted
 	limitedPool: { string }?, -- TESTS seulement (remplace Config/EconomyShop.ChestLimitedIds)
 	noDuplicate: boolean?, -- DEC-156 : premiers coffres sans doublon (même règle que le tirage, ChestRules)
+	tier: number?, -- DEC-189 : palier de la vallée (chances du coffre unique) ; absent = palier 0
 }
 
 -- Numérateurs exacts (tests) : chance d'une ligne = num / denominator.
@@ -177,6 +178,7 @@ function ChestOddsRules.View(input: OddsInput): (OddsView?, Exact?)
 		luck = input.luck,
 		limitedPool = input.limitedPool,
 		noDuplicate = input.noDuplicate,
+		tier = input.tier,
 	})
 	if odds == nil or odds.total <= 0 then
 		return nil, nil

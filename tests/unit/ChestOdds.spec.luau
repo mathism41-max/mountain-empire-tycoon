@@ -131,15 +131,17 @@ return function(test: TestKit.TestFn)
 	test("valeurs du §3 (liste de lancement sans Limited, puis 5 Limited de test)", function()
 		local launch = ChestOddsRules.View(input("Pine")) :: Chest.OddsView
 		Nil(group(launch, "Limited"), "sortie : aucun groupe Limited (DEC-161 point 2), ni vide ni « bientôt »")
-		NearShown(itemPct(launch, "Common"), 12.2857, "pin, Commun")
-		NearShown(itemPct(launch, "Rare"), 1.375, "pin, Rare")
-		NearShown(itemPct(launch, "Epic"), 0.27778, "pin, Épique")
-		NearShown(itemPct(launch, "Legendary"), 0.05, "pin, Légendaire")
-		NearShown(itemPct(launch, "Mythic"), 0.0083333, "pin, Mythique (0,05 % ÷ 6)")
+		-- DEC-189 : coffre unique au palier 0 (70 / 20 / 7 / 2,4 / 0,5 / 0,1 %).
+		NearShown(itemPct(launch, "Common"), 10, "pin, Commun")
+		NearShown(itemPct(launch, "Rare"), 2.5, "pin, Rare")
+		NearShown(itemPct(launch, "Epic"), 0.77778, "pin, Épique")
+		NearShown(itemPct(launch, "Legendary"), 0.26667, "pin, Légendaire")
+		NearShown(itemPct(launch, "Mythic"), 0.083333, "pin, Mythique (0,5 % ÷ 6)")
+		NearShown(itemPct(launch, "Divine"), 0.02, "pin, Divin (0,1 % ÷ 5)")
 		True(launch.rounded, "pin : lignes arrondies, mention obligatoire")
 		local pine5 = ChestOddsRules.View(input("Pine", { limitedPool = LIMITEDS })) :: Chest.OddsView
-		NearShown(itemPct(pine5, "Common"), 12.2833, "pin (5 Limited), Commun")
-		NearShown(itemPct(pine5, "Legendary"), 0.04999, "pin (5 Limited), Légendaire")
+		NearShown(itemPct(pine5, "Common"), 9.998, "pin (5 Limited), Commun")
+		NearShown(itemPct(pine5, "Legendary"), 0.26661, "pin (5 Limited), Légendaire")
 		NearShown(itemPct(pine5, "Limited"), 0.004, "pin, Limited 1 sur 25 000")
 		local alpine5 = ChestOddsRules.View(input("Alpine", { limitedPool = LIMITEDS })) :: Chest.OddsView
 		NearShown(itemPct(alpine5, "Common"), 7.854, "alpin, Commun")
@@ -385,8 +387,8 @@ return function(test: TestKit.TestFn)
 			for _, item in limited.items do
 				True(item.id ~= "LtdCometIce", "Limited possédé absent")
 			end
-			NearShown(itemPct(four, "Common"), 12.2837, "pin, m = 4 : Commun recalculé")
-			NearShown(itemPct(four, "Epic"), 0.27773, "pin, m = 4 : Épique recalculé")
+			NearShown(itemPct(four, "Common"), 9.9984, "pin, m = 4 : Commun recalculé")
+			NearShown(itemPct(four, "Epic"), 0.77765, "pin, m = 4 : Épique recalculé")
 		end
 	)
 
@@ -535,13 +537,13 @@ return function(test: TestKit.TestFn)
 				end
 			end
 			Nil(ChestRules.PriceCents("Golden" :: any, 0))
-			-- 15/12 : jamais moins que ses minutes de vraie recette (Pine 0,83 min de 12 M €/min = 10 M €).
-			Equal(ChestRules.PriceCents("Pine", 5, 12_000_000), 10_000_000)
+			-- 15/12 : jamais moins que ses minutes de vraie recette (DEC-189 : Pine 1,5 min de 12 M €/min = 18 M €).
+			Equal(ChestRules.PriceCents("Pine", 5, 12_000_000), 18_000_000)
 			Equal(ChestRules.PriceCents("Glow", 5, 12_000_000), 240_000_000)
 			Equal(ChestRules.PriceCents("Pine", 5, 1), ChestRules.PriceCents("Pine", 5), "petite recette : prix de base")
 			-- Courbe B (COFFRES_V7 §21.2) : palier 2 = 2 500 / 7 500 / 22 000 / 60 000 €.
 			local minutes = EconomyRenown.ShopMinutes.Chests
-			Equal(RenownRules.ShopPriceCents(minutes.Pine, 2), 250_000)
+			Equal(RenownRules.ShopPriceCents(minutes.Pine, 2), 450_000) -- DEC-189 : 1,5 min
 			Equal(RenownRules.ShopPriceCents(minutes.Alpine, 2), 750_000)
 			Equal(RenownRules.ShopPriceCents(minutes.Summit, 2), 2_200_000)
 			Equal(RenownRules.ShopPriceCents(minutes.Glow, 2), 6_000_000)

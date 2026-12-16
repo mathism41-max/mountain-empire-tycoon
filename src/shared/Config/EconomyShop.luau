@@ -33,6 +33,15 @@ export type EconomyShopConfig = {
 	ItemsPerRarity: { [CosmeticRarity]: number },
 	Items: { Chest.CatalogItem }, -- catalogue réel (Config/Catalog.Items, liste v7) ; vérifié par LiveChecks
 	Chests: { Chest.ChestSpec }, -- ordre Types/Chest.ChestKindList
+	-- DEC-188 / DEC-189 : UN SEUL coffre en vente (Kind, identifiant gardé pour ne rien casser), chances qui montent
+	-- avec le palier de la vallée (interpolation linéaire de FirstOdds, palier 0, à LastOdds, palier LastTier ; sur
+	-- 10 000). Les autres genres ne sont plus en vente (déjà gagnés : toujours ouvrables, réserve fusionnée à l'étape 2).
+	SingleChest: {
+		Kind: ChestKind,
+		LastTier: number,
+		FirstOdds: Chest.ChestOdds,
+		LastOdds: Chest.ChestOdds,
+	},
 	-- Surprises de chaque ouverture (§17.6, liste v6, DEC-097 point 22) : « 1 sur N », entiers (tirage exact,
 	-- affichage = même table, Utilities/ChestRules.Odds).
 	Surprises: {
@@ -253,8 +262,10 @@ local EconomyShop: EconomyShopConfig = {
 			50_000,
 			1_000,
 			false,
-			{ Common = 8_600, Rare = 1_100, Epic = 250, Legendary = 45, Mythic = 5 },
-			{ { floor = "Epic", nth = 50 } }
+			-- DEC-189 : chances du palier 0 (affichées par ChestRules.Odds selon le palier, SingleChest ci-dessous) ;
+			-- garantie Légendaire au 30e (même emplacement de pitié qu'avant : la sauvegarde ne change pas).
+			{ Common = 7_000, Rare = 2_000, Epic = 700, Legendary = 240, Mythic = 50, Divine = 10 },
+			{ { floor = "Legendary", nth = 30 } }
 		),
 		chest(
 			"Alpine",
@@ -280,6 +291,27 @@ local EconomyShop: EconomyShopConfig = {
 			{ Rare = 2_000, Epic = 3_800, Legendary = 2_600, Mythic = 1_100, Divine = 500 },
 			{ { floor = "Mythic", nth = 10 }, { floor = "Divine", nth = 30 } }
 		),
+	}),
+	-- DEC-189 (créateur, 2026-12-16) : docs/design/COFFRE_UNIQUE_proposition_2026-12-16.md §2.
+	SingleChest = table.freeze({
+		Kind = "Pine" :: ChestKind,
+		LastTier = 10,
+		FirstOdds = table.freeze({
+			Common = 7_000,
+			Rare = 2_000,
+			Epic = 700,
+			Legendary = 240,
+			Mythic = 50,
+			Divine = 10,
+		}),
+		LastOdds = table.freeze({
+			Common = 4_500,
+			Rare = 2_800,
+			Epic = 1_600,
+			Legendary = 750,
+			Mythic = 280,
+			Divine = 70,
+		}),
 	}),
 	-- §17.6 et §17.7 (liste v6, DEC-097 point 22 ; simulation economy_chest_v6_sim.py V6, V7).
 	Surprises = table.freeze({

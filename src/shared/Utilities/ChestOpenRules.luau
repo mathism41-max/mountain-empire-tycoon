@@ -57,6 +57,7 @@ export type BatchInput = {
 	-- DEC-156 (premiers coffres sans doublon, COLLECTION_LANCEMENT §7) : coffre de Marcel et coffres de glace des 2e et
 	-- 3e cadeaux : chaque rareté tire parmi ses objets NON possédés (ChestRules.Odds, même table que l'écran).
 	noDuplicate: boolean?,
+	tier: number?, -- DEC-189 : palier de la vallée (chances du coffre unique) ; absent = palier 0
 }
 
 export type BatchResult = {
@@ -180,6 +181,7 @@ local function draw(
 		luck = input.luck,
 		iceFloor = input.iceFloor,
 		noDuplicate = input.noDuplicate,
+		tier = input.tier,
 	}
 	local result = ChestRules.Draw(input.kind, state, context, rng)
 	local rig = if rigged then input.rig else nil
@@ -340,6 +342,7 @@ export type PickerInput = {
 	history: { HistoryEntry },
 	globe: boolean,
 	luck: Chest.LuckInput?, -- v7
+	tier: number?, -- DEC-189 : palier de la vallée (chances du coffre unique)
 }
 
 -- État du menu des coffres (Remote ChestState) : chances lues dans LA table de ChestRules.Odds.
@@ -353,7 +356,7 @@ function ChestOpenRules.PickerState(input: PickerInput): Chest.PickerState
 		pity[kind] = ChestOpenRules.PitySlice(input.pity, kind)
 		local odds = ChestRules.Odds(
 			kind,
-			{ pity = input.pity, globe = input.globe, secretsOwned = input.owned, luck = input.luck }
+			{ pity = input.pity, globe = input.globe, secretsOwned = input.owned, luck = input.luck, tier = input.tier }
 		)
 		if odds ~= nil then
 			secretOneIn[kind] = odds.secretOneIn

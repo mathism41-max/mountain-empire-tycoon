@@ -596,7 +596,7 @@ return function(test: TestKit.TestFn)
 				end
 			end
 			local commonShare = (counts.Common or 0) / total
-			True(commonShare > 0.75 and commonShare < 0.95, `part de Communs {commonShare} proche de 86 %`)
+			True(commonShare > 0.6 and commonShare < 0.8, `part de Communs {commonShare} proche de 70 % (DEC-189)`)
 		end
 	)
 

@@ -166,6 +166,7 @@ function ChestService.SendOdds(player: Player, kind: string): boolean
 		globe = false,
 		restricted = RegionPolicyService.IsPaidRandomRestricted(player),
 		noDuplicate = noDuplicate,
+		tier = RenownTier.TierOf(data), -- DEC-189
 	})
 	if view == nil then
 		return false
@@ -250,6 +251,7 @@ local function pickerState(player: Player): Chest.PickerState?
 		history = data.collection.history,
 		globe = false,
 		luck = LuckService.For(player),
+		tier = RenownTier.TierOf(data), -- DEC-189
 	})
 	state.prices = shopPrices(data, currentIncome(player))
 	state.restricted = RegionPolicyService.IsPaidRandomRestricted(player)
@@ -421,6 +423,7 @@ function ChestService.Open(
 	local stock = ChestOpenRules.StockOf(collection.chests, data.chestStock, kind)
 	local batch = ChestOpenRules.Batch({
 		kind = kind,
+		tier = RenownTier.TierOf(data), -- DEC-189
 		count = count,
 		stock = stock,
 		state = {
@@ -497,6 +500,7 @@ function ChestService.Buy(player: Player, kind: Chest.ChestKind): (BatchResult?,
 	local batch, buyRefusal, lost = ChestBuyRules.Purchase(
 		{
 			kind = kind,
+			tier = RenownTier.TierOf(data), -- DEC-189
 			count = 1,
 			stock = 1,
 			state = {

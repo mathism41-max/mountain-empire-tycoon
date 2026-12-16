@@ -150,9 +150,9 @@ return function(test: TestKit.TestFn)
 			end
 			Equal(ChestRules.RarityOf(draw.item), draw.rarity, "objet de la rareté tirée")
 		end
-		Near(100 * (counts.Common or 0) / n, 86, 1.5, "Commun 86 %")
-		Near(100 * (counts.Rare or 0) / n, 11, 1.2, "Rare 11 %")
-		Nil(counts.Divine, "le pin ne donne jamais de Divine")
+		-- DEC-189 : coffre unique, palier 0 (aucun palier dans le contexte).
+		Near(100 * (counts.Common or 0) / n, 70, 1.5, "Commun 70 %")
+		Near(100 * (counts.Rare or 0) / n, 20, 1.2, "Rare 20 %")
 	end)
 
 	test("neige de la boule à neige : givré 4 % affiché ET tiré ; diamant et secrets inchangés", function()

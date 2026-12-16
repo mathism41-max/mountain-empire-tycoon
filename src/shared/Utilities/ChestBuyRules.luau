@@ -25,6 +25,7 @@ local Chest = require(script.Parent.Parent.Types.Chest)
 local ChestOpenRules = require(script.Parent.ChestOpenRules)
 local ChestRules = require(script.Parent.ChestRules)
 local EconomyRules = require(script.Parent.EconomyRules)
+local EconomyShop = require(script.Parent.Parent.Config.EconomyShop)
 
 export type BuyRefusal = "Unavailable" | "RegionRestricted" | "NotLoaded" | "Invalid" | "Locked" | "Funds" | "Cap"
 
@@ -65,6 +66,10 @@ function ChestBuyRules.ForSale(kind: unknown, skiers: unknown, hotelDone: unknow
 	end
 	local spec = ChestRules.Spec(kind :: Chest.ChestKind)
 	if spec == nil then
+		return false
+	end
+	-- DEC-188 / DEC-189 : un seul coffre en vente.
+	if kind ~= EconomyShop.SingleChest.Kind then
 		return false
 	end
 	local welcomed = if isCount(skiers) then skiers :: number else 0

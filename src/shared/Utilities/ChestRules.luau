@@ -58,6 +58,8 @@ export type OddsContext = {
 	limitedPool: { string }?,
 	-- DEC-156 : premiers coffres sans doublon (coffre de Marcel, 2e et 3e cadeaux) ; les possédés = secretsOwned.
 	noDuplicate: boolean?,
+	-- DEC-189 : palier de la vallée du joueur (RenownTier.TierOf) ; chances du coffre unique. Absent = palier 0.
+	tier: number?,
 }
 
 local PPM = 1_000_000
@@ -128,6 +130,33 @@ function ChestRules.SecretsLeft(owned: { [string]: boolean }): { string }
 	return left
 end
 
+-- DEC-189 : chances du coffre unique au palier `tier` (sur 10 000) : interpolation linéaire entière de
+-- SingleChest.FirstOdds (palier 0) à LastOdds (palier LastTier et au-delà) ; l'arrondi est repris par le Commun pour
+-- que le total reste exactement celui de FirstOdds. Palier invalide = palier 0.
+function ChestRules.TierOdds(tier: number?): Chest.ChestOdds
+	local single = EconomyShop.SingleChest
+	local last = single.LastTier
+	local t = if typeof(tier) == "number" and tier == tier and tier > 0 then math.min(math.floor(tier), last) else 0
+	local first = single.FirstOdds :: { [string]: number }
+	local final = single.LastOdds :: { [string]: number }
+	local out: { [string]: number } = {}
+	local total, firstTotal = 0, 0
+	for _, rarity in Rarities.List do
+		local a = first[rarity.id] or 0
+		local b = final[rarity.id] or 0
+		firstTotal += a
+		if rarity.id ~= "Common" then
+			local w = a + math.floor((b - a) * t / last + 0.5)
+			if w > 0 then
+				out[rarity.id] = w
+				total += w
+			end
+		end
+	end
+	out.Common = math.max(firstTotal - total, 0)
+	return out :: any
+end
+
 -- LA table de chances d'une ouverture (affichée avant l'ouverture ET utilisée par Draw).
 function ChestRules.Odds(kind: ChestKind, context: OddsContext): OpenOdds?
 	local spec = ChestRules.Spec(kind)
@@ -144,6 +173,8 @@ function ChestRules.Odds(kind: ChestKind, context: OddsContext): OpenOdds?
 			return nil
 		end
 		weights = iceWeights
+	elseif kind == EconomyShop.SingleChest.Kind then
+		weights = ChestRules.TierOdds(context.tier) :: any
 	else
 		weights = spec.odds :: any
 	end

@@ -335,6 +335,11 @@ return function(test: TestKit.TestFn)
 	test("ChestBuy : mise en vente (ChestUnlock : N-ième client, hôtel fini)", function()
 		for _, kind in Chest.ChestKindList do
 			local spec = ChestRules.Spec(kind) :: Chest.ChestSpec
+			-- DEC-189 : un seul coffre en vente ; les autres genres jamais.
+			if kind ~= EconomyShop.SingleChest.Kind then
+				Equal(ChestBuyRules.ForSale(kind, 1_000_000, true), false, `{kind} plus en vente`)
+				continue
+			end
 			Equal(ChestBuyRules.ForSale(kind, spec.unlock.skiers, true), true, `{kind} au seuil`)
 			if spec.unlock.skiers > 0 then
 				Equal(ChestBuyRules.ForSale(kind, spec.unlock.skiers - 1, true), false, `{kind} sous le seuil`)
@@ -347,6 +352,45 @@ return function(test: TestKit.TestFn)
 		end
 		Equal(ChestBuyRules.ForSale("Golden", 1_000_000, true), false)
 		Equal(ChestBuyRules.ForSale("Pine", 0 / 0, true), EconomyShop.Chests[1].unlock.skiers == 0)
+	end)
+
+	test("DEC-189 : chances du coffre unique par palier (0 à 10, total 10 000, plafond au palier 10)", function()
+		local single = EconomyShop.SingleChest
+		local first = ChestRules.TierOdds(0) :: any
+		local last = ChestRules.TierOdds(10) :: any
+		for rarity, weight in single.FirstOdds :: any do
+			Equal(first[rarity], weight, `palier 0 {rarity}`)
+		end
+		for rarity, weight in single.LastOdds :: any do
+			Equal(last[rarity], weight, `palier 10 {rarity}`)
+		end
+		local previous = 0
+		for tier = 0, 12 do
+			local odds = ChestRules.TierOdds(tier) :: any
+			local total = 0
+			for _, weight in odds do
+				total += weight
+			end
+			Equal(total, 10_000, `total palier {tier}`)
+			Equal(odds.Legendary >= previous, true, `Légendaire ne baisse jamais (palier {tier})`)
+			previous = odds.Legendary
+		end
+		Equal(ChestRules.TierOdds(nil).Common, 7_000)
+		Equal(ChestRules.TierOdds(0 / 0).Common, 7_000)
+		Equal(ChestRules.TierOdds(-3).Common, 7_000)
+		Equal(ChestRules.TierOdds(99).Common, 4_500)
+		local spec = ChestRules.Spec(single.Kind) :: Chest.ChestSpec
+		Equal(#spec.pity, 1)
+		Equal(spec.pity[1].floor, "Legendary")
+		Equal(spec.pity[1].nth, 30)
+		local odds = ChestRules.Odds(single.Kind, { pity = {}, globe = false, secretsOwned = {}, tier = 5 })
+		local legendary = 0
+		for _, line in (odds :: any).rarities do
+			if line.rarity == "Legendary" then
+				legendary = line.weight
+			end
+		end
+		Equal(legendary, 495, "palier 5 : 240 + (750 - 240) / 2 arrondi")
 	end)
 
 	test(
