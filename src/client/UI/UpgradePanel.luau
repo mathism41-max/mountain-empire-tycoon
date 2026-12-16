@@ -714,6 +714,13 @@ local function nextStepText(step: NextStepRules.Step): string
 		return N.Build
 	elseif step.action == "Chair" then
 		return Strings.Fill(N.Chair, { n = step.n or 2 })
+	elseif step.action == "Share" then
+		local owned = player:GetAttribute(ATTR.MultNextOwned)
+		local need = player:GetAttribute(ATTR.MultNextNeed)
+		if typeof(owned) == "number" and typeof(need) == "number" then
+			return Strings.Fill(N.Share, { owned = math.floor(owned), need = math.floor(need) })
+		end
+		return N.ShareShort
 	elseif step.action == "Pad" and step.block then
 		local blocks = (Strings.Summit :: any).Blocks
 		return Strings.Fill(N.Pad, { name = if blocks then blocks[step.block] or step.block else step.block })
@@ -933,8 +940,7 @@ function render()
 				row.buy.Text = if gate
 					then GroomerSheetRules.GateButton(gate)
 					elseif line.stars and stars < line.stars then "🔒 "
-						.. string.rep("★", line.stars) -- Test du 16/12 (Mathis : « même moi je sais pas ce que c'est ») : « 🔒 Niv. 2 » ne disait ni				-- quoi ni comment. Bâtiment trop bas : « 🔒 Bâtiment niv. n » ; palier pas encore ouvert (aucun
-				-- prix) : « 🔒 Plus tard » (l'étape à faire est dans « Pour aller plus loin » quand rien n'est achetable).
+						.. string.rep("★", line.stars) -- Test du 16/12 (Mathis : « même moi je sais pas ce que c'est ») : « 🔒 Niv. 2 » ne disait ni				-- quoi ni comment. Bâtiment trop bas : « 🔒 Bâtiment niv. n » ; palier pas encore ouvert (aucun				-- prix) : « 🔒 Plus tard » (l'étape à faire est dans « Pour aller plus loin » quand rien n'est achetable).
 
 
 					elseif
@@ -993,7 +999,7 @@ function render()
 	setNextCard(nextStep)
 	local mysteryShown = (plan.mystery ~= nil or nextStep ~= nil) and slot < MAX_LINES
 	mysteryCard.Visible = mysteryShown
-	nextGo.Visible = mysteryShown and nextStep ~= nil
+	nextGo.Visible = mysteryShown and nextStep ~= nil and nextStep.action ~= "Share" and nextStep.action ~= "None"
 	nextGo.Selectable = nextGo.Visible
 	if mysteryShown then
 		slot += 1

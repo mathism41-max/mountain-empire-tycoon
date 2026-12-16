@@ -28,7 +28,7 @@ export type Context = {
 }
 
 export type Step = {
-	action: "Crew" | "Build" | "Chair" | "Pad" | "None",
+	action: "Crew" | "Build" | "Chair" | "Pad" | "Share" | "None",
 	key: string, -- clé de Types/Mult visée
 	n: number?, -- numéro de section du télésiège
 	block: string?, -- bloc du grand chalet (GC:<bloc>)
@@ -41,6 +41,15 @@ local function openerOf(tier: number): string?
 		end
 	end
 	return nil
+end
+
+function NextStepRules.HasTier(tier: number): boolean
+	for _, spec in (EconomyMult :: any).Tiers do
+		if spec.Tier == tier then
+			return true
+		end
+	end
+	return false
 end
 
 function NextStepRules.For(context: Context): Step?
@@ -56,6 +65,11 @@ function NextStepRules.For(context: Context): Step?
 	end
 	local opener = openerOf(tier)
 	if opener == nil then
+		-- Play du 16/12 (Buvette niv. 2 vide au palier 3) : palier suivant ouvert par la part de ses achats (OpenShare,
+		-- DEC-183 / DEC-187) : l'étape est d'améliorer le reste de la station (« 72 / 90 achats »), sans « Y aller ».
+		if NextStepRules.HasTier(tier + 1) then
+			return { action = "Share", key = "" }
+		end
 		return nil
 	end
 	local section = string.match(opener, "^UP:Chair/Sections#(%d+)$")

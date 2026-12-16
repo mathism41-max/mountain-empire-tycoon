@@ -116,7 +116,9 @@ return function(test: TestKit.TestFn)
 		if R == nil then
 			return
 		end
-		Equal(R.For(ctx({ tier = 3, hasChair = true })), nil)
+		-- Play du 16/12 : plus de bâtiment imposé, mais une étape claire : améliorer le reste (part des achats).
+		local step = R.For(ctx({ tier = 3, hasChair = true }))
+		True(step ~= nil and step.action == "Share", "palier 3 : « améliore le reste de ta station »")
 	end)
 	test("dernier palier : rien", function()
 		local R = rules()
