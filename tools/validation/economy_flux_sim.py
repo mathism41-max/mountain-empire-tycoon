@@ -243,6 +243,17 @@ MAX_PRICE = 25_000_000_000_000  # EconomyMult.MaxPrice
 # DEC-184 : rez-de-chaussée au rang 20 du palier 3 et toit au rang 15 du palier 4 (le palier 3 s'ouvre un peu plus tard).
 CHALET = (("GC:Ground", 3, 20), ("GC:Roof", 4, 15), ("GC:Lounge", 5, 13), ("GC:Suite", 7, 6))
 CARRY_2_TO_3 = 1.5  # DEC-184 : saut déplacé du palier 2 vers le palier 3 (réglé pour retrouver la vitesse publiée)
+# DEC-186 (Play de Mathis, 16/12 : « 1,3 M pour +2,1 K €/s, c'est ridicule », 5 min à tourner pour la section 3) : le
+# palier 2 garde ses T2_KEEP premiers achats, à ~+10 % chacun (même produit total que ses 25 achats d'avant), prix x
+# T2_PRICE_X ; ses derniers achats passent en tête du palier 3 (bonus du début du palier 3, prix x T2_MOVED_PRICE_X, le
+# saut du palier 3 rend leur part) ; section 3 du télésiège (ouvreur du palier 3) à T3_OPENER. Réglages à retoucher après
+# les gros chantiers (Mathis) : changer ces valeurs (jusqu à PAYBACK_MAX_BY_TIER) puis relancer --write.
+T2_KEEP = 13
+T2_PRICE_X = 2.0
+T2_MOVED_PRICE_X = 3.0
+T3_OPENER = 4_000_000
+T3_JUMP_X = 0.9  # DEC-186 (A+) : saut du palier 3 un peu réduit, sinon ses achats moins chers emballent la suite (F2)
+PAYBACK_MAX_BY_TIER = {3: 4.0}  # DEC-186 (A+) : au palier 3, aucun achat ne coûte plus de 4 min de recette (joueur moyen)
 PAYBACK_MAX_MIN = 6.9  # aucun achat de l'échelle ne demande plus de 7 min de recette pour se rembourser (F5, joueur moyen)
 
 
@@ -337,6 +348,7 @@ def calibrate_cfg(cfg):
     tiers = {t["tier"]: t for t in cfg["tiers"]}
     tiers[2]["jump"] = round(tiers[2]["jump"] / CARRY_2_TO_3, 3)
     tiers[3]["jump"] = round(tiers[3]["jump"] * CARRY_2_TO_3, 3)
+    split_tier2(tiers[2], tiers[3])
     cfg["chalet"] = [dict(key=k, tier=tier, rank=rank, price=1) for k, tier, rank in CHALET]
     for _ in range(6):  # prix des étages : CHALET_MINUTES minutes de recette à leur heure (joueur moyen), stable en 2-3 tours
         o = simulate_cfg(cfg, 8.0, 1.0)
@@ -344,6 +356,28 @@ def calibrate_cfg(cfg):
             c["price"] = min(sig3(CHALET_MINUTES * 60 * o["chalet_eps"][c["key"]]), MAX_PRICE)
         cap_paybacks(cfg, o)
     return cfg
+
+
+def split_tier2(t2, t3):
+    """DEC-186 : palier 2 en T2_KEEP achats plus forts (même produit total), ses derniers achats en tête du palier 3."""
+    keep = min(T2_KEEP, t2["count"])
+    if keep >= t2["count"]:
+        return
+    total = sum(math.log(1 + t2["gains"][k]) for k in t2["keys"])
+    moved_k, moved_p = t2["keys"][keep:], t2["prices"][keep:]
+    t2["keys"], t2["prices"] = t2["keys"][:keep], [sig3(p * T2_PRICE_X) for p in t2["prices"][:keep]]
+    base = [t2["gains"][k] for k in t2["keys"]]
+    r = total / sum(math.log(1 + g) for g in base)
+    t2["gains"] = {k: round((1 + g) ** r - 1, 5) for k, g in zip(t2["keys"], base)}
+    t2["gain"] = round(sum(t2["gains"].values()) / keep, 5)
+    g3 = min(t3["gains"].values())
+    t3["keys"][0:0] = moved_k
+    t3["prices"][0:0] = [sig3(p * T2_MOVED_PRICE_X) for p in moved_p]
+    for k in moved_k:
+        t3["gains"][k] = g3
+    t3["jump"] = round(t3["jump"] / (1 + g3) ** len(moved_k) * T3_JUMP_X, 3)
+    t3["opener"] = T3_OPENER
+    t2["count"], t3["count"] = len(t2["keys"]), len(t3["keys"])
 
 
 def cap_paybacks(cfg, o):
@@ -355,10 +389,11 @@ def cap_paybacks(cfg, o):
             pay[x[4]] = x[1] / x[2] / 60
     for t in cfg["tiers"]:
         pr = t["prices"]
+        cap = PAYBACK_MAX_BY_TIER.get(t["tier"], PAYBACK_MAX_MIN)
         for i, k in enumerate(t["keys"]):
             m = pay.get(k)
-            if m is not None and m > PAYBACK_MAX_MIN:
-                pr[i] = sig3(pr[i] * PAYBACK_MAX_MIN / m)
+            if m is not None and m > cap:
+                pr[i] = sig3(pr[i] * cap / m)
         for i in range(len(pr) - 2, -1, -1):
             if pr[i] > pr[i + 1]:
                 pr[i] = pr[i + 1]
@@ -436,6 +471,9 @@ def build_text(cfg=None):
     L.append("for _, tier in EconomyMult.Tiers do")
     L.append("\tassert(#tier.Prices == tier.Purchases and #tier.Keys == tier.Purchases, \"[Config.EconomyMult] nombre de prix ou de clés\")")
     L.append("\tassert(tier.Jump >= 1 and tier.Gain > 0, \"[Config.EconomyMult] saut ou gain\")")
+    L.append("\tif tier.Tier == 3 then")
+    L.append("\t\tpreviousGain = 0 -- DEC-186 : seule baisse permise, du palier 2 (~+10 %) au palier 3 (+5 %)")
+    L.append("\tend")
     L.append("\tassert((tier.Opener ~= nil) ~= (tier.OpenShare ~= nil), \"[Config.EconomyMult] ouvreur OU part d'achats\")")
     L.append("\tif tier.Opener then")
     L.append("\t\tassert(not seenKeys[tier.Opener], \"[Config.EconomyMult] clé en double (ouvreur)\")")
@@ -606,8 +644,9 @@ def main_cfg(write):
     pays = [x[1] / x[2] / 60 for x in mid["buys"] if x[3] >= 1 and x[2] > 0]
     ok.append(("F5 remboursement de chaque achat <= 7 min (moyen)", max(pays) <= 7.0))
     ok.append(("F6 aucun achat à +0 % après le carnet", all(t["gain"] >= 0.03 for t in cfg["tiers"])))
-    seq = [t["gains"][k] for t in cfg["tiers"] for k in t["keys"]]
-    ok.append(("F7 bonus jamais en baisse d'un achat à l'autre (DEC-183)", all(b >= a for a, b in zip(seq, seq[1:]))))
+    # DEC-186 : seule exception, le passage du palier 2 (~+10 %) au palier 3 (+5 %), adouci par le saut d'ouverture.
+    seq = [t["gains"][k] for t in cfg["tiers"] if t["tier"] != 2 for k in t["keys"]]
+    ok.append(("F7 bonus jamais en baisse d'un achat à l'autre (DEC-183, sauf palier 2 -> 3 : DEC-186)", all(b >= a for a, b in zip(seq, seq[1:]))))
     ok.append(("F8 saut d'ouverture >= 1 à chaque palier", all(t["jump"] >= 1.0 for t in cfg["tiers"])))
     tg = next(b[0] for b in mid["buys"] if b[1] == cfg["chalet"][0]["price"])
     ok.append(("F9 1er étage du chalet acheté entre 25 et 32 min (moyen)", 1500 <= tg <= 1920))

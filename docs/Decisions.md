@@ -1664,3 +1664,16 @@ Mathis : « Oui, tu peux lancer cette liste. » Rien n'est publié ; Play à fai
 - **Beauté retirée** (drapeau `Features.FinalLooks`, allumé) : chaque bâtiment et chaque remontée a d'office son aspect final (version 3), plus aucune plaque d'apparence n'est proposée ni vendue, la beauté vaut 0 partout (aucun palier, aucun achat « en plus », aucun terme Beauté de satisfaction, aucune bannière). Écrans : carte d'accueil n°1 réécrite (« Améliore, gagne plus »), colonne Beauté de Ma station cachée, points de beauté du catalogue cachés. Rien n'est effacé dans les sauvegardes (les achats d'apparence restent notés). Rythme du début inchangé : la beauté valait déjà 0 au début (mesuré en Play : 121 k €/min au palier 3 avant et après). Conséquence à trancher plus tard : l'objectif « Station de carte postale : beauté 90 » (arche offerte) ne peut plus être atteint.
 - Tests : 2652 réussis, 0 échec (Look et Characters testent DEC-056 avec le mode éteint, `LookRules.SetFinalLooks`).
 - **Plaques des bâtiments** (`UI/PadGuide`) : nom + prix + gain en €/s, rien d'autre. Verrouillée : nom + ce qui manque (par exemple « 957 / 1 500 clients »), sans gain. Retirés : « dans 1:20 », « Prête », effets en plus du gain. Plaque sans gain en €/s : son effet en une ligne (village, ou `Strings.Refonte.Pads.Effects`, ex. « Moins d'attente au guichet »). Le prix reste (il faut savoir ce que ça coûte) ; consignes d'achat (maintenir, recommencer) gardées. Vu en Play (texte des plaques lu côté client), pas encore à la manette.
+
+## DEC-186 — Mur avant la section 3 du télésiège : option A+ (2026-12-16, 14 h 13, choix du créateur)
+Play de Mathis : « 1,3 M pour +2,1 K €/s, c'est ridicule », environ 5 min à tourner avant la section 3 (9,69 M). Option C
+(moins d'achats partout, à +10 %) refusée : moitié des pastilles en moins, jeu fini en 58 min. Mathis : « Oui, lançons A+. »
+- **Palier 2** : 13 achats à ~+10 % (au lieu de 25 à ~+5 %), même multiplicateur total ; ses 12 derniers achats passent en
+  tête du palier 3 (bonus du palier 3, prix ×3). Remboursement 2 à 3 min (joueur moyen).
+- **Section 3 du télésiège** (ouvreur du palier 3) : 4 M au lieu de 9,69 M (~1 min 15 d'attente, joueur moyen).
+- **Palier 3** : aucun achat ne coûte plus de 4 min de recette (7 min ailleurs) ; saut du palier 3 ×0,9 pour ne pas emballer
+  la suite.
+- Seule exception à DEC-183 (« le bonus ne baisse jamais ») : du palier 2 (+10 %) au palier 3 (+5 %), adoucie par le saut.
+- Résultat au simulateur : 17 min sans fête 12,9 k €/s (F1 OK), 1 h sans fête 1,42 Md, fin 1 h 24 (moyen) ; F1 à F11 OK.
+- Réglages à retoucher après la refonte de la vallée : `T2_KEEP`, `T2_PRICE_X`, `T2_MOVED_PRICE_X`, `T3_OPENER`,
+  `T3_JUMP_X`, `PAYBACK_MAX_BY_TIER` en tête de `tools/validation/economy_flux_sim.py`, puis `--write`.

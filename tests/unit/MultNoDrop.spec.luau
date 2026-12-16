@@ -332,9 +332,21 @@ return function(test: TestKit.TestFn)
 		True(slot ~= nil and math.abs((slot :: any).bonus - 0.5) < 1e-9, "Slot du 1er étage : +50 %")
 	end)
 
+	test("DEC-186 : palier 2 en achats forts (~+10 %), section 3 du télésiège à 4 M", function()
+		local t2, t3 = EconomyMult.Tiers[2], EconomyMult.Tiers[3]
+		True(t2.Purchases <= 15, `palier 2 : {t2.Purchases} achats`)
+		for _, key in t2.Keys do
+			True(t2.Gains[key] >= 0.09, `palier 2 {key} : +{t2.Gains[key] * 100} %`)
+		end
+		True(t3.Opener == "UP:Chair/Sections#3" and t3.OpenerPrice == 4_000_000, "section 3 à 4 M")
+	end)
+
 	test("DEC-183 : aucun achat de l'échelle à +0 %, bonus jamais en baisse d'un achat à l'autre", function()
 		local previous = 0
 		for _, tier in EconomyMult.Tiers do
+			if tier.Tier == 3 then
+				previous = 0 -- DEC-186 : seule baisse permise, du palier 2 (~+10 %) au palier 3 (+5 %)
+			end
 			for _, key in tier.Keys do
 				local gain = tier.Gains[key]
 				True(gain >= 0.03, `palier {tier.Tier} {key} : +{gain * 100} %`)
