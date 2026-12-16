@@ -251,11 +251,15 @@ CARRY_2_TO_3 = 1.5  # DEC-184 : saut déplacé du palier 2 vers le palier 3 (ré
 # saut du palier 3 rend leur part) ; section 3 du télésiège (ouvreur du palier 3) à T3_OPENER. Réglages à retoucher après
 # les gros chantiers (Mathis) : changer ces valeurs (jusqu à PAYBACK_MAX_BY_TIER) puis relancer --write.
 T2_KEEP = 13
+# DEC-191 (16/12 soir, Mathis : « pas de mur, pas de baisse, en attendant la vallée ») : plus de découpe du palier 2 (ses
+# achats restent réguliers, comme les autres paliers : aucun bonus ne baisse d'un palier à l'autre) ; le mur est évité par
+# le plafond de remboursement à 4 min aux paliers 2 et 3. T2_SPLIT = True rétablit DEC-186 (A+).
+T2_SPLIT = False
 T2_PRICE_X = 2.0
 T2_MOVED_PRICE_X = 3.0
 T3_OPENER = 4_000_000
 T3_JUMP_X = 0.9  # DEC-186 (A+) : saut du palier 3 un peu réduit, sinon ses achats moins chers emballent la suite (F2)
-PAYBACK_MAX_BY_TIER = {3: 4.0}  # DEC-186 (A+) : au palier 3, aucun achat ne coûte plus de 4 min de recette (joueur moyen)
+PAYBACK_MAX_BY_TIER = {2: 4.0, 3: 4.0}  # DEC-186 / DEC-191 : aux paliers 2 et 3, aucun achat ne coûte plus de 4 min de recette (joueur moyen)
 PAYBACK_MAX_MIN = 6.9  # aucun achat de l'échelle ne demande plus de 7 min de recette pour se rembourser (F5, joueur moyen)
 
 
@@ -362,6 +366,10 @@ def calibrate_cfg(cfg):
 
 def split_tier2(t2, t3):
     """DEC-186 : palier 2 en T2_KEEP achats plus forts (même produit total), ses derniers achats en tête du palier 3."""
+    if not T2_SPLIT:  # DEC-191 : palier 2 régulier ; on garde la section 3 à T3_OPENER et le saut réduit du palier 3
+        t3["opener"] = T3_OPENER
+        t3["jump"] = round(t3["jump"] * T3_JUMP_X, 3)
+        return
     keep = min(T2_KEEP, t2["count"])
     if keep >= t2["count"]:
         return
@@ -647,8 +655,9 @@ def main_cfg(write):
     ok.append(("F5 remboursement de chaque achat <= 7 min (moyen)", max(pays) <= 7.0))
     ok.append(("F6 aucun achat à +0 % après le carnet", all(t["gain"] >= 0.03 for t in cfg["tiers"])))
     # DEC-186 : seule exception, le passage du palier 2 (~+10 %) au palier 3 (+5 %), adouci par le saut d'ouverture.
-    seq = [t["gains"][k] for t in cfg["tiers"] if t["tier"] != 2 for k in t["keys"]]
-    ok.append(("F7 bonus jamais en baisse d'un achat à l'autre (DEC-183, sauf palier 2 -> 3 : DEC-186)", all(b >= a for a, b in zip(seq, seq[1:]))))
+    # DEC-191 : plus d'exception (palier 2 régulier) ; avec T2_SPLIT (DEC-186), le palier 2 reste hors contrôle.
+    seq = [t["gains"][k] for t in cfg["tiers"] if not (T2_SPLIT and t["tier"] == 2) for k in t["keys"]]
+    ok.append(("F7 bonus jamais en baisse d'un achat à l'autre, d'un palier à l'autre compris (DEC-183, DEC-191)", all(b >= a for a, b in zip(seq, seq[1:]))))
     ok.append(("F8 saut d'ouverture >= 1 à chaque palier", all(t["jump"] >= 1.0 for t in cfg["tiers"])))
     tg = next(b[0] for b in mid["buys"] if b[1] == cfg["chalet"][0]["price"])
     ok.append(("F9 1er étage du chalet acheté entre 25 et 32 min (moyen)", 1500 <= tg <= 1920))

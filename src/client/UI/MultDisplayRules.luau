@@ -19,7 +19,7 @@
 --   MultDisplayRules.Active(enabled, phase, tier): boolean      -- drapeau allumé, carnet reçu, MultTier publié
 --   MultDisplayRules.Eligible(key, tier, config?): Slot?        -- place de la clé si son bonus compte à l'achat
 --   MultDisplayRules.PercentText(bonus): string                 -- 0,0622 -> « 6,2 » ; 1,0306 -> « 103 » ; "" si rien
---   MultDisplayRules.Line(incomePerMinute, key, tier, config?): (string, string) -- (« +32 €/s · +6,2 % », « 6,2 »)
+--   MultDisplayRules.Line(incomePerMinute, key, tier, config?): (string, string) -- (« +32 €/s », « 32 €/s ») ; DEC-191 : plus de %
 --   MultDisplayRules.KeyForPad(padId): string?                 -- clé d'achat (Types/Mult) d'une plaque, nil sinon
 --   MultDisplayRules.StepKey(kind, line, n): string            -- clé « UP:<genre>/<ligne>#<n> »
 
@@ -123,10 +123,11 @@ function MultDisplayRules.Line(incomePerMinute: any, key: any, tier: any, config
 	local perSecond = IncomeLineRules.Clean(incomePerMinute) / 60
 	local gain = MultRules.Gain(perSecond, key :: string, config)
 	if gain <= 0 then
-		return Strings.Fill(T.MultPct, { pct = pct }), pct
+		return Strings.Fill(T.MultPct, { pct = pct }), pct .. " %"
 	end
 	local amount = IncomeLineRules.RateAmount(gain / unitsPerEuro())
-	return Strings.Fill(T.MultLine, { amount = amount, pct = pct }), pct
+	-- DEC-191 : « +X €/s » seulement (2e valeur : texte de l'étiquette qui monte à l'achat, UI/MultPop).
+	return Strings.Fill(T.MultLine, { amount = amount, pct = pct }), amount .. "/s"
 end
 
 function MultDisplayRules.StepKey(kind: string, line: string, n: number): string

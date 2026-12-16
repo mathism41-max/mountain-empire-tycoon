@@ -1744,3 +1744,17 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    (`AutoShare` 0,4) reste ; le plafond des arrivées reste celui de la cadence automatique, appuyer vide seulement la
    file plus vite. Pas de contradiction relevée.
 4. **Plus tard** : arrivée des skieurs plus lente au tout début, seulement après la refonte de la vallée.
+
+## DEC-191 — Pas de mur, pas de baisse, en attendant la vallée ; économie gelée (2026-12-16, 18 h 56, choix du créateur)
+
+1. **Constat du Play du soir** : les améliorations passaient de +9 % (palier 2, A+) à +5 % (palier 3), « pas normal du
+   tout ». L'option « moins d'achats, plus gros » a été simulée : la fin tient (~1 h 25), mais le +9 % ne tient pas avec
+   l'échelle actuelle (au palier 3, 23 achats sur 38 restent seuls à +5 % : une seule pastille par ligne). Le vrai
+   remède (moins de pastilles par bâtiment, plus grosses) va avec la refonte de la vallée.
+2. **Solution d'attente** (« pas de mur, pas de baisse, en attendant la vallée ») : DEC-186 (A+) annulée pour la
+   découpe du palier 2 (`T2_SPLIT = False`) : ses 25 achats reviennent réguliers (+4,8 à +5,2 %), et plus aucun bonus
+   ne baisse d'un palier à l'autre (contrôle F7 sans exception). Gardés : section 3 du télésiège à 4 M, saut du palier 3
+   ×0,9, et aucun achat au-delà de 4 min de recette, aux paliers 2 ET 3 (le mur reste évité). Simulateur : F1 à F11 OK,
+   fin 1 h 21 (moyen), 17 min 53 k €/s.
+3. **Affichage** : les cartes et plaques montrent seulement « +X €/s » (qui ne baisse jamais), plus le %.
+4. **Économie gelée** jusqu'à la refonte de la vallée : seulement les vrais bugs, plus de réglages.
