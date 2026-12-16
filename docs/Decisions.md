@@ -1715,3 +1715,14 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    ⚠ **À confirmer avec Mathis** : l'idée « l'argent d'un coffre vaut X minutes de tes €/s » contredit sa décision du
    14/12 (« pas d'argent dans les coffres pour le moment ») et D11 ; il a dit ne pas l'avoir comprise. Non retenue tant
    qu'il ne l'a pas tranchée.
+
+## DEC-189 — Coffre unique : chances, prix, garantie ; jamais de hasard en Robux (2026-12-16, 16 h 33 à 16 h 48, choix du créateur)
+1. **Chances par palier validées** (`docs/design/COFFRE_UNIQUE_proposition_2026-12-16.md` §2) : palier 0 Commun 70 %,
+   Rare 20 %, Épique 7 %, Légendaire 2,4 %, Mythique 0,5 %, Divin 0,1 % ; palier 10 : 45 / 28 / 16 / 7,5 / 2,8 / 0,7 %.
+   Comparées aux jeux Roblox connus : dans la norme (§4).
+2. **Garantie** : un seul compteur, Légendaire au plus tard au **30e** coffre.
+3. **Prix en euros provisoire ~1 min 30 de recette**, dans un réglage facile à retoucher ; réglage final et contenu
+   (plus de 40 objets) à la refonte de la vallée.
+4. **Pas de coffre en Robux** : « payer en Robux ne doit pas être du hasard, ça doit être garanti ». Remplace DEC-188 §6
+   sur ce point ; DEC-097 point 14 reste valable. Le coffre est gagné en jouant ou acheté en euros du jeu (achat en €
+   toujours bloqué par PolicyService pour les joueurs concernés). Produits Robux : après une étude à part.
