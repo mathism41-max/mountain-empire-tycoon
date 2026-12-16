@@ -29,6 +29,22 @@ Ce qu'on ne prend pas :
 - La fiche avec beaucoup de petit texte : chez nous, nom + rareté + « 1 sur X » qui monte, en gros.
 - Aucun élément copié (règle : aucun contenu d'un autre jeu) ; on reprend des idées de mise en scène seulement.
 
+## 1 bis. Les 5 vidéos envoyées le 16/12 (6e annoncée)
+Rangées dans `assets/references/coffres-videos-2026-12-16/` (v1 à v5, 18 à 46 s chacune). Idées de mise en scène
+seulement, rien à copier.
+
+| Vidéo | Ce qu'on y voit | Ce qu'on garde |
+|---|---|---|
+| v1 « Eclipse » (œuf) | Barre de tirage normale, puis **coupure : le ciel du jeu change** (lune rouge qui monte), tout devient rouge, arène qui sort du sol, l'œuf se fissure, nom + « 1 sur 1 000 000 » | Le **monde change de couleur** avant le gros tirage ; on reste dans le jeu, puis on bascule |
+| v2 « Horloge » (cartes) | Défilement de cartes avec **les chances affichées en haut** ; puis horloge géante, aiguilles qui tournent, **mot qui s'écrit lettre par lettre**, explosion de rayons, personnage, fiche | Chances visibles pendant le tirage (règle Roblox) ; **suspense par un objet qui tourne et ralentit** |
+| v3 « Œufs » (salle sombre) | Un seul œuf au centre, **la lumière change à chaque palier** : bleu Rare, violet Épique, or Légendaire, puis la salle sombre **devient une église lumineuse** pour la plus haute rareté, nom en grand | **Exactement notre « montée »** : même scène, couleurs par paliers ; changement de décor seulement au sommet |
+| v4 « Porte » | Course, on choisit une porte, **compteur « 1 sur N » qui grimpe** (1, 3, 6, 13, 36, 53) avec un cercle magique qui s'agrandit, puis objet + fiche | **Le compteur qui grimpe et change de couleur** ; le choix d'une porte (notre Divin) |
+| v5 « Arbre » (secret) | Silhouette noire qui grandit avec « 1 sur 1,5 M… 950 M », puis **fausse erreur « ne répond pas »**, écran noir, monde en glitch, « SECRET 1 sur 50 milliards » | **Le faux bug** (chez nous : coffres gratuits seulement) ; la silhouette noire avant de révéler l'objet |
+
+Ce qui revient dans toutes : **une seule couleur domine l'écran à chaque palier**, **le chiffre de chance est
+énorme et lisible**, **l'objet final est seul, en 3D, nom en très gros**, et les tirages courts restent courts.
+Ce qu'on évite : écrans trop chargés de texte (v2), lumière blanche qui sature tout (v3 fin).
+
 ## 2. Proposition chiffrée (avis du studio)
 Raretés : Commun, Rare, Épique, Légendaire, Mythique, Divin (Limited : à part, inchangé).
 
