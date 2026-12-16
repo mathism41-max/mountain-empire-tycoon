@@ -655,6 +655,9 @@ function EconomyService.RefreshMult(player: Player): MultTypes.MultInfo?
 	player:SetAttribute(ATTR.MultTier, info.tier)
 	player:SetAttribute(ATTR.MultFactor, info.factor)
 	player:SetAttribute(ATTR.MultFloor, info.floor) -- DEC-183 : plancher de prix (serveur et client)
+	local nextOwned, nextNeed = MultRules.NextShare(profile.Data)
+	player:SetAttribute(ATTR.MultNextOwned, nextOwned)
+	player:SetAttribute(ATTR.MultNextNeed, nextNeed)
 	MultPrices.BindFloor(info.floor)
 	-- DEC-183 : un plancher qui monte change les prix des plaques : mêmes resynchronisations qu'un changement de palier.
 	if previous ~= nil and (previous.info.tier ~= info.tier or previous.info.floor ~= info.floor) then

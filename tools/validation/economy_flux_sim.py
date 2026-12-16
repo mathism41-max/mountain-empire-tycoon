@@ -35,7 +35,9 @@ FLOW_STEP = 1.04       # un achat d'arrivées : +4 % de base tant que le guichet
 CAP_STEP = 1.12        # une amélioration du guichet : +12 % de capacité
 # rangs (1 = 1er achat du palier) des améliorations du guichet ; téléski : mêmes paliers, compté dans les bonus (pas de base)
 GUICHET_RANKS = {1: (3, 12), 2: (6, 16), 3: (10, 26), 4: (20, 50, 80)}
-PARTY_X, PARTY_S = 2.0, 180.0
+# DEC-187 (Q1, 16/12) : Fête x2 ; durée du jeu (Config/EconomyProgression, 1er cadeau : partySeconds = 300), au lieu des
+# 180 s d'avant. Mathis : « à la fin de la fête, il aura fait x4 par rapport au début » : x4 au moins garanti (F3).
+PARTY_X, PARTY_S = 2.0, 300.0
 MARKS = (5, 10, 17, 30, 60)
 PROFILES = {  # (secondes perdues par achat après le carnet : marcher, ouvrir le menu ; facteur d'argent gardé avant d'acheter)
     "rapide (simulation parfaite)": (0.0, 1.0),
@@ -639,7 +641,7 @@ def main_cfg(write):
     # DEC-183 : tolérance d'origine (x/÷ 2) rétablie le 15/12 : le toit du chalet (x1,5) au milieu du palier 4 comble le creux.
     ok.append(("F2 sans fête, 1 h dans 1,4 Md x/÷ 2", 0.5 <= nf[4] / 1.4e9 <= 2.0))
     mid = res[1]
-    ok.append(("F3 1re fête (moyen) x3,5 à x6", 3.5 <= mid["party_exit"] / mid["pre"] <= 6.0))
+    ok.append(("F3 1re fête (moyen) x4 au moins, x8 au plus (DEC-187)", 4.0 <= mid["party_exit"] / mid["pre"] <= 8.0))
     ok.append(("F4 fin du contenu (moyen) entre 1:10 et 1:40", mid["end"] is not None and 4200 <= mid["end"] <= 6000))
     pays = [x[1] / x[2] / 60 for x in mid["buys"] if x[3] >= 1 and x[2] > 0]
     ok.append(("F5 remboursement de chaque achat <= 7 min (moyen)", max(pays) <= 7.0))

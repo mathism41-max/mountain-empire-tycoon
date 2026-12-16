@@ -93,6 +93,13 @@ return function(test: TestKit.TestFn)
 
 	-- ===== Plaques visibles et achat =====
 
+	test("DEC-187 (Q4) : échelle allumée, l'hôtel s'ouvre au 6 000e client sans les flocons du Guide", function()
+		MultPrices.WithEnabled(true, function()
+			Equal(V1Rules.Condition(0, "Hotel", ctx(6_000, 0)), "", "6 000 clients, 0 flocon : ouvert")
+			Equal(V1Rules.Condition(0, "Hotel", ctx(5_999, 5)), "Clients6000", "les clients restent la condition")
+		end)
+	end)
+
 	test(
 		"V1Rules.Visible : grise dès 3 000 clients ; après le 6 000e, grise tant que le Guide < 3 flocons",
 		function()

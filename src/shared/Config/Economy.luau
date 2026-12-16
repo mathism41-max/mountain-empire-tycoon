@@ -573,10 +573,11 @@ local Economy: EconomyConfig = deepFreeze({
 		},
 		{
 			id = "PostcardStation",
-			text = "Station de carte postale : beauté 90",
+			-- DEC-187 (Q6, 16/12, idée B) : la beauté est retirée (DEC-185) ; l'arche est offerte au 5 000e skieur accueilli.
+			text = "Station de carte postale : accueille 5 000 skieurs",
 			reward = 0, -- DEC-027 point 3 : récompense en objet, aucun argent
-			condition = "StationBeauty",
-			threshold = 90,
+			condition = "SkiersWelcomed",
+			threshold = 5_000,
 			gift = "WelcomeArch",
 		},
 		{

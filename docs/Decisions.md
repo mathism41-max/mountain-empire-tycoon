@@ -1677,3 +1677,20 @@ Play de Mathis : « 1,3 M pour +2,1 K €/s, c'est ridicule », environ 5 min à
 - Résultat au simulateur : 17 min sans fête 12,9 k €/s (F1 OK), 1 h sans fête 1,42 Md, fin 1 h 24 (moyen) ; F1 à F11 OK.
 - Réglages à retoucher après la refonte de la vallée : `T2_KEEP`, `T2_PRICE_X`, `T2_MOVED_PRICE_X`, `T3_OPENER`,
   `T3_JUMP_X`, `PAYBACK_MAX_BY_TIER` en tête de `tools/validation/economy_flux_sim.py`, puis `--write`.
+
+## DEC-187 — Réponses aux 6 zones floues (2026-12-16, 14 h 06 à 14 h 21, choix du créateur)
+Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de Mathis dans le fil.
+1. **Fête** (option b) : ×2 pendant la Fête ; à la sortie, le joueur doit avoir fait ×4 au moins. Le jeu donne déjà 300 s
+   au 1er cadeau (Config/EconomyProgression) : simulateur aligné sur 300 s, F3 = ×4 au moins (moyen ×7,6). Mathis : la Fête
+   doit **se sentir** (effets, sons, animations) : à trancher avec lui, rien de codé.
+2. **Équipe** : embaucher + améliorer **un seul** trait, chaque cran satisfaisant ; géré plus tard sur l'ordinateur.
+   **Pas encore codé** : les traits Amabilité et Renfort sont des achats de l'échelle (CREW:*/Kindness, Extra) ; les cacher
+   sans recaler l'économie rendrait la part de 80 % plus dure à atteindre (voir chantier de l'ordinateur).
+3. **Paliers** : 80 % gardé ; pastille d'un palier fermé : « 🔒 72 / 90 achats » (MultRules.NextShare, attributs
+   MultNextOwned / MultNextNeed, UpgradePanel). Plus tard : le compteur aussi sur l'ordinateur, avec « Y aller ».
+4. **Hôtel** : s'ouvre au nombre de clients seulement (échelle allumée, V1Rules) ; les flocons restent une récompense.
+5. **Après-chalet** : le Refuge n'exige plus le grand chalet fini (échelle allumée, AfterChaletRules.Unlocked) ; le Lac
+   attend toujours le Refuge complet. À revoir avec la refonte de la vallée.
+6. **Arche** (idée B) : « Station de carte postale : accueille 5 000 skieurs » (objectif PostcardStation, SkiersWelcomed
+   5 000, arche offerte). La petite cinématique reste à faire. Idée pour la refonte de la vallée : des étapes (skieurs ou
+   autre) qui débloquent un nouveau plan ou une variante de plan.

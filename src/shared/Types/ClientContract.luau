@@ -42,6 +42,10 @@ local PlayerAttributes = table.freeze({
 	-- IncomePerMinute / 60 × MultFactor (ui-ux, lot 5). Affichage seulement.
 	MultTier = "MultTier",
 	MultFactor = "MultFactor",
+	-- DEC-187 (Q3) : number ou nil, achats faits / achats qu'il faut pour ouvrir le palier suivant (part OpenShare,
+	-- MultRules.NextShare) ; nil si le palier suivant a un ouvreur. Plaque « 🔒 72 / 90 achats » (UpgradePanel).
+	MultNextOwned = "MultNextOwned",
+	MultNextNeed = "MultNextNeed",
 	MultFloor = "MultFloor", -- number : DEC-183, plancher de prix du joueur (MultRules.Compute().floor), lu par MultPrices
 	EarnedBoostStock = "EarnedBoostStock", -- string : réserve des boosts gagnés « n×3,n×4,n×5 » (BoostService)
 	EarnedBoostActive = "EarnedBoostActive", -- number : multiplicateur du boost gagné en cours (0 = aucun)

@@ -223,6 +223,35 @@ local function ownedShare(data: any, spec: MultTierSpec): number
 	return if total == 0 then 1 else owned / total
 end
 
+-- DEC-187 (Q3, 16/12) : palier suivant ouvert par une part d'achats (OpenShare) : achats comptés possédés du palier
+-- ouvert et nombre qu'il en faut (« 72 / 90 achats »). nil si le palier suivant a un ouvreur, ou s'il n'y en a plus.
+function MultRules.NextShare(data: any, config: EconomyMultConfig?): (number?, number?)
+	local source = config or DEFAULT
+	local tier = MultRules.TierOf(data, source)
+	local current: MultTierSpec? = nil
+	for _, spec in source.Tiers do
+		if spec.Tier == tier then
+			current = spec
+		elseif spec.Tier == tier + 1 then
+			local share = spec.OpenShare
+			if current == nil or spec.Opener ~= nil or not finite(share) or (share :: number) <= 0 then
+				return nil, nil
+			end
+			local total, owned = 0, 0
+			for _, key in (current :: MultTierSpec).Keys or {} do
+				if countsForShare(key) then
+					total += 1
+					if MultRules.OwnsKey(data, key) then
+						owned += 1
+					end
+				end
+			end
+			return owned, math.ceil(total * (share :: number) - 1e-9)
+		end
+	end
+	return nil, nil
+end
+
 -- Palier : dernier palier d'une suite CONSÉCUTIVE de paliers ouverts (0 au départ). Un palier s'ouvre par son ouvreur
 -- possédé ou, sans ouvreur (DEC-183), quand OpenShare des achats hors chalet du palier d'avant sont possédés.
 function MultRules.TierOf(data: any, config: EconomyMultConfig?): number

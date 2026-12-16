@@ -2969,6 +2969,7 @@ Strings.Refonte = table.freeze({
 		-- Test du 16/12 : boutons verrouillés lisibles (UI/UpgradePanel) au lieu de « 🔒 Niv. 2 ».
 		LockedBuilding = "Bâtiment niv. {level}",
 		LockedLater = "Plus tard",
+		LockedShare = "{owned} / {need} achats", -- DEC-187 (Q3) : palier suivant ouvert à 80 % des achats
 		Kinds = table.freeze({
 			WelcomeSign = "Faire venir du monde",
 			TBar = "Téléski de Steve",

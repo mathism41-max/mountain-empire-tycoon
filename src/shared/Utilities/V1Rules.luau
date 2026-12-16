@@ -217,7 +217,12 @@ local function needMet(need: string?, v1: number, ctx: V1Context): boolean
 		return V1Rules.IsDone(v1, "SchoolL2")
 	end
 	-- Lot V1-G : "GuideFlakes<n>" = meilleur niveau du Guide des Neiges >= n (hôtel : 3 flocons, DEC-067 point 2).
+	-- DEC-187 (Q4, 16/12) : échelle allumée (MultPrices.Enabled), l'hôtel s'ouvre au nombre de clients seulement ; les
+	-- flocons du Guide restent une récompense, plus une clé.
 	local flakes = SnowGuideRules.FlakesNeed(need)
+	if flakes ~= nil and MultPrices.Enabled() then
+		return true
+	end
 	if flakes ~= nil then
 		local best = ctx.guideBest
 		return typeof(best) == "number" and best == best and best >= flakes

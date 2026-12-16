@@ -220,6 +220,17 @@ local stationFactor: number? = nil -- MultFactor au moment de l'envoi (hausse mo
 
 -- ===== Lecture de la station =====
 
+-- DEC-187 (Q3) : pastille d'un palier pas encore ouvert : « 72 / 90 achats » quand le palier suivant s'ouvre à 80 % des
+-- achats (attributs du serveur, MultRules.NextShare), sinon « Plus tard ».
+local function lockedLater(): string
+	local owned = player:GetAttribute(ATTR.MultNextOwned)
+	local need = player:GetAttribute(ATTR.MultNextNeed)
+	if typeof(owned) == "number" and typeof(need) == "number" and need > 0 then
+		return Strings.Fill(U.LockedShare, { owned = math.floor(owned), need = math.floor(need) })
+	end
+	return U.LockedLater
+end
+
 -- DEC-068 : texte d'effet du niveau suivant du guichet, lu dans la fiche Config (« CounterPatience+5;CounterSpeed+0.05 »).
 -- Seules les clés du guichet sont affichées (les autres bâtiments gardent leur barre telle quelle) ; une clé inconnue
 -- est ignorée. Un seul effet : phrase complète ; deux effets : formes courtes (« +5 s et +5 % »).
@@ -921,14 +932,15 @@ function render()
 				local gate = if view and view.gated then view.gate else nil
 				row.buy.Text = if gate
 					then GroomerSheetRules.GateButton(gate)
-					elseif line.stars and stars < line.stars then "🔒 " .. string.rep("★", line.stars)				-- Test du 16/12 (Mathis : « même moi je sais pas ce que c'est ») : « 🔒 Niv. 2 » ne disait ni
-				-- quoi ni comment. Bâtiment trop bas : « 🔒 Bâtiment niv. n » ; palier pas encore ouvert (aucun
+					elseif line.stars and stars < line.stars then "🔒 "
+						.. string.rep("★", line.stars) -- Test du 16/12 (Mathis : « même moi je sais pas ce que c'est ») : « 🔒 Niv. 2 » ne disait ni				-- quoi ni comment. Bâtiment trop bas : « 🔒 Bâtiment niv. n » ; palier pas encore ouvert (aucun
 				-- prix) : « 🔒 Plus tard » (l'étape à faire est dans « Pour aller plus loin » quand rien n'est achetable).
+
 
 					elseif
 						line.minLevel and price ~= nil
 					then "🔒 " .. Strings.Fill(U.LockedBuilding, { level = line.minLevel })
-					else "🔒 " .. U.LockedLater
+					else "🔒 " .. lockedLater()
 				row.buy.BackgroundColor3 = B.Off
 			elseif ok and price then
 				buyableRows += 1 -- DEC-181 : au moins une pastille achetable (au palier ouvert)

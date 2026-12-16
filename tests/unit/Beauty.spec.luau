@@ -435,8 +435,8 @@ return function(test: TestKit.TestFn)
 			local postcard = EconomyRules.GetObjective("PostcardStation") :: any
 			Equal(postcard.reward, 0)
 			Equal(postcard.gift, "WelcomeArch")
-			Equal(postcard.condition, "StationBeauty")
-			Equal(postcard.threshold, 90)
+			Equal(postcard.condition, "SkiersWelcomed", "DEC-187 (Q6) : arche au 5 000e skieur")
+			Equal(postcard.threshold, 5_000)
 			Equal((EconomyRules.GetObjective("GroomSlope") :: any).reward, 5_000)
 			Equal((EconomyRules.GetObjective("GroomSlope") :: any).condition, "SnowQuality")
 			Equal((EconomyRules.GetObjective("Welcome200Skiers") :: any).reward, 11_000)
@@ -459,7 +459,7 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("objectifs 9 et 11 : conditions SnowQuality >= 90 et StationBeauty >= 90", function()
+	test("objectifs 9 et 11 : SnowQuality >= 90 ; carte postale au 5 000e skieur accueilli (DEC-187)", function()
 		local groom = EconomyRules.GetObjective("GroomSlope") :: any
 		local postcard = EconomyRules.GetObjective("PostcardStation") :: any
 		local base = { reputation = 0, stars = 0, chocolatesServed = 0, skiersWelcomed = 0 }
@@ -473,11 +473,9 @@ return function(test: TestKit.TestFn)
 		Equal(VisitorRules.ObjectiveMet(groom, with({ snowQuality = 89.5 })), false)
 		True(VisitorRules.ObjectiveMet(groom, with({ snowQuality = 90 })))
 		Equal(VisitorRules.ObjectiveMet(groom, with({})), false, "sans mesure : non rempli")
-		Equal(VisitorRules.ObjectiveMet(postcard, with({ stationBeauty = 89 })), false)
-		True(VisitorRules.ObjectiveMet(postcard, with({ stationBeauty = 90 })))
-		local beautyList = EconomyRules.ObjectivesWithCondition("StationBeauty")
-		Equal(#beautyList, 1)
-		Equal(beautyList[1].id, "PostcardStation")
+		Equal(VisitorRules.ObjectiveMet(postcard, with({ skiersWelcomed = 4_999, stationBeauty = 100 })), false)
+		True(VisitorRules.ObjectiveMet(postcard, with({ skiersWelcomed = 5_000 })))
+		Equal(#EconomyRules.ObjectivesWithCondition("StationBeauty"), 0, "plus aucun objectif de beauté (DEC-185)")
 	end)
 
 	-- ===== Critère 15 (partie tranche A) =====

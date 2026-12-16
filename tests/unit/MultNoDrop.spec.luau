@@ -299,38 +299,79 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("DEC-183 : grand chalet à part (x1,5 par étage), plancher de prix = rang atteint dans le palier ouvert", function()
-		local data = profile()
-		local tiers = (EconomyMult :: any).Tiers
-		Equal(MultRules.Compute(data).floor, 0, "palier 0 : aucun plancher")
-		grant(data, "CARNET")
-		Equal(MultRules.Compute(data).floor, tiers[1].Prices[1], "début du palier 1 : 1er prix")
-		for i = 1, 5 do
-			grant(data, tiers[1].Keys[i])
-		end
-		Equal(MultRules.Compute(data).floor, tiers[1].Prices[5], "5 achats : 5e prix")
-		-- Tout le reste de l'échelle hors chalet : les paliers 4 à 7 s'ouvrent sans aucun étage du chalet.
-		for _, tier in tiers do
-			if tier.Opener then
-				grant(data, tier.Opener)
-			end
-			for _, key in tier.Keys do
-				if string.sub(key, 1, 3) ~= "GC:" and string.sub(key, 1, 3) ~= "AC:" then
+	test(
+		"DEC-187 (Q3) : « 72 / 90 achats » pour le palier suivant ouvert à 80 %, rien quand il a un ouvreur",
+		function()
+			local data = profile()
+			local tiers = (EconomyMult :: any).Tiers
+			grant(data, "CARNET")
+			local owned, need = MultRules.NextShare(data)
+			Equal(owned, nil, "palier 2 : ouvreur (section 2)")
+			Equal(need, nil)
+			for _, tier in tiers do
+				if tier.Tier > 2 then
+					break
+				end
+				if tier.Opener then
+					grant(data, tier.Opener)
+				end
+				for _, key in tier.Keys do
 					grant(data, key)
 				end
 			end
+			grant(data, tiers[3].Opener)
+			local counted, given = 0, 0
+			for _, key in tiers[3].Keys do
+				if string.sub(key, 1, 3) ~= "GC:" and string.sub(key, 1, 3) ~= "AC:" then
+					counted += 1
+					if given < 10 then
+						grant(data, key)
+						given += 1
+					end
+				end
+			end
+			Equal(MultRules.Compute(data).tier, 3, "palier 3 ouvert")
+			owned, need = MultRules.NextShare(data)
+			Equal(owned, 10, "10 achats comptés")
+			Equal(need, math.ceil(counted * tiers[4].OpenShare - 1e-9), "80 % des achats comptés du palier 3")
 		end
-		True(MultRules.Compute(data).tier >= 6, "sans le chalet, les paliers s'ouvrent quand même (6 au moins)")
-		local floors = (EconomyMult :: any).Chalet
-		True(#floors == 4, "4 étages")
-		grant(data, "GC:Found")
-		grant(data, "GC:Frame")
-		local before = MultRules.Factor(data)
-		grant(data, floors[1].Key)
-		True(math.abs(MultRules.Factor(data) / before - floors[1].Multiplier) < 1e-9, "1er étage : x1,5 exact")
-		local slot = MultRules.Slot(floors[1].Key)
-		True(slot ~= nil and math.abs((slot :: any).bonus - 0.5) < 1e-9, "Slot du 1er étage : +50 %")
-	end)
+	)
+
+	test(
+		"DEC-183 : grand chalet à part (x1,5 par étage), plancher de prix = rang atteint dans le palier ouvert",
+		function()
+			local data = profile()
+			local tiers = (EconomyMult :: any).Tiers
+			Equal(MultRules.Compute(data).floor, 0, "palier 0 : aucun plancher")
+			grant(data, "CARNET")
+			Equal(MultRules.Compute(data).floor, tiers[1].Prices[1], "début du palier 1 : 1er prix")
+			for i = 1, 5 do
+				grant(data, tiers[1].Keys[i])
+			end
+			Equal(MultRules.Compute(data).floor, tiers[1].Prices[5], "5 achats : 5e prix")
+			-- Tout le reste de l'échelle hors chalet : les paliers 4 à 7 s'ouvrent sans aucun étage du chalet.
+			for _, tier in tiers do
+				if tier.Opener then
+					grant(data, tier.Opener)
+				end
+				for _, key in tier.Keys do
+					if string.sub(key, 1, 3) ~= "GC:" and string.sub(key, 1, 3) ~= "AC:" then
+						grant(data, key)
+					end
+				end
+			end
+			True(MultRules.Compute(data).tier >= 6, "sans le chalet, les paliers s'ouvrent quand même (6 au moins)")
+			local floors = (EconomyMult :: any).Chalet
+			True(#floors == 4, "4 étages")
+			grant(data, "GC:Found")
+			grant(data, "GC:Frame")
+			local before = MultRules.Factor(data)
+			grant(data, floors[1].Key)
+			True(math.abs(MultRules.Factor(data) / before - floors[1].Multiplier) < 1e-9, "1er étage : x1,5 exact")
+			local slot = MultRules.Slot(floors[1].Key)
+			True(slot ~= nil and math.abs((slot :: any).bonus - 0.5) < 1e-9, "Slot du 1er étage : +50 %")
+		end
+	)
 
 	test("DEC-186 : palier 2 en achats forts (~+10 %), section 3 du télésiège à 4 M", function()
 		local t2, t3 = EconomyMult.Tiers[2], EconomyMult.Tiers[3]

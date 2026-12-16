@@ -158,9 +158,11 @@ function AfterChaletRules.NextPiece(ac: number, chalet: number): number?
 end
 
 -- Refuge : grand chalet achevé (`summitComplete`, SummitRules.IsComplete(gc)) ; Lac : Refuge complet.
+-- DEC-187 (Q5, 16/12) : échelle allumée (MultPrices.Enabled), le Refuge n'exige plus le chalet fini : il s'ouvre avec son
+-- palier, comme le reste (MultPrices.Sellable dans Visible et CheckBuy).
 function AfterChaletRules.Unlocked(ac: number, chalet: number, summitComplete: boolean): boolean
 	if chalet == 1 then
-		return summitComplete
+		return summitComplete or MultPrices.Enabled()
 	elseif chalet == 2 then
 		return AfterChaletRules.IsComplete(ac, 1)
 	end
