@@ -229,7 +229,7 @@ export type ArenaWinner = {
 	category: string?,
 }
 
-export type ArenaRequestOut = { winner: ArenaWinner, kind: string?, ice: string? }
+export type ArenaRequestOut = { winner: ArenaWinner, kind: string?, ice: string?, oneIn: number? }
 
 export type ArenaOptionsOut = {
 	reducedMotion: boolean,
@@ -276,6 +276,14 @@ function ChestOpeningRules.ArenaRequest(item: any, kind: string?, ice: string?):
 		},
 		kind = text(kind),
 		ice = text(ice),
+		-- DEC-188 : vraie chance de l'objet calculée par le serveur (compteur « 1 sur X » de l'arène) ; objet secret : rien.
+		oneIn = if not secret
+				and typeof(item.oneIn) == "number"
+				and item.oneIn == item.oneIn
+				and item.oneIn >= 1
+				and item.oneIn < 2 ^ 53
+			then math.floor(item.oneIn)
+			else nil,
 	}
 end
 

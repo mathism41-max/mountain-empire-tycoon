@@ -250,6 +250,7 @@ export type OpenResult = {
 	secret: string?,
 	bagFull: boolean, -- objet à utiliser gagné alors que le sac est plein (il reste dans la Collection)
 	charges: number?, -- v7 : potion : charges APRÈS ce tirage
+	oneIn: number?, -- DEC-188 : vraie chance de CET objet (« 1 sur N », chances de l'ouverture), compteur de l'arène
 }
 
 -- Charge utile de ChestResult (serveur -> client qui a ouvert) : genre, résultats, compteurs de pitié du genre AVANT
