@@ -59,6 +59,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Chest = require(Shared:WaitForChild("Types"):WaitForChild("Chest"))
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local EconomyShop = require(Shared:WaitForChild("Config"):WaitForChild("EconomyShop"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
@@ -93,6 +94,7 @@ export type Data = {
 	prices: { [string]: number }?,
 	restricted: boolean?, -- PolicyService : achat en € interdit à ce joueur (coffres gagnés ouvrables)
 	upgrade: { now: number, next: number }?, -- DEC-189 : chance Légendaire (sur 10 000) au palier actuel / suivant
+	saleAt: { skiers: number, now: number }?, -- DEC-189 : coffre unique en vente au N-ième client (pas encore)
 }
 
 export type Deps = {
@@ -1114,6 +1116,16 @@ function ChestPicker.Open(kind: string?)
 		end
 	end
 	empty.Visible = #rows == 0
+	-- DEC-189 (Play du 16/12) : menu vide car le coffre n'est pas encore en vente : dire pourquoi et quand.
+	local saleAt = data and (data :: any).saleAt
+	if typeof(saleAt) == "table" and typeof(saleAt.skiers) == "number" and typeof(saleAt.now) == "number" then
+		empty.Text = Strings.Fill(C.SaleAt, {
+			skiers = Format.Group(saleAt.skiers),
+			now = Format.Group(math.min(saleAt.now, saleAt.skiers)),
+		})
+	else
+		empty.Text = C.Empty
+	end
 	table.clear(requested) -- chances redemandées à chaque ouverture (garantie, chocolat, objets obtenus)
 	-- Sélection d'entrée : un coffre EN RÉSERVE d'abord (Croix y ouvre ; jamais un achat par habitude), sinon la 1re
 	-- ligne ; `kind` (retour de « Détails ») passe avant.

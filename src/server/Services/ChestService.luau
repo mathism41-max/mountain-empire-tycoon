@@ -256,6 +256,12 @@ local function pickerState(player: Player): Chest.PickerState?
 	})
 	state.prices = shopPrices(data, currentIncome(player))
 	state.restricted = RegionPolicyService.IsPaidRandomRestricted(player)
+	-- DEC-189 (Play du 16/12) : coffre unique pas encore en vente : dire quand (« 786 / 1 000 clients »).
+	local single = ChestRules.Spec(EconomyShop.SingleChest.Kind)
+	local skiers = data.stats.skiersWelcomed
+	if single ~= nil and typeof(skiers) == "number" and skiers < single.unlock.skiers then
+		state.saleAt = { skiers = single.unlock.skiers, now = math.floor(skiers) }
+	end
 	-- DEC-189 : ce que le prochain palier de la vallée apporte au coffre unique (chance Légendaire).
 	local tier = RenownTier.TierOf(data)
 	if tier < EconomyShop.SingleChest.LastTier then

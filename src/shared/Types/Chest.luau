@@ -330,6 +330,8 @@ export type PickerState = {
 	-- DEC-189 (Play du 16/12) : chance Légendaire du coffre unique (sur 10 000) au palier actuel et au suivant, pour la
 	-- ligne « palier suivant » sous le coffre ; absent au dernier palier.
 	upgrade: { now: number, next: number }?,
+	-- DEC-189 (Play du 16/12) : coffre unique PAS ENCORE en vente (N-ième client) : seuil et clients déjà accueillis.
+	saleAt: { skiers: number, now: number }?,
 }
 
 -- Rayon de lumière (Remote RarityBeam, serveur -> clients) : joueur qui a ouvert (UserId), rareté, diamant (rayon

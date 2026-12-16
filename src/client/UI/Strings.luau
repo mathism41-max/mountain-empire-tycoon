@@ -2936,6 +2936,8 @@ Strings.Refonte = table.freeze({
 			Chair = "ajoute la section {n} du télésiège",
 			Pad = "construis « {name} » au grand chalet",
 			Other = "continue d'améliorer ta station",
+			Share = "améliore tes autres bâtiments ({owned} / {need} achats)", -- palier suivant ouvert par la part des achats
+			ShareShort = "améliore tes autres bâtiments",
 			Go = "Y aller",
 			Summit = "Le grand chalet se construit au sommet : monte le découvrir.",
 		}),
@@ -4902,6 +4904,8 @@ Strings.Chest = deepFreeze({
 	OddsLine = "{rarity} : {pct}",
 	-- DEC-189 (Play du 16/12) : sous le coffre unique, ce que le palier suivant de la vallée apporte.
 	NextTierOdds = "🔒 Palier suivant : Légendaire {pct} (×{mult})",
+	-- DEC-189 (Play du 16/12) : menu vide avant la mise en vente du coffre (N-ième client).
+	SaleAt = "🔒 Le coffre de la station est en vente dès ton {skiers}e client ({now} / {skiers}). Les quêtes et le cadeau du jour en donnent aussi.",
 	FrostOdds = "Givré : {pct}",
 	DiamondOdds = "Diamant givré : {pct} des Légendaires ou mieux",
 	-- CHANCES_PAR_OBJET §6.4 (hors des 100 %) ; QA m-4 (2026-12-10) : le pourcentage en plus du « 1 sur N » (règle
