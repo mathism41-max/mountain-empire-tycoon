@@ -1694,3 +1694,16 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 6. **Arche** (idée B) : « Station de carte postale : accueille 5 000 skieurs » (objectif PostcardStation, SkiersWelcomed
    5 000, arche offerte). La petite cinématique reste à faire. Idée pour la refonte de la vallée : des étapes (skieurs ou
    autre) qui débloquent un nouveau plan ou une variante de plan.
+
+## DEC-188 — Coffres : un seul coffre, storyboard accepté (2026-12-16, 14 h 33 à 14 h 37, choix du créateur)
+1. **Un seul coffre**, celui de la station : la rareté n'est plus sur le coffre, elle **sort** du coffre. Remarque de
+   Mathis : une fois le coffre Rare débloqué, le Commun ne servait plus à rien. Gratuit (gagné en jeu) ou acheté, avec de
+   meilleures chances affichées (moyen de paiement à trancher : aujourd'hui les coffres s'achètent en euros du jeu ; tout
+   produit Robux demande l'accord de Mathis). Plus tard, si besoin : un coffre par étape de la vallée.
+2. **Brouillon accepté partout** (`docs/design/STORYBOARD_COFFRES_brouillon_2026-12-15.md`) : 3 séquences (courte,
+   escalier, changement de monde), compteur de chance, fausse fin, faux bug sur les coffres gratuits seulement.
+3. **Durées** (de la chute à l'objet, la tension chute + tremblement à chaque ouverture) : Commun ~4 s, Rare ~5,
+   Épique ~7, Légendaire ~12, Mythique ~20, Divin et Limited ~40.
+4. **Monde du Divin et du Limited : le sommet au-dessus des nuages.**
+5. **Croquis avant tout code** : `docs/design/croquis-coffres-2026-12-16.png` (planche plan par plan, à valider).
+   Ce que « un seul coffre » touche ailleurs : `docs/design/UN_SEUL_COFFRE_impacts_2026-12-16.md` (rien changé).
