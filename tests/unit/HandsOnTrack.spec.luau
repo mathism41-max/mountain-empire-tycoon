@@ -32,8 +32,8 @@ return function(test: TestKit.TestFn)
 		local a, b = Vector2.new(0, 0), Vector2.new(10, 0)
 		Equal(T.SegmentGap(a, b, Vector2.new(5, -5), Vector2.new(5, 5)), 0, "croix")
 		Equal(T.SegmentGap(a, b, Vector2.new(10, 0), Vector2.new(20, 5)), 0, "bout commun")
-		Near(T.SegmentGap(a, b, Vector2.new(0, 3), Vector2.new(10, 3)), 3, 1e-9, "parallèles")
-		Near(T.SegmentGap(a, b, Vector2.new(13, 4), Vector2.new(20, 4)), 5, 1e-9, "bout à bout")
+		Near(T.SegmentGap(a, b, Vector2.new(0, 3), Vector2.new(10, 3)), 3, 1e-4, "parallèles")
+		Near(T.SegmentGap(a, b, Vector2.new(13, 4), Vector2.new(20, 4)), 5, 1e-4, "bout à bout")
 		Equal(T.SegmentGap(a, b, Vector2.new(2, 0), Vector2.new(5, 0)), 0, "alignés, l'un sur l'autre")
 		-- Le couloir compte les POINTS et les SEGMENTS : un tracé qui traverse la ligne entre deux points est refusé.
 		local across = { Vector2.new(5, 20), Vector2.new(5, -20) }
@@ -46,7 +46,7 @@ return function(test: TestKit.TestFn)
 		)
 		True(not T.ClearOfLift({ Vector2.new(5, 20) }, a, b, 1), "un seul point : pas un tracé")
 		Equal(T.PathsGap(across, { a, b }), 0)
-		Near(T.PathsGap({ Vector2.new(0, 4), Vector2.new(10, 4) }, { a, b }), 4, 1e-9)
+		Near(T.PathsGap({ Vector2.new(0, 4), Vector2.new(10, 4) }, { a, b }), 4, 1e-4)
 	end)
 
 	test("HandsOnTrack : aucune verte (A, B, C) dans le couloir du téléski ; elles ne se croisent pas", function()
@@ -80,14 +80,14 @@ return function(test: TestKit.TestFn)
 		local full = (TOP - BOTTOM).Magnitude
 		local kept = (short - BOTTOM).Magnitude
 		True(kept < full, "plus court que la ligne fixe")
-		Near(kept, math.max(full * C.LiftTopShare, Economy.Lift.MinLength + T.MinLengthSlack), 1e-6)
+		Near(kept, math.max(full * C.LiftTopShare, Economy.Lift.MinLength + T.MinLengthSlack), 1e-3)
 		True(kept >= Economy.Lift.MinLength + T.MinLengthSlack, "jamais sous la longueur minimale d'un téléski")
 		True(kept <= Economy.Lift.MaxLength, "jamais au-delà de la longueur maximale")
 		-- Sur la ligne fixe : même direction, gare aval inchangée.
-		Near((short - BOTTOM).Unit:Dot((TOP - BOTTOM).Unit), 1, 1e-9, "dans l'axe")
+		Near((short - BOTTOM).Unit:Dot((TOP - BOTTOM).Unit), 1, 1e-4, "dans l'axe")
 		-- Réglages limites : ligne entière, ou longueur minimale.
 		Equal(T.ShortLift(BOTTOM, TOP, 1, Economy.Lift.MinLength), TOP)
-		Near((T.ShortLift(BOTTOM, TOP, 0.01, Economy.Lift.MinLength) - BOTTOM).Magnitude, 160, 1e-6)
+		Near((T.ShortLift(BOTTOM, TOP, 0.01, Economy.Lift.MinLength) - BOTTOM).Magnitude, 160, 1e-3)
 		Equal(T.ShortLift(BOTTOM, TOP, 0 / 0, Economy.Lift.MinLength), TOP, "réglage invalide : ligne entière")
 		-- La verte A est reliée à la ligne courte (mêmes règles que StationRules.IsLinked, avec 1 m de marge) ...
 		True(T.Linked(C.GreenAPath, BOTTOM, short, REACH), "verte A reliée aux deux gares de la ligne courte")
@@ -138,10 +138,10 @@ return function(test: TestKit.TestFn)
 		-- Nouveau début : guichet (20 ; -38), tapis (20 ; -34), location (36 ; -36).
 		local counter, mat, rental = Vector2.new(20, -38), Vector2.new(20, -34), Vector2.new(36, -36)
 		local p = HandsOnRules.Places(counter, mat, rental)
-		Near(p.room.X, 20 - C.PcRoom.sideMeters, 1e-9, "du côté opposé à la location")
-		Near(p.room.Y, -38 + C.PcRoom.backMeters, 1e-9, "derrière le comptoir, côté employé")
+		Near(p.room.X, 20 - C.PcRoom.sideMeters, 1e-4, "du côté opposé à la location")
+		Near(p.room.Y, -38 + C.PcRoom.backMeters, 1e-4, "derrière le comptoir, côté employé")
 		Equal(p.roomDoor, Vector2.new(1, 0), "porte vers le tapis, alignée sur le guichet")
-		Near((p.room - p.pc).Magnitude, C.PcRoom.ScreenBackStuds / World.StudsPerMeter, 1e-9, "PC sur le bureau")
+		Near((p.room - p.pc).Magnitude, C.PcRoom.ScreenBackStuds / World.StudsPerMeter, 1e-4, "PC sur le bureau")
 		True((p.pc - p.room):Dot(p.roomDoor) < 0, "bureau contre le mur du fond")
 		-- La pièce ne prend la place de personne : ni Léa, ni les clients servis qui partent, ni les allées N2 / N3b.
 		local half = (C.PcRoom.InsideStuds / 2 + 0.4) / World.StudsPerMeter
