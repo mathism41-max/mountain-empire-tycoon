@@ -221,16 +221,73 @@ end
 
 -- ===== Marcel assis =====
 
+-- Articulation de l'avatar : Motor6D, ou AnimationConstraint (mise à niveau des articulations d'avatar de Roblox,
+-- celle du gabarit Named_R15_Marcel, constatée en Play le 18/12). Même formule pour les deux :
+-- pièce1 = pièce0 · c0 · Transform · c1⁻¹ (c0, c1 = C0, C1 du Motor6D, ou CFrame de Attachment0, Attachment1).
+type Joint = {
+	instance: Motor6D | AnimationConstraint,
+	part0: BasePart,
+	part1: BasePart,
+	c0: CFrame,
+	c1: CFrame,
+}
+
+local function jointOf(item: Instance): Joint?
+	if item:IsA("Motor6D") then
+		local part0, part1 = item.Part0, item.Part1
+		if part0 and part1 then
+			return { instance = item, part0 = part0, part1 = part1, c0 = item.C0, c1 = item.C1 }
+		end
+	elseif item:IsA("AnimationConstraint") then
+		local a0, a1 = item.Attachment0, item.Attachment1
+		local part0 = if a0 then a0.Parent else nil
+		local part1 = if a1 then a1.Parent else nil
+		if a0 and a1 and part0 and part1 and part0:IsA("BasePart") and part1:IsA("BasePart") then
+			return { instance = item, part0 = part0, part1 = part1, c0 = a0.CFrame, c1 = a1.CFrame }
+		end
+	end
+	return nil
+end
+
+local function getTransform(joint: Joint): CFrame
+	local item = joint.instance
+	if item:IsA("Motor6D") then
+		return item.Transform
+	end
+	return (item :: AnimationConstraint).Transform
+end
+
+local function setTransform(joint: Joint, value: CFrame)
+	local item = joint.instance
+	if item:IsA("Motor6D") then
+		item.Transform = value
+	else
+		(item :: AnimationConstraint).Transform = value
+	end
+end
+
+local function setJointEnabled(joint: Joint, enabled: boolean)
+	local item = joint.instance
+	if item:IsA("Motor6D") then
+		item.Enabled = enabled
+	else
+		(item :: AnimationConstraint).Enabled = enabled
+	end
+end
+
 type Seated = {
 	pose: MarcelPose.Pose,
-	joints: { [string]: Motor6D },
+	joints: { [string]: Joint },
 	sign: number, -- 1, ou -1 si le gabarit est retourné (visage vers +Z de la racine)
 }
 
 local function seated(pose: MarcelPose.Pose): Seated
-	local joints: { [string]: Motor6D } = {}
-	for _, motor in pose.rig.joints do
-		joints[motor.Name] = motor
+	local joints: { [string]: Joint } = {}
+	for _, item in pose.rig.avatar:GetDescendants() do
+		local joint = jointOf(item)
+		if joint and joints[item.Name] == nil then
+			joints[item.Name] = joint
+		end
 	end
 	return { pose = pose, joints = joints, sign = if pose.turn == CFrame.identity then 1 else -1 }
 end
@@ -255,17 +312,14 @@ type Drive = {
 -- pièces ancrées, posées à chaque image en PreRender (après l'animation et la physique, juste avant l'image) : rien ne
 -- peut plus les écraser. Pose visée : bras de repos tourné vers `target` (la main du joueur), coude et poignet droits ;
 -- mélange depuis la pose du clip (alpha 0..1). Alpha revenu à 0 : articulations rendues, pièces libérées.
-type ArmChain = { motors: { Motor6D }, parts: { BasePart }, overridden: boolean }
+type ArmChain = { motors: { Joint }, parts: { BasePart }, overridden: boolean }
 
 local function armChain(s: Seated): ArmChain?
 	local shoulder, elbow, wrist = s.joints.RightShoulder, s.joints.RightElbow, s.joints.RightWrist
 	if shoulder == nil or elbow == nil or wrist == nil then
 		return nil
 	end
-	local upper, lower, hand = shoulder.Part1, elbow.Part1, wrist.Part1
-	if shoulder.Part0 == nil or upper == nil or lower == nil or hand == nil then
-		return nil
-	end
+	local upper, lower, hand = shoulder.part1, elbow.part1, wrist.part1
 	return { motors = { shoulder, elbow, wrist }, parts = { upper, lower, hand }, overridden = false }
 end
 
@@ -275,7 +329,7 @@ local function releaseArm(chain: ArmChain)
 	end
 	chain.overridden = false
 	for _, motor in chain.motors do
-		motor.Enabled = true
+		setJointEnabled(motor, true)
 	end
 	for _, item in chain.parts do
 		item.Anchored = false
@@ -288,17 +342,13 @@ local function poseArm(chain: ArmChain, target: Vector3?, alpha: number)
 		return
 	end
 	local shoulder, elbow, wrist = chain.motors[1], chain.motors[2], chain.motors[3]
-	local torso = shoulder.Part0
-	if torso == nil then
-		return
-	end
-	local joint = torso.CFrame * shoulder.C0
+	local joint = shoulder.part0.CFrame * shoulder.c0
 	-- Pose du clip (ce que l'Animator écrit) : départ du mélange.
-	local clipUpper = joint * shoulder.Transform * shoulder.C1:Inverse()
-	local clipLower = clipUpper * elbow.C0 * elbow.Transform * elbow.C1:Inverse()
-	local clipHand = clipLower * wrist.C0 * wrist.Transform * wrist.C1:Inverse()
+	local clipUpper = joint * getTransform(shoulder) * shoulder.c1:Inverse()
+	local clipLower = clipUpper * elbow.c0 * getTransform(elbow) * elbow.c1:Inverse()
+	local clipHand = clipLower * wrist.c0 * getTransform(wrist) * wrist.c1:Inverse()
 	-- Pose visée : le bras de repos (vers le bas de la pièce) tourné vers la cible.
-	local rest = shoulder.C1:Inverse():VectorToWorldSpace(Vector3.new(0, -1, 0))
+	local rest = shoulder.c1:Inverse():VectorToWorldSpace(Vector3.new(0, -1, 0))
 	local toward = joint:VectorToObjectSpace(target - joint.Position)
 	if toward.Magnitude < 1e-3 or rest.Magnitude < 1e-3 then
 		return
@@ -307,16 +357,16 @@ local function poseArm(chain: ArmChain, target: Vector3?, alpha: number)
 	local axis = restUnit:Cross(want)
 	local angle = math.acos(math.clamp(restUnit:Dot(want), -1, 1))
 	local aimed = if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, angle) else CFrame.identity
-	local upper = joint * aimed * shoulder.C1:Inverse()
-	local lower = upper * elbow.C0 * elbow.C1:Inverse()
-	local hand = lower * wrist.C0 * wrist.C1:Inverse()
+	local upper = joint * aimed * shoulder.c1:Inverse()
+	local lower = upper * elbow.c0 * elbow.c1:Inverse()
+	local hand = lower * wrist.c0 * wrist.c1:Inverse()
 	if not chain.overridden then
 		chain.overridden = true
 		for _, item in chain.parts do
 			item.Anchored = true -- ancrées AVANT de couper les articulations : rien ne tombe
 		end
 		for _, motor in chain.motors do
-			motor.Enabled = false
+			setJointEnabled(motor, false)
 		end
 	end
 	chain.parts[1].CFrame = clipUpper:Lerp(upper, alpha)
@@ -327,7 +377,7 @@ end
 local function applyOverride(s: Seated, drive: Drive)
 	local neck = s.joints.Neck
 	if neck then
-		neck.Transform = CFrame.Angles(s.sign * math.rad(drive.pitch), math.rad(drive.yaw), 0)
+		setTransform(neck, CFrame.Angles(s.sign * math.rad(drive.pitch), math.rad(drive.yaw), 0))
 	end
 end
 
