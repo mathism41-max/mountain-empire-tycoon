@@ -213,6 +213,9 @@ local player = Players.LocalPlayer
 local current: Playback? = nil
 -- Décalage du son de l'objet après le couvercle (écoute du 17/12).
 local BURST_AFTER_LID = 0.2
+-- Glace qui se fend après l'aspiration ; durée du souffle retenu (fichier MET_Chest_Hold, 1,2 s).
+local ICE_AFTER_WHOOSH = 0.3
+local HOLD_SOUND_SECONDS = 1.2
 local bound = false
 local R = ChestArenaRules
 
@@ -1243,7 +1246,12 @@ local function onEvent(p: Playback, scene: Scene, ev: TimedEvent, t: number)
 	if name == "WhooshIn" then
 		ArenaAudio.Play("WhooshIn")
 	elseif name == "IceCrack" then
-		ArenaAudio.Play("IceCrack")
+		-- Écoute du 17/12 : l'aspiration et la glace partaient ensemble ; la glace se fend ICE_AFTER_WHOOSH s après.
+		task.delay(ICE_AFTER_WHOOSH, function()
+			if current == p then
+				ArenaAudio.Play("IceCrack")
+			end
+		end)
 		haptic("IceCrack")
 	elseif name == "CaveIn" then
 		ArenaAudio.Loop("CaveAmbience", 1)
@@ -1264,7 +1272,14 @@ local function onEvent(p: Playback, scene: Scene, ev: TimedEvent, t: number)
 			ArenaAudio.Loop("Pulse", 0.6)
 		end
 	elseif name == "Hold" then
-		ArenaAudio.Play("Hold")
+		-- Le souffle (≈ HOLD_SOUND_SECONDS) FINIT sur le palier qui suit, au lieu de partir au début de l'attente.
+		local palier = tl.paliers[index]
+		local wait = if palier then math.max(0, palier.start - t - HOLD_SOUND_SECONDS) else 0
+		task.delay(wait, function()
+			if current == p then
+				ArenaAudio.Play("Hold")
+			end
+		end)
 	elseif name == "Palier" then
 		local rarity = ev.rarity or plan.rarity
 		local rank = R.Rank(rarity)
