@@ -773,6 +773,12 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 
 	-- Lumière et sons.
 	local savedClock = Lighting.ClockTime
+	-- 4e passe (18/12) : la fin du plan 3 virait au noir (l'éclairage du ciel se recalcule progressivement après le
+	-- passage à la nuit). Ambiances et exposition relevées localement pendant la nuit, rendues à la fin (le
+	-- LightingController, en pause pendant la scène, reprend ensuite en fondu).
+	local savedAmbient = Lighting.Ambient
+	local savedOutdoor = Lighting.OutdoorAmbient
+	local savedExposure = Lighting.ExposureCompensation
 	local night = Instance.new("ColorCorrectionEffect")
 	night.Name = NIGHT_NAME
 	night.Enabled = false
@@ -890,6 +896,11 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		night.Saturation = grade.saturation * dark
 		night.TintColor = Color3.new(1, 1, 1):Lerp(grade.tint, dark)
 		local nightTime = if clock < 6.5 or clock > 18.5 then 1 else 0
+		local lift = math.max(dark, 0.6 * nightTime)
+		local nightLight = CFG.NightLight
+		Lighting.Ambient = savedAmbient:Lerp(nightLight.ambient, lift)
+		Lighting.OutdoorAmbient = savedOutdoor:Lerp(nightLight.outdoor, lift)
+		Lighting.ExposureCompensation = savedExposure + nightLight.exposure * lift
 		fillLight.Brightness = if t < B.PresentAt then CFG.MoonLight * math.max(0.45 * nightTime, dark) else 0
 		-- Neige.
 		local rate, gusty = R.Snowfall(t)
@@ -961,13 +972,16 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		local marcelHand = pose.rig.avatar:FindFirstChild("RightHand")
 		local copyHand = if walker then walker:FindFirstChild("RightHand") else nil
 		local toCF = if copyHand and copyHand:IsA("BasePart") then GoldenKey.Grip(copyHand) else meet
-		drive.armTarget = toCF.Position
+		-- 4e passe : visée à hauteur de taille du joueur (point Meet), plus bas que le visage, jamais vers la caméra.
+		drive.armTarget = (meet * CFrame.new(0, CFG.ArmAimHeight, 0)).Position
 		if state == "Hidden" then
 			key.model.Parent = nil
 		else
 			key.model.Parent = Props.Folder()
 			GoldenKey.SetGlow(key, glow)
-			local fromCF = if marcelHand and marcelHand:IsA("BasePart") then GoldenKey.Grip(marcelHand) else bench
+			-- Clé couchée dans le prolongement du bras (anneau dans la main, panneton vers le joueur) : jamais devant
+			-- le visage.
+			local fromCF = if marcelHand and marcelHand:IsA("BasePart") then GoldenKey.GripAlong(marcelHand) else bench
 			if state == "Held" then
 				GoldenKey.Place(key, fromCF)
 			elseif state == "Flying" then
@@ -993,6 +1007,9 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		end
 		cleaned = true
 		Lighting.ClockTime = savedClock
+		Lighting.Ambient = savedAmbient
+		Lighting.OutdoorAmbient = savedOutdoor
+		Lighting.ExposureCompensation = savedExposure
 		night:Destroy()
 		setLocalHidden(realCharacter, false)
 		for _, track in tracks do

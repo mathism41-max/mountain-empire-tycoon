@@ -149,6 +149,9 @@ export type HandsOnOpeningConfig = {
 		moustacheDown: number,
 	},
 	MoonLight: number, -- éclat de la lumière froide sur Marcel au plus noir (plan 3)
+	-- Nuit lisible (plans 1 à 3) : ambiances et exposition locales visées au plus noir (rendues à la fin).
+	NightLight: { ambient: Color3, outdoor: Color3, exposure: number },
+	ArmAimHeight: number, -- hauteur (studs au-dessus des pieds du joueur) visée par le bras tendu de Marcel
 	ShoulderSnowWidth: number, -- plaque de neige sur chaque épaule (studs), au bord extérieur du torse
 	ShoulderSnowBack: number, -- décalage vers le dos (studs) : rien devant le visage
 	-- Sortie du son : fondu de Sad To Hopeful si la scène est passée avant la clé, vent seul, retour de la musique du jeu.
@@ -308,10 +311,11 @@ local function sequence(sky: boolean, b: Beats): Sequence
 			-- 2e passe du 17/12 (« caméra dans son bras ») : devant lui, côté de sa main droite, à ≈ 5 studs de son
 			-- visage et ≈ 3 de la main : la main et la clé au premier tiers, le visage entier de trois quarts derrière ;
 			-- l'axe caméra-visage passe ≈ 1 stud à côté du bras tendu (vers le joueur, -Z du banc).
-			line(15.0, 18.0, DERIVE, { at("Bench", 3.0, 4.1, -4.2), at("Bench", 2.8, 4.1, -3.9) }, {
-				at("Bench", 0.7, 4.0, -1.2),
-				at("Bench", 0.7, 4.05, -1.3),
-			}, { fov = ramp(44, 42) }),
+			-- 4e passe : ≈ 50° sur le côté (au lieu de ≈ 34°) pour voir le bras de profil, la clé et le visage entier.
+			line(15.0, 18.0, DERIVE, { at("Bench", 3.9, 4.2, -3.0), at("Bench", 3.7, 4.15, -2.8) }, {
+				at("Bench", 0.5, 3.8, -1.1),
+				at("Bench", 0.5, 3.85, -1.2),
+			}, { fov = ramp(46, 44) }),
 		},
 	})
 	table.insert(shots, {
@@ -415,6 +419,12 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 		moustacheDown = 0.14,
 	},
 	MoonLight = 2.4,
+	NightLight = {
+		ambient = Color3.fromRGB(70, 82, 110),
+		outdoor = Color3.fromRGB(95, 110, 145),
+		exposure = 0.5,
+	},
+	ArmAimHeight = 2.3,
 	ShoulderSnowWidth = 0.45,
 	ShoulderSnowBack = 0.1,
 	Exit = { skipMusicFade = 1.5, windAlone = 6, gameMusicFade = 4.5 },
@@ -423,7 +433,7 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	SkyClock = { from = 19, to = 23 },
 	NightClock = 0.5,
 	DarkGrade = {
-		brightness = -0.16,
+		brightness = -0.1, -- 4e passe : au plus un fondu léger
 		contrast = 0.08,
 		saturation = -0.45,
 		tint = Color3.fromRGB(170, 190, 230),

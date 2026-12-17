@@ -9,6 +9,7 @@
 --   GoldenKey.New(parent, scale): Key       -- pièces ancrées, sans collision
 --   GoldenKey.Place(key, at: CFrame)        -- origine de la clé en `at`
 --   GoldenKey.Grip(hand: BasePart): CFrame
+--   GoldenKey.GripAlong(hand: BasePart): CFrame  -- clé couchée dans le prolongement du bras (main tendue)
 --   GoldenKey.SetGlow(key, glow)
 --   GoldenKey.Burst(key, count)             -- gerbe d'étincelles (arrivée dans la main)
 --   GoldenKey.WeldTo(key, hand)             -- posée à la prise et soudée à la main (pièces libres, sans masse)
@@ -118,6 +119,12 @@ end
 
 function GoldenKey.Grip(hand: BasePart): CFrame
 	return hand.CFrame * CFrame.new(0, -0.25, 0) * CFrame.Angles(math.rad(90), 0, 0)
+end
+
+-- Prise « tendue » : clé couchée dans le prolongement de l'avant-bras (tige vers -Y de la main, plan de la clé à plat
+-- quand le bras est à l'horizontale), anneau dans le poing.
+function GoldenKey.GripAlong(hand: BasePart): CFrame
+	return hand.CFrame * CFrame.new(0, -0.1, 0)
 end
 
 function GoldenKey.SetGlow(key: Key, glow: number)
