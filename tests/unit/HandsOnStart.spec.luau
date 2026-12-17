@@ -440,6 +440,38 @@ return function(test: TestKit.TestFn)
 		Equal(owned.reason, "Owned")
 	end)
 
+	test("objectif de l'ancien début validé sans prime quand la boucle est allumée", function()
+		Equal(R.UnpaidObjective("TraceSlope"), true, "ouvrir la piste au PC ne verse pas les 500 de TraceSlope")
+		Equal(R.UnpaidObjective("OpenStation"), false, "les autres objectifs ne sont pas touchés")
+		Equal(R.UnpaidObjective(nil), false)
+		Equal(R.UnpaidObjective(12), false)
+		-- La règle de validation : prime 0 = marqué réussi, `pay` jamais appelé, et plus jamais payable ensuite.
+		local EconomyRules = require(Shared.Utilities.EconomyRules)
+		local completed: { [string]: number } = {}
+		local paid = 0
+		local function pay(spec): boolean
+			paid += spec.reward
+			return true
+		end
+		local function unpaid(id: unknown)
+			local spec = EconomyRules.GetObjective(id)
+			if spec == nil then
+				return nil
+			end
+			local copy = table.clone(spec)
+			copy.reward = 0
+			return copy
+		end
+		local ok = EconomyRules.CompleteObjective(completed, "TraceSlope", 100, pay, unpaid)
+		True(ok, "validé")
+		Equal(paid, 0, "aucune prime versée")
+		True(completed.TraceSlope ~= nil, "marqué réussi")
+		local again, refusal = EconomyRules.CompleteObjective(completed, "TraceSlope", 200, pay)
+		Equal(again, false, "interrupteur éteint ensuite : jamais payé")
+		Equal(refusal, "AlreadyCompleted")
+		Equal(paid, 0)
+	end)
+
 	test("piste ouverte : chaque client paie ×2 (déduit de l'état, pas stocké)", function()
 		Equal(R.PayFactor(false), 1)
 		Equal(R.PayFactor(true), C.SlopePayFactor)

@@ -39,7 +39,10 @@ local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local ObjectiveGate = require(Shared.Utilities.ObjectiveGate)
 local Signal = require(Shared.Utilities.Signal)
 
+local HandsOnRules = require(Shared.Utilities.HandsOnRules)
+
 local EconomyService = require(script.Parent.EconomyService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 type ObjectiveId = EconomyTypes.ObjectiveId
@@ -88,6 +91,22 @@ function ObjectiveService.Complete(player: Player, objectiveId: unknown): (boole
 			return NewStartEconomy.Objective(id, true)
 		end
 		else nil
+	-- Nouvelle boucle du début, lot 3 (Features.HandsOnStart éteint par défaut ; test Studio du 17/12) : allumée pour
+	-- ce joueur, un objectif de Config/HandsOnStart.UnpaidObjectives (TraceSlope) est marqué réussi SANS prime (prime
+	-- 0 : `pay` n'est pas appelé). Marqué pour toujours : il ne paiera ni plus tard, ni à l'extinction, ni au
+	-- rechargement. Éteint : rien ne change.
+	if FeatureGate.IsOn("HandsOnStart", player) and HandsOnRules.UnpaidObjective(objectiveId) then
+		local base = override
+		override = function(id: unknown): EconomyTypes.ObjectiveSpec?
+			local spec = (if base then base(id) else nil) or EconomyRules.GetObjective(id)
+			if spec == nil then
+				return nil
+			end
+			local unpaid = table.clone(spec)
+			unpaid.reward = 0
+			return unpaid
+		end
+	end
 	local ok, refusal, objective = EconomyRules.CompleteObjective(completed, objectiveId, os.time(), function(spec)
 		return pay(player, spec.reward)
 	end, override)

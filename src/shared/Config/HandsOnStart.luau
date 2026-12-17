@@ -44,6 +44,9 @@ export type HandsOnStartConfig = {
 	PcSideMeters: number, -- place du PC : à cette distance du tapis, du côté de la location…
 	PcBackMeters: number, -- … et d'autant en arrière du tapis (côté joueur)
 	LeaveSlopeMaxMeters: number, -- piste ouverte : les clients partent vers elle, sur cette distance au plus
+	-- Objectifs de l'ancien début validés SANS prime tant que l'interrupteur est allumé pour le joueur (l'achat au PC
+	-- coûte son prix, rien d'autre) : marqués réussis pour toujours, jamais payés ensuite.
+	UnpaidObjectives: { string },
 	-- Personnage du client (gabarit nommé de Config/CharacterRigs.Named) ; absent : pas de corps, le jeu continue.
 	CustomerRig: string,
 }
@@ -79,6 +82,7 @@ local Config: HandsOnStartConfig = table.freeze({
 	PcSideMeters = 6,
 	PcBackMeters = 6,
 	LeaveSlopeMaxMeters = 20,
+	UnpaidObjectives = table.freeze({ "TraceSlope" }),
 	CustomerRig = "Staff",
 })
 

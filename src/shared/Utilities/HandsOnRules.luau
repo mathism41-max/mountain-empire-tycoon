@@ -126,6 +126,12 @@ function HandsOnRules.New(now: number, carryMax: number?): State
 	}
 end
 
+-- Objectif de l'ancien début validé sans prime quand l'interrupteur est allumé (Config.UnpaidObjectives ; test Studio
+-- du 17/12 : ouvrir la piste au PC versait les 500 de TraceSlope). Lu par Services/ObjectiveService.
+function HandsOnRules.UnpaidObjective(id: unknown): boolean
+	return typeof(id) == "string" and table.find(HandsOnStart.UnpaidObjectives, id) ~= nil
+end
+
 -- Piste ouverte : chaque client paie × SlopePayFactor.
 function HandsOnRules.PayFactor(slopeOpen: boolean): number
 	return if slopeOpen then HandsOnStart.SlopePayFactor else 1

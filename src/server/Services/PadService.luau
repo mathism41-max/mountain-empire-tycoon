@@ -436,7 +436,10 @@ local function publish(player: Player)
 	end
 	player:SetAttribute(PATTR.Phase, PadRules.EffectivePhase(onboarding))
 	player:SetAttribute(PATTR.PadsVisible, PadRules.VisibleAttribute(visible))
-	player:SetAttribute(PATTR.PadsBought, PadRules.BoughtCount(onboarding, config))
+	-- Lot 3 (test Studio du 17/12 : la barre « Réveil 1 / 25 » apparaissait après l'achat de la piste au PC) : boucle
+	-- à la main allumée, le compte AFFICHÉ reste 0 (aucune barre, aucun réveil d'un affichage de l'ancien début) ;
+	-- la sauvegarde garde le vrai compte.
+	player:SetAttribute(PATTR.PadsBought, if handsOn then 0 else PadRules.BoughtCount(onboarding, config))
 	player:SetAttribute(PATTR.PadsTotal, PadRules.Total(config)) -- QA S1 (2026-12-10) : sans les plaques coupées
 	local index = ValleyService.GetValleyIndex(player)
 	if index == nil or not ValleyService.IsOccupiedBy(player) then

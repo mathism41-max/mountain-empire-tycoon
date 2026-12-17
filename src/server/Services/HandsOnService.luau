@@ -59,6 +59,7 @@ local CounterService = require(script.Parent.CounterService)
 local EconomyService = require(script.Parent.EconomyService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local MovementService = require(script.Parent.MovementService)
+local ObjectiveService = require(script.Parent.ObjectiveService)
 local PadService = require(script.Parent.PadService)
 local SlopeService = require(script.Parent.SlopeService)
 local ValleyService = require(script.Parent.ValleyService)
@@ -876,6 +877,10 @@ local function prove(player: Player): Reply
 			expect("achat de la piste verte", PC, "Buy", 1, nil, -price)
 			wanted -= price
 			note(slopeOpen(player), "piste ouverte dans la station (état existant, chemin de la plaque)")
+			note(
+				ObjectiveService.IsCompleted(player, "TraceSlope"),
+				"objectif TraceSlope marqué réussi, sans prime (l'achat coûte son prix, rien d'autre)"
+			)
 			task.wait(gap)
 			expect("2e achat", PC, "None", 0, "Owned", 0)
 		end
