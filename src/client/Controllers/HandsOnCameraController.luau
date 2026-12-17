@@ -37,11 +37,15 @@ local COUNTER_TAG = "HandsOnCounter" -- attribut LineOrigin : centre du comptoir
 local IN = TweenInfo.new(0.3, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
 local OUT = TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local HOLD_C = 0.8 -- s : plan serré sur le plateau (on voit le tampon frapper, puis la trace d'encre)
--- Plan serré : place de la caméra par rapport au forfait posé (studs). De côté, vers le milieu du comptoir (jamais
--- dans sa paroi), un peu derrière le joueur et juste au-dessus du plateau : la main ne cache pas le forfait.
-local TRAY_SIDE = 2.2
-local TRAY_BACK = 1.4
-local TRAY_UP = 1.5
+-- Plan serré (refait après le Play du studio du 17/12 : la caméra entrait dans la tête). En PLONGÉE au-dessus du
+-- plateau, décalée sur le côté (vers le milieu du comptoir), le forfait au centre. Champ resserré pour que le forfait
+-- (0,9 stud) tienne plus d'un quart de la largeur : à 2,6 studs et 40° de champ, l'écran 16/9 montre 3,4 studs.
+local TRAY_DISTANCE = 2.6 -- studs, de la caméra au forfait
+local TRAY_MIN_DISTANCE = 1.2
+local TRAY_PITCH = math.rad(55) -- plongée
+local TRAY_BACK_SHARE = 0.25 -- part du recul prise vers le joueur (le reste sur le côté) : on voit ses mains entrer
+local TRAY_FOV = 40
+local PASS_RIGHT = 0.5 -- le forfait est posé à droite du milieu du plateau (Controllers/HandsOnGestureController)
 local EYE_HEIGHT = 1.6 -- studs au-dessus de la racine du personnage
 
 local playing = false
@@ -144,8 +148,26 @@ local function ownTagged(tag: string): BasePart?
 	return nil
 end
 
--- Plan serré sur le plateau du comptoir (17/12) : vrai si le plateau est connu.
-local function playTray(camera: Camera): boolean
+-- Tête, visage, cheveux et accessoires du joueur : invisibles pour LUI seul pendant le plan serré (ils ne peuvent
+-- pas couper le cadre). Les mains et les bras restent visibles.
+local function setHeadHidden(character: Model, hidden: boolean)
+	local value = if hidden then 1 else 0
+	for _, child in character:GetChildren() do
+		if child:IsA("Accessory") or child.Name == "Head" then
+			for _, item in child:GetDescendants() do
+				if item:IsA("BasePart") or item:IsA("Decal") then
+					item.LocalTransparencyModifier = value
+				end
+			end
+			if child:IsA("BasePart") then
+				child.LocalTransparencyModifier = value
+			end
+		end
+	end
+end
+
+-- Plan serré sur le plateau du comptoir, en plongée : vrai si le plateau est connu.
+local function playTray(camera: Camera, character: Model): boolean
 	local tray, counter = ownTagged(TRAY_TAG), ownTagged(COUNTER_TAG)
 	if tray == nil then
 		return false
@@ -163,15 +185,32 @@ local function playTray(camera: Camera): boolean
 		local toCenter = (origin - tray.Position):Dot(right)
 		side = if toCenter >= 0 then right else -right
 	end
-	local pass = tray.Position + right * 0.5
-	local from = pass + side * TRAY_SIDE - forward * TRAY_BACK + Vector3.new(0, TRAY_UP, 0)
-	tweenCamera(camera, IN, CFrame.lookAt(from, pass + Vector3.new(0, 0.25, 0)))
+	local pass = tray.Position + right * PASS_RIGHT
+	local target = pass + Vector3.new(0, 0.15, 0)
+	local flat = (side * (1 - TRAY_BACK_SHARE) - forward * TRAY_BACK_SHARE).Unit
+	local toCamera = flat * math.cos(TRAY_PITCH) + Vector3.yAxis * math.sin(TRAY_PITCH)
+	-- La caméra n'est dans aucune pièce : rayon du forfait vers elle ; un obstacle (auvent, enseigne) la rapproche.
+	local distance = TRAY_DISTANCE
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character, camera }
+	local hit = Workspace:Raycast(target, toCamera * (TRAY_DISTANCE + 0.5), params)
+	if hit then
+		distance = math.max(hit.Distance - 0.5, TRAY_MIN_DISTANCE)
+	end
+	setHeadHidden(character, true)
+	local fov = camera.FieldOfView
+	local narrow = TweenService:Create(camera, IN, { FieldOfView = TRAY_FOV })
+	narrow:Play()
+	tweenCamera(camera, IN, CFrame.lookAt(target + toCamera * distance, target, forward))
 	task.wait(HOLD_C)
+	narrow:Destroy()
+	TweenService:Create(camera, OUT, { FieldOfView = fov }):Play()
 	return true
 end
 
-local function playShoulder(camera: Camera, root: BasePart, look: Vector3)
-	if playTray(camera) then
+local function playShoulder(camera: Camera, character: Model, root: BasePart, look: Vector3)
+	if playTray(camera, character) then
 		return
 	end
 	local flat = Vector3.new(look.X - root.Position.X, 0, look.Z - root.Position.Z)
@@ -198,19 +237,21 @@ local function play(mode: string)
 	end
 	playing = true
 	local back = camera.CFrame
+	local fov = camera.FieldOfView
 	camera.CameraType = Enum.CameraType.Scriptable
 	local ok, err = pcall(function()
 		if mode == "A" then
 			playFirstPerson(camera, character, root, look)
 		else
-			playShoulder(camera, root, look)
+			playShoulder(camera, character, root, look)
 		end
 		-- Retour, seulement si personne d'autre n'a repris la caméra entre-temps.
 		if camera.CameraType == Enum.CameraType.Scriptable then
 			tweenCamera(camera, OUT, back)
 		end
 	end)
-	setCharacterHidden(character, false)
+	setCharacterHidden(character, false) -- remet aussi la tête et les accessoires du plan serré
+	camera.FieldOfView = fov
 	for _, child in camera:GetChildren() do
 		if child:IsA("BasePart") and string.sub(child.Name, 1, 7) == "HandsOn" then
 			child:Destroy() -- geste interrompu : aucune pièce ne reste devant la caméra

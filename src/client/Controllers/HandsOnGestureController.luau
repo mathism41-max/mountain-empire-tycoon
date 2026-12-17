@@ -497,7 +497,9 @@ local function stepPlayer(now: number, dt: number, reduced: boolean): boolean
 		local t = now - giveStart
 		if t < HandsOnPoses.GiveSeconds then
 			busy = true
-			addPose(wanted, HandsOnPoses.Give(t, reduced), true, true)
+			-- La paire donnée est tendue debout devant le joueur (posée par le serveur). S'il lui en reste en main, son
+			-- bras droit les garde le long du corps (elles resteraient debout) : il tend la main gauche seule.
+			addPose(wanted, HandsOnPoses.Give(t, reduced), not carrying, true)
 		else
 			giveAt = nil
 		end
@@ -579,7 +581,7 @@ local function stepCustomer(model: Model, customer: Customer, now: number, reduc
 		else
 			stopTrack(rig, "CustomerTapFoot")
 		end
-		-- Il repart avec sa paire : le bras droit la tient contre l'épaule.
+		-- Il repart avec sa paire : debout dans sa main droite, le bras le long du corps.
 		if model:GetAttribute(ATTR_CARRY) == "Pair" then
 			busy = true
 			local pose = HandsOnPoses.Transforms(HandsOnPoses.Carry("Pair"))

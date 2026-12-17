@@ -157,6 +157,9 @@ local function flyBills(cents: number)
 	pcall(loaded.CoinBurst, from, cents, { silent = true })
 end
 
+local HIRE_QUIET_SECONDS = 2.5
+local hireQuietUntil = 0
+
 local function onPaid()
 	local seq = player:GetAttribute(ATTR_PAID_SEQ)
 	if typeof(seq) ~= "number" then
@@ -169,9 +172,13 @@ local function onPaid()
 		if player:GetAttribute(ATTR_PAID_KIND) == "Stamp" and Feedback.ToneReady("HandsStamp") then
 			Feedback.PlayTone("HandsStamp")
 		end
-		-- Un pop par client payé, en rafale, de plus en plus aigu ; vibration légère (réglages du joueur).
-		for _, pop in HandsOnRules.PopPlan(number(ATTR_PAID_COUNT)) do
-			task.delay(pop.delay, Feedback.Play, "Serve", { pitch = pop.pitch, sound = "HandsPayPop" })
+		-- Un pop par client payé, en rafale, de plus en plus aigu ; vibration légère (réglages du joueur). Pas de pop
+		-- de Léa juste après son embauche : le « ka-ching » de l'achat reste seul.
+		local quiet = player:GetAttribute(ATTR_PAID_KIND) == "Lea" and os.clock() < hireQuietUntil
+		if not quiet then
+			for _, pop in HandsOnRules.PopPlan(number(ATTR_PAID_COUNT)) do
+				task.delay(pop.delay, Feedback.Play, "Serve", { pitch = pop.pitch, sound = "HandsPayPop" })
+			end
 		end
 		flyBills(number(ATTR_PAID_CENTS))
 	end
@@ -331,26 +338,34 @@ function HandsOnController.Activate()
 		if offer.id == "HandsOn:Stamp" and counter and tray then
 			approach(counter.Position, tray.Position + tray.CFrame.LookVector * 4)
 		elseif offer.id == "HandsOn:Give" and give then
-			approach(nil, give.Position)
+			-- À sa place réservée, face aux clients qui attendent (attribut Stand posé par le serveur).
+			local stand = give:GetAttribute("Stand")
+			approach(if typeof(stand) == "Vector3" then stand else nil, give.Position)
 		end
 	end
 end
 
 -- Ardoise « n / 20 » : le chiffre saute à chaque client servi (le texte est écrit par le serveur).
 local function watchSlate(instance: Instance)
-	local gui = instance:WaitForChild("Face", 5)
-	local label = if gui then gui:WaitForChild("Count", 5) else nil
-	if label == nil or not label:IsA("TextLabel") then
-		return
+	-- Deux faces (joueur, clients) : FaceFront et FaceBack.
+	local scales: { UIScale } = {}
+	for _, name in { "FaceFront", "FaceBack" } do
+		local gui = instance:WaitForChild(name, 5)
+		local label = if gui then gui:WaitForChild("Count", 5) else nil
+		if label and label:IsA("TextLabel") then
+			local scale = Instance.new("UIScale")
+			scale.Parent = label
+			table.insert(scales, scale)
+		end
 	end
-	local scale = Instance.new("UIScale")
-	scale.Parent = label
 	instance:GetAttributeChangedSignal("Served"):Connect(function()
 		if Feedback.VisualOptions().reducedMotion then
 			return
 		end
-		scale.Scale = if instance:GetAttribute("Glow") == true then 1.6 else 1.35
-		TweenService:Create(scale, SLATE_POP, { Scale = 1 }):Play()
+		for _, scale in scales do
+			scale.Scale = if instance:GetAttribute("Glow") == true then 1.6 else 1.35
+			TweenService:Create(scale, SLATE_POP, { Scale = 1 }):Play()
+		end
 	end)
 end
 
@@ -358,6 +373,9 @@ function HandsOnController.Init() end
 
 function HandsOnController.Start()
 	player:GetAttributeChangedSignal(ATTR_PAID_SEQ):Connect(onPaid)
+	player:GetAttributeChangedSignal("HandsOnTeamSeq"):Connect(function()
+		hireQuietUntil = os.clock() + HIRE_QUIET_SECONDS
+	end)
 	player:GetAttributeChangedSignal(ATTR_ON):Connect(warmGestures)
 	warmGestures()
 	player:GetAttributeChangedSignal(ATTR_CARRY):Connect(onCarry)

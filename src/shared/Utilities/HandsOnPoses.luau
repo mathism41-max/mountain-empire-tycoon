@@ -13,7 +13,7 @@
 --   HandsOnPoses.Stamp(t, reduced?): Pose      -- 0..StampSeconds ; StampImpact : instant de la frappe
 --   HandsOnPoses.StampHand(t): (height, weight) -- main droite guidée vers le forfait posé (0 = contact)
 --   HandsOnPoses.Squash(t): number             -- hauteur du tampon (1 = repos, < 1 = écrasé à la frappe)
---   HandsOnPoses.Carry(look): Pose             -- skis tenus : "Pair" (contre l'épaule) | "Bundle" (sous le bras)
+--   HandsOnPoses.Carry(look): Pose             -- skis tenus : "Pair" | "Bundle" (bras le long du corps)
 --   HandsOnPoses.Give(t, reduced?): Pose       -- 0..GiveSeconds
 --   HandsOnPoses.Point(t, turn): Pose          -- client : il montre le râtelier (`turn` : angle vers lui, rad)
 --   HandsOnPoses.Happy(t, reduced?): Pose      -- client : pouce levé et petit saut, 0..HappySeconds
@@ -146,18 +146,15 @@ function HandsOnPoses.Squash(t: unknown): number
 	return 1.08 - 0.08 * smooth(span(u, 0.56, 0.66))
 end
 
--- Skis tenus. Une paire : le bras le long du corps, l'avant-bras plié, la paire debout contre l'épaule. Fagot : le
--- bras un peu écarté, les paires serrées sous le bras.
+-- Skis tenus : le bras droit reste LE LONG DU CORPS, sans plier (les paires sont soudées debout à la main, talon
+-- au-dessus du sol : Services/HandsOnService) ; à peine écarté pour une paire, un peu plus pour un fagot. La pose
+-- remplace celle de la marche : les skis ne se balancent pas.
 function HandsOnPoses.Carry(look: unknown): Pose
 	local pose = rest()
 	if look == "Pair" then
-		pose.rShoulder = math.rad(6)
-		pose.rElbow = math.rad(84)
-		pose.rOut = math.rad(4)
+		pose.rOut = math.rad(3)
 	elseif look == "Bundle" then
-		pose.rShoulder = math.rad(-6)
-		pose.rElbow = math.rad(64)
-		pose.rOut = math.rad(20)
+		pose.rOut = math.rad(8)
 	end
 	return pose
 end
@@ -170,10 +167,11 @@ function HandsOnPoses.Give(t: unknown, reduced: boolean?): Pose
 		return pose
 	end
 	local reach = outCubic(span(u, 0, 0.35)) * (1 - smooth(span(u, 0.55, 1)))
-	pose.rShoulder = math.rad(78) * reach
-	pose.lShoulder = math.rad(70) * reach
-	pose.rElbow = math.rad(16) * reach
-	pose.lElbow = math.rad(22) * reach
+	-- Bras tendus à hauteur d'épaule, presque droits : la paire est tenue DEBOUT devant soi, à bout de bras.
+	pose.rShoulder = math.rad(84) * reach
+	pose.lShoulder = math.rad(80) * reach
+	pose.rElbow = math.rad(6) * reach
+	pose.lElbow = math.rad(10) * reach
 	pose.rOut = math.rad(-6) * reach
 	pose.lOut = math.rad(-6) * reach
 	return scaled(pose, reduced)

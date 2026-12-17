@@ -53,7 +53,7 @@
 --   HandsOnRules.Prompt(view, where): PromptOffer?           -- invite à montrer (client, affichage seulement)
 --   Passe de finition « servir un client » (RENDU seulement, aucune règle d'argent) : Places rend aussi `stamp` et
 --   `give` (les deux points du service, Config StampPoint / GivePoint) ; Where accepte le point `give` ;
---   PopPlan(count), Kaching(price), LeaCard(served, lea, selling), Slate(served, lea), IncomeShown(handsOn, leaCashed),
+--   PopPlan(count), Kaching(price), LeaCard(served, lea, selling), Slate(served, lea), IncomeShown(handsOn, leaCashed, rate),
 --   Impatient(phase, waited), CarryLook(count).
 
 local HandsOnSave = require(script.Parent.HandsOnSave)
@@ -137,7 +137,8 @@ export type Places = {
 	lea: Vector2, -- où Léa attend une fois débloquée (de l'autre côté du tapis)
 	stamp: Vector2, -- point « tampon » : où le joueur se tient, derrière le comptoir (Config StampPoint)
 	give: Vector2, -- point « remise des skis » : centre des clients qui attendent leur paire (Config GivePoint)
-	leaveGive: Vector2, -- 1er point du départ d'un client servi : il longe le bout du comptoir, côté location
+	leaveGive: Vector2, -- départ d'un client servi : il contourne par ici, au large du râtelier
+	giveStand: Vector2, -- place RÉSERVÉE du joueur pour la remise, face au 1er rang (aucun client n'y passe)
 	giveSlots: { Vector2 }, -- où attend le client de chaque place de la file une fois tamponné (autour de `give`)
 	axis: Vector2, -- unité : du comptoir vers le côté employé
 }
@@ -656,8 +657,8 @@ end
 -- La place la plus proche à portée gagne (une seule à la fois).
 -- `stamp` : point « tampon ». `rack2` : 2e râtelier s'il est acheté (même place « râtelier »).
 -- `give` : point « remise des skis » (absent : aucune remise possible).
--- `line` : ligne du comptoir. Donnée, le tampon ne compte que DERRIÈRE le comptoir et la remise que DEVANT (on ne
--- donne pas des skis par-dessus le guichet, on ne tamponne pas depuis la file).
+-- `line` : ligne du comptoir. Donnée, le tampon ne compte que DERRIÈRE le comptoir (on ne tamponne pas depuis la
+-- file). La remise ne s'atteint pas de derrière le comptoir : sa portée est trop courte (Config).
 function HandsOnRules.Where(
 	feet: Vector2?,
 	stamp: Vector2,
@@ -687,9 +688,9 @@ function HandsOnRules.Where(
 	if behind ~= false then
 		try("Counter", stamp, HandsOnStart.CounterReachStuds)
 	end
-	if behind ~= true then
-		try("Give", give, HandsOnStart.GiveReachStuds)
-	end
+	-- Remise : près du 1er rang des clients, qui est devant le comptoir et après son bout ; la portée est trop courte
+	-- pour l'atteindre de derrière le comptoir (test « vraie tâche »).
+	try("Give", give, HandsOnStart.GiveReachStuds)
 	try("Rack", rack, HandsOnStart.RackReachStuds)
 	try("Rack", rack2, HandsOnStart.RackReachStuds)
 	try("Pc", pc, HandsOnStart.PcReachStuds)
@@ -734,19 +735,22 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 		return counter + side * point.sideMeters + axis * point.backMeters
 	end
 	local give = service(HandsOnStart.GivePoint)
-	-- Clients qui attendent leurs skis : trois de front, deux rangs serrés, centrés sur le point de remise ; chaque
-	-- place de la file a la sienne (personne ne se chevauche).
+	-- Clients qui attendent leurs skis : en ligne devant le comptoir (1er rang centré sur le point de remise), tournés
+	-- vers le joueur ; un 2e rang derrière si la ligne est pleine. Places données dans l'ordre d'arrivée (1 = la plus
+	-- proche du comptoir), jamais deux clients à la même.
 	local giveSlots: { Vector2 } = {}
 	local gap = HandsOnStart.GiveSlotMeters
+	local perRow = HandsOnStart.GiveColumns
 	for slot = 1, HandsOnStart.QueueMax do
-		local column = (slot - 1) % 3
-		local row = (slot - 1) // 3
-		giveSlots[slot] = give + side * ((column - 1) * gap) - axis * ((row - 0.5) * gap)
+		local column = (slot - 1) % perRow
+		local row = (slot - 1) // perRow
+		giveSlots[slot] = give - side * ((column - (perRow - 1) / 2) * gap) - axis * (row * gap)
 	end
 	return {
 		stamp = service(HandsOnStart.StampPoint),
 		give = give,
-		leaveGive = give + axis * HandsOnStart.GiveLeaveMeters,
+		leaveGive = give - side * HandsOnStart.GiveLeaveSideMeters + axis * HandsOnStart.GiveLeaveBackMeters,
+		giveStand = give + axis * HandsOnStart.GiveStandMeters,
 		giveSlots = giveSlots,
 		axis = axis,
 		pc = pc,
@@ -757,7 +761,7 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 		leaveSide = leaveSide,
 		leaveEnd = leaveEnd,
 		rack = rental + rackDir * HandsOnStart.RackFrontMeters,
-		-- 2e râtelier : à quelques pas des clients qui attendent leurs skis, un peu plus loin du comptoir qu'eux.
+		-- 2e râtelier : à quelques pas de la place de remise, derrière la ligne du comptoir, sur le chemin du joueur.
 		rack2 = give - side * HandsOnStart.Rack2SideMeters - axis * HandsOnStart.Rack2BackMeters,
 	}
 end
@@ -860,10 +864,14 @@ function HandsOnRules.Slate(served: unknown, lea: unknown): Slate
 	return { shown = lea ~= "Hired", served = count, goal = goal, glow = count >= goal }
 end
 
--- Compteur « €/s » du HUD : caché tant que la boucle est active ET que Léa n'a pas encore encaissé seule. Boucle
--- éteinte : toujours montré (HUD inchangé).
-function HandsOnRules.IncomeShown(handsOn: unknown, leaCashed: unknown): boolean
-	return handsOn ~= true or leaCashed == true
+-- Compteur « €/s » du HUD : caché tant que la boucle est active ET que Léa n'a pas encore encaissé seule, ET tant
+-- que la valeur à écrire (`rate`) n'est pas au-dessus de zéro : jamais de « 0 €/s » à l'embauche. Boucle éteinte :
+-- toujours montré (HUD inchangé).
+function HandsOnRules.IncomeShown(handsOn: unknown, leaCashed: unknown, rate: unknown): boolean
+	if handsOn ~= true then
+		return true
+	end
+	return leaCashed == true and finite(rate) and (rate :: number) > 0
 end
 
 -- Un client qui attend (tampon ou skis) depuis plus de ImpatientSeconds tape du pied.
@@ -874,7 +882,7 @@ function HandsOnRules.Impatient(phase: unknown, waited: unknown): boolean
 	return finite(waited) and (waited :: number) > HandsOnStart.ImpatientSeconds
 end
 
--- Paires tenues : une seule = verticale contre l'épaule ; 2 et plus = fagot sous le bras.
+-- Paires tenues : une seule, ou un fagot (2 et plus) ; toujours debout, le bras le long du corps.
 export type CarryLook = "None" | "Pair" | "Bundle"
 
 function HandsOnRules.CarryLook(count: unknown): CarryLook

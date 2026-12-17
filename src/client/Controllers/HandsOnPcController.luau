@@ -1737,7 +1737,7 @@ local function onTeam()
 			local from = stand.Position + dir * 5 + Vector3.new(0, 2.5, 0)
 			print("[HandsOn] embauche : la caméra va voir Léa au guichet")
 			tweenCamera(CAM_SCENE, CFrame.lookAt(from, (counter.Position + stand.Position) / 2))
-			Feedback.Play("StationOpen")
+			-- Pas de 2e son : le « ka-ching » de l'achat suffit (Play du studio du 17/12 : 3 sons à la suite).
 			local untilAt = os.clock() + 1.6
 			while not skip and os.clock() < untilAt do
 				task.wait()

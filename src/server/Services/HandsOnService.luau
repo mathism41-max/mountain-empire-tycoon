@@ -124,17 +124,18 @@ local PC_TAG = "HandsOnPc" -- pièce d'ancrage devant l'écran du PC (invite et 
 local STAND_TAG = "HandsOnStand" -- pièce d'ancrage au milieu du 1er rang des clients (caméra d'essai du client)
 local GIVE_TAG = "HandsOnGive" -- pièce d'ancrage du point de remise des skis
 local TRAY_TAG = "HandsOnTray" -- pièce d'ancrage du plateau du comptoir : le forfait y est posé (LookVector = vers le client)
--- Skis dans la main : place FIXE dans le repère de la pièce RightHand (repère de l'Art, animation Player_CarrySkis,
--- rig bloc, échelle 1 : la longueur de la paire suit -Z de la main). La soudure suit donc la main quelle que soit
--- l'animation et quel que soit le genre de joint (Motor6D ou AnimationConstraint).
-local SKIS_IN_HAND =
-	CFrame.new(-0.219, -0.051, -0.145, 0.995, -0.019, -0.098, 0.099, 0.151, 0.984, -0.004, -0.988, 0.152)
-local PAIR_GRIP_UP = 1.7 -- studs : hauteur de la prise au-dessus du pied de la paire
-local BUNDLE_GRIP_UP = 2.5 -- fagot : tenu par le milieu
+-- Skis dans la main : soudure à place FIXE sur la pièce RightHand (elle suit la main quelle que soit l'animation, avec
+-- Motor6D comme avec AnimationConstraint). La place est calculée pour le bras le long du corps (les axes de la main
+-- sont alors ceux du personnage) : paire VERTICALE, épaisseur dans l'axe du regard (le plat vers l'arrière), talon
+-- au-dessus du sol. Le bras est tenu le long du corps par le client du jeu (HandsOnPoses.Carry).
+local PAIR_OUT = 0.3 -- studs : la paire est tenue juste à l'extérieur de la main
+local PAIR_STACK = 0.4 -- fagot : écart entre deux paires, d'avant en arrière
+local FIGURE_CARRY_ATTR = "HandsOnCarry" -- sur le modèle d'un client : "Pair" quand il tient sa paire
 local CUSTOMER_TAG = "HandsOnCustomer" -- chaque client (gestes joués par le client du jeu)
 local SLATE_TAG = "HandsOnSlate" -- ardoise « Clients servis : n / 20 »
 local PHASE_ATTR = "HandsOnPhase" -- sur le modèle d'un client : sa phase (HandsOnRules.Phase)
-local FIGURE_CARRY_ATTR = "HandsOnCarry" -- sur le modèle d'un client : "Pair" quand il tient sa paire
+local HANDOVER_REACH = 1.6 -- studs : la paire tendue est à cette distance du joueur (à bout de bras)
+local HANDOVER_HEEL = 1.6 -- studs : hauteur de son talon pendant la remise (mains à hauteur d'épaule)
 local GIVE_WALK_SPEED = 9 -- studs/s : marche du client tamponné vers sa place d'attente des skis
 local HAPPY_PAUSE = 0.9 -- s : le client reste sur place (joie) avant de partir ; pris sur son temps de départ
 local CAMERA_ATTR = "HandsOnCamera" -- caméra du geste, réglage de session : "A" | "C" | "Off" ; absent = "C"
@@ -195,6 +196,10 @@ local CUSTOMER_LOOK = table.freeze({
 	pants = Color3.fromHex("2B3A55"),
 })
 
+-- Forme d'une paire : `align` la met debout (longueur verticale, épaisseur d'avant en arrière) ; `center` = milieu
+-- des skis une fois alignés ; `length` = leur longueur.
+type PairShape = { align: CFrame, center: Vector3, length: number }
+
 type Figure = { model: Model, bubble: TextLabel?, tween: Tween?, skis: Model? }
 
 type Session = {
@@ -204,12 +209,13 @@ type Session = {
 	folder: Folder,
 	stampStuds: Vector2, -- plan local, studs : point « tampon »
 	line: HandsOnRules.CounterLine, -- plan local, studs : ligne du comptoir (tampon derrière, remise devant)
-	giveSlots: { Vector3 }, -- monde : où attend le client de chaque place une fois tamponné
+	giveSlots: { Vector3 }, -- monde : places d'attente des skis, dans l'ordre (1 = la plus proche du comptoir)
+	giveOrder: { number }, -- clients qui attendent leurs skis, dans l'ordre d'arrivée : le n-ième tient la place n
 	tray: BasePart?, -- ancre du plateau du comptoir
 	trayExact: boolean, -- l'ancre a été posée d'après la vraie pièce du plateau
 	giveStuds: Vector2, -- plan local, studs : point « remise des skis »
 	slate: BasePart?, -- ardoise « n / 20 » (retirée à l'embauche de Léa)
-	slateLabel: TextLabel?,
+	slateLabels: { TextLabel }, -- le chiffre, une étiquette par face
 	slateShown: string, -- dernier texte écrit sur l'ardoise
 	leaCashed: boolean, -- Léa a encaissé seule dans cette session
 	incomeNew: boolean, -- Léa embauchée dans cette session
@@ -492,6 +498,10 @@ local function removeFigure(session: Session, id: number)
 		stopTween(figure)
 		figure.model:Destroy()
 	end
+	local waiting = table.find(session.giveOrder, id)
+	if waiting then
+		table.remove(session.giveOrder, waiting)
+	end
 end
 
 local function removeFigures(session: Session)
@@ -513,7 +523,7 @@ end
 -- Une paire de skis à tenir : copie du modèle de l'Art (Config Models.Skis) sans son tas de neige ni ses repères,
 -- pièces libres, sans masse ni collision, soudées entre elles. Absent : deux planches simples (ancien provisoire).
 -- Renvoie le modèle (pivot au pied de la paire, debout, à l'origine) et sa pièce de prise.
-local function newPair(fresh: boolean, tint: number): (Model, BasePart)
+local function newPair(fresh: boolean, tint: number): (Model, BasePart, PairShape)
 	local path = HandsOnStart.Models.Skis
 	local asset = BuildingModels.FindAsset(path)
 	local model: Model
@@ -552,6 +562,40 @@ local function newPair(fresh: boolean, tint: number): (Model, BasePart)
 	if hold == nil then
 		grip.Transparency = 1
 	end
+	-- Boîte des skis eux-mêmes (sans les bâtons) : côté le plus long = longueur, le plus fin = épaisseur.
+	local body: BasePart? = nil
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") and item ~= grip then
+			if endsWith(item.Name, HandsOnStart.Models.SkisBody) then
+				body = item
+				break
+			end
+			body = body or item
+		end
+	end
+	local shape: PairShape = { align = CFrame.identity, center = Vector3.new(0, 2.5 * scale, 0), length = 5 * scale }
+	if body then
+		local size = body.Size
+		local axes = { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis }
+		local sizes = { size.X, size.Y, size.Z }
+		local long, thin = 1, 1
+		for i = 2, 3 do
+			if sizes[i] > sizes[long] then
+				long = i
+			end
+			if sizes[i] < sizes[thin] then
+				thin = i
+			end
+		end
+		if long ~= thin then
+			local up = body.CFrame:VectorToWorldSpace(axes[long])
+			local depth = body.CFrame:VectorToWorldSpace(axes[thin])
+			-- Rotation qui met la longueur à la verticale et l'épaisseur dans l'axe avant-arrière.
+			local align = CFrame.Angles(0, math.rad(HandsOnStart.Models.SkisHeldYawDegrees), 0)
+				* CFrame.fromMatrix(Vector3.zero, up:Cross(depth), up, depth):Inverse()
+			shape = { align = align, center = align * body.Position, length = sizes[long] }
+		end
+	end
 	for _, item in model:GetDescendants() do
 		if item:IsA("BasePart") then
 			item.Anchored = false
@@ -567,7 +611,14 @@ local function newPair(fresh: boolean, tint: number): (Model, BasePart)
 			end
 		end
 	end
-	return model, grip
+	return model, grip, shape
+end
+
+-- Repère « pied de la paire » (modèle à l'origine) pour que les skis soient debout, leur milieu en (x, z) et leur
+-- talon à la hauteur `heel`, dans le repère donné par l'appelant.
+local function standing(shape: PairShape, x: number, heel: number, z: number): CFrame
+	local c = shape.center
+	return CFrame.new(x - c.X, heel - (c.Y - shape.length / 2), z - c.Z) * shape.align
 end
 
 local function findPart(model: Model, name: string): BasePart?
@@ -575,44 +626,41 @@ local function findPart(model: Model, name: string): BasePart?
 	return if found and found:IsA("BasePart") then found else nil
 end
 
--- Place du pied de la paire n° `index` dans le repère de la pièce qui la tient (constante : rien n'est lu de la pose).
--- Une paire : debout dans la main (repère de l'Art). Fagot : couchées sous le bras, spatules vers l'avant et un peu
--- levées, serrées par deux. R6 (pas de main) : le long du bras droit.
-local function gripFrame(look: HandsOnRules.CarryLook, index: number, r15: boolean): CFrame
-	local column, row = (index - 1) % 2, (index - 1) // 2
-	local scale = HandsOnStart.Models.SkisHeldScale
-	-- Quart de tour autour de la longueur de la paire : le plat des skis vers la caméra de dos (Config).
-	local yaw = CFrame.Angles(0, math.rad(HandsOnStart.Models.SkisHeldYawDegrees), 0)
-	if not r15 then
-		return CFrame.new(0.2 + column * 0.34, -2.7, -0.6 - row * 0.3) * yaw
+-- Hauteur de la main au-dessus du sol quand le bras est LE LONG DU CORPS (pas sa hauteur à cet instant : le bras
+-- peut être levé par un geste). R15 : haut du buste moins la longueur du bras (les pièces se recouvrent un peu : la
+-- vraie main est un rien plus haut, donc le talon des skis aussi). Sinon : part de la hauteur du personnage (Config).
+local function handHeight(character: Model, hand: BasePart): number
+	local box, size = character:GetBoundingBox()
+	local ground = box.Position.Y - size.Y / 2
+	local torso = findPart(character, "UpperTorso")
+	local upper, lower = findPart(character, "RightUpperArm"), findPart(character, "RightLowerArm")
+	local resting = size.Y * HandsOnStart.Models.SkisHandHeight
+	if torso and upper and lower then
+		local shoulder = torso.Position.Y + torso.Size.Y / 2
+		resting = shoulder - ground - (upper.Size.Y + lower.Size.Y + hand.Size.Y / 2)
 	end
-	if look == "Pair" then
-		return SKIS_IN_HAND * CFrame.new(0, -PAIR_GRIP_UP * scale, 0) * yaw
-	end
-	return CFrame.Angles(math.rad(-136), 0, 0)
-		* CFrame.new(-0.25 - column * 0.34, -BUNDLE_GRIP_UP * scale, -0.1 + row * 0.3)
-		* yaw
+	return math.clamp(resting, 0.6, 4)
 end
 
 -- `count` paires dans la main droite de `character` (modèle « HandsOnSkis » rangé dans le personnage). nil : pas de main.
+-- Debout, le plat vers l'arrière, talon à SkisHeelStuds du sol ; plusieurs paires : rangées d'avant en arrière.
 local function holdPairs(character: Model, count: number, fresh: boolean, shadows: boolean): Model?
 	local look = HandsOnRules.CarryLook(count)
-	local hand = findPart(character, "RightHand")
-	local r15 = hand ~= nil
-	hand = hand or findPart(character, "Right Arm")
+	local hand = findPart(character, "RightHand") or findPart(character, "Right Arm")
 	if hand == nil or look == "None" then
 		return nil
 	end
+	local heel = HandsOnStart.Models.SkisHeelStuds - handHeight(character, hand)
 	local model = Instance.new("Model")
 	model.Name = "HandsOnSkis"
 	for index = 1, count do
-		local pair, grip = newPair(fresh, index)
+		local pair, grip, shape = newPair(fresh, index)
 		local weld = Instance.new("Weld")
 		weld.Name = "HandGrip"
 		weld.Part0 = hand
 		weld.Part1 = grip
 		-- main -> pied de la paire -> pièce de prise (la copie est encore à l'origine : CFrame de la pièce = son écart).
-		weld.C0 = gripFrame(look, index, r15) * grip.CFrame
+		weld.C0 = standing(shape, PAIR_OUT, heel, (index - (count + 1) / 2) * PAIR_STACK) * grip.CFrame
 		weld.Parent = grip
 		if not shadows then
 			for _, item in pair:GetDescendants() do
@@ -627,8 +675,7 @@ local function holdPairs(character: Model, count: number, fresh: boolean, shadow
 	return model
 end
 
--- `count` paires dans la main droite du joueur : une paire debout contre l'épaule, 2 à 4 en fagot sous le bras
--- (visible de tous : posées par le serveur).
+-- `count` paires dans la main droite du joueur, debout le long du corps (visible de tous : posées par le serveur).
 local function attachCarry(player: Player, session: Session, count: number)
 	removeCarry(session)
 	local character = player.Character
@@ -660,29 +707,15 @@ end
 
 -- Petite ardoise sur un piquet, à côté du guichet, tournée vers le joueur. Le chiffre est écrit par le serveur ; le
 -- client du jeu le fait sauter (tag HandsOnSlate, attribut Served).
-local function buildSlate(session: Session)
-	local points = session.points
-	local toPlayer = (points.mat - points.counter) * Vector3.new(1, 0, 1)
-	local toLea = (points.lea - points.mat) * Vector3.new(1, 0, 1)
-	if toPlayer.Magnitude < 0.05 or toLea.Magnitude < 0.05 then
-		return
-	end
-	local at = points.counter + toPlayer.Unit * 3.5 + toLea.Unit * 5.5
-	local frame = CFrame.lookAt(at, at + toPlayer.Unit)
-	local model = Instance.new("Model")
-	model.Name = "Slate"
-	part(model, "Post", frame * CFrame.new(0, 1.6, 0), Vector3.new(0.35, 3.2, 0.35), WOOD).Material =
-		Enum.Material.WoodPlanks
-	part(model, "Frame", frame * CFrame.new(0, 3.9, 0), Vector3.new(3.6, 2.2, 0.3), WOOD).Material =
-		Enum.Material.WoodPlanks
-	local board =
-		part(model, "Board", frame * CFrame.new(0, 3.9, -0.12), Vector3.new(3.2, 1.8, 0.14), Color3.fromHex("2B2F33"))
-	board.Material = Enum.Material.Slate
+local SLATE_END_STUDS = 3.3 -- du milieu du comptoir (plateau de 8,5 studs) : au bout opposé à la place du tampon
+
+-- Une face de l'ardoise : titre + « n / 20 ». Rend l'étiquette du chiffre.
+local function slateFace(board: BasePart, face: Enum.NormalId): TextLabel
 	local gui = Instance.new("SurfaceGui")
-	gui.Name = "Face"
-	gui.Face = Enum.NormalId.Front
+	gui.Name = `Face{face.Name}`
+	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 60
+	gui.PixelsPerStud = 100
 	gui.LightInfluence = 0.4
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
@@ -704,10 +737,43 @@ local function buildSlate(session: Session)
 	count.Text = ""
 	count.Parent = gui
 	gui.Parent = board
+	return count
+end
+
+-- Petite ardoise de comptoir, posée SUR le plateau, au bout opposé à la place du tampon : lisible de la place du
+-- joueur (une face) et de celle des clients (l'autre face). Sans plateau connu : rien (elle sera posée au prochain
+-- affichage).
+local function buildSlate(session: Session)
+	local points = session.points
+	local tray = session.tray
+	local toPlayer = (points.mat - points.counter) * Vector3.new(1, 0, 1)
+	if tray == nil or toPlayer.Magnitude < 0.05 then
+		return
+	end
+	toPlayer = toPlayer.Unit
+	-- Le long du comptoir, à l'opposé de la place du tampon (qui est du côté de la location).
+	local toStamp = (points.stamp - points.counter) * Vector3.new(1, 0, 1)
+	local along = toStamp - toPlayer * toStamp:Dot(toPlayer)
+	along = if along.Magnitude > 0.05 then -along.Unit else toPlayer:Cross(Vector3.yAxis)
+	local center = Vector3.new(points.counter.X, tray.Position.Y, points.counter.Z)
+	local depth = (tray.Position - center):Dot(toPlayer) -- bord du plateau côté employé
+	local at = center + along * SLATE_END_STUDS + toPlayer * (depth - 0.45)
+	local frame = CFrame.lookAt(at, at + toPlayer)
+	local model = Instance.new("Model")
+	model.Name = "Slate"
+	for _, dx in { -0.75, 0.75 } do
+		part(model, "Foot", frame * CFrame.new(dx, 0.08, 0), Vector3.new(0.14, 0.16, 0.6), WOOD).Material =
+			Enum.Material.WoodPlanks
+	end
+	local board =
+		part(model, "Board", frame * CFrame.new(0, 0.76, 0), Vector3.new(1.8, 1.2, 0.12), Color3.fromHex("2B2F33"))
+	board.Material = Enum.Material.Slate
+	local front = slateFace(board, Enum.NormalId.Front) -- vers le joueur
+	local back = slateFace(board, Enum.NormalId.Back) -- vers les clients
 	board:AddTag(SLATE_TAG)
 	model.Parent = session.folder
 	session.slate = board
-	session.slateLabel = count
+	session.slateLabels = { front, back }
 end
 
 -- Ardoise à jour : chiffre, éclat doré à 20, retirée à l'embauche de Léa.
@@ -718,7 +784,7 @@ local function showSlate(session: Session, served: number, lea: HandsOnRules.Lea
 		if board then
 			local model = board.Parent
 			session.slate = nil
-			session.slateLabel = nil
+			session.slateLabels = {}
 			if model then
 				model:Destroy()
 			end
@@ -728,14 +794,16 @@ local function showSlate(session: Session, served: number, lea: HandsOnRules.Lea
 	if session.slate == nil then
 		buildSlate(session)
 	end
-	local board, label = session.slate, session.slateLabel
+	local board = session.slate
 	local text = `{slate.served} / {slate.goal}`
-	if board == nil or label == nil or session.slateShown == text then
+	if board == nil or session.slateShown == text then
 		return
 	end
 	session.slateShown = text
-	label.Text = text
-	label.TextColor3 = if slate.glow then Color3.fromHex("FFD66B") else Color3.fromHex("FFFFFF")
+	for _, label in session.slateLabels do
+		label.Text = text
+		label.TextColor3 = if slate.glow then Color3.fromHex("FFD66B") else Color3.fromHex("FFFFFF")
+	end
 	board:SetAttribute("Glow", slate.glow)
 	board:SetAttribute("Served", slate.served) -- en dernier : le client du jeu anime à ce signal
 end
@@ -1049,6 +1117,7 @@ local function start(player: Player, index: number): Session?
 		leaveSide = places.leaveSide,
 		leaveEnd = places.leaveEnd,
 		leaveGive = places.leaveGive,
+		giveStand = places.giveStand,
 		rack = places.rack,
 		rack2 = places.rack2,
 		pc = places.pc,
@@ -1091,7 +1160,10 @@ local function start(player: Player, index: number): Session?
 	counterAnchor:SetAttribute("LineOrigin", points.counter)
 	counterAnchor:SetAttribute("LineAxis", (points.mat - points.counter) * Vector3.new(1, 0, 1))
 	counterAnchor:AddTag(COUNTER_TAG)
-	anchor(folder, "GiveAnchor", points.give + Vector3.new(0, 3.5, 0)):AddTag(GIVE_TAG)
+	-- GiveAnchor : sur le 1er rang des clients qui attendent. Attribut Stand : place réservée du joueur, face à eux.
+	local giveAnchor = anchor(folder, "GiveAnchor", points.give + Vector3.new(0, 3.5, 0))
+	giveAnchor:SetAttribute("Stand", points.giveStand)
+	giveAnchor:AddTag(GIVE_TAG)
 	anchor(folder, "StandAnchor", points.stand + Vector3.new(0, 3, 0)):AddTag(STAND_TAG)
 	buildRack(folder, points.rack, points.counter - points.rack)
 	local pcScreen, pcLight = buildPc(folder, points.pc, points.mat - points.pc)
@@ -1116,11 +1188,12 @@ local function start(player: Player, index: number): Session?
 		stampStuds = metersToStuds(places.stamp),
 		line = { origin = metersToStuds(counter), axis = places.axis },
 		giveSlots = giveSlots,
+		giveOrder = {},
 		tray = nil,
 		trayExact = false,
 		giveStuds = metersToStuds(places.give),
 		slate = nil,
-		slateLabel = nil,
+		slateLabels = {},
 		slateShown = "",
 		leaCashed = false,
 		incomeNew = false,
@@ -1200,49 +1273,114 @@ local function leaveTarget(session: Session, toSlope: boolean): Vector3
 	return ValleyService.ToWorld(session.index, from + path) or fallback
 end
 
--- Tamponnés, les clients quittent la file et vont attendre leurs skis DEVANT le comptoir, du côté du râtelier (point
--- « remise », une place chacun), tournés vers le râtelier d'où revient le joueur. Rendu seulement : les règles ne
--- changent pas (ils attendent déjà leurs skis).
-local function toGiveSpot(session: Session, state: HandsOnRules.State, ids: { number })
-	for _, customer in state.customers do
-		local figure = if table.find(ids, customer.id) then session.figures[customer.id] else nil
-		local spot = session.giveSlots[customer.slot]
+-- Chaque client qui attend ses skis va à SA place (rang de session.giveOrder), tourné vers la place du joueur.
+-- Rendu seulement. Sans effet pour celui qui y est déjà.
+local function lineUp(session: Session)
+	for index, id in session.giveOrder do
+		local figure = session.figures[id]
+		local spot = session.giveSlots[index]
 		if figure and spot then
-			local id = customer.id
 			local gap = (spot - figure.model:GetPivot().Position).Magnitude
-			setClip(figure.model, "Walk")
-			walk(figure, spot, math.clamp(gap / GIVE_WALK_SPEED, 0.4, 2.5), function()
-				if session.figures[id] == figure and figure.model.Parent ~= nil then
-					figure.model:PivotTo(pivotAt(spot, session.points.rack))
-					setClip(figure.model, "Queue")
-				end
-			end)
+			if gap > 0.2 then
+				setClip(figure.model, "Walk")
+				walk(figure, spot, math.clamp(gap / GIVE_WALK_SPEED, 0.3, 2.5), function()
+					if session.figures[id] == figure and figure.model.Parent ~= nil then
+						figure.model:PivotTo(pivotAt(spot, session.points.giveStand))
+						setClip(figure.model, "Queue")
+					end
+				end)
+			end
 		end
 	end
 end
 
-local function leave(session: Session, id: number, toSlope: boolean)
+-- Tamponnés, les clients quittent la file et vont attendre leurs skis DEVANT le comptoir, après son bout côté
+-- râtelier : en ligne, une place chacun dans l'ordre d'arrivée, face à la place réservée du joueur. Rendu seulement :
+-- les règles ne changent pas (ils attendent déjà leurs skis).
+local function toGiveSpot(session: Session, state: HandsOnRules.State, ids: { number })
+	for _, customer in state.customers do
+		if table.find(ids, customer.id) and not table.find(session.giveOrder, customer.id) then
+			table.insert(session.giveOrder, customer.id)
+		end
+	end
+	lineUp(session)
+end
+
+-- Remise : la paire est tendue DEBOUT entre le joueur et le client (à bout de bras, le plat face à eux), un court
+-- instant ; ensuite le client la tient. Sans place du joueur connue : le client la tient tout de suite.
+local function handOver(session: Session, figure: Figure, giver: Vector3?)
+	local feet = figure.model:GetPivot().Position
+	local toward = if giver then (feet - giver) * Vector3.new(1, 0, 1) else Vector3.zero
+	if giver == nil or toward.Magnitude < 1 then
+		giveFigureSkis(session, figure)
+		return
+	end
+	local pair, grip, shape = newPair(session.state.bought.NewSkis == true, 1)
+	local reach = math.min(HANDOVER_REACH, toward.Magnitude / 2)
+	local base = Vector3.new(giver.X, feet.Y, giver.Z) + toward.Unit * reach
+	-- La pièce de prise est ancrée et posée ; les autres pièces lui sont soudées et la suivent.
+	local offset = grip.CFrame -- la copie est encore à l'origine
+	grip.Anchored = true
+	pair.Parent = session.folder
+	grip.CFrame = CFrame.lookAt(base, base + toward.Unit) * standing(shape, 0, HANDOVER_HEEL, 0) * offset
+	task.delay(HandsOnStart.Models.SkisHandoverSeconds, function()
+		pair:Destroy()
+		if figure.model.Parent ~= nil then
+			giveFigureSkis(session, figure)
+		end
+	end)
+end
+
+-- Départ d'un client servi. `giver` : place du joueur qui lui tend sa paire (absent : aucune mise en scène).
+local function leave(session: Session, id: number, toSlope: boolean, giver: Vector3?)
 	local figure = session.figures[id]
 	if figure == nil then
 		return
 	end
 	local points = session.points
-	-- Finition : il reçoit sa paire (dans la main), reste un instant sur place (joie, jouée par le client du jeu), puis
-	-- part. La pause est prise sur son temps de départ : la durée totale (règles) ne change pas.
-	giveFigureSkis(session, figure)
+	-- Il reçoit sa paire (tendue debout, puis dans sa main), reste un instant sur place (joie, jouée par le client du
+	-- jeu), puis part : il recule (il s'éloigne du joueur), contourne par le passage entre le comptoir et le râtelier,
+	-- et va vers la piste. La pause est prise sur son temps de départ : la durée totale (règles) ne change pas.
+	handOver(session, figure, giver)
 	figure.model:SetAttribute(PHASE_ATTR, "Leaving")
 	local pause = math.min(HAPPY_PAUSE, HandsOnStart.WalkOutSeconds * 0.3)
 	local walking = HandsOnStart.WalkOutSeconds - pause
-	local first = walking * 0.45
 	local last = leaveTarget(session, toSlope)
 	task.delay(pause, function()
 		if session.figures[id] ~= figure or figure.model.Parent == nil then
 			return
 		end
+		-- Il libère sa place d'attente seulement en partant (personne ne vient s'y mettre pendant sa joie).
+		local waiting = table.find(session.giveOrder, id)
+		if waiting then
+			table.remove(session.giveOrder, waiting)
+		end
+		local from = figure.model:GetPivot().Position
+		local away = (points.counter - points.mat) * Vector3.new(1, 0, 1)
+		local out = if away.Magnitude > 1e-3
+			then from + away.Unit * World.MetersToStuds(HandsOnStart.GiveOutMeters)
+			else from
+		-- Temps de chaque tronçon : au prorata de sa longueur.
+		local stops = { out, points.leaveGive, last }
+		local total = 0
+		local at = from
+		for _, stop in stops do
+			total += (stop - at).Magnitude
+			at = stop
+		end
 		setClip(figure.model, "Walk")
-		walk(figure, points.leaveGive, first, function()
-			walk(figure, last, walking - first, nil)
-		end)
+		local function go(index: number, start: Vector3)
+			local stop = stops[index]
+			if stop == nil or session.figures[id] ~= figure or figure.model.Parent == nil then
+				return
+			end
+			local share = if total > 0 then (stop - start).Magnitude / total else 1 / #stops
+			walk(figure, stop, math.max(walking * share, 0.05), function()
+				go(index + 1, stop)
+			end)
+		end
+		go(1, from)
+		lineUp(session) -- ceux qui attendent encore avancent d'une place
 	end)
 end
 
@@ -1490,8 +1628,11 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 		toGiveSpot(session, after, outcome.ids)
 	end
 	if outcome.kind == "Give" then
+		-- Le joueur tend les paires depuis sa place réservée (son client du jeu l'y amène au même instant). Aucune
+		-- mise en scène pendant la preuve : la place y est forcée.
+		local giverSpot = if forced == nil then session.points.giveStand else nil
 		for _, id in outcome.ids do
-			leave(session, id, open)
+			leave(session, id, open, giverSpot)
 			-- Client servi en entier par le joueur : compteur existant (il débloque Léa), écrit par son propriétaire.
 			PadService.CountServedByHand(player)
 		end
@@ -1820,7 +1961,9 @@ local function prove(player: Player): Reply
 			note(front.atGive == true and not front.atCounter, "au point de remise : les clients seulement")
 			local across = at(s.stampStuds - s.line.axis * 2 * (s.stampStuds - s.line.origin):Dot(s.line.axis))
 			note(not across.atCounter, "en face, côté clients : pas de tampon")
-			note(#s.giveSlots == HandsOnStart.QueueMax, "une place d'attente des skis par place de la file")
+			note(#s.giveSlots == HandsOnStart.QueueMax, "une place d'attente des skis par client possible")
+			local frontStuds = (s.line.origin - s.giveStuds):Dot(s.line.axis)
+			note(frontStuds >= 3 and frontStuds <= 4, `attente des skis à {frontStuds} studs devant le comptoir`)
 			note(s.tray ~= nil, `ancre du plateau posée ({if s.trayExact then "vraie pièce" else "place estimée"})`)
 		end
 	end

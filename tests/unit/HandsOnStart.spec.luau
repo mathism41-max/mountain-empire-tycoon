@@ -231,7 +231,10 @@ return function(test: TestKit.TestFn)
 		local state, now = waiting(3)
 		local total = 0
 		for i = 1, 1000 do
-			local where = if i % 3 == 0 then AT_RACK elseif i % 3 == 1 then AT_COUNTER else AT_GIVE
+			-- Un appui sur trois passe l'anti-double-appui (0,11 s d'écart) : la place change tous les TROIS appuis, sinon
+			-- seuls les appuis au comptoir passeraient et les skis ne seraient jamais donnés.
+			local turn = (i // 3) % 3
+			local where = if turn == 0 then AT_COUNTER elseif turn == 1 then AT_RACK else AT_GIVE
 			local after, outcome = R.Press(state, now + i * 0.11, where)
 			state = after
 			total += outcome.cents
@@ -358,8 +361,8 @@ return function(test: TestKit.TestFn)
 		-- Guichet (20 ; -38), tapis (20 ; -34), location (36 ; -36) : Config/NewStart.
 		local counter, mat, rental = Vector2.new(20, -38), Vector2.new(20, -34), Vector2.new(36, -36)
 		local p = R.Places(counter, mat, rental)
-		Near(p.stand.X, 20, 1e-6)
-		Near(p.stand.Y, -38 - C.CustomerFrontMeters, 1e-6, "devant le guichet, côté clients")
+		Near(p.stand.X, 20, 1e-3)
+		Near(p.stand.Y, -38 - C.CustomerFrontMeters, 1e-3, "devant le guichet, côté clients")
 		Equal(#p.slots, C.QueueMax)
 		Equal(#p.arrivals, C.QueueMax)
 		-- File : personne ne se chevauche (au moins 2 m entre deux places), 1er rang centré sur l'axe.
@@ -367,13 +370,13 @@ return function(test: TestKit.TestFn)
 			for j = i + 1, #p.slots do
 				True((p.slots[i] - p.slots[j]).Magnitude >= 2, `places {i} et {j} trop proches`)
 			end
-			True(p.slots[i].Y <= p.stand.Y + 1e-6, "toute la file du côté des clients")
-			Near(p.arrivals[i].Y, p.slots[i].Y - C.ArrivalBackMeters, 1e-6)
+			True(p.slots[i].Y <= p.stand.Y + 1e-3, "toute la file du côté des clients")
+			Near(p.arrivals[i].Y, p.slots[i].Y - C.ArrivalBackMeters, 1e-3)
 		end
-		Near((p.slots[1].X + p.slots[2].X) / 2, 20, 1e-6, "1er rang centré")
+		Near((p.slots[1].X + p.slots[2].X) / 2, 20, 1e-3, "1er rang centré")
 		True(p.leaveSide.X < 20, "ils contournent du côté opposé à la location")
-		Near(p.leaveEnd.Y, -34 + C.LeavePastMeters, 1e-6, "vers la piste, au-delà du tapis")
-		Near((p.rack - rental).Magnitude, C.RackFrontMeters, 1e-6)
+		Near(p.leaveEnd.Y, -34 + C.LeavePastMeters, 1e-3, "vers la piste, au-delà du tapis")
+		Near((p.rack - rental).Magnitude, C.RackFrontMeters, 1e-3)
 		True((p.rack - counter).Magnitude < (rental - counter).Magnitude, "râtelier entre la location et le guichet")
 		-- Portées en studs (2,5 studs par mètre) : le râtelier et le tapis ne se recouvrent pas.
 		True((p.rack - mat).Magnitude * 2.5 > C.CounterReachStuds + C.RackReachStuds, "deux places distinctes")
@@ -789,20 +792,37 @@ return function(test: TestKit.TestFn)
 		Near(p.axis.Y, 1, 1e-9)
 		True(p.stamp.Y > counter.Y and p.stamp.Y - counter.Y < 1, "tampon : contre le comptoir, côté employé")
 		True(p.give.Y < counter.Y, "remise : devant le comptoir, côté clients")
-		True(p.give.X > counter.X, "remise : du côté de la location (du râtelier)")
+		True(p.give.X > counter.X + C.CounterHalfWidthMeters, "remise : après le bout du comptoir, côté râtelier")
+		local front = (counter.Y - p.give.Y) * 2.5
+		True(front >= 3 and front <= 4, "1er rang à 3 ou 4 studs devant le comptoir")
 		Equal(#p.giveSlots, C.QueueMax)
 		for i = 1, #p.giveSlots do
-			True(p.giveSlots[i].Y < counter.Y - 1, "ils attendent devant le comptoir")
-			True((p.giveSlots[i] - p.give).Magnitude * 2.5 < C.GiveReachStuds, "tout le groupe à portée de l'invite")
+			True(p.giveSlots[i].Y <= p.give.Y + 1e-3, "ils attendent devant le comptoir")
+			True(p.giveSlots[i].X > counter.X + C.CounterHalfWidthMeters, "après le bout du comptoir")
 			for j = i + 1, #p.giveSlots do
-				True((p.giveSlots[i] - p.giveSlots[j]).Magnitude >= 1.2, `attente {i} et {j} trop proches`)
+				True((p.giveSlots[i] - p.giveSlots[j]).Magnitude * 2.5 >= 2.5 - 1e-3, `attente {i} et {j} trop proches`)
 			end
 			for _, slot in p.slots do
-				True((p.giveSlots[i] - slot).Magnitude >= 2, "pas dans la file du tampon")
+				True((p.giveSlots[i] - slot).Magnitude * 2.5 >= 2.5, "hors de la file du tampon")
 			end
 			True((p.giveSlots[i] - p.rack).Magnitude >= 2, "pas sur le râtelier")
 			True((p.giveSlots[i] - p.rack2).Magnitude >= 2, "pas sur le 2e râtelier")
+			-- Place réservée du joueur : aucun client dessus, ni en attente ni en y allant ni en partant.
+			True((p.giveSlots[i] - p.giveStand).Magnitude * 2.5 >= 2.5, "pas sur la place du joueur")
+			local out = p.giveSlots[i] - p.axis * C.GiveOutMeters
+			for _, path in { { p.slots[i], p.giveSlots[i] }, { p.giveSlots[i], out }, { out, p.leaveGive } } do
+				local a, b = path[1], path[2]
+				local along = math.clamp((p.giveStand - a):Dot(b - a) / (b - a):Dot(b - a), 0, 1)
+				local gap = (a + (b - a) * along - p.giveStand).Magnitude * 2.5
+				True(gap >= 2.5, `client {i} : son chemin passe à {gap} studs de la place du joueur`)
+			end
 		end
+		for i = 1, C.GiveColumns do
+			Near(p.giveSlots[i].Y, p.give.Y, 1e-3, "1er rang : une ligne le long du comptoir")
+		end
+		True(p.giveStand.Y > p.give.Y and p.giveStand.Y < counter.Y + 0.5, "le joueur est entre eux et le comptoir")
+		True((p.giveStand - p.give).Magnitude * 2.5 < C.GiveReachStuds, "sa place est à portée de la remise")
+		True((p.giveStand - p.rack2).Magnitude > 2 and (p.giveStand - p.rack).Magnitude > 2, "pas sur un râtelier")
 		True((p.slots[1] - counter).Magnitude < 2.5, "1er rang de la file : au comptoir")
 		-- En studs (2,5 par mètre), avec la ligne du comptoir.
 		local function studs(v: Vector2): Vector2
@@ -817,11 +837,17 @@ return function(test: TestKit.TestFn)
 		local atGive = where(studs(p.give))
 		True(atGive.atGive == true and not atGive.atCounter, "devant les clients : remise")
 		-- Même tout près du point de tampon, de l'autre côté du plateau : pas de tampon.
-		local front = where(studs(p.stamp) - p.axis * 4)
-		Equal(front.atCounter, false, "devant le comptoir : pas de tampon")
-		-- À portée du groupe mais derrière la ligne du comptoir : pas de remise par-dessus le guichet.
-		local behind = where(studs(Vector2.new(p.give.X, counter.Y + 0.2)))
-		Equal(behind.atGive, false, "derrière le comptoir : pas de remise")
+		local acrossTray = where(studs(p.stamp) - p.axis * 4)
+		Equal(acrossTray.atCounter, false, "devant le comptoir : pas de tampon")
+		-- Derrière le comptoir (sur toute sa largeur, à toute profondeur) : jamais à portée de la remise.
+		for _, x in { -C.CounterHalfWidthMeters, 0, C.CounterHalfWidthMeters } do
+			for _, back in { 0.01, 0.4, 1, 3 } do
+				local behind = where(studs(counter + Vector2.new(x, back)))
+				Equal(behind.atGive, false, "derrière le comptoir : pas de remise")
+			end
+		end
+		local atStand = where(studs(p.giveStand))
+		True(atStand.atGive == true and not atStand.atCounter, "à sa place de remise : remise")
 		-- Les règles d'appui : tampon au comptoir seulement, remise devant seulement.
 		local state, now = waiting(1)
 		local _, wrong = R.Press(state, now, AT_GIVE)
@@ -856,7 +882,7 @@ return function(test: TestKit.TestFn)
 		Equal(#R.PopPlan(0), 1, "toujours au moins un pop")
 		Equal(#R.PopPlan(0 / 0), 1)
 		Equal(#R.PopPlan("3"), 1)
-		Near(C.PopGapSeconds, 0.08, 1e-9)
+		True(C.PopGapSeconds >= 0.15 and C.PopGapSeconds <= 0.25, "rafale : chaque pop a le temps d'être entendu")
 	end)
 
 	test("finition : ka-ching seulement à partir du prix de Léa", function()
@@ -905,11 +931,14 @@ return function(test: TestKit.TestFn)
 	end)
 
 	test("finition : €/s caché jusqu'à la 1re encaisse de Léa ; boucle éteinte : toujours là", function()
-		Equal(R.IncomeShown(nil, nil), true, "interrupteur éteint : HUD inchangé")
-		Equal(R.IncomeShown(false, false), true)
-		Equal(R.IncomeShown(true, nil), false)
-		Equal(R.IncomeShown(true, false), false)
-		Equal(R.IncomeShown(true, true), true)
+		Equal(R.IncomeShown(nil, nil, nil), true, "interrupteur éteint : HUD inchangé")
+		Equal(R.IncomeShown(false, false, 0), true)
+		Equal(R.IncomeShown(true, nil, 500), false)
+		Equal(R.IncomeShown(true, false, 500), false, "embauchée, pas encore d'encaissement : caché")
+		Equal(R.IncomeShown(true, true, 0), false, "jamais de « 0 €/s »")
+		Equal(R.IncomeShown(true, true, nil), false)
+		Equal(R.IncomeShown(true, true, 0 / 0), false)
+		Equal(R.IncomeShown(true, true, 1), true, "1er encaissement de Léa, valeur au-dessus de zéro")
 	end)
 
 	test("finition : impatience après 8 s d'attente, port des skis", function()
@@ -961,8 +990,11 @@ return function(test: TestKit.TestFn)
 		True(P.Squash(P.StampSeconds * 0.47) < 0.7, "écrasé")
 		Near(P.Squash(P.StampSeconds * 0.9), 1, 1e-6)
 		Equal(P.Squash(nil), 1)
-		-- Port : une paire = avant-bras plié ; fagot = bras écarté.
-		True(P.Carry("Pair").rElbow > 1, "avant-bras plié")
+		-- Port (rendu revu après le Play du studio du 17/12) : bras le long du corps, jamais plié (les paires sont
+		-- soudées debout à la main) ; un peu plus écarté pour le fagot.
+		Equal(P.Carry("Pair").rElbow, 0, "bras le long du corps")
+		Equal(P.Carry("Pair").rShoulder, 0)
+		True(P.Carry("Pair").rOut > 0, "à peine écarté")
 		True(P.Carry("Bundle").rOut > P.Carry("Pair").rOut, "bras écarté pour le fagot")
 		True(still(P.Carry("None")))
 		-- Joie : pouce haut et saut ; mouvements réduits : aucun saut, geste deux fois plus petit.

@@ -289,15 +289,15 @@ local function refreshBoost()
 	end
 end
 
--- Étiquette « Nouveau ! » au-dessus à gauche de la ligne : petit « pop », reste NEW_SECONDS, s'efface.
+-- Étiquette « Nouveau ! » : DROITE, à gauche de la ligne, à sa hauteur, sans rien chevaucher (ni le solde au-dessus
+-- ni le badge « ×2 » du bord droit) ; petit « pop », reste NEW_SECONDS, s'efface.
 local function showNew(frame: Frame)
 	local chip = make("TextLabel", {
 		Name = "New",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0, 6, 0, 2),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(0, -8, 0.5, 0),
 		Size = UDim2.fromOffset(0, BADGE_HEIGHT),
 		AutomaticSize = Enum.AutomaticSize.X,
-		Rotation = -6,
 		BackgroundColor3 = K.LevelFill,
 		BorderSizePixel = 0,
 		FontFace = CarnetTheme.Fonts.Numbers,
@@ -337,7 +337,12 @@ local function refreshShown()
 	if frame == nil then
 		return
 	end
-	local shown = HandsOnRules.IncomeShown(player:GetAttribute("HandsOn"), player:GetAttribute("HandsOnLeaCashed"))
+	-- Une fois apparue dans la boucle, la ligne reste (un creux à 0 ne la fait pas clignoter).
+	local on = player:GetAttribute("HandsOn")
+	local rate =
+		MultDisplayRules.Scaled(player:GetAttribute(ATTR.IncomePerMinute), player:GetAttribute(ATTR.MultFactor))
+	local shown = (on == true and shownOnce == true)
+		or HandsOnRules.IncomeShown(on, player:GetAttribute("HandsOnLeaCashed"), rate)
 	local appearing = shown and shownOnce == false
 	shownOnce = shown
 	frame.Visible = shown
@@ -446,6 +451,10 @@ function IncomeLine.Mount(plate: GuiObject)
 	multConnection = player:GetAttributeChangedSignal(ATTR.MultFactor):Connect(refresh) -- lot 5 : un achat fait monter
 	refresh() -- valeur initiale (un signal ne rejoue pas l'état) : « 0 €/s » si l'attribut n'est pas encore posé
 	for _, name in HANDS_ON_ATTRS do
+		table.insert(handsOnConnections, player:GetAttributeChangedSignal(name):Connect(refreshShown))
+	end
+	-- La ligne n'apparaît qu'avec une valeur au-dessus de zéro : la valeur aussi la fait apparaître.
+	for _, name in { ATTR.IncomePerMinute, ATTR.MultFactor } do
 		table.insert(handsOnConnections, player:GetAttributeChangedSignal(name):Connect(refreshShown))
 	end
 	refreshShown()

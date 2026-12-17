@@ -33,8 +33,13 @@ export type HandsOnStartConfig = {
 	-- Portées (studs, à plat, position du personnage vue par le SERVEUR).
 	CounterReachStuds: number, -- autour du point « tampon » (StampPoint), DERRIÈRE le comptoir seulement
 	GiveReachStuds: number, -- autour du point « remise des skis » (GivePoint) : le groupe de clients qui attendent
-	GiveSlotMeters: number, -- écart entre deux clients qui attendent leurs skis
-	GiveLeaveMeters: number, -- servi, le client longe le bout du comptoir sur cette distance avant d'aller vers la piste
+	GiveSlotMeters: number, -- écart entre deux clients qui attendent leurs skis (en ligne, puis un 2e rang)
+	GiveColumns: number, -- clients par rang
+	GiveStandMeters: number, -- place RÉSERVÉE du joueur pour la remise : à cette distance du 1er rang, côté comptoir
+	GiveOutMeters: number, -- servi, le client recule d'autant (il s'éloigne du joueur) avant de partir
+	GiveLeaveSideMeters: number, -- … puis contourne par ce point, à partir du point de remise : vers la location…
+	GiveLeaveBackMeters: number, -- … et derrière la ligne du comptoir (il passe au large du râtelier)
+	CounterHalfWidthMeters: number, -- demi-largeur du comptoir (aucune remise possible de derrière lui)
 	TrayInsetStuds: number, -- le forfait est posé à cette distance du bord du plateau, côté employé
 	ApproachSeconds: number, -- à l'appui, le joueur est amené contre le comptoir (ou tourné vers le client) en ce temps
 	RackReachStuds: number, -- autour du râtelier
@@ -100,7 +105,7 @@ export type HandsOnStartConfig = {
 	-- on remet les skis AUX CLIENTS, devant le comptoir du côté du râtelier, face à face, jamais par-dessus le guichet.
 	-- Un futur guichet à deux côtés les déplacera ICI.
 	StampPoint: ServicePoint, -- où le joueur se tient pour tamponner (le forfait est posé sur le plateau, devant lui)
-	GivePoint: ServicePoint, -- centre du groupe de clients qui attendent leurs skis
+	GivePoint: ServicePoint, -- milieu du 1er rang des clients qui attendent leurs skis
 	-- Vrais modèles déjà dans le jeu (chemins sous ReplicatedStorage.MET_Assets), copiés à l'exécution ; absent :
 	-- ancien objet provisoire + un avertissement dans le journal.
 	Models: {
@@ -109,7 +114,11 @@ export type HandsOnStartConfig = {
 		SkisDrop: { string }, -- pièces de ce modèle retirées de la copie (fin du nom) : tas de neige, boîte de repère
 		SkisDropNames: { string }, -- idem, par nom exact : pièce de collision, repères, dossier des collisions
 		SkisHeldScale: number, -- taille de la paire tenue en main (1 = celle du modèle)
-		SkisHeldYawDegrees: number, -- la paire tourne d'autant autour de sa longueur : le PLAT des skis vers la caméra de dos
+		SkisBody: string, -- fin du nom de la pièce des skis eux-mêmes (sans les bâtons) : sa boîte donne la longueur et le plat
+		SkisHeldYawDegrees: number, -- réglage : tour de plus autour de la longueur, après l'orientation calculée (0 = plat vers l'arrière)
+		SkisHeelStuds: number, -- le talon des skis tenus reste à cette hauteur au-dessus du sol
+		SkisHandHeight: number, -- repli (personnage sans bras R15) : hauteur de la main en part de la hauteur du personnage
+		SkisHandoverSeconds: number, -- remise : la paire reste debout entre le joueur et le client, puis le client la tient
 		Pass: string, -- forfait tenu pendant le coup de tampon
 	},
 	-- Animations (identifiants publiés ; 0 = pas encore publiée : le geste est joué par le code, jamais rien).
@@ -145,9 +154,14 @@ local Config: HandsOnStartConfig = table.freeze({
 	WalkOutSeconds = 5,
 	PressMinSeconds = 0.3,
 	CounterReachStuds = 8,
-	GiveReachStuds = 9,
-	GiveSlotMeters = 1.3,
-	GiveLeaveMeters = 7,
+	GiveReachStuds = 5,
+	GiveSlotMeters = 1, -- 2,5 studs entre deux clients
+	GiveColumns = 3,
+	GiveStandMeters = 1.2, -- 3 studs : à portée de bras tendus
+	GiveOutMeters = 2,
+	GiveLeaveSideMeters = 3.5, -- entre le bout du comptoir et le râtelier
+	GiveLeaveBackMeters = 4.4,
+	CounterHalfWidthMeters = 1.7, -- plateau de 8,5 studs de large
 	TrayInsetStuds = 0.3,
 	ApproachSeconds = 0.25,
 	RackReachStuds = 10,
@@ -181,8 +195,8 @@ local Config: HandsOnStartConfig = table.freeze({
 	NewSkisCents = 290,
 	NewSkisFactor = 1.4,
 	Rack2Cents = 360,
-	Rack2SideMeters = 0, -- juste derrière les clients qui attendent leurs skis (17/12 : la remise se fait devant)
-	Rack2BackMeters = 3.2,
+	Rack2SideMeters = -0.6, -- derrière le bout du comptoir, à deux pas de la place de remise, hors du passage des clients
+	Rack2BackMeters = -3.6,
 	GreenCCents = 1_200,
 	GreenCFactor = 1.35,
 	GreenCAfterLeaLevel = 1,
@@ -197,7 +211,8 @@ local Config: HandsOnStartConfig = table.freeze({
 	LeaRig = "Lea", -- gabarit nommé de Léa (Config/CharacterRigs.Named), celui du guichet
 	-- Modèle du guichet (MET_Building_Counter_L1) : plateau de 0,1 à 1,6 stud devant son centre, employé derrière.
 	StampPoint = table.freeze({ sideMeters = -1.2, backMeters = 0.36 }),
-	GivePoint = table.freeze({ sideMeters = -5.5, backMeters = -3 }),
+	-- 3,5 studs devant le comptoir, juste après son bout côté râtelier, hors de la file du tampon.
+	GivePoint = table.freeze({ sideMeters = -3.8, backMeters = -1.4 }),
 	Models = table.freeze({
 		Rack = "Decor/MET_Decor_SkiRack_A",
 		-- Paire rouge assortie avec ses bâtons (kit ski de l'Art) : sobre, lisible, 5 studs de haut. Pas
@@ -207,8 +222,13 @@ local Config: HandsOnStartConfig = table.freeze({
 		SkisDrop = table.freeze({ "_Snow", "_Anchor" }),
 		SkisDropNames = table.freeze({ "Skis", "Markers", "Colliders" }),
 		SkisHeldScale = 1,
-		-- Dans le modèle, le plat des skis regarde sur le côté (axe X) : vus de dos, deux traits. Un quart de tour.
-		SkisHeldYawDegrees = 90,
+		SkisBody = "_Red",
+		-- L'orientation est CALCULÉE d'après la boîte des skis (côté le plus long = longueur, le plus fin = épaisseur,
+		-- mise dans l'axe du regard : le plat vers l'arrière). Ce réglage ajoute un tour si le rendu le demande.
+		SkisHeldYawDegrees = 0,
+		SkisHeelStuds = 0.15,
+		SkisHandHeight = 0.27,
+		SkisHandoverSeconds = 0.45,
 		Pass = "Characters/MET_Prop_SkiPass_A",
 	}),
 	Animations = table.freeze({
@@ -222,7 +242,9 @@ local Config: HandsOnStartConfig = table.freeze({
 		CustomerTapFoot = 0, -- Customer_TapFoot
 	}),
 	PlayerHandoverSpeed = 1.8,
-	PopGapSeconds = 0.08,
+	-- 0,2 s : un seul lecteur joue le pop (0,43 s) ; à 0,08 s chaque pop coupait le précédent avant qu'on l'entende
+	-- (Play du studio du 17/12 : un seul pop pour 2 clients).
+	PopGapSeconds = 0.2,
 	PopMax = 6,
 	PopPitchStep = 0.05,
 	KachingMinCents = 2_200, -- = LeaHireCents (contrôlé plus bas)
@@ -285,6 +307,7 @@ assert(Config.PressMinSeconds > 0, "[Config.HandsOnStart] PressMinSeconds invali
 assert(Config.CounterReachStuds > 0 and Config.RackReachStuds > 0, "[Config.HandsOnStart] portées invalides")
 assert(Config.Models.SkisHeldScale > 0, "[Config.HandsOnStart] SkisHeldScale invalide")
 assert(Config.GiveReachStuds > 0 and Config.GiveSlotMeters > 0, "[Config.HandsOnStart] remise des skis invalide")
+assert(Config.GiveColumns >= 1 and Config.GiveStandMeters > 0, "[Config.HandsOnStart] rang de remise invalide")
 assert(Config.StampPoint.backMeters > 0, "[Config.HandsOnStart] StampPoint : derrière le comptoir")
 assert(Config.GivePoint.backMeters < 0, "[Config.HandsOnStart] GivePoint : devant le comptoir, côté clients")
 assert(Config.KachingMinCents == Config.LeaHireCents, "[Config.HandsOnStart] ka-ching : à partir du prix de Léa")
