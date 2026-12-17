@@ -46,6 +46,9 @@ local HandsOnCameraRules = require(
 local HandsOnStart = require(
 	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("HandsOnStart")
 )
+local HandsOnTrack = require(
+	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("HandsOnTrack")
+)
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 
 local HandsOnCameraController = {}
@@ -774,6 +777,72 @@ local function onPaid()
 	end
 end
 
+-- ===== Planque du PC : vue 1re personne dans la pièce (storyboard du 17/12) =====
+-- Dans la pièce (boîte RoomAnchor, tag HandsOnRoom, posée par le serveur), le zoom de la caméra du joueur est bloqué à
+-- Config PcRoom.FirstPersonZoom (min = max : 1re personne). Tout est rendu (bornes d'avant, caméra repoussée au zoom
+-- d'avant) à la sortie de la pièce, à la mort, à la réapparition et quand la boucle s'éteint. Pendant que l'écran du
+-- PC (ou une cinématique) tient la caméra : bornes rendues SANS pousser la caméra ; la vue reprend à la fermeture
+-- (HandsOnTrack.RoomMode). Rien d'autre n'est touché (CameraMode, souris).
+local ROOM_TAG = "HandsOnRoom"
+local ROOM_STEP = 0.15 -- s : pas de la surveillance
+local ROOM_MARGIN = 0.6 -- studs : déjà dans la pièce, on n'en sort qu'un peu au-delà de ses murs (pas de clignotement)
+local roomSaved: { min: number, max: number, zoom: number }? = nil
+
+local function applyRoom(mode: HandsOnTrack.RoomMode)
+	local saved = roomSaved
+	if mode == "First" then
+		if saved == nil then
+			local camera = Workspace.CurrentCamera
+			local zoom = if camera then (camera.CFrame.Position - camera.Focus.Position).Magnitude else nil
+			roomSaved = {
+				min = player.CameraMinZoomDistance,
+				max = player.CameraMaxZoomDistance,
+				zoom = HandsOnTrack.ZoomBack(zoom),
+			}
+		end
+		local zoom = HandsOnStart.PcRoom.FirstPersonZoom
+		if player.CameraMinZoomDistance ~= zoom then
+			player.CameraMinZoomDistance = zoom
+		end
+		if player.CameraMaxZoomDistance ~= zoom then
+			player.CameraMaxZoomDistance = zoom
+		end
+	elseif mode == "Soft" then
+		if saved then
+			if player.CameraMaxZoomDistance ~= saved.max then
+				player.CameraMaxZoomDistance = saved.max
+			end
+			if player.CameraMinZoomDistance ~= saved.min then
+				player.CameraMinZoomDistance = saved.min
+			end
+		end
+	elseif saved then
+		roomSaved = nil
+		-- Bornes d'avant ; le minimum passe un instant au zoom d'avant l'entrée : la caméra sort de la tête.
+		local push = math.clamp(saved.zoom, saved.min, saved.max)
+		player.CameraMaxZoomDistance = saved.max
+		player.CameraMinZoomDistance = push
+		task.delay(0.2, function()
+			if roomSaved == nil and player.CameraMinZoomDistance == push then
+				player.CameraMinZoomDistance = saved.min
+			end
+		end)
+	end
+end
+
+local function roomStep()
+	local character = aliveCharacter()
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local room = ownTagged(ROOM_TAG)
+	local inside = false
+	if room and root and root:IsA("BasePart") then
+		inside = HandsOnTrack.InRoom(room.CFrame, room.Size, root.Position, if roomSaved ~= nil then ROOM_MARGIN else 0)
+	end
+	local camera = Workspace.CurrentCamera
+	local held = owner ~= nil or sceneBusy() or (camera ~= nil and camera.CameraType ~= Enum.CameraType.Custom)
+	applyRoom(HandsOnTrack.RoomMode(player:GetAttribute("HandsOn") == true, character ~= nil, inside, held))
+end
+
 function HandsOnCameraController.Init() end
 
 function HandsOnCameraController.Start()
@@ -783,6 +852,7 @@ function HandsOnCameraController.Start()
 	local function reset()
 		endView()
 		endPunch()
+		applyRoom("Normal") -- planque du PC : bornes du zoom rendues
 		fadeTo(1, FADE_OUT)
 		if owner == OWNER then
 			owner = nil -- vue finie mais caméra encore à notre nom (ne devrait pas arriver)
@@ -877,6 +947,19 @@ function HandsOnCameraController.Start()
 	player:GetAttributeChangedSignal("HandsOn"):Connect(function()
 		if player:GetAttribute("HandsOn") ~= true then
 			reset()
+		end
+	end)
+	-- Planque du PC : surveillance de la pièce (sans effet tant que la boucle est éteinte et rien n'est à rendre).
+	task.spawn(function()
+		while true do
+			task.wait(ROOM_STEP)
+			if player:GetAttribute("HandsOn") == true or roomSaved ~= nil then
+				local ok, err = pcall(roomStep)
+				if not ok then
+					warn(`[HandsOnCamera] planque : {err}`)
+					pcall(applyRoom, "Normal")
+				end
+			end
 		end
 	end)
 end

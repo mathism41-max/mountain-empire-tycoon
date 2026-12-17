@@ -37,6 +37,7 @@ local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -45,7 +46,9 @@ local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local Format = require(Utilities:WaitForChild("Format"))
+local HandsOnCameraRules = require(Utilities:WaitForChild("HandsOnCameraRules"))
 local HandsOnRules = require(Utilities:WaitForChild("HandsOnRules"))
+local HandsOnTrack = require(Utilities:WaitForChild("HandsOnTrack"))
 local HandsOnStart = require(Config:WaitForChild("HandsOnStart"))
 local InputActions = require(Config:WaitForChild("InputActions"))
 local MapSketchRules = require(Utilities:WaitForChild("MapSketchRules"))
@@ -252,6 +255,7 @@ local CAMERA_OWNER = "Pc"
 local cameraTaken = false
 local cameraBack: CFrame? = nil
 local screenView: CFrame? = nil
+local screenFov: number? = nil -- champ du joueur avant l'ouverture du PC (rendu à la fermeture)
 local controls: any = nil -- ControlModule du PlayerModule de Roblox (module du moteur sans type exporté)
 local context: InputContext? = nil
 local contextTried = false
@@ -343,6 +347,32 @@ local function tweenCamera(info: TweenInfo, goal: CFrame)
 	tween:Destroy()
 end
 
+local HIDE_STEP = "HandsOnPcHideCharacter"
+local hiddenCharacter: Model? = nil -- personnage caché pour le joueur pendant la vue de l'écran
+-- Valeur d'avant pour chaque pièce cachée : rendue telle quelle (dans la planque, la caméra du jeu cache déjà le
+-- personnage en 1re personne et ne le recacherait pas si on le remettait à 0).
+local hiddenBefore: { [Instance]: number } = {}
+
+local function setLocalHidden(character: Model, hidden: boolean)
+	for _, item in character:GetDescendants() do
+		if item:IsA("BasePart") or item:IsA("Decal") then
+			if hidden then
+				if hiddenBefore[item] == nil then
+					hiddenBefore[item] = item.LocalTransparencyModifier
+				end
+				if item.LocalTransparencyModifier ~= 1 then
+					item.LocalTransparencyModifier = 1
+				end
+			else
+				item.LocalTransparencyModifier = hiddenBefore[item] or 0
+			end
+		end
+	end
+	if not hidden then
+		table.clear(hiddenBefore)
+	end
+end
+
 local function takeCamera()
 	local camera = Workspace.CurrentCamera
 	local anchor = pcAnchor()
@@ -355,9 +385,31 @@ local function takeCamera()
 	end
 	cameraBack = back
 	cameraTaken = true
-	-- Devant l'écran, du côté du tapis (l'ancre regarde le tapis).
-	local view = CFrame.lookAt((anchor.CFrame * CFrame.new(0, 0.4, -5.5)).Position, anchor.Position)
+	-- Devant l'écran, du côté de la porte de la planque (l'ancre regarde la porte). Storyboard du 17/12 : un peu en
+	-- recul, champ plus serré, la planque se voit autour de l'écran (Config PcView ; MET_Debug « HandsOnView »).
+	local function tune(key: string): number
+		return HandsOnCameraRules.Value(key, player:GetAttribute(HandsOnCameraRules.TuneAttribute(key)))
+	end
+	local view = CFrame.lookAt(
+		(anchor.CFrame * CFrame.new(0, tune("PcUpStuds"), -tune("PcBackStuds"))).Position,
+		anchor.Position
+	)
 	screenView = view
+	screenFov = screenFov or camera.FieldOfView
+	-- Le joueur se tient entre la caméra et l'écran : son personnage est caché pour LUI seul tant que la caméra est à
+	-- nous (rendu par giveCamera ; les autres joueurs le voient toujours).
+	local character = player.Character
+	if character then
+		hiddenCharacter = character
+		pcall(function()
+			RunService:BindToRenderStep(HIDE_STEP, Enum.RenderPriority.Camera.Value + 2, function()
+				if hiddenCharacter == character then
+					setLocalHidden(character, true)
+				end
+			end)
+		end)
+	end
+	TweenService:Create(camera, CAM_IN, { FieldOfView = tune("PcFov") }):Play()
 	tweenCamera(CAM_IN, view)
 end
 
@@ -367,8 +419,26 @@ local function giveCamera()
 		return
 	end
 	cameraTaken = false
+	local hidden = hiddenCharacter
+	hiddenCharacter = nil
+	pcall(function()
+		RunService:UnbindFromRenderStep(HIDE_STEP)
+	end)
+	if hidden and hidden.Parent ~= nil then
+		setLocalHidden(hidden, false)
+	else
+		table.clear(hiddenBefore)
+	end
+	local fov = screenFov
+	screenFov = nil
+	if camera and fov and HandsOnCameraController.Owns(CAMERA_OWNER) then
+		TweenService:Create(camera, CAM_OUT, { FieldOfView = fov }):Play() -- le champ du joueur revient
+	end
 	if camera and cameraBack then
 		tweenCamera(CAM_OUT, cameraBack) -- sans effet si la caméra n'est plus la nôtre
+	end
+	if camera and fov and HandsOnCameraController.Owns(CAMERA_OWNER) then
+		camera.FieldOfView = fov
 	end
 	HandsOnCameraController.Release(CAMERA_OWNER) -- rend la caméra (Custom) seulement si nous la tenons encore
 	cameraBack = nil
@@ -429,11 +499,11 @@ local function shapes(): ({ MapSketchRules.Shape }, MapSketchRules.Project?)
 		return Vector2.new(spot.x, spot.z)
 	end
 	return MapSketchRules.Fit(
-		MapSketchRules.StartItems(at(spots.Counter), at(spots.CounterMat), at(rental), NewStartLayout.GuideSlope(), {
+		MapSketchRules.StartItems(at(spots.Counter), at(spots.CounterMat), at(rental), HandsOnTrack.GreenA(), {
 			{ id = "GreenB", points = HandsOnStart.GreenBPath },
 			{ id = "GreenC", points = HandsOnStart.GreenCPath },
 			-- « Droite douce » : à l'intérieur du tracé actuel (le cadrage de la Carte ne change pas) ; cachée par défaut.
-			{ id = SOFT_ID, points = HandsOnShapes.Points(NewStartLayout.GuideSlope(), "Soft") },
+			{ id = SOFT_ID, points = HandsOnShapes.Points(HandsOnTrack.GreenA(), "Soft") },
 		})
 	)
 end
@@ -446,7 +516,7 @@ local function mePoint(project: MapSketchRules.Project?): Vector2?
 	local b = if folder then folder:GetAttribute("SlopeB") else nil
 	local character = player.Character
 	local rootPart = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	local guide = NewStartLayout.GuideSlope()
+	local guide = HandsOnTrack.GreenA()
 	if project == nil or typeof(a) ~= "Vector3" or typeof(b) ~= "Vector3" or #guide < 2 then
 		return nil
 	end
@@ -1253,7 +1323,16 @@ local function playScene()
 		local glide = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 		local colors = { "D9483B", "2F6FB5", "E8B840" }
 		local rigCount = if R15Rig.Ready() then R15Rig.Count() else 0
+		-- Storyboard du 17/12 : le 1er skieur est le dernier client servi, posé par le serveur au même endroit et au même
+		-- moment (attribut SceneSkier du dossier) : le 1er skieur d'ici n'est alors pas montré (aucun double).
+		local served = other and folder ~= nil and folder:GetAttribute("SceneSkier") == true
+		if served then
+			mark("1er skieur : le dernier client servi (posé par le serveur)")
+		end
 		for i, hex in colors do
+			if i == 1 and served then
+				continue
+			end
 			local fromGround = ground(bottom + up * (38 + i * 4) + side * (i - 2) * 3)
 			local toGround = ground(bottom + up * (9 - i * 2) + side * (i - 2) * 5)
 			local rig = if rigCount > 0 then R15Rig.New((i * 3 - 1) % rigCount + 1) else nil
