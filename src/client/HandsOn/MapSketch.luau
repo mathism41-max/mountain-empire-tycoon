@@ -10,6 +10,8 @@
 -- API publique :
 --   MapSketch.Draw(canvas, shapes, stage): Handle
 --   Handle.SetState(id, state) / Handle.Bounds(id): (Vector2, Vector2)? / Handle.Destroy()
+--   Handle.Label(key, at, text?, side, color?)   -- petit nom posé à côté d'un point (nil = retiré)
+--   Handle.Marker(at?)                           -- point « toi » (un rond cerclé ; nil = caché)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,6 +25,8 @@ export type State = "Plan" | "Chosen" | "Built"
 export type Handle = {
 	SetState: (id: string, state: State) -> (),
 	Bounds: (id: string) -> (Vector2?, Vector2?), -- coin haut-gauche et taille, dans [0 ; 1]
+	Label: (key: string, at: Vector2, text: string?, side: "Left" | "Right", color: Color3?) -> (),
+	Marker: (at: Vector2?) -> (),
 	Destroy: () -> (),
 }
 
@@ -33,6 +37,12 @@ local BUILDING = Color3.fromHex("6E4326")
 local SLOPE = Color3.fromHex("2F8A3A")
 local SLOPE_CHOSEN = Color3.fromHex("FFD27A")
 
+local INK = Color3.fromHex("2F2216")
+local ME = Color3.fromHex("245A86")
+local LABEL_HEIGHT = 0.055
+local LABEL_WIDTH = 0.34
+local LABEL_GAP = 0.03
+local ME_SIZE = 0.035
 local SLOPE_WIDTH = 0.022 -- épaisseur du trait, part du carré
 local BUILDING_SIZE = 0.035
 local PLACE_SIZE = 0.11
@@ -133,6 +143,63 @@ function MapSketch.Draw(canvas: GuiObject, shapes: { MapSketchRules.Shape }, sta
 			return nil, nil
 		end
 		return b.min, b.max - b.min
+	end
+
+	local labels: { [string]: TextLabel } = {}
+
+	function handle.Label(key: string, at: Vector2, text: string?, side: "Left" | "Right", color: Color3?)
+		local found = labels[key]
+		if text == nil then
+			if found then
+				found:Destroy()
+				labels[key] = nil
+			end
+			return
+		end
+		local l = found or Instance.new("TextLabel")
+		if found == nil then
+			l.Name = `Label_{key}`
+			l.BackgroundTransparency = 1
+			l.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+			l.TextScaled = true
+			l.ZIndex = 7
+			l.Size = UDim2.fromScale(LABEL_WIDTH, LABEL_HEIGHT)
+			local limit = Instance.new("UITextSizeConstraint")
+			limit.MinTextSize = 14
+			limit.MaxTextSize = 40
+			limit.Parent = l
+			l.Parent = root
+			labels[key] = l
+		end
+		local left = side == "Left"
+		l.AnchorPoint = Vector2.new(if left then 1 else 0, 0.5)
+		l.TextXAlignment = if left then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+		l.Position = UDim2.fromScale(at.X + (if left then -LABEL_GAP else LABEL_GAP), at.Y)
+		l.Text = text
+		l.TextColor3 = color or INK
+	end
+
+	local marker: Frame? = nil
+
+	function handle.Marker(at: Vector2?)
+		if at == nil then
+			if marker then
+				marker.Visible = false
+			end
+			return
+		end
+		local dot = marker
+		if dot == nil then
+			dot = block(root, "Me", at, Vector2.one * ME_SIZE, ME, 8)
+			corner(dot, 0.5)
+			local ring = Instance.new("UIStroke")
+			ring.Color = Color3.new(1, 1, 1)
+			ring.Thickness = 3
+			ring.Parent = dot
+			marker = dot
+		end
+		dot.Position = UDim2.fromScale(at.X, at.Y)
+		dot.Visible = true
 	end
 
 	function handle.Destroy()

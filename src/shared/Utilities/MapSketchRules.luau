@@ -10,7 +10,8 @@
 -- - Aucune instance, aucun argent, aucune décision de jeu : le serveur reste seul juge de l'achat.
 --
 -- API publique :
---   MapSketchRules.Fit(items, margin?): { Shape }
+--   MapSketchRules.Fit(items, margin?): ({ Shape }, project)   -- project(mètres): point dans [0 ; 1], ou nil
+--   MapSketchRules.Locate(worldA, worldB, localA, localB, world): Vector2?   -- « toi » : monde -> mètres du plan
 --   MapSketchRules.StartItems(counter, mat, rental, slope): { Item }
 --   MapSketchRules.Lit(shape, stage): boolean
 --   MapSketchRules.Selectable(shapes, offer): Shape?
@@ -36,7 +37,9 @@ local function finite(p: Vector2): boolean
 	return p.X == p.X and p.Y == p.Y and math.abs(p.X) < math.huge and math.abs(p.Y) < math.huge
 end
 
-function MapSketchRules.Fit(items: { Item }, margin: number?): { Shape }
+export type Project = (Vector2) -> Vector2?
+
+function MapSketchRules.Fit(items: { Item }, margin: number?): ({ Shape }, Project)
 	local pad = math.clamp(margin or DEFAULT_MARGIN, 0, 0.4)
 	local minX, maxX, minY, maxY = math.huge, -math.huge, math.huge, -math.huge
 	for _, item in items do
@@ -49,25 +52,57 @@ function MapSketchRules.Fit(items: { Item }, margin: number?): { Shape }
 	end
 	local shapes: { Shape } = {}
 	if minX > maxX then
-		return shapes
+		return shapes, function(): Vector2?
+			return nil
+		end
 	end
 	local span = math.max(maxX - minX, maxY - minY, 1)
 	local scale = (1 - 2 * pad) / span
 	local offX = (1 - (maxX - minX) * scale) / 2
 	local offY = (1 - (maxY - minY) * scale) / 2
+	-- Le haut de la montagne (grand y) en haut de l'écran. Un point hors du plan est ramené au bord du carré.
+	local function project(p: Vector2): Vector2?
+		if not finite(p) then
+			return nil
+		end
+		return Vector2.new(math.clamp(offX + (p.X - minX) * scale, 0, 1), math.clamp(offY + (maxY - p.Y) * scale, 0, 1))
+	end
 	for _, item in items do
 		local points: { Vector2 } = {}
 		for _, p in item.points do
-			if finite(p) then
-				-- Le haut de la montagne (grand y) en haut de l'écran.
-				table.insert(points, Vector2.new(offX + (p.X - minX) * scale, offY + (maxY - p.Y) * scale))
+			local at = project(p)
+			if at then
+				table.insert(points, at)
 			end
 		end
 		if #points > 0 then
 			table.insert(shapes, { id = item.id, kind = item.kind, points = points, stage = item.stage })
 		end
 	end
-	return shapes
+	return shapes, project
+end
+
+-- « Toi » sur la Carte : position du plan (mètres) d'un point du monde (X ; Z), à partir de DEUX repères connus dans
+-- les deux systèmes (les deux bouts du tracé de la piste, posés par le serveur). Le plan de la vallée est une
+-- rotation et une échelle du monde, sans miroir : un rapport de nombres complexes suffit. nil si les repères sont
+-- confondus ou invalides.
+function MapSketchRules.Locate(
+	worldA: Vector2,
+	worldB: Vector2,
+	localA: Vector2,
+	localB: Vector2,
+	world: Vector2
+): Vector2?
+	local w, l = worldB - worldA, localB - localA
+	local norm = w.X * w.X + w.Y * w.Y
+	if not (finite(worldA) and finite(w) and finite(localA) and finite(l) and finite(world)) or norm < 1e-6 then
+		return nil
+	end
+	-- ratio = l / w (complexes) ; résultat = localA + ratio * (world - worldA).
+	local rx = (l.X * w.X + l.Y * w.Y) / norm
+	local ry = (l.Y * w.X - l.X * w.Y) / norm
+	local d = world - worldA
+	return Vector2.new(localA.X + rx * d.X - ry * d.Y, localA.Y + rx * d.Y + ry * d.X)
 end
 
 -- Éléments du tout début : la place (tapis), le guichet, la location, et le tracé de la piste verte A.

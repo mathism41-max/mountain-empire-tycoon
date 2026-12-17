@@ -9,11 +9,15 @@
 --   sélectionnable : la piste verte, avec son prix. Un appui la choisit, un appui valide (étapes
 --   MapSketchRules.Steps : une étape « Forme » s'ajoutera entre les deux). Pas d'onglet, pas de liste, 8 mots au plus.
 --   Pas assez d'argent : prix grisé, l'appui est refusé (son), aucun message. Après l'achat : « Bientôt ».
--- - Manette d'abord : la piste est sélectionnée à l'ouverture (Croix ou Carré choisit puis valide, Rond revient puis
---   sort) ; clavier : E / Retour arrière ; souris et tactile : les boutons. Contexte d'entrées à part, prioritaire.
+-- - Repères de la Carte (test Studio du 17/12 : « très vide ») : un point « toi » (rond bleu cerclé, sans mot), trois
+--   noms courts (Guichet, Location, Piste verte) et le prix posé à côté de la piste. 8 mots au plus, aucune liste.
+-- - Manette d'abord, comme les menus du jeu (Config/InputActions) : la piste est sélectionnée à l'ouverture ; Croix
+--   choisit puis valide (Carré aussi : c'est le bouton « agir » qui vient d'ouvrir l'écran) ; Rond revient puis sort.
+--   Clavier : E ou Entrée ; X ou Retour arrière. Souris et tactile : les boutons. Contexte d'entrées à part.
 -- - Caméra (skill motion-design) : approche de l'écran en Cubic Out (0,45 s), retour en Sine InOut (0,3 s).
---   Mini-cinématique d'environ 4 s après l'achat, PASSABLE d'un appui : vue sur le bas de la piste, les sapins tombent,
---   des ciseaux coupent un ruban, les premiers skieurs descendent, puis retour à l'écran. Tout est en pièces simples
+--   Mini-cinématique d'environ 4 s après l'achat, PASSABLE d'un appui : vue sur le bas de la piste, les sapins tombent
+--   (dès +0,3 s), des ciseaux coupent un ruban (+1,6 s), les premiers skieurs descendent (+2,2 s à +3,7 s), puis retour
+--   à l'écran. Une ligne de journal « [HandsOn] cinématique +t s : … » par temps fort (captures du studio). Tout est en pièces simples
 --   provisoires créées ici puis retirées : aucun modèle sauvegardé n'est touché (la vraie piste est posée par le
 --   serveur). « Cinématiques : désactivées » ou « Réduire les mouvements » : aucun mouvement de caméra, effet
 --   immédiat (son d'achat, écran mis à jour).
@@ -66,6 +70,8 @@ local FOLDER_NAME = "MET_HandsOn"
 -- Textes provisoires (8 mots au plus à l'écran, tous comptés).
 local TEXT = table.freeze({
 	Slope = "Piste verte",
+	Counter = "Guichet",
+	Rental = "Location",
 	Confirm = "Valider",
 	Leave = "Sortir",
 	Soon = "Bientôt",
@@ -86,8 +92,8 @@ type Screen = {
 	gui: ScreenGui,
 	map: MapSketch.Handle,
 	slopeButton: TextButton,
-	title: TextLabel,
-	price: TextLabel,
+	soon: TextLabel,
+	slopeAt: Vector2, -- où poser le nom et le prix de la piste (carré de la Carte)
 	confirm: TextButton,
 	leave: TextButton,
 }
@@ -256,12 +262,12 @@ local function button(parent: Instance, name: string, text: string): TextButton
 end
 
 -- Formes de la Carte, à partir des positions de la Config (les mêmes que le serveur).
-local function shapes(): { MapSketchRules.Shape }
+local function shapes(): ({ MapSketchRules.Shape }, MapSketchRules.Project?)
 	local spots = NewStartLayout.Spots()
 	local rentalId = if NewStartLayout.IsOn() then NewStart.Layout.rentalSpot else "Rental_A"
 	local rental = NewStartLayout.Emplacement(rentalId)
 	if spots.Counter == nil or spots.CounterMat == nil or rental == nil then
-		return {}
+		return {}, nil
 	end
 	local function at(spot: { x: number, z: number }): Vector2
 		return Vector2.new(spot.x, spot.z)
@@ -269,6 +275,31 @@ local function shapes(): { MapSketchRules.Shape }
 	return MapSketchRules.Fit(
 		MapSketchRules.StartItems(at(spots.Counter), at(spots.CounterMat), at(rental), NewStartLayout.GuideSlope())
 	)
+end
+
+-- « Toi » sur la Carte : position du personnage ramenée au plan, grâce aux deux bouts du tracé de la piste (posés
+-- dans le monde par le serveur, connus en mètres par la Config). nil : pas de point.
+local function mePoint(project: MapSketchRules.Project?): Vector2?
+	local folder = ownFolder()
+	local a = if folder then folder:GetAttribute("SlopeA") else nil
+	local b = if folder then folder:GetAttribute("SlopeB") else nil
+	local character = player.Character
+	local rootPart = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local guide = NewStartLayout.GuideSlope()
+	if project == nil or typeof(a) ~= "Vector3" or typeof(b) ~= "Vector3" or #guide < 2 then
+		return nil
+	end
+	if rootPart == nil or not rootPart:IsA("BasePart") then
+		return nil
+	end
+	local here = MapSketchRules.Locate(
+		Vector2.new(a.X, a.Z),
+		Vector2.new(b.X, b.Z),
+		guide[1],
+		guide[#guide],
+		Vector2.new(rootPart.Position.X, rootPart.Position.Z)
+	)
+	return if here then project(here) else nil
 end
 
 local function refresh()
@@ -281,11 +312,15 @@ local function refresh()
 	local afford = attr(ATTR_AFFORD) == true
 	local selling = typeof(offer) == "string"
 	view.gui.Enabled = not scene
-	view.title.Text = if selling then TEXT.Slope else TEXT.Soon
-	view.price.Visible = selling
-	view.price.Text = if typeof(price) == "number" then Format.MoneyExact(price) else ""
-	-- Pas assez d'argent : le prix est grisé (encre des éléments verrouillés), rien d'autre.
-	view.price.TextColor3 = if afford then C.ForestInk else C.LockedInk
+	view.soon.Visible = not selling
+	-- Le prix, à côté de la piste. Pas assez d'argent : grisé (encre des éléments verrouillés), rien d'autre.
+	view.map.Label(
+		"GreenSlopePrice",
+		view.slopeAt + Vector2.new(0, 0.065),
+		if selling and typeof(price) == "number" then Format.MoneyExact(price) else nil,
+		"Right",
+		if afford then C.ForestInk else C.LockedInk
+	)
 	view.slopeButton.Visible = selling
 	view.slopeButton.Selectable = selling and step == "Choose"
 	view.confirm.Visible = selling and step == "Confirm"
@@ -303,7 +338,7 @@ local function refresh()
 end
 
 local function build(): Screen?
-	local list = shapes()
+	local list, project = shapes()
 	local playerGui = player:FindFirstChildOfClass("PlayerGui")
 	if playerGui == nil or #list == 0 then
 		return nil
@@ -375,13 +410,23 @@ local function build(): Screen?
 	end
 	slopeButton.Parent = canvas
 
-	-- Colonne de droite : un nom, un prix, un bouton à la fois, et la sortie.
-	local title = label(panel, "Title", TEXT.Slope, F.Hand, C.Ink)
-	title.Position = UDim2.fromScale(0.68, 0.1)
-	title.Size = UDim2.fromScale(0.29, 0.12)
-	local price = label(panel, "Price", "", F.Numbers, C.ForestInk)
-	price.Position = UDim2.fromScale(0.68, 0.24)
-	price.Size = UDim2.fromScale(0.29, 0.12)
+	-- Repères : trois noms courts, et « toi » (un point, sans mot).
+	local slopeAt = if low and size then Vector2.new(low.X + size.X, low.Y + size.Y * 0.45) else Vector2.new(0.5, 0.5)
+	map.Label("GreenSlope", slopeAt, TEXT.Slope, "Right", nil)
+	for _, shape in list do
+		if shape.id == "Counter" then
+			map.Label("Counter", shape.points[1], TEXT.Counter, "Left", nil)
+		elseif shape.id == "Rental" then
+			map.Label("Rental", shape.points[1], TEXT.Rental, "Right", nil)
+		end
+	end
+	map.Marker(mePoint(project))
+
+	-- Colonne de droite : un bouton à la fois, et la sortie ; « Bientôt » quand il n'y a plus rien à vendre.
+	local soon = label(panel, "Soon", TEXT.Soon, F.Hand, C.InkSoft)
+	soon.Position = UDim2.fromScale(0.68, 0.46)
+	soon.Size = UDim2.fromScale(0.29, 0.12)
+	soon.Visible = false
 	local confirm = button(panel, "Confirm", TEXT.Confirm)
 	confirm.Position = UDim2.fromScale(0.68, 0.46)
 	confirm.Size = UDim2.fromScale(0.29, 0.14)
@@ -395,8 +440,8 @@ local function build(): Screen?
 		gui = gui,
 		map = map,
 		slopeButton = slopeButton,
-		title = title,
-		price = price,
+		soon = soon,
+		slopeAt = slopeAt,
 		confirm = confirm,
 		leave = leave,
 	}
@@ -483,36 +528,50 @@ local function playScene()
 		local hit = Workspace:Raycast(at + Vector3.new(0, 150, 0), Vector3.new(0, -400, 0), params)
 		return if hit then hit.Position else at
 	end
+	local startedAt = os.clock()
+	-- Journal des temps forts (captures du studio) : temps écoulé depuis le début de la cinématique.
+	local function mark(what: string)
+		print(string.format("[HandsOn] cinématique +%.1f s : %s", os.clock() - startedAt, what))
+	end
 	local ok, err = pcall(function()
-		-- Vue : derrière le bas de la piste, un peu en hauteur, tournée vers la pente.
-		local eye = ground(bottom - up * 34) + Vector3.new(0, 16, 0)
-		tweenCamera(CAM_SCENE, CFrame.lookAt(eye, ground(bottom + up * 45) + Vector3.new(0, 6, 0)))
+		-- Tout se joue dans les 40 premiers studs de la piste, face à la caméra : le ruban au premier plan, les
+		-- sapins derrière lui, les skieurs qui arrivent jusqu'au ruban.
+		local eye = ground(bottom - up * 20) + Vector3.new(0, 11, 0)
+		local target = ground(bottom + up * 22) + Vector3.new(0, 5, 0)
+		local ribbonAt = ground(bottom + up * 3) + Vector3.new(0, 4, 0)
+		local across = CFrame.lookAt(ribbonAt, ribbonAt + up)
+		local red = Color3.fromHex("C8372D")
+		local left = prop(stage, "RibbonL", Vector3.new(11, 1.6, 0.2), red, across * CFrame.new(-5.5, 0, 0))
+		local right = prop(stage, "RibbonR", Vector3.new(11, 1.6, 0.2), red, across * CFrame.new(5.5, 0, 0))
+		-- Ciseaux : deux grandes lames ouvertes au-dessus du ruban (côté caméra), qui descendent puis se ferment.
+		local steel = Color3.fromHex("C9CED3")
+		local function blade(angle: number, height: number): CFrame
+			return across * CFrame.new(0, height, 0.4) * CFrame.Angles(0, 0, math.rad(angle))
+		end
+		local bladeA = prop(stage, "BladeA", Vector3.new(0.7, 7, 0.15), steel, blade(32, 5))
+		local bladeB = prop(stage, "BladeB", Vector3.new(0.7, 7, 0.15), steel, blade(-32, 5))
+		mark("début, la caméra part vers le bas de la piste (ruban en place)")
+		tweenCamera(CAM_SCENE, CFrame.lookAt(eye, target))
 
-		-- Les sapins tombent : anticipation nulle, chute qui accélère (Quad In), un par un.
-		local fall = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		-- Les sapins tombent : chute qui accélère (Quad In), un par un, vers les bords.
+		local fall = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		for i = 1, 6 do
 			local way = if i % 2 == 0 then 1 else -1
-			local base = ground(bottom + up * (16 + i * 9) + side * way * 3)
+			local base = ground(bottom + up * (9 + i * 5) + side * way * (2 + i * 0.6))
 			local tree = Instance.new("Model")
 			tree.Name = "Tree"
 			local trunk = prop(
 				tree,
 				"Trunk",
-				Vector3.new(1, 5, 1),
+				Vector3.new(1.2, 6, 1.2),
 				Color3.fromHex("5A3D25"),
-				CFrame.new(base + Vector3.new(0, 2.5, 0))
+				CFrame.new(base + Vector3.new(0, 3, 0))
 			)
-			prop(tree, "Low", Vector3.new(5, 5, 5), Color3.fromHex("2E5E3A"), CFrame.new(base + Vector3.new(0, 6.5, 0)))
-			prop(
-				tree,
-				"High",
-				Vector3.new(3.2, 4, 3.2),
-				Color3.fromHex("376E45"),
-				CFrame.new(base + Vector3.new(0, 10.5, 0))
-			)
+			prop(tree, "Low", Vector3.new(6, 6, 6), Color3.fromHex("2E5E3A"), CFrame.new(base + Vector3.new(0, 8, 0)))
+			prop(tree, "High", Vector3.new(4, 5, 4), Color3.fromHex("376E45"), CFrame.new(base + Vector3.new(0, 13, 0)))
 			tree.PrimaryPart = trunk
 			tree.Parent = stage
-			task.delay(0.15 + i * 0.1, function()
+			task.delay((i - 1) * 0.1, function()
 				if tree.Parent == nil then
 					return
 				end
@@ -536,78 +595,61 @@ local function playScene()
 				end
 			end)
 		end
-		hold(1.5)
+		mark("les sapins tombent (jusqu'à +1,6 s)")
+		hold(1.6 - (os.clock() - startedAt))
 
-		-- Le ruban, et des ciseaux qui le coupent tout seuls.
-		local ribbonAt = ground(bottom + up * 8) + Vector3.new(0, 3, 0)
-		local across = CFrame.lookAt(ribbonAt, ribbonAt + up)
-		local red = Color3.fromHex("C8372D")
-		local left = prop(stage, "RibbonL", Vector3.new(9, 0.8, 0.15), red, across * CFrame.new(-4.5, 0, 0))
-		local right = prop(stage, "RibbonR", Vector3.new(9, 0.8, 0.15), red, across * CFrame.new(4.5, 0, 0))
-		local steel = Color3.fromHex("C9CED3")
-		local bladeA = prop(
-			stage,
-			"BladeA",
-			Vector3.new(0.25, 3, 0.1),
-			steel,
-			across * CFrame.new(0, 0, -0.3) * CFrame.Angles(0, 0, math.rad(35))
-		)
-		local bladeB = prop(
-			stage,
-			"BladeB",
-			Vector3.new(0.25, 3, 0.1),
-			steel,
-			across * CFrame.new(0, 0, -0.3) * CFrame.Angles(0, 0, math.rad(-35))
-		)
-		hold(0.35)
-		local snip = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		TweenService
-			:Create(bladeA, snip, { CFrame = across * CFrame.new(0, 0, -0.3) * CFrame.Angles(0, 0, math.rad(4)) })
-			:Play()
-		TweenService
-			:Create(bladeB, snip, { CFrame = across * CFrame.new(0, 0, -0.3) * CFrame.Angles(0, 0, math.rad(-4)) })
-			:Play()
-		hold(0.16)
+		-- Les ciseaux descendent sur le ruban et le coupent.
+		mark("les ciseaux descendent sur le ruban")
+		local lower = TweenInfo.new(0.22, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+		TweenService:Create(bladeA, lower, { CFrame = blade(32, 1.5) }):Play()
+		TweenService:Create(bladeB, lower, { CFrame = blade(-32, 1.5) }):Play()
+		hold(0.26)
+		local snip = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		TweenService:Create(bladeA, snip, { CFrame = blade(5, 1.5) }):Play()
+		TweenService:Create(bladeB, snip, { CFrame = blade(-5, 1.5) }):Play()
+		hold(0.14)
+		mark("le ruban est coupé")
 		Feedback.Play("StationOpen")
-		local drop = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		TweenService:Create(
-			left,
-			drop,
-			{ CFrame = across * CFrame.new(-9, -2.5, 0) * CFrame.Angles(0, 0, math.rad(70)), Transparency = 1 }
-		):Play()
-		TweenService:Create(
-			right,
-			drop,
-			{ CFrame = across * CFrame.new(9, -2.5, 0) * CFrame.Angles(0, 0, math.rad(-70)), Transparency = 1 }
-		):Play()
-		TweenService:Create(bladeA, drop, { Transparency = 1 }):Play()
-		TweenService:Create(bladeB, drop, { Transparency = 1 }):Play()
-		hold(0.4)
+		local drop = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		TweenService:Create(left, drop, {
+			CFrame = across * CFrame.new(-10, -3, 0) * CFrame.Angles(0, 0, math.rad(70)),
+			Transparency = 1,
+		}):Play()
+		TweenService:Create(right, drop, {
+			CFrame = across * CFrame.new(10, -3, 0) * CFrame.Angles(0, 0, math.rad(-70)),
+			Transparency = 1,
+		}):Play()
+		TweenService:Create(bladeA, drop, { CFrame = blade(5, 6), Transparency = 1 }):Play()
+		TweenService:Create(bladeB, drop, { CFrame = blade(-5, 6), Transparency = 1 }):Play()
+		hold(2.2 - (os.clock() - startedAt))
 
-		-- Les premiers skieurs descendent (silhouettes simples), en décalé.
-		local glide = TweenInfo.new(1.3, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+		-- Les premiers skieurs descendent (silhouettes simples), en décalé, jusqu'à l'endroit du ruban.
+		mark("les 3 skieurs descendent (jusqu'à +3,7 s)")
+		local glide = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 		local colors = { "D9483B", "2F6FB5", "E8B840" }
 		for i, hex in colors do
-			local from = ground(bottom + up * (95 + i * 12) + side * (i - 2) * 4) + Vector3.new(0, 2.2, 0)
-			local to = ground(bottom + up * (14 - i * 3) + side * (i - 2) * 5) + Vector3.new(0, 2.2, 0)
-			local skier = prop(stage, "Skier", Vector3.new(1.6, 3.6, 1.2), Color3.fromHex(hex), CFrame.lookAt(from, to))
+			local lift = Vector3.new(0, 3, 0)
+			local from = ground(bottom + up * (38 + i * 4) + side * (i - 2) * 3) + lift
+			local to = ground(bottom + up * (9 - i * 2) + side * (i - 2) * 5) + lift
+			local skier = prop(stage, "Skier", Vector3.new(2.4, 5, 1.6), Color3.fromHex(hex), CFrame.lookAt(from, to))
 			local head = prop(
 				skier,
 				"Head",
-				Vector3.new(1.3, 1.3, 1.3),
+				Vector3.new(1.8, 1.8, 1.8),
 				Color3.fromHex("F2D3B1"),
-				skier.CFrame * CFrame.new(0, 2.4, 0)
+				skier.CFrame * CFrame.new(0, 3.3, 0)
 			)
 			head.Shape = Enum.PartType.Ball
 			local goal = CFrame.lookAt(to, to - up)
-			task.delay((i - 1) * 0.18, function()
+			task.delay((i - 1) * 0.15, function()
 				if skier.Parent then
 					TweenService:Create(skier, glide, { CFrame = goal }):Play()
-					TweenService:Create(head, glide, { CFrame = goal * CFrame.new(0, 2.4, 0) }):Play()
+					TweenService:Create(head, glide, { CFrame = goal * CFrame.new(0, 3.3, 0) }):Play()
 				end
 			end)
 		end
-		hold(1.75)
+		hold(3.9 - (os.clock() - startedAt))
+		mark(if skip then "passée d'un appui" else "fin, retour à l'écran du PC")
 	end)
 	stage:Destroy()
 	if not ok then
@@ -664,7 +706,7 @@ local function pressed(): boolean
 	return true
 end
 
--- Choisir puis valider (Croix / Carré / E, ou les boutons).
+-- Choisir puis valider (Croix, Carré, E, Entrée, ou les boutons).
 local function act(target: string?)
 	if not open or not pressed() then
 		return
@@ -709,7 +751,7 @@ local function act(target: string?)
 	end)
 end
 
--- Rond / Retour arrière : une étape en arrière, puis la sortie.
+-- Rond, X ou Retour arrière : une étape en arrière, puis la sortie.
 local function back()
 	if not open or not pressed() then
 		return
@@ -731,8 +773,10 @@ local function back()
 end
 
 local BINDINGS: { [string]: { string } } = {
-	Act = { "ButtonX", "E" },
-	Back = { "ButtonB", "Backspace" },
+	-- Comme les menus du jeu (Config/InputActions : Croix / Entrée valident, Rond / X / Retour arrière reviennent) ;
+	-- Carré et E en plus : c'est le bouton « agir » du monde, celui qui vient d'ouvrir l'écran.
+	Act = { "ButtonA", "ButtonX", "E", "Return" },
+	Back = { "ButtonB", "X", "Backspace" },
 }
 
 local function buildContext()
