@@ -161,6 +161,9 @@ local HeritagePrompt = require(script.Parent:WaitForChild("HeritagePrompt"))
 local RepairButton = require(script.Parent:WaitForChild("RepairButton"))
 local SubtitleBar = require(script.Parent:WaitForChild("SubtitleBar"))
 local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
+-- Nouvelle boucle du début, lot 1 (Lead, 2026-12-17, Features.HandsOnStart éteint par défaut) : offre de l'invite du
+-- guichet à la main. Le contrôleur ne requiert pas Refonte.
+local HandsOnController = require(script.Parent.Parent:WaitForChild("Controllers"):WaitForChild("HandsOnController"))
 
 local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
@@ -328,7 +331,14 @@ local function chooseKind(): string?
 	-- d'invite « Encaisser » ni de Carré / E ; les bulles des clients (UI/CounterPrompt) restent.
 	-- DEC-190 (16/12) : « mode guichet » : près du guichet, E / Carré y place le personnage (« Tenir le guichet ») ;
 	-- placé, l'encaissement est automatique et chaque appui sert plus vite (« Encaisser plus vite »).
-	local serveOffer = CounterPrompt.GetOffer()
+	-- Lot 1 de la nouvelle boucle du début (Lead, 2026-12-17) : boucle à la main active pour ce joueur -> son invite
+	-- (« Tamponner », « Prendre des skis », « Donner les skis ») passe d'abord, et l'invite « Tenir le guichet » /
+	-- « Encaisser » n'est plus proposée (le serveur n'encaisse plus tout seul pour lui). Éteint : rien ne change.
+	local handsOn = HandsOnController.IsOn()
+	if handsOn and HandsOnController.GetOffer() then
+		return "HandsOn"
+	end
+	local serveOffer = if handsOn then nil else CounterPrompt.GetOffer()
 	local atCounter = RefonteView.Bool(ATTR.AtCounter)
 	if serveOffer and (atCounter or not AutoServeRules.Enabled or serveOffer.ready or serveOffer.onMat) then
 		return "Serve"
@@ -395,7 +405,17 @@ local function refreshPrompt()
 		-- Invite au-dessus de l'objet (demande du créateur, 2026-12-10, docs/ui/SOUS_TITRES_ET_INVITES.md §2) : chaque
 		-- cible donne son point d'ancrage (UI/WorldPrompt.AnchorAbove) et son identité ; sans point (sommet), l'invite
 		-- reste en bas de l'écran.
-		if kind == "Serve" and serve then
+		local handsOnOffer = if kind == "HandsOn" then HandsOnController.GetOffer() else nil
+		if handsOnOffer then
+			RefonteHud.SetPrompt({
+				verb = handsOnOffer.verb,
+				ready = handsOnOffer.ready,
+				detail = handsOnOffer.detail,
+				onPress = Refonte.Interact,
+				id = handsOnOffer.id,
+				anchor = handsOnOffer.anchor,
+			})
+		elseif kind == "Serve" and serve then
 			local atCounter = RefonteView.Bool(ATTR.AtCounter)
 			local verb = if not AutoServeRules.Enabled
 				then S.Prompt.Serve
@@ -1832,7 +1852,9 @@ end
 -- Action Interact (Carré / E) : encaisser > acheter le bouton > emplacement > sommet > améliorer le bâtiment.
 function Refonte.Interact()
 	local kind = chooseKind()
-	if kind == "Serve" then
+	if kind == "HandsOn" then
+		HandsOnController.Activate()
+	elseif kind == "Serve" then
 		CounterPrompt.Activate()
 	elseif kind == "Pad" then
 		PadGuide.Activate()

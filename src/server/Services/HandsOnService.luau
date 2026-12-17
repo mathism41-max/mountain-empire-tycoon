@@ -8,9 +8,12 @@
 -- - Le SERVEUR décide de tout : cadence des arrivées, phase du client, paire portée, montants (Config/HandsOnStart),
 --   place du joueur (position vue par le serveur, MovementService.IsPositionTrusted, portées de la Config). Règles
 --   pures : Utilities/HandsOnRules (tests/unit/HandsOnStart.spec).
--- - Un appui n'apporte AUCUNE donnée du client : invite de proximité du serveur (ProximityPrompt.Triggered, E / Carré /
---   toucher) ou Remote CounterServe déjà existante, relayée par CounterService (signal HandsOnPress). Les deux mènent
---   au même `press` ; anti-répétition (HandsOnRules.Press, PressMinSeconds) : un appui en double ne paie jamais deux fois.
+-- - Un appui n'apporte AUCUNE donnée du client : Remote CounterServe déjà existante, relayée par CounterService
+--   (signal HandsOnPress) vers `press`. L'invite est celle du jeu (UI/Refonte, offre de Controllers/HandsOnController ;
+--   le jeu n'a aucun ProximityPrompt). Anti-répétition (HandsOnRules.Press, PressMinSeconds) : un appui en double ne
+--   paie jamais deux fois. La place est celle que le SERVEUR voit, sans ligne de vue : la distance au tapis suffit.
+-- - Journal : une ligne « [HandsOn] » à chaque étape (session, arrivée, client prêt, parti) et à chaque appui
+--   (action, ou refus avec sa raison). Preuve sans joueur humain : MET_Debug « HandsOnProof » (Studio + store de test).
 -- - « État avant argent » : la phase avance AVANT le crédit, sans yield entre les deux ; crédit par
 --   EconomyService.Credit (raison "Customer"), montants entiers de la Config.
 -- - Tant que l'interrupteur est allumé pour un joueur : encaissement automatique du guichet et plaques du Réveil
@@ -57,6 +60,8 @@ local TICK = 0.1 -- s : pas de la boucle du serveur
 local FOLDER_NAME = "MET_HandsOn"
 local GAIN_TAG = "HandsOnGain" -- BillboardGui « +25 € » (le client l'anime)
 local RACK_TAG = "HandsOnRack" -- pièce d'ancrage du râtelier (le client y lit la place)
+local COUNTER_TAG = "HandsOnCounter" -- pièce d'ancrage du tapis du guichet (idem)
+local PROOF_WAIT = 45 -- s : attente la plus longue d'un client prêt, pour la preuve
 
 -- Attributs Player lus par Controllers/HandsOnController (session seulement, jamais sauvegardés).
 local ATTR = table.freeze({
@@ -83,8 +88,6 @@ type Session = {
 	matStuds: Vector2, -- plan local, studs
 	rackStuds: Vector2,
 	points: { [string]: Vector3 }, -- monde : stand, arrive, leaveSide, leaveEnd, counter
-	counterPrompt: ProximityPrompt,
-	rackPrompt: ProximityPrompt,
 	customer: Model?,
 	bubble: TextLabel?,
 	tween: Tween?,
@@ -96,7 +99,11 @@ type Session = {
 local HandsOnService = {}
 
 local sessions: { [Player]: Session } = {}
-local press: (Player) -> ()
+local proving: { [Player]: boolean } = {}
+
+local function log(player: Player, text: string)
+	print(`[HandsOn] {player.UserId} : {text}`)
+end
 
 -- ===== Pièces simples =====
 
@@ -121,20 +128,6 @@ end
 local function anchor(parent: Instance, name: string, at: Vector3): Part
 	local p = part(parent, name, CFrame.new(at), Vector3.new(1, 1, 1), Color3.new(1, 1, 1))
 	p.Transparency = 1
-	return p
-end
-
-local function prompt(parent: Instance, reach: number): ProximityPrompt
-	local p = Instance.new("ProximityPrompt")
-	p.Name = "HandsOnPrompt"
-	p.KeyboardKeyCode = Enum.KeyCode.E
-	p.GamepadKeyCode = Enum.KeyCode.ButtonX -- Carré sur PS5
-	p.HoldDuration = 0
-	p.RequiresLineOfSight = false
-	p.MaxActivationDistance = reach
-	p.Exclusivity = Enum.ProximityPromptExclusivity.OnePerButton
-	p.Enabled = false
-	p.Parent = parent
 	return p
 end
 
@@ -333,19 +326,6 @@ local function publish(player: Player, session: Session)
 	player:SetAttribute(ATTR.On, true)
 	player:SetAttribute(ATTR.Phase, state.phase)
 	player:SetAttribute(ATTR.Carry, state.carrying)
-	local counter = session.counterPrompt
-	if state.phase == "WaitStamp" then
-		counter.ActionText = "Tamponner"
-		counter.ObjectText = "Forfait"
-		counter.Enabled = true
-	elseif state.phase == "WaitSkis" and state.carrying then
-		counter.ActionText = "Donner"
-		counter.ObjectText = "Skis"
-		counter.Enabled = true
-	else
-		counter.Enabled = false
-	end
-	session.rackPrompt.Enabled = state.phase == "WaitSkis" and not state.carrying
 	local bubble = session.bubble
 	local gui = if bubble then bubble.Parent else nil
 	if bubble and gui and gui:IsA("BillboardGui") then
@@ -401,6 +381,7 @@ local function stop(player: Player)
 	removeCustomer(session)
 	removeCarry(session)
 	session.folder:Destroy()
+	log(player, "session arrêtée")
 	if player.Parent ~= nil then
 		for _, name in ATTR do
 			player:SetAttribute(name, nil)
@@ -435,8 +416,8 @@ local function start(player: Player, index: number): Session?
 		points[name] = world
 	end
 	local folder = getFolder(player)
-	local counterAnchor = anchor(folder, "CounterAnchor", points.mat + Vector3.new(0, 3.5, 0))
-	local rackAnchor = buildRack(folder, points.rack, points.counter - points.rack)
+	anchor(folder, "CounterAnchor", points.mat + Vector3.new(0, 3.5, 0)):AddTag(COUNTER_TAG)
+	buildRack(folder, points.rack, points.counter - points.rack)
 	local session: Session = {
 		state = HandsOnRules.New(os.clock()),
 		index = index,
@@ -445,8 +426,6 @@ local function start(player: Player, index: number): Session?
 		matStuds = metersToStuds(mat),
 		rackStuds = metersToStuds(places.rack),
 		points = points,
-		counterPrompt = prompt(counterAnchor, HandsOnStart.CounterReachStuds),
-		rackPrompt = prompt(rackAnchor, HandsOnStart.RackReachStuds),
 		customer = nil,
 		bubble = nil,
 		tween = nil,
@@ -454,16 +433,8 @@ local function start(player: Player, index: number): Session?
 		paidSeq = 0,
 		creditRefused = false,
 	}
-	session.rackPrompt.ActionText = "Prendre"
-	session.rackPrompt.ObjectText = "Skis"
-	for _, p in { session.counterPrompt, session.rackPrompt } do
-		p.Triggered:Connect(function(who: Player)
-			if who == player then
-				press(player)
-			end
-		end)
-	end
 	sessions[player] = session
+	log(player, `session démarrée (place {if session.layoutOn then "nouveau début" else "ancien début"})`)
 	publish(player, session)
 	return session
 end
@@ -503,19 +474,30 @@ function HandsOnService.IsActive(player: Player): boolean
 	return sessions[player] ~= nil
 end
 
--- Un appui du joueur (invite du serveur ou CounterServe relayée). Aucune donnée du client.
-press = function(player: Player)
+local function placeName(where: HandsOnRules.Where): string
+	return if where.atRack and not where.atCounter then "râtelier" elseif where.atCounter then "guichet" else "loin"
+end
+
+-- Un appui du joueur (CounterServe relayée). Aucune donnée du client. `forced` : place imposée par la preuve
+-- (MET_Debug « HandsOnProof », Studio + store de test seulement) ; un vrai appui est ignoré pendant la preuve.
+local function press(player: Player, forced: HandsOnRules.Where?): HandsOnRules.Outcome?
 	local session = sessions[player]
 	if session == nil or not FeatureGate.IsOn(FEATURE, player) or not ValleyService.IsOccupiedBy(player) then
-		return
+		return nil
+	end
+	if forced == nil and proving[player] then
+		return nil
 	end
 	local feet = if MovementService.IsPositionTrusted(player) then ValleyService.GetCharacterLocal(player) else nil
-	local where = HandsOnRules.Where(feet, session.matStuds, session.rackStuds)
+	local where: HandsOnRules.Where = forced or HandsOnRules.Where(feet, session.matStuds, session.rackStuds)
+	local before = session.state.phase
 	local after, outcome = HandsOnRules.Press(session.state, os.clock(), where)
 	session.state = after -- état AVANT argent ; aucun yield jusqu'au crédit
 	if outcome.kind == "None" then
-		return
+		log(player, `appui refusé ({outcome.reason or "?"}) ; phase {before}, place {placeName(where)}`)
+		return outcome
 	end
+	log(player, `appui {outcome.kind} ; client {outcome.customer}, +{outcome.cents}, phase {before} -> {after.phase}`)
 	if outcome.cents > 0 then
 		if EconomyService.Credit(player, outcome.cents, "Customer") then
 			session.paidSeq += 1
@@ -531,6 +513,77 @@ press = function(player: Player)
 		leave(session)
 	end
 	publish(player, session)
+	return outcome
+end
+
+-- Preuve de la boucle entière sans joueur humain : mêmes règles, même `press`, même crédit ; seule la place est
+-- imposée. Rend { ok, steps } et écrit une ligne « [HandsOn][Proof] » par étape.
+local function prove(player: Player): Reply
+	if sessions[player] == nil then
+		return { ok = false, error = "Aucune session : HandsOnStart true d'abord" }
+	end
+	if proving[player] then
+		return { ok = false, error = "Preuve déjà en cours" }
+	end
+	proving[player] = true
+	local steps: { string } = {}
+	local allOk = true
+	local function note(ok: boolean, text: string)
+		allOk = allOk and ok
+		local line = `{if ok then "ok" else "ÉCHEC"} : {text}`
+		table.insert(steps, line)
+		print(`[HandsOn][Proof] {line}`)
+	end
+	local COUNTER: HandsOnRules.Where = { atCounter = true, atRack = false }
+	local RACK: HandsOnRules.Where = { atCounter = false, atRack = true }
+	local FAR: HandsOnRules.Where = { atCounter = false, atRack = false }
+	local function balance(): number
+		return EconomyService.GetBalance(player) or 0
+	end
+	-- Un appui, puis la comparaison : action, raison du refus, argent gagné.
+	local function name(kind: string, reason: string?): string
+		return if reason then `{kind} ({reason})` else kind
+	end
+	local function expect(label: string, where: HandsOnRules.Where, kind: string, reason: string?, cents: number)
+		local had = balance()
+		local outcome = press(player, where)
+		local gained = balance() - had
+		local ok = outcome ~= nil and outcome.kind == kind and outcome.reason == reason and gained == cents
+		local got = if outcome then name(outcome.kind, outcome.reason) else "rien"
+		note(ok, `{label} -> {got}, +{gained} (attendu {name(kind, reason)}, +{cents})`)
+	end
+	local gap = HandsOnStart.PressMinSeconds + 0.1
+	local deadline = os.clock() + PROOF_WAIT
+	while sessions[player] ~= nil and sessions[player].state.phase ~= "WaitStamp" and os.clock() < deadline do
+		task.wait(0.2)
+	end
+	local session = sessions[player]
+	if session == nil or session.state.phase ~= "WaitStamp" then
+		note(false, `aucun client prêt après {PROOF_WAIT} s`)
+	else
+		local start = balance()
+		note(session.customer ~= nil, "client arrivé devant le guichet, il attend son tampon")
+		expect("appui de loin", FAR, "None", "TooFar", 0)
+		task.wait(gap)
+		expect("tampon au guichet", COUNTER, "Stamp", nil, HandsOnStart.StampCents)
+		expect("double appui tout de suite", COUNTER, "None", "TooSoon", 0)
+		task.wait(gap)
+		expect("guichet sans les skis", COUNTER, "None", "NeedSkis", 0)
+		task.wait(gap)
+		expect("prise au râtelier", RACK, "Take", nil, 0)
+		task.wait(gap)
+		expect("2e prise au râtelier", RACK, "None", "Carrying", 0)
+		task.wait(gap)
+		expect("remise des skis", COUNTER, "Give", nil, HandsOnStart.SkisCents)
+		task.wait(gap)
+		expect("guichet, client parti", COUNTER, "None", "NoCustomer", 0)
+		local total = balance() - start
+		local wanted = HandsOnStart.StampCents + HandsOnStart.SkisCents
+		note(total == wanted, `total gagné +{total} (attendu +{wanted})`)
+	end
+	proving[player] = nil
+	print(`[HandsOn][Proof] {if allOk then "RÉUSSIE" else "ÉCHOUÉE"} ({#steps} étapes)`)
+	return { ok = allOk, steps = steps }
 end
 
 local function step(player: Player, now: number)
@@ -561,6 +614,7 @@ local function step(player: Player, now: number)
 	local after, event = HandsOnRules.Tick(session.state, now)
 	if event then
 		session.state = after
+		log(player, `{event} ; client {after.customer}, phase {after.phase}`)
 		onEvent(session, event)
 		publish(player, session)
 	elseif session.state.carrying and (session.carry == nil or session.carry.Parent == nil) then
@@ -589,6 +643,7 @@ end
 HandsOnService.Help = table.freeze({
 	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, lot 1, pour ce joueur et cette session)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
+	"HandsOnProof [cible]  (Studio : joue la boucle entière sans joueur, ≈ 5 à 30 s ; lignes [HandsOn][Proof], rend { ok, steps })",
 })
 
 function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) -> Player?, noPlayer: (unknown) -> Reply)
@@ -617,16 +672,31 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 		if not FeatureGate.OverridesAllowed() then
 			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
 		end
-		press(player)
-		return { ok = true, session = HandsOnService.GetDebug(player) }
+		local outcome = press(player)
+		return { ok = true, outcome = outcome, session = HandsOnService.GetDebug(player) }
+	end
+	commands.HandsOnProof = function(target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		if not FeatureGate.OverridesAllowed() then
+			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
+		end
+		return prove(player)
 	end
 end
 
 function HandsOnService.Init() end
 
 function HandsOnService.Start()
-	CounterService.HandsOnPress:Connect(press)
-	Players.PlayerRemoving:Connect(stop)
+	CounterService.HandsOnPress:Connect(function(player: Player)
+		press(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		proving[player] = nil
+		stop(player)
+	end)
 	ValleyService.ValleyReleased:Connect(function(player: Player)
 		stop(player)
 	end)

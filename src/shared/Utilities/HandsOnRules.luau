@@ -20,6 +20,7 @@
 --   HandsOnRules.Press(state, now, where): (State, Outcome)
 --   HandsOnRules.Where(feet?, counterMat, rack): Where     -- places du joueur (studs, plan local de la vallée)
 --   HandsOnRules.Places(counter, mat, rental): Places      -- points du client et du râtelier (mètres)
+--   HandsOnRules.Prompt(phase, carrying, where): PromptOffer?  -- invite à montrer (client, affichage seulement)
 
 local HandsOnStart = require(script.Parent.Parent.Config.HandsOnStart)
 
@@ -199,6 +200,26 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 		leaveEnd = leaveEnd,
 		rack = rental + rackDir * HandsOnStart.RackFrontMeters,
 	}
+end
+
+export type PromptOffer = { action: "Stamp" | "Take" | "Give", ready: boolean }
+
+-- Invite à montrer au joueur (affichage seulement : le serveur refait le même choix à l'appui, HandsOnRules.Press).
+-- `ready` faux : l'invite est grisée (personne au comptoir, ou pas encore de paire à donner). nil : aucune invite.
+function HandsOnRules.Prompt(phase: unknown, carrying: boolean, where: Where): PromptOffer?
+	if where.atRack and not where.atCounter then
+		if phase == "WaitSkis" and not carrying then
+			return { action = "Take", ready = true }
+		end
+		return nil
+	end
+	if not where.atCounter then
+		return nil
+	end
+	if phase == "WaitSkis" then
+		return { action = "Give", ready = carrying }
+	end
+	return { action = "Stamp", ready = phase == "WaitStamp" }
 end
 
 return table.freeze(HandsOnRules)
