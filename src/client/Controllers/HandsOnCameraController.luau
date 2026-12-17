@@ -5,15 +5,19 @@
 --   d'après sa vidéo de référence) : vue FIXE calculée d'après le COMPTOIR (Utilities/HandsOnCameraRules.View), pas
 --   d'après le personnage, qui est caché pour le joueur pendant la vue. Pas de main à l'écran : ce sont les objets
 --   du comptoir qui bougent (Controllers/HandsOnGestureController). La vue ne part qu'une fois le joueur EN PLACE
---   (jamais pendant son déplacement), vecteur « haut » toujours vertical, aller 0,2 s, retour 0,25 s vers la caméra
---   du joueur. La remise des skis reste en vue normale, caméra libre.
+--   (jamais pendant son déplacement), vecteur « haut » toujours vertical ; entrée et sortie par un fondu au noir
+--   très court, caméra posée d'un coup (aucun trajet à travers la cabane), retour à la caméra d'avant. La remise des skis reste en vue normale, caméra libre.
 -- - UN SEUL point de sortie (endView) rend tout : type et sujet de la caméra, champ, personnage visible. Il est
 --   appelé à la fin, et tout de suite si : joueur mort ou sans personnage, boucle éteinte, caméra reprise par un
---   autre, écran du PC qui s'ouvre, délai de sécurité (Config StampView.MaxSeconds).
+--   autre, écran du PC ou menu qui s'ouvre (dans la même image), délai de sécurité (Config StampView.MaxSeconds).
 -- - UN SEUL propriétaire de caméra à la fois : Take(nom) passe la caméra en Scriptable seulement si elle est libre
 --   (HandsOnCameraRules.CanTake) ; Release(nom) la rend seulement si l'appelant la tient encore et qu'aucune
 --   cinématique ne l'a reprise. Controllers/HandsOnPcController passe par là : la vue du tampon et l'écran du PC ne
 --   peuvent plus écrire la caméra en même temps, ni rendre une caméra qu'un autre tient.
+-- - Le guichet est une cabane (vitre teintée, montant au milieu) : l'œil est dedans, à l'aplomb du joueur, et la
+--   vitre et les montants sont cachés pour lui le temps de la vue (Config StampView.HideParts), rendus par endView.
+-- - Réglage à l'œil par le studio : MET_Debug « HandsOnView » fige la vue (attribut HandsOnViewHold) et remplace
+--   chaque réglage de la Config (attributs HandsOnTune_<réglage>, HandsOnCameraRules.Value).
 -- - Essais seulement, éteints par défaut (MET_Debug « HandsOnCamera », attribut Player HandsOnCamera) : "Fov"
 --   (caméra libre, champ resserré un instant), "Off" (rien), et les anciens plans "Plongee", "C", "A".
 -- - « Réduire les mouvements » : aucune vue, aucun mouvement de caméra. La manette n'est jamais bloquée.
@@ -28,6 +32,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -49,8 +54,10 @@ local player = Players.LocalPlayer
 
 -- Mêmes noms que Services/HandsOnService.
 local ATTR_MODE = "HandsOnCamera"
+local ATTR_HOLD = "HandsOnViewHold" -- essai MET_Debug « HandsOnView » : la vue du tampon reste figée
 local ATTR_PAID_SEQ = "HandsOnPaidSeq"
 local ATTR_PAID_KIND = "HandsOnPaidKind"
+local HIDE_TAG = "HandsOnViewHide" -- pièces du guichet à cacher pour le joueur pendant la vue (posé par le serveur)
 local STAND_TAG = "HandsOnStand"
 local TRAY_TAG = "HandsOnTray" -- plateau du comptoir (LookVector = de l'employé vers le client)
 local COUNTER_TAG = "HandsOnCounter" -- attribut LineOrigin : centre du comptoir
@@ -73,6 +80,7 @@ local PUNCH_IN = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection
 local PUNCH_OUT = TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local OWNER = "Stamp" -- nom de ce contrôleur comme propriétaire de la caméra
 local VIEW_STEP = "HandsOnStampView"
+local FADE_OUT = 0.12 -- s : le noir se lève
 local EYE_HEIGHT = 1.6 -- studs au-dessus de la racine du personnage
 
 local playing = false
@@ -346,7 +354,51 @@ end
 
 -- ===== Par défaut : vue fixe du comptoir pendant le tampon =====
 
-type View = { back: CFrame, fov: number, subject: Instance?, character: Model, tweens: { Tween } }
+-- Fondu au noir de l'entrée et de la sortie (0 = noir, 1 = rien).
+local fadeFrame: Frame? = nil
+local fadeTween: Tween? = nil
+local function fadeTo(transparency: number, seconds: number)
+	local frame = fadeFrame
+	if frame == nil or frame.Parent == nil then
+		if transparency >= 1 then
+			return -- rien à lever
+		end
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "HandsOnViewFade"
+		gui.IgnoreGuiInset = true
+		gui.ResetOnSpawn = false
+		gui.DisplayOrder = -1 -- sous l'interface : seul le monde passe au noir
+		local made = Instance.new("Frame")
+		made.Size = UDim2.fromScale(1, 1)
+		made.BackgroundColor3 = Color3.new(0, 0, 0)
+		made.BorderSizePixel = 0
+		made.BackgroundTransparency = 1
+		made.Active = false
+		made.Parent = gui
+		gui.Parent = player:WaitForChild("PlayerGui")
+		frame = made
+		fadeFrame = made
+	end
+	if fadeTween then
+		fadeTween:Cancel()
+	end
+	local tween = TweenService:Create(
+		frame :: Frame,
+		TweenInfo.new(math.max(seconds, 0.03), Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+		{ BackgroundTransparency = transparency }
+	)
+	fadeTween = tween
+	tween:Play()
+end
+
+type View = {
+	back: CFrame,
+	fov: number,
+	subject: Instance?,
+	character: Model,
+	tweens: { Tween },
+	hidden: { BasePart }, -- pièces du guichet cachées pour le joueur pendant la vue
+}
 local view: View? = nil
 local viewToken = 0
 local settleAt = 0
@@ -369,8 +421,11 @@ endView = function()
 		tween:Cancel()
 		tween:Destroy()
 	end
+	fadeTo(1, FADE_OUT) -- le noir ne reste jamais
 	local camera = Workspace.CurrentCamera
 	if camera and owner == OWNER then
+		-- La caméra du joueur repart de là où elle était (même direction, même zoom), sans trajet.
+		camera.CFrame = current.back
 		camera.FieldOfView = current.fov
 		if current.subject and current.subject.Parent ~= nil and camera.CameraSubject ~= current.subject then
 			camera.CameraSubject = current.subject
@@ -379,7 +434,34 @@ endView = function()
 	if current.character.Parent ~= nil then
 		setCharacterHidden(current.character, false)
 	end
+	for _, item in current.hidden do
+		if item.Parent ~= nil then
+			item.LocalTransparencyModifier = 0
+		end
+	end
 	HandsOnCameraController.Release(OWNER)
+end
+
+-- Un menu du jeu (Paramètres…) ou le menu Roblox est ouvert : jamais de vue derrière. MenuController est chargé à
+-- la demande (jamais au chargement de ce module : aucune boucle de dépendances).
+local menuModule: any = nil
+local function menuOpen(): boolean
+	if GuiService.MenuIsOpen then
+		return true
+	end
+	if menuModule == nil then
+		local found = script.Parent:FindFirstChild("MenuController")
+		local ok, loaded = pcall(function()
+			return if found and found:IsA("ModuleScript") then (require :: any)(found) else false
+		end)
+		menuModule = if ok then loaded else false
+	end
+	local menu = menuModule
+	if typeof(menu) == "table" and typeof(menu.IsOpen) == "function" then
+		local ok, open = pcall(menu.IsOpen)
+		return ok and open == true
+	end
+	return false
 end
 
 local function aliveCharacter(): Model?
@@ -388,29 +470,50 @@ local function aliveCharacter(): Model?
 	return if character and humanoid and humanoid.Health > 0 then character else nil
 end
 
--- Place de la vue, d'après les ancres du comptoir posées par le serveur. nil : comptoir inconnu.
-local function viewFrame(character: Model): CFrame?
+local function tune(key: string): number
+	return HandsOnCameraRules.Value(key, player:GetAttribute(HandsOnCameraRules.TuneAttribute(key)))
+end
+
+-- Place de la vue, d'après l'ancre du plateau posée par le serveur (jamais d'après le personnage). nil : comptoir
+-- inconnu. Rend aussi le champ.
+local function viewFrame(): (CFrame?, number)
 	local tray = ownTagged(TRAY_TAG)
 	if tray == nil then
-		return nil
+		return nil, 70
 	end
 	local ground = tray:GetAttribute("GroundY")
 	local groundY = if typeof(ground) == "number" then ground else tray.Position.Y - 2.85
-	local eye, target = HandsOnCameraRules.View(tray.Position, tray.CFrame.LookVector, groundY)
+	local eye, target = HandsOnCameraRules.View(tray.Position, tray.CFrame.LookVector, groundY, {
+		EyeHeightStuds = tune("EyeHeightStuds"),
+		BackStuds = tune("BackStuds"),
+		SideStuds = tune("SideStuds"),
+		PitchDegrees = tune("PitchDegrees"),
+	})
 	if eye == nil or target == nil then
-		return nil
+		return nil, 70
 	end
-	-- L'œil n'est dans aucune pièce du décor : rayon du plateau vers lui (personnages exclus : le sien est caché, les
-	-- autres ne sont pas derrière le comptoir) ; un obstacle le rapproche du plateau.
-	local from = tray.Position + Vector3.new(0, 0.6, 0)
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character, Workspace.CurrentCamera :: Instance, tray.Parent :: Instance }
-	local hit = Workspace:Raycast(from, eye - from, params)
-	if hit then
-		eye = from + (eye - from).Unit * math.max(hit.Distance - 0.4, 0.5)
+	return CFrame.lookAt(eye, target, Vector3.yAxis), tune("Fov")
+end
+
+-- Le guichet est une cabane : sa vitre teintée, son montant du milieu et ses traverses barrent le regard. Ces pièces
+-- (Config StampView.HideParts) sont cachées POUR CE JOUEUR le temps de la vue ;
+-- endView les rend.
+local function hideBooth(): { BasePart }
+	local hidden: { BasePart } = {}
+	local tray = ownTagged(TRAY_TAG)
+	if tray == nil then
+		return hidden
 	end
-	return CFrame.lookAt(eye :: Vector3, target, Vector3.yAxis)
+	-- Pièces marquées par le serveur (Services/HandsOnService, d'après Config StampView.HideParts) ; seulement celles
+	-- de SON guichet (autour de son ancre).
+	local radius = HandsOnStart.StampView.HideRadiusStuds
+	for _, item in CollectionService:GetTagged(HIDE_TAG) do
+		if item:IsA("BasePart") and (item.Position - tray.Position).Magnitude <= radius then
+			item.LocalTransparencyModifier = 1
+			table.insert(hidden, item)
+		end
+	end
+	return hidden
 end
 
 local function waitUntil(at: number, token: number): boolean
@@ -430,52 +533,98 @@ local function runView(current: HandsOnCameraRules.Plan)
 	if not waitUntil(current.viewAt, token) then
 		return
 	end
+	-- Entrée : fondu au noir très court, la caméra est POSÉE d'un coup (aucun trajet à travers la cabane), le noir
+	-- se lève. Même chose à la sortie.
+	local settings = HandsOnStart.StampView
+	fadeTo(0, settings.InSeconds / 2)
+	if not waitUntil(current.viewAt + settings.InSeconds / 2, token) then
+		fadeTo(1, FADE_OUT)
+		return
+	end
 	local camera = Workspace.CurrentCamera
 	local character = aliveCharacter()
-	local frame = if character then viewFrame(character) else nil
-	if camera == nil or character == nil or frame == nil or player:GetAttribute("HandsOn") ~= true then
+	local frame, wideFov = viewFrame()
+	local ready = camera ~= nil
+		and character ~= nil
+		and frame ~= nil
+		and player:GetAttribute("HandsOn") == true
+		and not menuOpen()
+	if not ready or camera == nil or character == nil or frame == nil then
+		fadeTo(1, FADE_OUT)
 		return
 	end
 	local back, fov, subject = camera.CFrame, camera.FieldOfView, camera.CameraSubject
 	if not HandsOnCameraController.Take(OWNER) then
+		fadeTo(1, FADE_OUT)
 		return -- caméra tenue par un autre : la scène se joue en vue normale
 	end
-	local started: View = { back = back, fov = fov, subject = subject, character = character, tweens = {} }
+	local started: View =
+		{ back = back, fov = fov, subject = subject, character = character, tweens = {}, hidden = hideBooth() }
 	view = started
+	camera.CFrame = frame
+	camera.FieldOfView = wideFov
+	setCharacterHidden(character, true)
 	RunService:BindToRenderStep(VIEW_STEP, Enum.RenderPriority.Camera.Value + 1, function()
 		if view ~= started then
 			return
 		end
 		local alive = aliveCharacter() == character
-		-- Reprise par un autre, ou cinématique qui démarre : on rend tout de suite (elle garde la caméra).
-		local ours = owner == OWNER and camera.CameraType == Enum.CameraType.Scriptable and not sceneBusy()
+		-- Reprise par un autre, cinématique qui démarre, menu qui s'ouvre : on rend tout dans la même image.
+		local ours = owner == OWNER
+			and camera.CameraType == Enum.CameraType.Scriptable
+			and not sceneBusy()
+			and not menuOpen()
 		if not ours or HandsOnCameraRules.ShouldEnd(os.clock(), current, alive, player:GetAttribute("HandsOn")) then
 			endView()
 			return
 		end
+		camera.CFrame = frame -- vue fixe : rien d'autre ne la déplace
 		setCharacterHidden(character, true) -- le joueur ne voit pas son personnage (les autres, si)
 	end)
-	local settings = HandsOnStart.StampView
-	local goIn = TweenService:Create(
-		camera,
-		TweenInfo.new(settings.InSeconds, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out),
-		{ CFrame = frame, FieldOfView = settings.Fov }
-	)
-	table.insert(started.tweens, goIn)
-	goIn:Play()
+	fadeTo(1, settings.InSeconds / 2)
 	if not waitUntil(current.backAt, token) then
 		return
 	end
-	local goBack = TweenService:Create(
-		camera,
-		TweenInfo.new(settings.OutSeconds, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
-		{ CFrame = back, FieldOfView = fov }
-	)
-	table.insert(started.tweens, goBack)
-	goBack:Play()
-	if waitUntil(current.endAt, token) then
-		endView()
+	fadeTo(0, settings.OutSeconds / 2)
+	if waitUntil(current.backAt + settings.OutSeconds / 2, token) then
+		endView() -- repose la caméra du joueur là où elle était, et lève le noir
 	end
+end
+
+-- Essai (MET_Debug « HandsOnView ») : la vue du tampon FIGÉE tant que l'attribut HandsOnViewHold est vrai, recalculée
+-- à chaque image d'après les réglages d'essai : le studio règle le cadre à l'œil. Mêmes garde-fous et même point de
+-- sortie que la vraie vue (mort, boucle éteinte, caméra reprise).
+local function holdView()
+	endView()
+	endPunch()
+	local camera = Workspace.CurrentCamera
+	local character = aliveCharacter()
+	local frame = viewFrame()
+	if camera == nil or character == nil or frame == nil or player:GetAttribute("HandsOn") ~= true then
+		return
+	end
+	local back, fov, subject = camera.CFrame, camera.FieldOfView, camera.CameraSubject
+	if not HandsOnCameraController.Take(OWNER) then
+		return
+	end
+	local started: View =
+		{ back = back, fov = fov, subject = subject, character = character, tweens = {}, hidden = hideBooth() }
+	view = started
+	RunService:BindToRenderStep(VIEW_STEP, Enum.RenderPriority.Camera.Value + 1, function()
+		if view ~= started then
+			return
+		end
+		local held = player:GetAttribute(ATTR_HOLD) == true and player:GetAttribute("HandsOn") == true
+		local ours = owner == OWNER and camera.CameraType == Enum.CameraType.Scriptable and not sceneBusy()
+		local now, wide = viewFrame()
+		if not held or not ours or now == nil or aliveCharacter() ~= character then
+			endView()
+			return
+		end
+		camera.CFrame = now
+		camera.FieldOfView = wide
+		setCharacterHidden(character, true)
+	end)
 end
 
 function HandsOnCameraController.SetSettle(at: number)
@@ -492,6 +641,12 @@ function HandsOnCameraController.StampPlan(seq: number): HandsOnCameraRules.Plan
 	local custom = camera ~= nil and camera.CameraType == Enum.CameraType.Custom
 	local free =
 		HandsOnCameraRules.CanTake(if owner == OWNER then nil else owner, custom or owner == OWNER, sceneBusy())
+	if player:GetAttribute(ATTR_HOLD) == true and view ~= nil then
+		-- Vue figée par le studio : la scène se joue dedans, la caméra ne bouge pas.
+		local held = HandsOnCameraRules.Plan(now, now, false)
+		planSeq, plan = seq, held
+		return held
+	end
 	local wanted = HandsOnCameraRules.Mode(player:GetAttribute(ATTR_MODE)) == "View"
 		and not Feedback.VisualOptions().reducedMotion
 		and free
@@ -588,6 +743,11 @@ function HandsOnCameraController.Start()
 		endView()
 		endPunch()
 	end
+	player:GetAttributeChangedSignal(ATTR_HOLD):Connect(function()
+		if player:GetAttribute(ATTR_HOLD) == true then
+			holdView()
+		end -- éteint : la boucle de la vue figée rend tout elle-même
+	end)
 	player.CharacterAdded:Connect(reset)
 	player.CharacterRemoving:Connect(reset)
 	player:GetAttributeChangedSignal("HandsOn"):Connect(function()

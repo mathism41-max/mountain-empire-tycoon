@@ -9,7 +9,7 @@
 --   Bras : la pose REMPLACE celle de l'animation (les skis ne se balancent pas avec la marche) ; buste, racine et
 --   cheville : la pose s'AJOUTE. Rendu quand le geste finit (SkiFeelRules.BaseTransform : aucune accumulation).
 -- - Coup de tampon (17/12, d'après la référence du créateur) : ce sont les OBJETS du comptoir qui bougent, aucune
---   main à l'écran. Le forfait de l'Art (Config Models.Pass, agrandi de StampSceneScale) glisse du côté client vers
+--   main à l'écran. Le forfait de l'Art (Config Models.Pass, taille StampProps.PassScale) glisse du côté client vers
 --   le milieu du plateau (ancre HandsOnTray du serveur) ; le tampon posé sur son encreur (modèle du serveur, tag
 --   HandsOnStampTool) se lève, s'abat (écrasement, petit choc, quelques étoiles), laisse une trace d'encre rouge ;
 --   le forfait repart vers le client, qui lève le pouce à la frappe. Plusieurs clients : forfaits en éventail (3 au
@@ -37,11 +37,16 @@ local BuildingModels = require(Utilities:WaitForChild("BuildingModels"))
 local HandsOnPoses = require(Utilities:WaitForChild("HandsOnPoses"))
 local HandsOnRules = require(Utilities:WaitForChild("HandsOnRules"))
 local HandsOnStart = require(Shared:WaitForChild("Config"):WaitForChild("HandsOnStart"))
-local KidPassRules = require(Utilities:WaitForChild("KidPassRules"))
 local SkiFeelRules = require(Utilities:WaitForChild("SkiFeelRules"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
 local HandsOnCameraController = require(script.Parent.HandsOnCameraController)
+local HandsOnCameraRules = require(
+	game:GetService("ReplicatedStorage")
+		:WaitForChild("Shared")
+		:WaitForChild("Utilities")
+		:WaitForChild("HandsOnCameraRules")
+)
 
 local HandsOnGestureController = {}
 
@@ -54,6 +59,7 @@ local ATTR_PAID_SEQ = "HandsOnPaidSeq"
 local ATTR_PAID_KIND = "HandsOnPaidKind"
 local ATTR_PAID_COUNT = "HandsOnPaidCount"
 local ATTR_CAMERA = "HandsOnCamera"
+local ATTR_HOLD = "HandsOnViewHold" -- essai MET_Debug « HandsOnView »
 local CUSTOMER_TAG = "HandsOnCustomer"
 local RACK_TAG = "HandsOnRack"
 local TRAY_TAG = "HandsOnTray" -- plateau du comptoir (LookVector = de l'employé vers le client)
@@ -65,10 +71,7 @@ local STAMP_PAIR_SECONDS = 0.5 -- un client qui change de phase à moins de cela
 local FAR_STUDS = 140 -- au-delà : aucun geste de client
 local CARRY_BLEND = 6 -- /s : le bras prend (ou rend) la pose de port en ≈ 0,2 s
 local STAMP_TOOL_TAG = "HandsOnStampTool" -- le tampon posé sur le comptoir (modèle, attribut Bottom)
-local STAMP_LIFT = 1.2 -- studs : hauteur du tampon levé au-dessus du forfait
 local TOOL_TILT = math.rad(-14)
-local PASS_FRONT = 0.45 -- studs : le forfait est tamponné à cette distance de l'ancre du plateau, vers le client
-local PASS_SLIDE = 1.5 -- studs : il arrive (et repart) d'aussi loin, côté client
 local FAN_MAX = 3 -- forfaits montrés au plus (un tampon pour tous)
 local FAN_TURN = math.rad(16)
 local INK_TURN = math.rad(-12) -- la marque est un peu de travers, comme un vrai coup de tampon
@@ -105,10 +108,16 @@ local lastSeq = 0
 local stampAt: number? = nil
 local stampedAt = -math.huge -- os.clock() du dernier coup de tampon du joueur
 local stampImpactAt = 0
+local holding = false -- objets posés pour la vue figée du studio
+local holdDirty = false -- un réglage d'essai a changé : les reposer
 local stampArms = true -- faux : le bras droit est laissé à la piste Staff_TicketHandover
 local giveAt: number? = nil
 local carryWeight = 0
 -- Scène du tampon : objets posés sur le comptoir, animés pour le joueur seul (HandsOnPoses.StampScene).
+local function tune(key: string): number
+	return HandsOnCameraRules.Value(key, player:GetAttribute(HandsOnCameraRules.TuneAttribute(key)))
+end
+
 type Props = {
 	holder: Model, -- forfaits et encre (rangés sous la caméra : locaux)
 	passes: { Model },
@@ -311,7 +320,13 @@ local function layPass(holder: Model, base: CFrame): (Model?, number, number)
 	end
 	local pass = template:Clone()
 	pass.Name = "Pass"
-	pass:ScaleTo(KidPassRules.PassScaleFor(template:GetScale(), HandsOnStart.PassScale * HandsOnStart.StampSceneScale))
+	-- Mis à une taille FIXE (plus grand côté = PassWidthStuds) : le gabarit de l'Art est grand, et sa taille « tenue
+	-- en main » ne convient pas à un objet posé (17/12 : il remplissait le bas de l'écran).
+	local _, raw = pass:GetBoundingBox()
+	local longest = math.max(raw.X, raw.Y, raw.Z)
+	if longest > 1e-3 then
+		pass:ScaleTo(pass:GetScale() * tune("PassWidthStuds") / longest)
+	end
 	local box, size = pass:GetBoundingBox()
 	local thin = math.min(size.X, size.Y, size.Z)
 	local wide = math.max(size.X, size.Y, size.Z)
@@ -359,7 +374,7 @@ local function buildProps(count: number)
 		sparks = nil,
 		hit = false,
 	}
-	local center = tray.Position + facing * PASS_FRONT
+	local center = tray.Position + facing * tune("PassFrontStuds")
 	local top = center
 	local wide = 0.9
 	local shown = math.clamp(count, 1, FAN_MAX)
@@ -420,7 +435,7 @@ local function stepProps(t: number, reduced: boolean)
 	end
 	local scene = HandsOnPoses.StampScene(math.max(t, 0))
 	-- Le forfait arrive du côté client, reste au milieu pour la frappe, puis repart vers le client.
-	local away = current.facing * (PASS_SLIDE * ((1 - scene.slide) + scene.leave))
+	local away = current.facing * (tune("PassSlideStuds") * ((1 - scene.slide) + scene.leave))
 	local shake = if reduced then Vector3.zero else Vector3.new(0, -SHAKE_STUDS * scene.shake, 0)
 	local hidden = t < 0
 	for index, pass in current.passes do
@@ -451,7 +466,7 @@ local function stepProps(t: number, reduced: boolean)
 		local wide = 1 / math.sqrt(math.max(squash, 0.3))
 		base.Size = Vector3.new(current.baseSize.X * wide, current.baseSize.Y * squash, current.baseSize.Z * wide)
 		local at = rest.Position:Lerp(current.toolHit, scene.reach)
-			+ Vector3.new(0, STAMP_LIFT * scene.lift - current.baseSize.Y * (1 - squash) / 2, 0)
+			+ Vector3.new(0, tune("LiftStuds") * scene.lift - current.baseSize.Y * (1 - squash) / 2, 0)
 		-- Le tampon penche un peu en se levant (anticipation), droit à la frappe.
 		local tilt = if reduced then 0 else TOOL_TILT * scene.lift
 		tool:PivotTo(rest.Rotation * CFrame.Angles(tilt, 0, 0) + at)
@@ -510,6 +525,21 @@ local function stepPlayer(now: number, dt: number, reduced: boolean): boolean
 		local pose = HandsOnPoses.Transforms(HandsOnPoses.Carry(if carrying then look else "Pair"))
 		wanted.RightShoulder = { cf = pose.RightShoulder, weight = carryWeight }
 		wanted.RightElbow = { cf = pose.RightElbow, weight = carryWeight }
+	end
+
+	-- Essai du studio (MET_Debug « HandsOnView ») : vue figée, objets figés juste avant la frappe (tampon levé
+	-- au-dessus du forfait), reconstruits à chaque réglage.
+	if stampAt == nil and player:GetAttribute(ATTR_HOLD) == true and player:GetAttribute(ATTR_ON) == true then
+		busy = true
+		if props == nil or holdDirty then
+			holdDirty = false
+			buildProps(1)
+		end
+		stepProps(HandsOnPoses.StampSceneImpact - 0.08, true)
+		holding = true
+	elseif holding and stampAt == nil then
+		holding = false
+		clearProps()
 	end
 
 	-- Coup de tampon : la scène des objets du comptoir, et le geste des bras par le code (vu en vue normale).
@@ -619,6 +649,16 @@ local function stepCustomer(model: Model, customer: Customer, now: number, reduc
 			end
 		else
 			stopTrack(rig, "CustomerTapFoot")
+		end
+		-- Il attend ses skis : bras le long du corps (écartés, des voisins semblaient se toucher).
+		if customer.phase == "WaitSkis" then
+			busy = true
+			local still = HandsOnPoses.Transforms(HandsOnPoses.Rest)
+			for name in ARM_JOINTS do
+				if wanted[name] == nil then
+					wanted[name] = { cf = still[name] or CFrame.identity, weight = 1 }
+				end
+			end
 		end
 		-- Il repart avec sa paire : debout dans sa main droite, le bras le long du corps.
 		if model:GetAttribute(ATTR_CARRY) == "Pair" then
@@ -759,6 +799,13 @@ function HandsOnGestureController.Init() end
 function HandsOnGestureController.Start()
 	player:GetAttributeChangedSignal(ATTR_PAID_SEQ):Connect(onPaid)
 	player:GetAttributeChangedSignal(ATTR_CARRY):Connect(wake)
+	player:GetAttributeChangedSignal(ATTR_HOLD):Connect(wake)
+	for _, key in HandsOnCameraRules.TuneKeys do
+		player:GetAttributeChangedSignal(HandsOnCameraRules.TuneAttribute(key)):Connect(function()
+			holdDirty = true
+			wake()
+		end)
+	end
 	CollectionService:GetInstanceAddedSignal(CUSTOMER_TAG):Connect(addCustomer)
 	CollectionService:GetInstanceRemovedSignal(CUSTOMER_TAG):Connect(function(instance)
 		if instance:IsA("Model") then

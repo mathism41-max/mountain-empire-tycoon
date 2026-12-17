@@ -2,8 +2,8 @@
 -- HandsOnCameraRules : règles PURES de la caméra du geste « servir » (nouvelle boucle du début ; Features.HandsOnStart éteint par défaut) : qui tient la caméra, quel mode, où est posée la vue fixe du comptoir, à quels instants. Aucun service Roblox. Propriétaire : lead-luau-developer.
 --
 -- - Vue du tampon (décision du créateur du 17/12 : « en vue première personne », d'après sa vidéo de référence) : vue
---   FIXE calculée d'après le COMPTOIR, jamais d'après le personnage (caché pour le joueur pendant la vue) : derrière
---   le plateau, à hauteur d'yeux, un peu plongeante ; le plateau dans le bas de l'écran, le client en face. Vecteur
+--   FIXE calculée d'après le COMPTOIR, jamais d'après le personnage (caché pour le joueur pendant la vue) : dans la
+--   cabane du guichet, à hauteur d'yeux, plongeante ; le plateau dans le bas de l'écran, le client en face. Vecteur
 --   « haut » : toujours la verticale (Controllers/HandsOnCameraController).
 -- - Un seul propriétaire de caméra à la fois (tampon, écran du PC) ; rien pendant une cinématique.
 -- - Tests : tests/unit/HandsOnStart.spec.
@@ -12,7 +12,8 @@
 --   HandsOnCameraRules.Mode(attribute): Mode            -- absent ou inconnu : "View" (par défaut)
 --   HandsOnCameraRules.CanTake(owner, custom, busy): boolean
 --   HandsOnCameraRules.CanRelease(owner, name, scriptable, busy): (boolean, boolean) -- (lâche, rend le type Custom)
---   HandsOnCameraRules.View(tray, forward, groundY): (Vector3, Vector3)?  -- (œil, point regardé) ; nil : invalide
+--   HandsOnCameraRules.View(tray, forward, groundY, values?): (Vector3, Vector3)?  -- (œil, point regardé) ; nil : invalide
+--   HandsOnCameraRules.TuneKeys, TuneAttribute(key), Default(key), Value(key, override)  -- réglages d'essai
 --   HandsOnCameraRules.Plan(now, settleAt, view): Plan  -- instants de la vue et de la scène du tampon
 --   HandsOnCameraRules.ShouldEnd(now, plan, alive, on): boolean
 
@@ -67,20 +68,86 @@ function HandsOnCameraRules.CanRelease(
 	return true, scriptable == true and busy ~= true
 end
 
--- Vue fixe du tampon. `tray` : ancre du plateau (sur le dessus, près du bord côté employé) ; `forward` : de l'employé
--- vers le client ; `groundY` : hauteur du sol au comptoir. L'œil est derrière le bord du plateau, à hauteur d'yeux ;
--- le regard vise un point entre le forfait et la poitrine du client.
-function HandsOnCameraRules.View(tray: Vector3, forward: Vector3, groundY: number): (Vector3?, Vector3?)
+-- Réglages de la vue et des objets (Config StampView / StampProps, nombres seulement), dans l'ordre d'affichage.
+-- MET_Debug « HandsOnView » peut les remplacer le temps d'une session (attribut Player TuneAttribute(key)).
+HandsOnCameraRules.TuneKeys = table.freeze({
+	"EyeHeightStuds",
+	"BackStuds",
+	"SideStuds",
+	"PitchDegrees",
+	"Fov",
+	"PassFrontStuds",
+	"PassSlideStuds",
+	"PassWidthStuds",
+	"LiftStuds",
+	"ToolScale",
+	"ToolOutStuds",
+	"ToolFrontStuds",
+	"SlateInStuds",
+	"SlateFrontStuds",
+	"SlateScale",
+})
+
+function HandsOnCameraRules.TuneAttribute(key: string): string
+	return "HandsOnTune_" .. key
+end
+
+-- Valeur de la Config pour ce réglage ; nil : réglage inconnu.
+function HandsOnCameraRules.Default(key: unknown): number?
+	if typeof(key) ~= "string" or not table.find(HandsOnCameraRules.TuneKeys, key) then
+		return nil
+	end
+	local value = (HandsOnStart.StampView :: any)[key]
+	if value == nil then
+		value = (HandsOnStart.StampProps :: any)[key]
+	end
+	return if typeof(value) == "number" then value else nil
+end
+
+-- Valeur à utiliser : le réglage d'essai s'il est un nombre fini (borné : jamais de caméra à l'infini ni d'objet de
+-- taille nulle), sinon la Config. Réglage inconnu : 0.
+function HandsOnCameraRules.Value(key: string, override: unknown): number
+	local default = HandsOnCameraRules.Default(key)
+	if default == nil then
+		return 0
+	end
+	if not finite(override) then
+		return default
+	end
+	local value = override :: number
+	if key == "Fov" then
+		return math.clamp(value, 20, 110)
+	elseif key == "PitchDegrees" then
+		return math.clamp(value, -30, 80)
+	elseif key == "PassWidthStuds" or key == "ToolScale" or key == "SlateScale" then
+		return math.clamp(value, 0.2, 5)
+	end
+	return math.clamp(value, -20, 20)
+end
+
+export type ViewValues = { EyeHeightStuds: number, BackStuds: number, SideStuds: number, PitchDegrees: number }
+
+-- Vue fixe du tampon, d'après le COMPTOIR seulement. `tray` : ancre du plateau ; `forward` : de l'employé vers le
+-- client ; `groundY` : hauteur du sol au comptoir ; `values` : réglages (défaut : Config). L'œil est derrière l'ancre,
+-- à hauteur d'yeux ; le regard part droit vers le client, incliné de PitchDegrees sous l'horizon. Rend l'œil et un
+-- point regardé (à 4 studs).
+function HandsOnCameraRules.View(
+	tray: Vector3,
+	forward: Vector3,
+	groundY: number,
+	values: ViewValues?
+): (Vector3?, Vector3?)
 	local flat = Vector3.new(forward.X, 0, forward.Z)
 	if flat.Magnitude < 1e-3 or not finite(groundY) or tray.X ~= tray.X or tray.Y ~= tray.Y or tray.Z ~= tray.Z then
 		return nil, nil
 	end
 	flat = flat.Unit
-	local view = HandsOnStart.StampView
-	local edge = tray - flat * HandsOnStart.TrayInsetStuds
-	local eye = Vector3.new(edge.X, groundY + view.EyeHeightStuds, edge.Z) - flat * view.BackStuds
-	local target = Vector3.new(edge.X, tray.Y + view.TargetUpStuds, edge.Z) + flat * view.TargetFrontStuds
-	return eye, target
+	local v: ViewValues = values or (HandsOnStart.StampView :: any)
+	local along = flat:Cross(Vector3.yAxis) -- le long du comptoir
+	local eye = Vector3.new(tray.X, groundY + v.EyeHeightStuds, tray.Z) - flat * v.BackStuds + along * v.SideStuds
+	local pitch = math.rad(v.PitchDegrees)
+	local look = flat * math.cos(pitch) - Vector3.yAxis * math.sin(pitch)
+	return eye, eye + look * 4
 end
 
 -- Instants d'un coup de tampon. `settleAt` : le joueur est en place contre le comptoir (jamais de vue pendant son

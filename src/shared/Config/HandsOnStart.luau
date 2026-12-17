@@ -129,17 +129,33 @@ export type HandsOnStartConfig = {
 	-- repart) et vue fixe du comptoir pendant cette scène (Utilities/HandsOnCameraRules).
 	StampSceneSeconds: number,
 	StampSceneImpact: number, -- part de la scène où le tampon frappe (0..1)
-	StampSceneScale: number, -- forfait de la scène : × la taille du forfait tenu (il doit se LIRE du comptoir)
+	-- Vue fixe du tampon, par rapport à l'ancre du plateau (HandsOnTray : sur le dessus, à TrayInsetStuds du bord côté
+	-- employé). Réglable en direct par MET_Debug « HandsOnView » (les nombres seulement).
 	StampView: {
 		EyeHeightStuds: number, -- hauteur de l'œil au-dessus du sol
-		BackStuds: number, -- recul de l'œil derrière le bord du plateau (côté employé)
-		TargetUpStuds: number, -- point regardé : au-dessus du plateau…
-		TargetFrontStuds: number, -- … et devant son bord côté employé (entre le forfait et le client)
+		BackStuds: number, -- recul de l'œil derrière l'ancre du plateau (vers l'employé)
+		SideStuds: number, -- décalage de l'œil le long du comptoir (> 0 : vers le bout du comptoir)
+		PitchDegrees: number, -- plongée du regard sous l'horizon
 		Fov: number,
-		InSeconds: number,
-		OutSeconds: number,
+		InSeconds: number, -- entrée : fondu au noir, la caméra est posée d'un coup (aucun trajet à travers la cabane)
+		OutSeconds: number, -- sortie : pareil, retour à la caméra d'avant
 		SettleMaxSeconds: number, -- attente au plus que le joueur soit en place
 		MaxSeconds: number, -- délai de sécurité : la caméra est rendue quoi qu'il arrive
+		HideRadiusStuds: number, -- pièces du guichet cachées pour le joueur pendant la vue : autour de l'ancre…
+		HideParts: { string }, -- … celles dont le nom finit ainsi (vitre teintée ; montants et traverses)
+	},
+	-- Objets de la scène, par rapport à l'ancre du plateau. Réglables en direct par MET_Debug « HandsOnView ».
+	StampProps: {
+		PassFrontStuds: number, -- le forfait est tamponné à cette distance de l'ancre, vers le client
+		PassSlideStuds: number, -- il arrive (et repart) d'aussi loin, côté client
+		PassWidthStuds: number, -- plus grand côté du forfait posé (le gabarit de l'Art est mis à cette taille)
+		LiftStuds: number, -- hauteur du tampon levé au-dessus du forfait
+		ToolScale: number, -- taille du tampon et de l'encreur (1 : tampon de 0,6 stud de haut)
+		ToolOutStuds: number, -- encreur : le long du comptoir, vers son bout
+		ToolFrontStuds: number, -- … et vers le client
+		SlateInStuds: number, -- ardoise : le long du comptoir, vers son milieu
+		SlateFrontStuds: number, -- … et vers le client
+		SlateScale: number,
 	},
 	LeaIncomeWindowSeconds: number, -- « €/s » : moyenne des encaisses de Léa sur cette durée
 	LeaIncomeMinSeconds: number, -- … jamais sur moins que cela (la 1re encaisse ne donne pas un chiffre énorme)
@@ -178,7 +194,9 @@ local Config: HandsOnStartConfig = table.freeze({
 	GiveColumns = 3,
 	GiveStandMeters = 1.2, -- 3 studs : à portée de bras tendus
 	GiveOutMeters = 0.8, -- un demi-rang : il passe ENTRE les deux rangs, pas à travers ceux qui attendent
-	GiveLeaveSideMeters = 3, -- au-delà du bout du rang, avant le râtelier
+	-- Au-delà du râtelier (à 4,45 m) : 15 studs de la place du joueur (à 3 m, ils passaient près de lui et de sa
+	-- caméra, Play du studio du 17/12).
+	GiveLeaveSideMeters = 6,
 	GiveLeaveBackMeters = 4.4,
 	CounterHalfWidthMeters = 1.7, -- plateau de 8,5 studs de large
 	TrayInsetStuds = 0.3,
@@ -229,7 +247,8 @@ local Config: HandsOnStartConfig = table.freeze({
 	CustomerRig = "Staff",
 	LeaRig = "Lea", -- gabarit nommé de Léa (Config/CharacterRigs.Named), celui du guichet
 	-- Modèle du guichet (MET_Building_Counter_L1) : plateau de 0,1 à 1,6 stud devant son centre, employé derrière.
-	StampPoint = table.freeze({ sideMeters = -1.2, backMeters = 0.36 }),
+	-- À 2 studs du milieu du guichet (3 avant : les bras traversaient la paroi), 0,9 stud derrière le plateau.
+	StampPoint = table.freeze({ sideMeters = -0.8, backMeters = 0.36 }),
 	-- 3,5 studs devant le comptoir, juste après son bout côté râtelier, hors de la file du tampon.
 	GivePoint = table.freeze({ sideMeters = -4.6, backMeters = -1.4 }),
 	Models = table.freeze({
@@ -263,19 +282,37 @@ local Config: HandsOnStartConfig = table.freeze({
 	PlayerHandoverSpeed = 1.8,
 	StampSceneSeconds = 1.2,
 	StampSceneImpact = 0.45,
-	StampSceneScale = 1.6,
-	-- Œil à 4,8 studs du sol, 1,5 stud derrière le bord du plateau : le regard plonge de 17° et le forfait
-	-- est 24° plus bas (champ de 70° : dans le cadre) ; le plateau tient le bas de l'écran, le client (à 4 studs devant) le milieu.
+	-- Guichet MET_Building_Counter_L1 (mesures du studio, 17/12) : une cabane. Plateau profond de 1,5 stud à 2,85 du
+	-- sol ; au-dessus, une fente de 0,75 puis une vitre teintée avec un montant au milieu. L'œil est DANS la cabane,
+	-- à hauteur d'yeux, à l'aplomb du joueur ; la vitre et les montants sont cachés pour lui le temps de la vue.
+	-- Plongée de 25° (champ 70) : le plateau est dans le bas du cadre, le client en face, la traverse haute hors champ.
 	StampView = table.freeze({
-		EyeHeightStuds = 4.8,
-		BackStuds = 1.5,
-		TargetUpStuds = 0.6,
-		TargetFrontStuds = 2.9,
+		EyeHeightStuds = 4.9,
+		BackStuds = 1.3,
+		SideStuds = 0,
+		PitchDegrees = 25,
 		Fov = 70,
 		InSeconds = 0.2,
 		OutSeconds = 0.25,
 		SettleMaxSeconds = 0.7,
 		MaxSeconds = 3,
+		HideRadiusStuds = 14,
+		-- Vitre ; montants, traverses et poteaux ; parois (le mur de côté prenait le tiers de l'image).
+		HideParts = table.freeze({ "Counter_L1_Pane", "Counter_L1_BlockTimber", "Counter_L1_BlockDark" }),
+	}),
+	-- Tout tient sur le plateau, côté employé de la vitre (à 0,6 stud de l'ancre) ; tampon de 0,6 stud de haut.
+	StampProps = table.freeze({
+		PassFrontStuds = 0.25,
+		PassSlideStuds = 0.9,
+		PassWidthStuds = 0.7,
+		LiftStuds = 0.6,
+		ToolScale = 1,
+		ToolOutStuds = 0.8,
+		ToolFrontStuds = 0.05,
+		-- Ardoise : petite, sur le côté, derrière la zone du forfait (vers les clients).
+		SlateInStuds = 1.7,
+		SlateFrontStuds = 0.85,
+		SlateScale = 0.75,
 	}),
 	LeaIncomeWindowSeconds = 60,
 	LeaIncomeMinSeconds = 20,

@@ -82,6 +82,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Format = require(Shared.Utilities.Format)
+local HandsOnCameraRules = require(Shared.Utilities.HandsOnCameraRules)
 local HandsOnRules = require(Shared.Utilities.HandsOnRules)
 local HandsOnSave = require(Shared.Utilities.HandsOnSave)
 local HandsOnShapes = require(Shared.Utilities.HandsOnShapes)
@@ -132,6 +133,8 @@ local PAIR_OUT = 0.3 -- studs : la paire est tenue juste à l'extérieur de la m
 local PAIR_STACK = 0.4 -- fagot : écart entre deux paires, d'avant en arrière
 local FIGURE_CARRY_ATTR = "HandsOnCarry" -- sur le modèle d'un client : "Pair" quand il tient sa paire
 local CUSTOMER_TAG = "HandsOnCustomer" -- chaque client (gestes joués par le client du jeu)
+local VIEW_HIDE_TAG = "HandsOnViewHide" -- pièces du guichet que le client cache à son joueur pendant la vue du tampon
+local HOLD_ATTR = "HandsOnViewHold" -- essai MET_Debug « HandsOnView » : vue du tampon figée
 local STAMP_TOOL_TAG = "HandsOnStampTool" -- le tampon posé sur le comptoir (modèle ; animé par le client du jeu)
 local SLATE_TAG = "HandsOnSlate" -- ardoise « Clients servis : n / 20 »
 local PHASE_ATTR = "HandsOnPhase" -- sur le modèle d'un client : sa phase (HandsOnRules.Phase)
@@ -715,10 +718,11 @@ end
 
 -- Petite ardoise sur un piquet, à côté du guichet, tournée vers le joueur. Le chiffre est écrit par le serveur ; le
 -- client du jeu le fait sauter (tag HandsOnSlate, attribut Served).
--- Petit décor de travail posé sur le plateau, par rapport à l'ancre du plateau (place du tampon) :
-local STAMP_SET_OUT = 0.8 -- studs : tampon et encreur, vers le bout du comptoir
-local SLATE_IN = 1.9 -- studs : ardoise, vers le milieu du comptoir (dans le cadre de la vue du tampon, sur le côté)
-local SLATE_FRONT = 0.95 -- studs : … près du bord côté clients
+-- Réglage des objets du plateau : la Config (StampProps), ou l'essai du studio (MET_Debug « HandsOnView »).
+local function tuned(player: Player?, key: string): number
+	local override = if player then player:GetAttribute(HandsOnCameraRules.TuneAttribute(key)) else nil
+	return HandsOnCameraRules.Value(key, override)
+end
 
 -- Une face de l'ardoise : titre + « n / 20 ». Rend l'étiquette du chiffre.
 local function slateFace(board: BasePart, face: Enum.NormalId): TextLabel
@@ -767,32 +771,34 @@ end
 
 -- Tampon et encreur posés EN PERMANENCE sur le plateau (visibles de tous). Le tampon (modèle « StampTool », tag
 -- HandsOnStampTool) repose sur l'encreur ; le client du jeu le fait frapper pendant la scène (pour le joueur seul).
-local function buildStampSet(session: Session)
+local function buildStampSet(player: Player, session: Session)
 	local tray = session.tray
 	local out, toPlayer = trayOut(session)
 	if tray == nil or out == nil or toPlayer == nil or session.folder:FindFirstChild("StampSet") then
 		return
 	end
-	local at = tray.Position + out * STAMP_SET_OUT - toPlayer * 0.35
+	-- Taille 1 : tampon de 0,6 stud de haut (pied, col, pommeau), encreur de 0,6 × 0,45.
+	local k = tuned(player, "ToolScale")
+	local at = tray.Position + out * tuned(player, "ToolOutStuds") - toPlayer * tuned(player, "ToolFrontStuds")
 	local frame = CFrame.lookAt(at, at - toPlayer)
 	local set = Instance.new("Model")
 	set.Name = "StampSet"
-	local pad =
-		part(set, "Pad", frame * CFrame.new(0, 0.06, 0), Vector3.new(0.75, 0.12, 0.55), Color3.fromHex("3A2A1E"))
-	pad.Material = Enum.Material.Wood
-	part(set, "Ink", frame * CFrame.new(0, 0.125, 0), Vector3.new(0.6, 0.02, 0.4), Color3.fromHex("B3261E"))
+	local function piece(parent: Instance, name: string, y: number, size: Vector3, color: Color3): Part
+		local made = part(parent, name, frame * CFrame.new(0, y * k, 0), size * k, color)
+		made.Material = Enum.Material.Wood
+		return made
+	end
+	piece(set, "Pad", 0.05, Vector3.new(0.6, 0.1, 0.45), Color3.fromHex("3A2A1E"))
+	piece(set, "Ink", 0.105, Vector3.new(0.5, 0.01, 0.34), Color3.fromHex("B3261E")).Material =
+		Enum.Material.SmoothPlastic
 	local tool = Instance.new("Model")
 	tool.Name = "StampTool"
-	local base = part(tool, "Base", frame * CFrame.new(0, 0.24, 0), Vector3.new(0.5, 0.2, 0.36), WOOD)
-	base.Material = Enum.Material.Wood
-	part(tool, "Neck", frame * CFrame.new(0, 0.44, 0), Vector3.new(0.16, 0.24, 0.16), WOOD).Material =
-		Enum.Material.Wood
-	local knob = part(tool, "Knob", frame * CFrame.new(0, 0.66, 0), Vector3.new(0.34, 0.34, 0.34), WOOD)
-	knob.Shape = Enum.PartType.Ball
-	knob.Material = Enum.Material.Wood
+	local base = piece(tool, "Base", 0.19, Vector3.new(0.42, 0.16, 0.3), WOOD)
+	piece(tool, "Neck", 0.36, Vector3.new(0.14, 0.18, 0.14), WOOD)
+	piece(tool, "Knob", 0.58, Vector3.new(0.26, 0.26, 0.26), WOOD).Shape = Enum.PartType.Ball
 	tool.PrimaryPart = base
-	-- Dessous du tampon : le client du jeu le pose sur le forfait d'après cet attribut.
-	tool:SetAttribute("Bottom", 0.1)
+	-- Dessous du tampon sous son pivot : le client du jeu le pose sur le forfait d'après cet attribut.
+	tool:SetAttribute("Bottom", 0.08 * k)
 	tool.Parent = set
 	set.Parent = session.folder
 	tool:AddTag(STAMP_TOOL_TAG)
@@ -801,22 +807,28 @@ end
 -- Petite ardoise de comptoir, posée SUR le plateau, à côté de la place du tampon vers le milieu du comptoir, près du
 -- bord côté clients : dans le cadre de la vue du tampon (sur le côté), lisible du joueur (une face) et des clients
 -- (l'autre face). Sans plateau connu : rien (elle sera posée au prochain affichage).
-local function buildSlate(session: Session)
+local function buildSlate(player: Player, session: Session)
 	local tray = session.tray
 	local out, toPlayer = trayOut(session)
 	if tray == nil or out == nil or toPlayer == nil then
 		return
 	end
-	local at = tray.Position - out * SLATE_IN - toPlayer * SLATE_FRONT
+	local k = tuned(player, "SlateScale")
+	local at = tray.Position - out * tuned(player, "SlateInStuds") - toPlayer * tuned(player, "SlateFrontStuds")
 	local frame = CFrame.lookAt(at, at + toPlayer)
 	local model = Instance.new("Model")
 	model.Name = "Slate"
 	for _, dx in { -0.55, 0.55 } do
-		part(model, "Foot", frame * CFrame.new(dx, 0.08, 0), Vector3.new(0.14, 0.16, 0.5), WOOD).Material =
+		part(model, "Foot", frame * CFrame.new(dx * k, 0.08 * k, 0), Vector3.new(0.14, 0.16, 0.5) * k, WOOD).Material =
 			Enum.Material.WoodPlanks
 	end
-	local board =
-		part(model, "Board", frame * CFrame.new(0, 0.63, 0), Vector3.new(1.4, 0.95, 0.12), Color3.fromHex("2B2F33"))
+	local board = part(
+		model,
+		"Board",
+		frame * CFrame.new(0, 0.63 * k, 0),
+		Vector3.new(1.4, 0.95, 0.12) * k,
+		Color3.fromHex("2B2F33")
+	)
 	board.Material = Enum.Material.Slate
 	local front = slateFace(board, Enum.NormalId.Front) -- vers le joueur
 	local back = slateFace(board, Enum.NormalId.Back) -- vers les clients
@@ -827,7 +839,7 @@ local function buildSlate(session: Session)
 end
 
 -- Ardoise à jour : chiffre, éclat doré à 20, retirée à l'embauche de Léa.
-local function showSlate(session: Session, served: number, lea: HandsOnRules.LeaState)
+local function showSlate(player: Player, session: Session, served: number, lea: HandsOnRules.LeaState)
 	local slate = HandsOnRules.Slate(served, lea)
 	if not slate.shown then
 		local board = session.slate
@@ -842,7 +854,8 @@ local function showSlate(session: Session, served: number, lea: HandsOnRules.Lea
 		return
 	end
 	if session.slate == nil then
-		buildSlate(session)
+		buildSlate(player, session)
+		session.slateShown = ""
 	end
 	local board = session.slate
 	local text = `{slate.served} / {slate.goal}`
@@ -1006,6 +1019,18 @@ local function placeTray(player: Player, session: Session)
 		local top = desk.Position + Vector3.new(0, size.Y / 2, 0)
 		at = top + lateral + toStaff * math.max(depth / 2 - HandsOnStart.TrayInsetStuds, 0)
 		session.trayExact = true
+		-- Vitre et montants du guichet : marqués pour que le client du jeu les cache à SON joueur pendant la vue du
+		-- tampon (rien n'est changé pour les autres ; le marquage seul ne cache rien).
+		for _, item in (model :: Instance):GetDescendants() do
+			if item:IsA("BasePart") and not item:HasTag(VIEW_HIDE_TAG) then
+				for _, ending in HandsOnStart.StampView.HideParts do
+					if string.sub(item.Name, -#ending) == ending then
+						item:AddTag(VIEW_HIDE_TAG)
+						break
+					end
+				end
+			end
+		end
 	end
 	local tray = session.tray
 	if tray == nil then
@@ -1029,7 +1054,7 @@ end
 
 local function publish(player: Player, session: Session)
 	placeTray(player, session)
-	buildStampSet(session)
+	buildStampSet(player, session)
 	local state = session.state
 	local counts = HandsOnRules.Count(state)
 	local open = slopeOpen(player)
@@ -1046,7 +1071,7 @@ local function publish(player: Player, session: Session)
 	player:SetAttribute(ATTR.Served, HandsOnRules.Slate(served, lea).served)
 	player:SetAttribute(ATTR.LeaCashed, session.leaCashed)
 	player:SetAttribute(ATTR.IncomeNew, session.incomeNew)
-	showSlate(session, served, lea)
+	showSlate(player, session, served, lea)
 	local lit = HandsOnRules.PcLit(repaired(player), open)
 	if lit ~= session.pcShown then
 		session.pcShown = lit
@@ -1158,6 +1183,7 @@ local function stop(player: Player)
 		for _, name in ATTR do
 			player:SetAttribute(name, nil)
 		end
+		player:SetAttribute(HOLD_ATTR, nil) -- une vue figée par le studio est rendue
 	end
 end
 
@@ -2544,6 +2570,7 @@ HandsOnService.Help = table.freeze({
 	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, pour ce joueur et cette session)",
 	"HandsOnShapes [true|false] [cible]  (Studio + store de test, session : étape « Forme » de la 1re piste verte au PC, 2 formes ; éteint par défaut)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
+	'HandsOnView true|false | "Reset" | "<réglage>", nombre | (rien) [cible]  (Studio : fige la vue du tampon pour la régler à l\'œil ; réglages : EyeHeightStuds, BackStuds, SideStuds, PitchDegrees, Fov, PassFrontStuds, PassSlideStuds, PassWidthStuds, LiftStuds, ToolScale, ToolOutStuds, ToolFrontStuds, SlateInStuds, SlateFrontStuds, SlateScale ; sans argument : imprime les valeurs à recopier dans la Config)',
 	'HandsOnCamera "Vue"|"Off"|"Fov"|"Plongee"|"C"|"A" [cible]  (Studio : caméra du tampon ; Vue = par défaut, vue fixe du comptoir ; Off = caméra libre, rien ne bouge ; essais : Fov = champ resserré un instant, Plongee = au-dessus du plateau, C = par-dessus l\'épaule, A = ancienne première personne)',
 	"HandsOnProof [cible]  (Studio, environ 3 min : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients, les 4 achats du PC dans l'ordre, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
 	"HandsOnServed <nombre> [cible]  (Studio : règle le compteur de clients servis à la main du profil d'essai, par exemple 19 pour débloquer Léa au client suivant)",
@@ -2602,6 +2629,71 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 		end
 		local outcome = press(player)
 		return { ok = true, outcome = outcome, session = HandsOnService.GetDebug(player) }
+	end
+	-- Réglage À L'ŒIL de la vue du tampon par le studio (17/12 : trois réglages à l'aveugle ont raté).
+	--   HandsOnView(true|false)        : fige (ou rend) la vue du tampon, objets posés, tampon levé ;
+	--   HandsOnView("Réglage", nombre) : remplace un réglage de Config StampView / StampProps pour la session ;
+	--   HandsOnView("Reset")           : revient à la Config ;
+	--   HandsOnView()                  : rend les valeurs en cours, à recopier dans la Config.
+	commands.HandsOnView = function(what: unknown, value: unknown, target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		if not FeatureGate.OverridesAllowed() then
+			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
+		end
+		local session = sessions[player]
+		local function rebuild()
+			-- Les objets du plateau (tampon, encreur, ardoise) sont reposés d'après les réglages.
+			if session then
+				local set = session.folder:FindFirstChild("StampSet")
+				if set then
+					set:Destroy()
+				end
+				local board = session.slate
+				local model = if board then board.Parent else nil
+				session.slate = nil
+				session.slateLabels = {}
+				session.slateShown = ""
+				if model then
+					model:Destroy()
+				end
+				publish(player, session)
+			end
+		end
+		if typeof(what) == "boolean" then
+			player:SetAttribute(HOLD_ATTR, if what then true else nil)
+			log(player, `vue du tampon figée : {what}`)
+		elseif what == "Reset" then
+			for _, key in HandsOnCameraRules.TuneKeys do
+				player:SetAttribute(HandsOnCameraRules.TuneAttribute(key), nil)
+			end
+			rebuild()
+		elseif typeof(what) == "string" then
+			if HandsOnCameraRules.Default(what) == nil or typeof(value) ~= "number" or value ~= value then
+				return {
+					ok = false,
+					error = 'Attendu : true|false, "Reset", ou un réglage et un nombre',
+					keys = HandsOnCameraRules.TuneKeys,
+				}
+			end
+			player:SetAttribute(HandsOnCameraRules.TuneAttribute(what), HandsOnCameraRules.Value(what, value))
+			rebuild()
+		elseif what ~= nil then
+			return { ok = false, error = 'Attendu : true|false, "Reset", ou un réglage et un nombre' }
+		end
+		-- Valeurs en cours, dans l'ordre de la Config : à recopier telles quelles (StampView puis StampProps).
+		local values: { [string]: number } = {}
+		local lines: { string } = {}
+		for _, key in HandsOnCameraRules.TuneKeys do
+			local current = HandsOnCameraRules.Value(key, player:GetAttribute(HandsOnCameraRules.TuneAttribute(key)))
+			values[key] = current
+			local changed = current ~= HandsOnCameraRules.Default(key)
+			table.insert(lines, `{key} = {current},{if changed then "  -- réglé" else ""}`)
+		end
+		print("[HandsOnView] réglages en cours :\n\t" .. table.concat(lines, "\n\t"))
+		return { ok = true, hold = player:GetAttribute(HOLD_ATTR) == true, values = values, lines = lines }
 	end
 	commands.HandsOnCamera = function(mode: unknown, target: unknown): Reply
 		local player = resolvePlayer(target)

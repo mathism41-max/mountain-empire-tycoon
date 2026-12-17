@@ -1063,25 +1063,59 @@ return function(test: TestKit.TestFn)
 		assert(eye and target, "vue attendue")
 		local v = C.StampView
 		Near(eye.Y, v.EyeHeightStuds, 1e-6, "hauteur d'yeux au-dessus du sol")
-		Near(eye.X, 10, 1e-6)
-		True(eye.Z < tray.Z - C.TrayInsetStuds, "derrière le bord du plateau, côté employé")
-		True(target.Z > tray.Z and target.Y > tray.Y and target.Y < eye.Y, "regard vers le client, un peu plongeant")
+		Near(eye.X, 10 - v.SideStuds, 1e-6)
+		Near(eye.Z, tray.Z - v.BackStuds, 1e-6, "derrière l'ancre du plateau, côté employé")
 		local look = (target - eye).Unit
-		local pitch = math.deg(math.asin(-look.Y))
-		True(pitch > 12 and pitch < 35, `plongée de {pitch}° (légère)`)
+		Near(math.deg(math.asin(-look.Y)), v.PitchDegrees, 1e-4, "plongée demandée")
+		Near(look.X, 0, 1e-6, "droit vers le client")
+		True(look.Z > 0)
+		True(v.PitchDegrees >= 15 and v.PitchDegrees <= 35, "plongée légère")
 		-- Le forfait (sur le plateau) est dans le champ vertical (FOV 70 : 35° de part et d'autre du regard).
-		local toPass = (tray + Vector3.new(0, 0, 0.45) - eye).Unit
+		local toPass = (tray + Vector3.new(0, 0, C.StampProps.PassFrontStuds) - eye).Unit
 		local below = math.deg(math.acos(math.clamp(toPass:Dot(look), -1, 1)))
-		True(below < v.Fov / 2 - 4, `forfait à {below}° du regard : dans le cadre`)
-		-- La tête du client (à 4 studs devant, 5 studs de haut) aussi.
-		local toHead = (Vector3.new(10, 5, tray.Z + 4.3) - eye).Unit
-		True(math.deg(math.acos(math.clamp(toHead:Dot(look), -1, 1))) < v.Fov / 2 - 4, "client dans le cadre")
+		True(below < v.Fov / 2 - 2, `forfait à {below}° du regard : dans le cadre`)
+		-- La tête du client (à 4 studs devant le plateau, 5 studs de haut) aussi.
+		local toHead = (Vector3.new(10, 5, tray.Z + 5) - eye).Unit
+		True(math.deg(math.acos(math.clamp(toHead:Dot(look), -1, 1))) < v.Fov / 2 - 2, "client dans le cadre")
 		-- Indépendant de l'inclinaison donnée ; invalide : rien.
 		local eye2 = K.View(tray, Vector3.new(0, 5, 1), 0)
 		assert(eye2, "vue attendue")
 		Near((eye2 - eye).Magnitude, 0, 1e-6, "seule la direction à plat compte")
 		Nil(K.View(tray, Vector3.new(0, 1, 0), 0))
 		Nil(K.View(tray, Vector3.new(0, 0, 1), 0 / 0))
+		-- Réglages d'essai (MET_Debug HandsOnView) : la Config par défaut, un nombre fini la remplace, bornes.
+		local tuned = K.View(
+			tray,
+			Vector3.new(0, 0, 1),
+			0,
+			{ EyeHeightStuds = 6, BackStuds = 0, SideStuds = 2, PitchDegrees = 0 }
+		)
+		assert(tuned, "vue attendue")
+		Near(tuned.Y, 6, 1e-6)
+		Near(tuned.Z, tray.Z, 1e-6)
+		Near(math.abs(tuned.X - 10), 2, 1e-6)
+		for _, key in K.TuneKeys do
+			True(K.Default(key) ~= nil, `réglage {key} absent de la Config`)
+			Equal(K.Value(key, nil), K.Default(key))
+			Equal(K.Value(key, 0 / 0), K.Default(key))
+			Equal(K.Value(key, "x"), K.Default(key))
+		end
+		Equal(K.Value("BackStuds", 2.5), 2.5)
+		Equal(K.Value("Fov", 500), 110)
+		Equal(K.Value("PassWidthStuds", 0), 0.2, "jamais de taille nulle")
+		True(C.StampProps.PassWidthStuds <= 1, "forfait à taille réaliste : il tient sur le plateau")
+		Equal(K.Value("EyeHeightStuds", 1e9), 20)
+		Nil(K.Default("MaxSeconds"), "seuls les réglages de cadre se règlent")
+		Equal(K.Value("Inconnu", 3), 0)
+		Equal(K.TuneAttribute("Fov"), "HandsOnTune_Fov")
+		-- Les objets tiennent sur le plateau (profond de 1,5 stud, ancre à TrayInsetStuds du bord côté employé), du
+		-- côté employé de la vitre (à 0,6 stud de l'ancre) ; tampon levé sous la fente (0,75) + sa hauteur réaliste.
+		True(C.StampProps.PassFrontStuds > -C.TrayInsetStuds and C.StampProps.PassFrontStuds < 0.5)
+		True(C.StampProps.LiftStuds <= 0.75)
+		True(
+			C.StampProps.PassFrontStuds + C.StampProps.PassSlideStuds <= 1.5 - C.TrayInsetStuds + 1e-6,
+			"arrive du plateau"
+		)
 
 		-- Instants : jamais de vue pendant le déplacement du joueur ; attente bornée.
 		local plan = K.Plan(100, 100.25, true)
