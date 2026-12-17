@@ -23,3 +23,22 @@ par 1 s de silence, puis 2 s avant le moment suivant. Chaque moment a aussi son 
 | 14 | door_pick | Divin : la porte choisie s'ouvre |
 
 Le son de l'objet (révélation par rareté) reste celui choisi le 12/12 (`assets/audio/choisis/`).
+
+## Choix de Mathis (17/12, 13 h 17)
+
+| # | Moment | Variante | Clé du jeu (Config.ChestArena.Sounds) |
+|---|---|---|---|
+| 1 | drop | v2 | ChestDrop |
+| 2 | impact | v3 | ChestImpact |
+| 3 | cave_ambience | v2 | CaveAmbience |
+| 4 | pulse | v1 | Pulse |
+| 5 | tick | v3 | CounterTick |
+| 6 | palier | v1 | Palier |
+| 7 | false_end | v2 | FalseEnd |
+| 8 | restart | v3 | Restart |
+| 9 | lid | v2 | LidBurst |
+| 10 | cracks | v3 | Cracks |
+| 11 | shatter | v3 | Shatter |
+| 12 | summit_wind | v1 | SummitWind |
+| 13 | doors | v3 | DoorsIn |
+| 14 | door_pick | v2 | DoorPick |
