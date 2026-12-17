@@ -338,12 +338,14 @@ local Config: CharacterRigsConfig = {
 			width = 0.95,
 			bodyType = 0.35,
 			proportion = 0.2,
-			head = 0,
-			torso = 0,
-			leftArm = 0,
-			rightArm = 0,
-			leftLeg = 0,
-			rightLeg = 0,
+			-- Paquet « Homme » de Roblox (gratuit, créé par Roblox ; vérifié dans Studio le 18/12) : vrai corps et Tête
+			-- d'homme maillée à la place des blocs (créateur : vieux, barbe blanche, grincheux, ni bonnet ni masque).
+			head = 86498048,
+			torso = 86500008,
+			leftArm = 86500054,
+			rightArm = 86500036,
+			leftLeg = 86500064,
+			rightLeg = 86500078,
 			shirtId = 0,
 			pantsId = 0,
 			accessories = { { id = 63690008, kind = "Hair", name = "Pal Hair" } }, -- ni bonnet ni masque (créateur, 2026-12-10)

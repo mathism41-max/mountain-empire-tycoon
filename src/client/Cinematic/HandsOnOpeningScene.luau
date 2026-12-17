@@ -395,7 +395,30 @@ type Dressing = {
 	moustache: Part,
 	eyes: { Part },
 	brows: { Part },
+	-- Profondeur réelle de la tête (studs depuis son centre vers l'avant) relevée par rayon aux hauteurs du visage :
+	-- tête maillée « Tête d'homme » (nuit du 18/12). Absente : repli sur les parts de Config Face / Beard.
+	depths: { [string]: number },
 }
+
+-- Relève la surface avant de la tête à la hauteur `y` (studs, repère de la tête) : rayon de l'avant vers le centre, sur
+-- la tête seule (CanQuery ouvert le temps du rayon). nil si rien n'est touché.
+local function measureDepth(head: BasePart, front: number, y: number): number?
+	local hs = head.Size
+	local origin = head.CFrame * Vector3.new(0, y, front * hs.Z * 1.5)
+	local direction = head.CFrame:VectorToWorldSpace(Vector3.new(0, 0, -front * hs.Z * 1.5))
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { head }
+	local before = head.CanQuery
+	head.CanQuery = true
+	local hit = Workspace:Raycast(origin, direction, params)
+	head.CanQuery = before
+	if hit == nil then
+		return nil
+	end
+	local depth = front * head.CFrame:PointToObjectSpace(hit.Position).Z
+	return if depth > 0.05 then depth else nil
+end
 
 -- Petite barbe (ellipsoïde, aucun cube) posée sur le menton, et neige des épaules et des genoux : suivent les pièces
 -- de Marcel (posées par le moteur depuis ses articulations). Plus de neige sur la tête (Play du 17/12 : elle flottait).
@@ -406,7 +429,14 @@ local function placeDressing(s: Seated, d: Dressing, snow: number, beard: number
 	local thick = CFG.MarcelSnow * snow
 	if head and head.Parent then
 		local hs = head.Size
-		d.beard.CFrame = head.CFrame * CFrame.new(0, -hs.Y * CFG.Beard.down, front * hs.Z * CFG.Beard.forward)
+		local depths = d.depths
+		local face = CFG.Face
+		local function surfaceAt(key: string): number
+			return front * (depths[key] or hs.Z * face.surface)
+		end
+		local chin = depths.chin
+		local beardZ = if chin then chin - CFG.Beard.size.Z * 0.2 else hs.Z * CFG.Beard.forward
+		d.beard.CFrame = head.CFrame * CFrame.new(0, -hs.Y * CFG.Beard.down, front * beardZ)
 		local from, mid, to = CFG.Beard.from, CFG.Beard.mid, CFG.Beard.to
 		local hair = Color3.new(
 			R.Lerp3(from.R, mid.R, to.R, beard),
@@ -415,17 +445,15 @@ local function placeDressing(s: Seated, d: Dressing, snow: number, beard: number
 		)
 		d.beard.Color = hair
 		-- Visage grincheux (pièces simples, le sourire de base est caché) : yeux, sourcils froncés, moustache.
-		local face = CFG.Face
-		local surface = front * hs.Z * face.surface
 		d.moustache.Color = hair
-		d.moustache.CFrame = head.CFrame * CFrame.new(0, -hs.Y * face.moustacheDown, surface)
+		d.moustache.CFrame = head.CFrame * CFrame.new(0, -hs.Y * face.moustacheDown, surfaceAt("moustache"))
 		for index, side in { -1, 1 } do
 			local x = side * hs.X * face.eyeSide
-			d.eyes[index].CFrame = head.CFrame * CFrame.new(x, hs.Y * face.eyeUp, surface)
+			d.eyes[index].CFrame = head.CFrame * CFrame.new(x, hs.Y * face.eyeUp, surfaceAt("eye"))
 			d.brows[index].Color = hair
 			-- Bout extérieur relevé, bout intérieur baissé : froncés.
 			d.brows[index].CFrame = head.CFrame
-				* CFrame.new(x, hs.Y * face.browUp, surface)
+				* CFrame.new(x, hs.Y * face.browUp, surfaceAt("brow"))
 				* CFrame.Angles(0, 0, math.rad(side * face.browTilt))
 		end
 	end
@@ -646,6 +674,7 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		moustache = part(folder, "Moustache", CFG.Face.moustache, CFrame.identity, CFG.Beard.from),
 		eyes = {},
 		brows = {},
+		depths = {},
 	}
 	local moustacheMesh = Instance.new("SpecialMesh")
 	moustacheMesh.MeshType = Enum.MeshType.Sphere
@@ -670,6 +699,53 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	end
 	placeBenchSnow(0)
 	folder.Parent = Workspace
+	-- Tête maillée : surface réelle du visage relevée une fois (yeux, sourcils, moustache, menton) ; cheveux gris-blanc
+	-- dans la scène seulement (Pal Hair est châtain).
+	if head then
+		local hs = head.Size
+		local face = CFG.Face
+		local front = if marcel.sign == 1 then -1 else 1
+		local heights = {
+			eye = hs.Y * face.eyeUp,
+			brow = hs.Y * face.browUp,
+			moustache = -hs.Y * face.moustacheDown,
+			chin = -hs.Y * CFG.Beard.down,
+		}
+		local measured: { string } = {}
+		for key, y in heights do
+			local depth = measureDepth(head, front, y)
+			if depth then
+				dressing.depths[key] = depth
+				table.insert(measured, string.format("%s %.2f", key, depth))
+			end
+		end
+		table.sort(measured)
+		print(
+			string.format(
+				"[HandsOn] ouverture : tête de Marcel %.2f × %.2f × %.2f, visage relevé (%s)",
+				hs.X,
+				hs.Y,
+				hs.Z,
+				if #measured > 0 then table.concat(measured, ", ") else "rien, repli Config"
+			)
+		)
+	end
+	for _, item in pose.rig.avatar:GetDescendants() do
+		if item:IsA("Accessory") then
+			local handle = item:FindFirstChild("Handle")
+			if handle and handle:IsA("MeshPart") then
+				handle.TextureID = ""
+				handle.Color = CFG.HairColor
+			elseif handle and handle:IsA("BasePart") then
+				handle.Color = CFG.HairColor
+				local mesh = handle:FindFirstChildOfClass("SpecialMesh")
+				if mesh then
+					mesh.TextureId = ""
+					mesh.VertexColor = Vector3.one
+				end
+			end
+		end
+	end
 	lingerFolder = folder
 	R15Rig.Play(pose.rig, "Sit", 1) -- après la mise dans le monde (l'Animator charge la piste)
 	local driver = startDriver(folder, marcel, dressing, reduced, character)

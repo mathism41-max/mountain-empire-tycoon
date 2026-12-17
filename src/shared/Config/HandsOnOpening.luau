@@ -148,6 +148,7 @@ export type HandsOnOpeningConfig = {
 		moustache: Vector3,
 		moustacheDown: number,
 	},
+	HairColor: Color3, -- cheveux de Marcel dans la scène (gris-blanc ; texture de l'accessoire retirée)
 	MoonLight: number, -- éclat de la lumière froide sur Marcel au plus noir (plan 3)
 	-- Nuit lisible (plans 1 à 3) : ambiances et exposition locales visées au plus noir (rendues à la fin).
 	NightLight: { ambient: Color3, outdoor: Color3, exposure: number },
@@ -425,6 +426,7 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 		moustacheDown = 0.14,
 	},
 	MoonLight = 2.4,
+	HairColor = Color3.fromHex("C8C8C8"),
 	NightLight = {
 		ambient = Color3.fromRGB(70, 82, 110),
 		outdoor = Color3.fromRGB(95, 110, 145),
