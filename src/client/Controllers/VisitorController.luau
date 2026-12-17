@@ -849,8 +849,11 @@ end
 -- DEC-117 : en R15, le nombre croît avec la station (CharacterRigs.VisibleCurve selon les skieurs, R15Rules.VisibleFor).
 local function visibleMax(r15: boolean, skiers: number): number
 	local budget = R15Rules.VisibleBudget(r15, Economy.Visitors.MaxVisible, skiers)
-	if InputController.GetDevice() == "Touch" and isLowQuality() then
-		return math.min(LOW_QUALITY_MAX_VISIBLE, budget)
+	-- Décision du créateur (2026-12-17) : 15 figurants au plus sur appareil tactile (Economy.Visitors.MaxVisible), 30
+	-- sur PC et PS5 (CharacterRigs.VisibleMax, inchangé) ; qualité basse sur tactile : toujours 10.
+	if InputController.GetDevice() == "Touch" then
+		local touchMax = if isLowQuality() then LOW_QUALITY_MAX_VISIBLE else Economy.Visitors.MaxVisible
+		return math.min(touchMax, budget)
 	end
 	return budget
 end
