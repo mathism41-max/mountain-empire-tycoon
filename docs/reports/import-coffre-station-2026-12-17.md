@@ -73,3 +73,13 @@ Couvercle tourné autour de la charnière aux angles 2,5, 5,0, 15,0, 30,0, 45,0,
 - L'entrée de clé est du fer sombre posé sur le laiton (pas un vrai trou) : une seule matière par pièce.
 - Le bois sombre (`Timber`) n'a pas de texture : matière Wood procédurale de Roblox.
 - Rien n'est importé : orientation, ouverture et taille restent à confirmer dans Studio.
+
+## Résultat de l'import (17/12, Studio Director, après le « oui » de Mathis)
+
+Statut : **importé dans Studio**, vu dans l'arène en Play (place MET_Sandbox, version 723).
+- Envoi Open Cloud : 1 Model, Asset ID **81104572131354**, modération Approved.
+- FinishImport : facteur 3,5745, taille 4,89 × 4,00 × 3,52 studs (attendu 4,89 × 4,00 × 3,51), 7 MeshParts.
+- Ancien coffre gardé : `MET_Assets.RarityChests.Common_Old` (retour arrière).
+- Finition : `[MET] MET_ChestStation_A -> Common : 7 MeshParts, 2 SurfaceAppearance, couvercle 3 pièce(s), 3 repères`. Teinte `SurfaceAppearance.Color` acceptée (aucun avertissement).
+- Play : le coffre « Pine » utilise la peau Common, donc ce coffre sert à toutes les raretés sans changement de code. Façade (serrure, médaillon) face à la caméra, aucun avertissement d'échelle. Capture : `docs/reports/import-coffre-station-studio-2026-12-17.jpg`.
+- Pas encore fait : captures en qualité basse ; contrôle image par image du couvercle qui s'ouvre.
