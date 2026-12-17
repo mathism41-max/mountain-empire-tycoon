@@ -52,7 +52,11 @@ local function checkBeats(beats: HandsOnOpening.Beats, label: string)
 		beats.MusicFadeFrom < beats.MusicOffAt and beats.MusicOffAt <= beats.PresentAt,
 		`{label} : musique éteinte avant le présent`
 	)
-	True(beats.MusicBackAt >= beats.ArmFrom - 0.01, `{label} : la musique revient à la clé`)
+	True(
+		beats.MusicBackAt >= beats.PresentAt and beats.MusicBackAt + CFG.Music.backRamp <= beats.ArmTo + 0.5,
+		`{label} : la musique revient en fondu avant la clé tendue`
+	)
+	True(CFG.Music.backRamp >= 1.5, `{label} : fondu d'entrée d'au moins 1,5 s`)
 end
 
 local function lastPoint(sequence: ShotRules.Sequence): ShotRules.Point?
@@ -96,6 +100,10 @@ return function(test: TestKit.TestFn)
 			for _, cue in sequence.cues do
 				True(CinematicShots.Sounds[cue.sound] ~= nil, `son de repère connu : {cue.sound}`)
 				True(cue.at >= 0 and cue.at <= sequence.duration, "repère dans la séquence")
+				True(
+					cue.sound ~= "HandsOnCreak" and cue.sound ~= "Ding",
+					"ni grincement ni son à la clé (créateur, 17/12)"
+				)
 			end
 			True(Cinematics.SkipGrace > 0, "bouton Passer : délai de grâce du lecteur existant")
 			Equal(CFG.Music.id, "rbxassetid://79524851366053", "Sad To Hopeful")
@@ -173,7 +181,7 @@ return function(test: TestKit.TestFn)
 		Equal(speed, 1)
 		volume, speed = R.Music(B.MusicOffAt)
 		Equal(volume, 0, "éteinte avec les lumières")
-		Near(speed, CFG.Music.slowSpeed, 1e-6, "elle a ralenti")
+		Equal(speed, 1, "vitesse de lecture toujours 1 (hauteur inchangée)")
 		volume, speed, pass = R.Music(B.MusicBackAt + CFG.Music.backRamp + 0.5)
 		Equal(pass, 2, "2e passage à la clé")
 		Near(volume, CFG.Music.brightBoost, 1e-6, "plus fort")

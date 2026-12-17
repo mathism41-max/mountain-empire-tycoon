@@ -88,7 +88,7 @@ export type Beats = {
 	MusicBackAt: number, -- la musique revient, plus lumineuse (2e passage)
 	GlowFrom: number, -- la clé commence à briller (il regarde de nouveau le joueur)
 	KeyJumpFrom: number, -- la clé saute
-	KeyJumpTo: number, -- elle est dans la main (ding)
+	KeyJumpTo: number, -- elle est dans la main (aucun son : la musique porte le moment)
 	End: number,
 }
 
@@ -133,6 +133,22 @@ export type HandsOnOpeningConfig = {
 	-- Barbe (petite ellipsoïde locale, aucun asset) : couleur au départ, à mi-chemin (gris), à la fin (blanc) ; place
 	-- sous le centre de la tête (part de sa hauteur) et devant (part de sa profondeur).
 	Beard: { from: Color3, mid: Color3, to: Color3, size: Vector3, down: number, forward: number },
+	-- Visage grincheux en pièces simples (le sourire de base du gabarit est caché ; aucun visage grincheux n'existe dans
+	-- le projet) : places en parts de la taille de la tête, tailles en studs ; sourcils et moustache de la couleur de la
+	-- barbe (grisonnent avec elle).
+	Face: {
+		surface: number,
+		eye: number,
+		eyeColor: Color3,
+		eyeSide: number,
+		eyeUp: number,
+		brow: Vector3,
+		browUp: number,
+		browTilt: number, -- degrés : bout extérieur relevé (froncé)
+		moustache: Vector3,
+		moustacheDown: number,
+	},
+	MoonLight: number, -- éclat de la lumière froide sur Marcel au plus noir (plan 3)
 	-- Horloge : heures défilées pendant le plan 1 (48 = jour, nuit, jour, nuit, jour), accélération progressive ;
 	-- « réduire les mouvements » : ReducedLapseHours (un seul tour, plus doux).
 	LapseHours: number,
@@ -156,6 +172,7 @@ export type HandsOnOpeningConfig = {
 	-- hauteur du saut (studs) et couleur de l'éclat.
 	KeyHop: number,
 	KeyGlow: Color3,
+	KeyScale: number, -- taille de la clé dorée (HandsOn/GoldenKey : ≈ 1,7 stud à 1)
 	-- Musique « Sad To Hopeful » (bibliothèque Roblox, gratuite) : volume avant le réglage « Musique » du joueur,
 	-- vitesse au plus lent (elle ralentit en s'éteignant), départ du 2e passage dans le morceau (s, borné à la durée
 	-- du morceau moins 6 s), renfort de volume du 2e passage, fondu de fin.
@@ -202,7 +219,7 @@ local function beats(sky: boolean): Beats
 		HeadAwayFrom = 15.25,
 		ArmFrom = 15.5,
 		ArmTo = 15.85,
-		MusicBackAt = 15.5,
+		MusicBackAt = 14.0, -- avec la tête qui se relève (plan 4b), fondu de Music.backRamp s
 		GlowFrom = 17.25,
 		KeyJumpFrom = 18.5,
 		KeyJumpTo = 19.1,
@@ -284,11 +301,13 @@ local function sequence(sky: boolean, b: Beats): Sequence
 		restAt = 16.25,
 		reducedFade = 0.3,
 		moves = {
-			-- Gros plan, du côté de la main droite de Marcel : la main, la clé et son visage de trois quarts.
-			line(15.0, 18.0, DERIVE, { at("Bench", 3.2, 4.4, -3.4), at("Bench", 2.7, 4.2, -3.0) }, {
-				at("Bench", 0.6, 3.7, -2.1),
-				at("Bench", 0.6, 3.7, -2.3),
-			}, { fov = ramp(40) }),
+			-- 2e passe du 17/12 (« caméra dans son bras ») : devant lui, côté de sa main droite, à ≈ 5 studs de son
+			-- visage et ≈ 3 de la main : la main et la clé au premier tiers, le visage entier de trois quarts derrière ;
+			-- l'axe caméra-visage passe ≈ 1 stud à côté du bras tendu (vers le joueur, -Z du banc).
+			line(15.0, 18.0, DERIVE, { at("Bench", 3.0, 4.1, -4.2), at("Bench", 2.8, 4.1, -3.9) }, {
+				at("Bench", 0.7, 4.0, -1.2),
+				at("Bench", 0.7, 4.05, -1.3),
+			}, { fov = ramp(44, 42) }),
 		},
 	})
 	table.insert(shots, {
@@ -299,8 +318,9 @@ local function sequence(sky: boolean, b: Beats): Sequence
 		reducedFade = 0.3,
 		moves = {
 			-- Le vol de la clé vu de côté (milieu du saut), puis glissé dans le dos du joueur.
-			line(18.0, 20.75, GLISSE, { at("Bench", 3.5, 4.5, -4.8), at("Meet", 2.5, 5.5, 4), GAME_CAMERA }, {
-				at("Bench", 0.5, 3.6, -4.6),
+			-- 2e passe : plus loin (≈ 4 studs) et à hauteur du saut (cloche basse, KeyHop) : la clé dorée se lit en vol.
+			line(18.0, 20.75, GLISSE, { at("Bench", 4.5, 4.8, -4.6), at("Meet", 2.5, 5.5, 4), GAME_CAMERA }, {
+				at("Bench", 0.3, 4.4, -4.6),
 				GAME_FOCUS,
 			}, { fov = ramp(50, 70) }),
 			line(20.75, 21.0, FIXE, { GAME_CAMERA }, { GAME_FOCUS }),
@@ -311,7 +331,7 @@ local function sequence(sky: boolean, b: Beats): Sequence
 	for key, value in b :: any do
 		named[key] = value
 	end
-	-- Pas dans la neige (son « Place » : toc feutré dans la neige) pendant la marche, « ding » quand la clé arrive.
+	-- Pas dans la neige (son « Place » : toc feutré dans la neige) pendant la marche.
 	local cues: { ShotRules.Cue } = {}
 	local step = b.WalkFrom + 0.2
 	while step < b.WalkTo - 0.1 do
@@ -319,8 +339,7 @@ local function sequence(sky: boolean, b: Beats): Sequence
 		step += 0.45
 	end
 	table.insert(cues, { at = b.HeadUpFrom + 0.1, sound = "SnowStep" }) -- la neige tombe de ses épaules
-	table.insert(cues, { at = b.ArmFrom + 0.1, sound = "HandsOnCreak" }) -- le banc grince (geste grincheux)
-	table.insert(cues, { at = b.KeyJumpTo, sound = "Ding" })
+	-- Créateur (17/12) : ni grincement du banc, ni son à la clé : la musique porte le moment.
 	return {
 		id = "HandsOnOpening",
 		seenId = "Arrival", -- identifiant « déjà vu » du premier lancement, inchangé
@@ -364,28 +383,42 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	LingerStuds = 80,
 	LingerSeconds = 600,
 	LingerFade = 0.8,
-	BenchSnow = 0.5,
-	MarcelSnow = 0.55,
+	BenchSnow = 0.85,
+	MarcelSnow = 0.9,
 	MarcelSnowLeft = 0.15,
 	SnowColor = Color3.fromHex("F4F8FF"),
 	SnowfallRate = 70,
 	WindRate = 220,
 	Beard = {
-		from = Color3.fromHex("5E4B3C"),
-		mid = Color3.fromHex("9C9A98"),
-		to = Color3.fromHex("F2F2EE"),
-		size = Vector3.new(0.6, 0.38, 0.22),
-		down = 0.3,
-		forward = 0.42,
+		-- 2e passe du 17/12 : grise au plan 1, blanche dès le plan 3 ; plus grande pour se voir.
+		from = Color3.fromHex("8C8A88"),
+		mid = Color3.fromHex("C4C2BE"),
+		to = Color3.fromHex("F4F4F0"),
+		size = Vector3.new(0.72, 0.52, 0.34),
+		down = 0.33,
+		forward = 0.4,
 	},
+	Face = {
+		surface = 0.5,
+		eye = 0.12,
+		eyeColor = Color3.fromHex("2A2320"),
+		eyeSide = 0.17,
+		eyeUp = 0.06,
+		brow = Vector3.new(0.3, 0.08, 0.06),
+		browUp = 0.17,
+		browTilt = 16,
+		moustache = Vector3.new(0.55, 0.16, 0.14),
+		moustacheDown = 0.14,
+	},
+	MoonLight = 2.4,
 	LapseHours = 48,
 	ReducedLapseHours = 24,
 	SkyClock = { from = 19, to = 23 },
 	NightClock = 0.5,
 	DarkGrade = {
-		brightness = -0.32,
-		contrast = 0.12,
-		saturation = -0.6,
+		brightness = -0.16,
+		contrast = 0.08,
+		saturation = -0.45,
 		tint = Color3.fromRGB(170, 190, 230),
 	},
 	SkyDark = 0.6,
@@ -396,16 +429,17 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	HeadAway = -35,
 	ArmRest = 28,
 	ArmOut = 82,
-	KeyHop = 3,
+	KeyHop = 1.5,
+	KeyScale = 0.75,
 	KeyGlow = Color3.fromHex("FFD27A"),
 	Music = {
 		id = "rbxassetid://79524851366053", -- « Sad To Hopeful »
 		volume = 0.5,
 		fadeIn = 0.5,
-		slowSpeed = 0.72,
-		secondFrom = 45, -- À RÉGLER À L'OREILLE : passage plus lumineux du morceau
+		slowSpeed = 1, -- 2e passe du 17/12 : la hauteur ne change jamais, elle « ralentit » par le volume seulement
+		secondFrom = 52, -- À RÉGLER À L'OREILLE : morceau de 81 s, du triste à l'espoir ; entrée du 2e passage
 		brightBoost = 1.3,
-		backRamp = 1.0,
+		backRamp = 2.0, -- fondu d'entrée du 2e passage, dès que Marcel relève la tête
 		fadeOut = 1.5,
 	},
 	Wind = { id = "rbxassetid://9113286969", volume = 0.4 },

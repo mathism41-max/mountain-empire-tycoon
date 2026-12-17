@@ -34,6 +34,9 @@ local B = HandsOnOpening.Beats
 
 local HandsOnOpeningRules = {}
 
+-- Part de la neige pleine atteinte à la fin du défilement du temps (bien visible dès le plan 1).
+local LAPSE_SNOW = 0.75
+
 HandsOnOpeningRules.SequenceId = "HandsOnOpening"
 
 local function clamp01(x: number): number
@@ -121,9 +124,9 @@ function HandsOnOpeningRules.BenchSnow(t: number): number
 		return 0
 	end
 	if t < B.LapseTo then
-		return 0.6 * smooth(progress(t, B.LapseFrom, B.LapseTo))
+		return LAPSE_SNOW * smooth(progress(t, B.LapseFrom, B.LapseTo))
 	end
-	return lerp(0.6, 1, smooth(progress(t, B.LapseTo, B.SnowThick)))
+	return lerp(LAPSE_SNOW, 1, smooth(progress(t, B.LapseTo, B.SnowThick)))
 end
 
 -- Sur Marcel : comme le banc, puis elle tombe de ses épaules quand il relève la tête (il en reste un peu).
@@ -187,7 +190,7 @@ function HandsOnOpeningRules.Music(t: number): (number, number, number)
 		local u = progress(t, B.MusicFadeFrom, B.MusicOffAt)
 		return fadeIn * (1 - u), lerp(1, music.slowSpeed, u), 1
 	end
-	local up = progress(t, B.MusicBackAt, B.MusicBackAt + music.backRamp)
+	local up = smooth(progress(t, B.MusicBackAt, B.MusicBackAt + music.backRamp)) -- monte doucement
 	local down = if music.fadeOut > 0 then clamp01((B.End - t) / music.fadeOut) else 1
 	return music.brightBoost * up * down, 1, 2
 end

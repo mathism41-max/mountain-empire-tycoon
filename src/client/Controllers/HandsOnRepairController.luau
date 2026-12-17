@@ -32,6 +32,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local HandsOnOpening = require(Shared:WaitForChild("Config"):WaitForChild("HandsOnOpening"))
 local HeritageConfig = require(Shared:WaitForChild("Config"):WaitForChild("HeritageCinematic"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
@@ -39,6 +40,7 @@ local Settings = require(Shared:WaitForChild("Types"):WaitForChild("Settings"))
 
 local Client = script.Parent.Parent
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
+local GoldenKey = require(Client:WaitForChild("HandsOn"):WaitForChild("GoldenKey"))
 local SceneKit = require(Client:WaitForChild("HandsOn"):WaitForChild("SceneKit"))
 local CinematicController = require(script.Parent.CinematicController)
 local HeritageBoltController = require(script.Parent.HeritageBoltController)
@@ -168,7 +170,14 @@ local function refreshHandKey()
 	if hand == nil or not hand:IsA("BasePart") then
 		return
 	end
-	handKey = (wrench(hand))
+	if handed then
+		-- Raccord exact avec l'ouverture : la même clé dorée (HandsOn/GoldenKey), à la même prise.
+		local key = GoldenKey.New(hand.Parent, HandsOnOpening.KeyScale)
+		GoldenKey.WeldTo(key, hand)
+		handKey = key.model
+	else
+		handKey = (wrench(hand))
+	end
 	if not handed then
 		sparks(hand.Position, 14)
 		Feedback.PlayTone("Tick", 0.6, 1.4)

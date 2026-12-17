@@ -36,6 +36,7 @@ local HandsOnOpening = require(Shared:WaitForChild("Config"):WaitForChild("Hands
 local HandsOnOpeningRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnOpeningRules"))
 
 local Client = script.Parent.Parent
+local GoldenKey = require(Client:WaitForChild("HandsOn"):WaitForChild("GoldenKey"))
 local R15Rig = require(Client:WaitForChild("Characters"):WaitForChild("R15Rig"))
 local SettingsController = require(Client:WaitForChild("Controllers"):WaitForChild("SettingsController"))
 
@@ -55,7 +56,6 @@ local MUSIC_NAME = "MET_HandsOnOpeningMusic"
 local WIND_NAME = "MET_HandsOnOpeningWind"
 local NIGHT_NAME = "MET_CinematicHandsOnNight"
 local SNOW_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
-local STEEL = Color3.fromHex("AEB4BA")
 local UP = Vector3.yAxis
 local SOUND_FADE = 0.4 -- s : fondu de sortie de la musique et du vent (fin ou passage)
 local HEAD_FOLLOW_STUDS = 25 -- après la scène : Marcel suit le joueur des yeux en deçà
@@ -229,9 +229,40 @@ end
 
 -- Marcel est assis par le clip « Sit » existant (Config/CharacterRigs.Clips.Sit, celui des visiteurs assis et de Lina :
 -- R15Rig.Play) ; seuls la tête et le bras droit sont écrits à la main, APRÈS l'animation de l'image (PreSimulation,
--- conseil de la doc Roblox : un Transform écrit avant est écrasé par l'Animator). Bras : mélange depuis la pose du clip
--- (`armBlend` 0 = pose du clip, 1 = bras tendu), donc aucun saut au début ni à la fin du geste.
-type Drive = { pitch: number, yaw: number, arm: number, snow: number, beard: number }
+-- conseil de la doc Roblox : un Transform écrit avant est écrasé par l'Animator).
+-- Bras (2e passe du 17/12 : « il reste presque croisé ») : visé en monde vers `armTarget` (la main du joueur), quel que
+-- soit le sens du gabarit : rotation de l'épaule qui amène le bras de repos sur la direction voulue, coude tendu ;
+-- mélange depuis la pose du clip (0 = clip, 1 = bras tendu), donc aucun saut au début ni à la fin du geste.
+type Drive = {
+	pitch: number,
+	yaw: number,
+	arm: number,
+	snow: number,
+	beard: number,
+	armTarget: Vector3?,
+}
+
+local function aimArm(shoulder: Motor6D, elbow: Motor6D?, target: Vector3, alpha: number)
+	local part0 = shoulder.Part0
+	if part0 == nil then
+		return
+	end
+	local joint = part0.CFrame * shoulder.C0
+	local rest = shoulder.C1:Inverse():VectorToWorldSpace(Vector3.new(0, -1, 0)) -- bras de repos (repère du joint)
+	local toward = joint:VectorToObjectSpace(target - joint.Position)
+	if toward.Magnitude < 1e-3 or rest.Magnitude < 1e-3 then
+		return
+	end
+	local want = toward.Unit
+	local restUnit = rest.Unit
+	local axis = restUnit:Cross(want)
+	local angle = math.acos(math.clamp(restUnit:Dot(want), -1, 1))
+	local aimed = if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, angle) else CFrame.identity
+	shoulder.Transform = shoulder.Transform:Lerp(aimed, alpha)
+	if elbow then
+		elbow.Transform = elbow.Transform:Lerp(CFrame.identity, alpha)
+	end
+end
 
 local function applyOverride(s: Seated, drive: Drive)
 	local sign = s.sign
@@ -240,17 +271,11 @@ local function applyOverride(s: Seated, drive: Drive)
 	if neck then
 		neck.Transform = CFrame.Angles(sign * rad(drive.pitch), rad(drive.yaw), 0)
 	end
-	local blend = math.clamp((drive.arm - CFG.ArmRest) / math.max(CFG.ArmOut - CFG.ArmRest, 1), 0, 1.2)
-	if blend > 0.001 then
-		local alpha = math.clamp(blend * 3, 0, 1)
-		local shoulder = s.joints.RightShoulder
-		if shoulder then
-			shoulder.Transform = shoulder.Transform:Lerp(CFrame.Angles(sign * rad(drive.arm), 0, 0), alpha)
-		end
-		local elbow = s.joints.RightElbow
-		if elbow then
-			elbow.Transform = elbow.Transform:Lerp(CFrame.Angles(sign * rad(12), 0, 0), alpha)
-		end
+	local blend = math.clamp((drive.arm - CFG.ArmRest) / math.max(CFG.ArmOut - CFG.ArmRest, 1), 0, 1)
+	local shoulder = s.joints.RightShoulder
+	local target = drive.armTarget
+	if blend > 0.001 and shoulder and target then
+		aimArm(shoulder, s.joints.RightElbow, target, blend)
 	end
 end
 
@@ -260,6 +285,9 @@ type Dressing = {
 	shoulderSnow: Part,
 	lapSnow: Part,
 	beard: Part,
+	moustache: Part,
+	eyes: { Part },
+	brows: { Part },
 }
 
 -- Petite barbe (ellipsoïde, aucun cube) posée sur le menton, et neige des épaules et des genoux : suivent les pièces
@@ -273,11 +301,26 @@ local function placeDressing(s: Seated, d: Dressing, snow: number, beard: number
 		local hs = head.Size
 		d.beard.CFrame = head.CFrame * CFrame.new(0, -hs.Y * CFG.Beard.down, front * hs.Z * CFG.Beard.forward)
 		local from, mid, to = CFG.Beard.from, CFG.Beard.mid, CFG.Beard.to
-		d.beard.Color = Color3.new(
+		local hair = Color3.new(
 			R.Lerp3(from.R, mid.R, to.R, beard),
 			R.Lerp3(from.G, mid.G, to.G, beard),
 			R.Lerp3(from.B, mid.B, to.B, beard)
 		)
+		d.beard.Color = hair
+		-- Visage grincheux (pièces simples, le sourire de base est caché) : yeux, sourcils froncés, moustache.
+		local face = CFG.Face
+		local surface = front * hs.Z * face.surface
+		d.moustache.Color = hair
+		d.moustache.CFrame = head.CFrame * CFrame.new(0, -hs.Y * face.moustacheDown, surface)
+		for index, side in { -1, 1 } do
+			local x = side * hs.X * face.eyeSide
+			d.eyes[index].CFrame = head.CFrame * CFrame.new(x, hs.Y * face.eyeUp, surface)
+			d.brows[index].Color = hair
+			-- Bout extérieur relevé, bout intérieur baissé : froncés.
+			d.brows[index].CFrame = head.CFrame
+				* CFrame.new(x, hs.Y * face.browUp, surface)
+				* CFrame.Angles(0, 0, math.rad(side * face.browTilt))
+		end
 	end
 	local torso = s.pose.rig.torso
 	if torso and torso.Parent then
@@ -296,53 +339,6 @@ local function placeDressing(s: Seated, d: Dressing, snow: number, beard: number
 		d.lapSnow.CFrame = CFrame.new(middle) * s.pose.rig.root.CFrame.Rotation * CFrame.new(0, top + lap / 2, 0)
 		d.lapSnow.Transparency = if lap > 0.02 then 0 else 1
 	end
-end
-
--- Clé plate (mêmes pièces et même prise que Controllers/HandsOnRepairController.wrench : raccord exact à la fin).
-type Key = { model: Model, handle: Part, head: Part, shell: Part, light: PointLight }
-
-local function newKey(parent: Instance?): Key
-	local model = Instance.new("Model")
-	model.Name = "Prop_HandsOnKey"
-	local handle = part(model, "Handle", Vector3.new(0.22, 1.9, 0.12), CFrame.identity, STEEL, Enum.Material.Metal)
-	local head = part(model, "Head", Vector3.new(0.55, 0.45, 0.14), CFrame.identity, STEEL, Enum.Material.Metal)
-	local shell = part(model, "Glow", Vector3.new(0.7, 2.5, 0.35), CFrame.identity, CFG.KeyGlow, Enum.Material.Neon)
-	shell.Transparency = 1
-	shell.CastShadow = false
-	local light = Instance.new("PointLight")
-	light.Color = CFG.KeyGlow
-	light.Range = 7
-	light.Brightness = 0
-	light.Parent = handle
-	model.Parent = parent
-	return { model = model, handle = handle, head = head, shell = shell, light = light }
-end
-
-local function grip(hand: BasePart, front: number): CFrame
-	return hand.CFrame * CFrame.new(0, -0.3, front * 0.9) * CFrame.Angles(math.rad(90), 0, 0)
-end
-
-local function placeKey(key: Key, at: CFrame, glow: number)
-	key.handle.CFrame = at
-	key.head.CFrame = at * CFrame.new(0, 1.1, 0)
-	key.shell.CFrame = at * CFrame.new(0, 0.3, 0)
-	key.shell.Transparency = 1 - 0.55 * glow
-	key.light.Brightness = 4 * glow
-end
-
-local function sparkEmitter(parent: Instance): ParticleEmitter
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Texture = SNOW_TEXTURE
-	emitter.Color = ColorSequence.new(CFG.KeyGlow, Color3.fromHex("FF8A3C"))
-	emitter.LightEmission = 1
-	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
-	emitter.Lifetime = NumberRange.new(0.3, 0.6)
-	emitter.Speed = NumberRange.new(4, 10)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Acceleration = Vector3.new(0, -20, 0)
-	emitter.Rate = 0
-	emitter.Parent = parent
-	return emitter
 end
 
 -- Marcel conduit image par image (scène, puis présent après la scène) : tête, bras, barbe et neige APRÈS l'animation
@@ -514,7 +510,31 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		),
 		lapSnow = part(folder, "Snow", Vector3.new(2, 0.05, 1), CFrame.identity, CFG.SnowColor, Enum.Material.Snow),
 		beard = beardPart,
+		moustache = part(folder, "Moustache", CFG.Face.moustache, CFrame.identity, CFG.Beard.from),
+		eyes = {},
+		brows = {},
 	}
+	local moustacheMesh = Instance.new("SpecialMesh")
+	moustacheMesh.MeshType = Enum.MeshType.Sphere
+	moustacheMesh.Parent = dressing.moustache
+	for _ = 1, 2 do
+		local eye = part(folder, "Eye", Vector3.one * CFG.Face.eye, CFrame.identity, CFG.Face.eyeColor)
+		eye.Shape = Enum.PartType.Ball
+		eye.CastShadow = false
+		table.insert(dressing.eyes, eye)
+		local brow = part(folder, "Brow", CFG.Face.brow, CFrame.identity, CFG.Beard.from)
+		brow.CastShadow = false
+		table.insert(dressing.brows, brow)
+	end
+	-- Le sourire de base du gabarit est caché (aucun visage grincheux n'existe dans le projet).
+	local head = pose.rig.head
+	if head then
+		for _, child in head:GetChildren() do
+			if child:IsA("Decal") then
+				child.Transparency = 1
+			end
+		end
+	end
 	placeBenchSnow(0)
 	folder.Parent = Workspace
 	lingerFolder = folder
@@ -548,11 +568,13 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	snowfall.SpreadAngle = Vector2.new(15, 15)
 	snowfall.Rate = 0
 	snowfall.Parent = sky
-	local fill = part(Props.Folder(), "Prop_HandsOnFill", Vector3.one, bench * CFrame.new(1.5, 6, -6), CFG.SnowColor)
+	-- 2e passe (17/12) : « plan 3 trop noir » : lune froide plus proche et plus forte sur Marcel.
+	local fill =
+		part(Props.Folder(), "Prop_HandsOnFill", Vector3.one, bench * CFrame.new(0.8, 5.5, -4.5), CFG.SnowColor)
 	fill.Transparency = 1
 	local fillLight = Instance.new("PointLight")
-	fillLight.Color = Color3.fromRGB(170, 195, 255)
-	fillLight.Range = 16
+	fillLight.Color = Color3.fromRGB(175, 200, 255)
+	fillLight.Range = 18
 	fillLight.Brightness = 0
 	fillLight.Shadows = false
 	fillLight.Parent = fill
@@ -613,9 +635,8 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	end
 	local walkFrom = meet * CFrame.new(0, 0, CFG.WalkDistance)
 	placeWalker(walkFrom)
-	local key = newKey(Props.Folder())
+	local key = GoldenKey.New(Props.Folder(), CFG.KeyScale)
 	key.model.Parent = nil
-	local spark = sparkEmitter(key.handle)
 
 	-- Lumière et sons.
 	local savedClock = Lighting.ClockTime
@@ -637,8 +658,15 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		return true
 	end
 
+	-- Journal des sons (2e passe du 17/12 : calage vérifié sur la sortie, pas à l'oreille).
+	local function logSound(what: string, t: number)
+		print(string.format("[HandsOn] ouverture : %s à %.2f s", what, t))
+	end
+	local cueLogged: { [number]: boolean } = {}
+
+	-- Musique : vitesse de lecture TOUJOURS 1 (hauteur inchangée) ; elle « ralentit » par un fondu de volume seulement.
 	local function updateSound(t: number)
-		local volume, speed, pass = R.Music(t)
+		local volume, _, pass = R.Music(t)
 		if music.IsLoaded then
 			if pass ~= musicPass then
 				musicPass = pass
@@ -655,15 +683,48 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 				if not music.IsPlaying then
 					music:Play()
 				end
+				logSound(
+					string.format(
+						"musique : passage %d lancé (TimePosition %.2f s, volume 0 puis fondu)",
+						pass,
+						music.TimePosition
+					),
+					t
+				)
 			end
 			music.Volume = CFG.Music.volume * musicFactor * volume
-			music.PlaybackSpeed = speed
+			music.PlaybackSpeed = 1
+			local function musicEvent(name: string, at: number, text: string)
+				if t >= at and once(name) then
+					logSound(string.format("musique : %s (TimePosition %.2f s)", text, music.TimePosition), t)
+				end
+			end
+			musicEvent("MusicFade", B.MusicFadeFrom, "baisse en fondu")
+			musicEvent("MusicOff", B.MusicOffAt, "éteinte (volume 0)")
+			musicEvent("MusicBack", B.MusicBackAt, "fondu d'entrée du 2e passage")
+			musicEvent("MusicFull", B.MusicBackAt + CFG.Music.backRamp, "2e passage au plein volume")
+			musicEvent("MusicEnd", B.End - CFG.Music.fadeOut, "fondu de fin")
 		end
 		if wind.IsLoaded then
 			if not wind.IsPlaying then
 				wind:Play()
 			end
 			wind.Volume = CFG.Wind.volume * ambienceFactor * R.Wind(t)
+			if t >= B.MusicFadeFrom and once("WindUp") then
+				logSound("vent : monte", t)
+			end
+			if t >= B.NightFrom and once("WindPeak") then
+				logSound("vent : au plus fort", t)
+			end
+			if t >= B.PresentAt and once("WindDown") then
+				logSound("vent : retombe", t)
+			end
+		end
+		for index, cue in ctx.sequence.cues do
+			if t >= cue.at and not cueLogged[index] then
+				cueLogged[index] = true
+				logSound(string.format("son %s (prévu à %.2f s)", cue.sound, cue.at), t)
+			end
 		end
 	end
 
@@ -693,7 +754,7 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		night.Saturation = grade.saturation * dark
 		night.TintColor = Color3.new(1, 1, 1):Lerp(grade.tint, dark)
 		local nightTime = if clock < 6.5 or clock > 18.5 then 1 else 0
-		fillLight.Brightness = if t < B.PresentAt then 0.5 * nightTime + 0.6 * dark else 0
+		fillLight.Brightness = if t < B.PresentAt then CFG.MoonLight * math.max(0.45 * nightTime, dark) else 0
 		-- Neige.
 		local rate, gusty = R.Snowfall(t)
 		snowfall.Rate = if reduced then rate * 0.5 else rate
@@ -758,30 +819,31 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 				play("idle", 0.25, 1)
 			end
 		end
-		-- La clé : sortie au geste, brille, saute dans la main droite de la copie.
+		-- La clé dorée : sortie au geste (bras tendu vers la main du joueur), brille, saute en cloche dans sa main droite.
 		local state, u = R.Key(t)
 		local glow = R.Glow(t)
 		local marcelHand = pose.rig.avatar:FindFirstChild("RightHand")
 		local copyHand = if walker then walker:FindFirstChild("RightHand") else nil
-		local front = if marcel.sign == 1 then -1 else 1
+		local toCF = if copyHand and copyHand:IsA("BasePart") then GoldenKey.Grip(copyHand) else meet
+		drive.armTarget = toCF.Position
 		if state == "Hidden" then
 			key.model.Parent = nil
 		else
 			key.model.Parent = Props.Folder()
-			local fromCF = if marcelHand and marcelHand:IsA("BasePart") then grip(marcelHand, front) else bench
-			local toCF = if copyHand and copyHand:IsA("BasePart") then grip(copyHand, -1) else meet
+			GoldenKey.SetGlow(key, glow)
+			local fromCF = if marcelHand and marcelHand:IsA("BasePart") then GoldenKey.Grip(marcelHand) else bench
 			if state == "Held" then
-				placeKey(key, fromCF, glow)
+				GoldenKey.Place(key, fromCF)
 			elseif state == "Flying" then
 				local position = R.KeyArc(fromCF.Position, toCF.Position, u, CFG.KeyHop)
 				local spin = if reduced then CFrame.identity else CFrame.Angles(0, u * 2 * math.pi, 0)
-				placeKey(key, CFrame.new(position) * fromCF.Rotation:Lerp(toCF.Rotation, u) * spin, glow)
+				GoldenKey.Place(key, CFrame.new(position) * fromCF.Rotation:Lerp(toCF.Rotation, u) * spin)
 			else
-				placeKey(key, toCF, glow)
+				GoldenKey.Place(key, toCF)
 				if not keyLanded then
 					keyLanded = true
-					spark:Emit(if reduced then 8 else 22)
-					print("[HandsOn] ouverture : la clé est dans la main")
+					GoldenKey.Burst(key, if reduced then 6 else 16)
+					logSound("clé dans la main (aucun son, la musique porte le moment)", t)
 				end
 			end
 		end
