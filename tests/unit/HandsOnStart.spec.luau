@@ -442,7 +442,7 @@ return function(test: TestKit.TestFn)
 		local _, noContext = R.Press(state, 10, AT_PC)
 		Equal(noContext.reason, "PcOff", "sans état connu : éteint")
 		Equal(R.PcOffer(false), "GreenSlope")
-		Nil(R.PcOffer(true), "piste ouverte : plus rien à proposer")
+		Equal(R.PcOffer(true), "GreenB", "piste ouverte : le 1er achat payant du lot 5")
 		-- Réparé, 0 € en poche : la piste offerte se prend quand même.
 		local bought, buy = R.Press(state, 10, AT_PC, { slopeOpen = false, balance = 0, repaired = true })
 		Equal(buy.kind, "Buy")
@@ -455,7 +455,7 @@ return function(test: TestKit.TestFn)
 		Equal(double.reason, "TooSoon")
 		local _, owned = R.Press(bought, 11, AT_PC, { slopeOpen = true, balance = 0, repaired = true })
 		Equal(owned.kind, "None")
-		Equal(owned.reason, "Owned")
+		Equal(owned.reason, "Funds", "la verte A n'est plus proposée ; l'achat suivant est payant")
 	end)
 
 	test("achat payant au PC (gardé pour la 2e piste) : refus propres", function()
@@ -544,7 +544,7 @@ return function(test: TestKit.TestFn)
 		end
 		local ok, _, price = R.CheckHire(input("Ready", C.LeaHireCents))
 		True(ok, "débloquée, solde juste suffisant")
-		Equal(price, 1_800)
+		Equal(price, 2_200)
 		local _, locked = R.CheckHire(input("Locked", 99_999))
 		Equal(locked, "Locked", "pas débloquée : pas d'embauche, même riche")
 		local _, owned = R.CheckHire(input("Hired", 99_999))
@@ -564,38 +564,40 @@ return function(test: TestKit.TestFn)
 		Equal(pcOff, "PcOff")
 	end)
 
-	test("un seul trait : 5 niveaux, x1,8 à chaque niveau, cadence plus courte", function()
+	test("un seul trait : 5 niveaux, prix de la Config, +10 par forfait, cadence inchangée", function()
 		local prices = {}
 		for level = 0, C.LeaLevels - 1 do
 			table.insert(prices, R.LeaTrainPrice(level))
 		end
 		Equal(#prices, 5)
-		Equal(prices[1], 2_500)
-		Equal(prices[2], 4_500)
-		Equal(prices[3], 8_100)
-		Equal(prices[4], 14_580)
-		Equal(prices[5], 26_244)
+		Equal(prices[1], 920)
+		Equal(prices[2], 1_500)
+		Equal(prices[3], 1_900)
+		Equal(prices[4], 2_100)
+		Equal(prices[5], 2_400)
 		Nil(R.LeaTrainPrice(C.LeaLevels), "dernier niveau : plus rien à vendre")
 		Equal(R.LeaLevel(11), C.LeaLevels, "pastilles de l'ancienne équipe au-delà : bornées")
 		Equal(R.LeaLevel(-3), 0)
 		Equal(R.LeaLevel("x"), 0)
 		Near(R.LeaStampSeconds(0), 2.5, 1e-9)
-		Near(R.LeaStampSeconds(5), 1.0, 1e-9)
-		True(R.LeaStampSeconds(1) < R.LeaStampSeconds(0), "chaque niveau raccourcit")
+		Near(R.LeaStampSeconds(5), 2.5, 1e-9, "la vitesse ne change plus : le trait rend le forfait plus cher")
+		for level = 0, C.LeaLevels do
+			Equal(R.StampEach({}, level), C.StampCents + 10 * level, "+10 par forfait et par niveau")
+		end
 		local function input(lea: HandsOnRules.LeaState, level: number, balance: number): HandsOnRules.TeamInput
 			return { lea = lea, level = level, balance = balance, atPc = true, lit = true }
 		end
-		local ok, _, price, after = R.CheckTrain(input("Hired", 0, 2_500))
+		local ok, _, price, after = R.CheckTrain(input("Hired", 0, 920))
 		True(ok)
-		Equal(price, 2_500)
+		Equal(price, 920)
 		Equal(after, 1)
 		local _, notHired = R.CheckTrain(input("Ready", 0, 99_999))
 		Equal(notHired, "Locked", "pas embauchée : rien à améliorer")
 		local _, cap = R.CheckTrain(input("Hired", 5, 99_999))
 		Equal(cap, "Cap")
-		local _, funds, shown = R.CheckTrain(input("Hired", 1, 4_499))
+		local _, funds, shown = R.CheckTrain(input("Hired", 1, 1_499))
 		Equal(funds, "Funds")
-		Equal(shown, 4_500)
+		Equal(shown, 1_500)
 	end)
 
 	test("Léa tamponne seule ; jamais deux fois ; 3 clients par arrivée", function()
@@ -619,11 +621,10 @@ return function(test: TestKit.TestFn)
 		local byHand = R.Press(state, now, AT_COUNTER)
 		local _, late = R.LeaStamp(byHand, now + 60, 0)
 		Equal(#late, 0)
-		-- Trait amélioré : plus vite.
-		local _, fast = R.LeaStamp(state, now + R.LeaStampSeconds(5), 5)
-		Equal(#fast, 2)
-		local _, slow = R.LeaStamp(state, now + R.LeaStampSeconds(5), 0)
-		Equal(#slow, 0)
+		-- Trait amélioré : même délai, forfait plus cher (+10 par niveau).
+		local _, level3, cents3 = R.LeaStamp(state, now + C.LeaStampSeconds, 3)
+		Equal(#level3, 2)
+		Equal(cents3, 2 * (C.StampCents + 30))
 		-- Arrivées : 3 à la fois avec Léa, cadence inchangée.
 		Equal(R.GroupSize(0, true), C.LeaGroupSize)
 		Equal(R.GroupSize(0, false), 1)
@@ -632,5 +633,141 @@ return function(test: TestKit.TestFn)
 		local arrived, events = R.Tick(open, C.AfterSlopeArrivalSeconds, true, true)
 		Equal(#arrived.customers, 3)
 		True(events ~= nil and #events == 3)
+	end)
+
+	-- ===== Lot 5 : les prix du début =====
+
+	test("lot 5 : prix de la Config, ordre de déblocage, un seul achat proposé à la fois", function()
+		Equal(R.ShopPrice("GreenSlope"), 0)
+		Equal(R.ShopPrice("GreenB"), 180)
+		Equal(R.ShopPrice("Carry4"), 250)
+		Equal(R.ShopPrice("NewSkis"), 290)
+		Equal(R.ShopPrice("Rack2"), 360)
+		Equal(R.ShopPrice("GreenC"), 1_200)
+		Nil(R.ShopPrice("Autre"), "achat inconnu : pas de prix")
+		Nil(R.ShopPrice(nil))
+		Equal(C.LeaHireCents, 2_200)
+		Equal(R.ShopKind("GreenB"), "Slope")
+		Equal(R.ShopKind("GreenC"), "Slope")
+		Equal(R.ShopKind("Carry4"), "Building")
+		Equal(R.ShopKind("NewSkis"), "Building")
+		Equal(R.ShopKind("Rack2"), "Building")
+		Nil(R.ShopKind("Autre"))
+		-- Chaque achat débloque le suivant.
+		local bought: HandsOnRules.Bought = {}
+		local seen: { string } = {}
+		for _ = 1, 4 do
+			local offer = R.ShopOffer(bought, 5) :: string
+			table.insert(seen, offer)
+			bought[offer] = true
+		end
+		Equal(table.concat(seen, ","), "GreenB,Carry4,NewSkis,Rack2")
+		True(R.ChainDone(bought))
+		Equal(R.ChainDone({ GreenB = true, Carry4 = true, NewSkis = true }), false)
+		-- La verte C : seulement après le niveau 1 de Léa, et après toute la liste.
+		Nil(R.ShopOffer(bought, 0), "liste finie, Léa au niveau 0 : rien sur la Carte")
+		Nil(R.ShopOffer(bought, nil))
+		Equal(R.ShopOffer(bought, 1), "GreenC")
+		Equal(R.ShopOffer({ GreenB = true }, 5), "Carry4", "la liste d'abord, même avec Léa au maximum")
+		bought.GreenC = true
+		Nil(R.ShopOffer(bought, 5), "tout est acheté")
+		-- Léa garde sa condition des 20 clients ET attend la fin de la liste.
+		Equal(R.LeaState(20, false, false), "Locked", "20 clients mais liste pas finie")
+		Equal(R.LeaState(19, false, true), "Locked", "liste finie mais 19 clients")
+		Equal(R.LeaState(20, false, true), "Ready")
+		Equal(R.LeaState(0, true, false), "Hired", "déjà embauchée : elle le reste")
+		-- Un seul « conseillé » : la Carte d'abord, sinon l'Équipe.
+		Equal(R.Advised("GreenB", true), "Map")
+		Equal(R.Advised(nil, true), "Team")
+		Nil(R.Advised(nil, false))
+	end)
+
+	test("lot 5 : ce que paie un client (mêmes nombres que le simulateur)", function()
+		Equal(R.StampEach({}, 0), 25)
+		Equal(R.SkisEach({}), 35)
+		local b: HandsOnRules.Bought = { GreenB = true }
+		Equal(R.StampEach(b, 0), 38, "25 x 1,5 = 37,5 arrondi à 38")
+		Equal(R.SkisEach(b), 53, "35 x 1,5 = 52,5 arrondi à 53")
+		b.NewSkis = true
+		Equal(R.StampEach(b, 0), 38, "les skis neufs ne changent pas le forfait")
+		Equal(R.SkisEach(b), 74, "35 x 1,4 x 1,5 = 73,5 arrondi à 74")
+		Equal(R.StampEach(b, 1), 53, "(25 + 10) x 1,5 = 52,5 arrondi à 53")
+		b.GreenC = true
+		Equal(R.StampEach(b, 1), 71, "35 x 1,5 x 1,35")
+		Equal(R.SkisEach(b), 99)
+		Equal(R.StampEach(b, 5), 152)
+		Equal(R.StampEach({ Carry4 = true, Rack2 = true }, 0), 25, "portée et 2e râtelier : aucun effet sur le prix")
+		Equal(R.StampEach({}, 99), 25 + 10 * C.LeaLevels, "niveau borné")
+		Equal(R.StampEach({}, 0 / 0), 25)
+	end)
+
+	test("lot 5 : achat au PC par l'appui, refus sans fonds, jamais deux fois, effet sur le prix payé", function()
+		local function context(balance: number, level: number?): HandsOnRules.Context
+			return { slopeOpen = true, balance = balance, repaired = true, leaLevel = level }
+		end
+		local state, now = waiting(1)
+		-- Pas assez d'argent : refus, rien n'est acheté.
+		local poor, refused = R.Press(state, now, AT_PC, context(179))
+		Equal(refused.kind, "None")
+		Equal(refused.reason, "Funds")
+		Nil(poor.bought.GreenB)
+		-- Solde juste suffisant : l'appui propose l'achat (le serveur débite), prix de la Config.
+		local _, buy = R.Press(state, now, AT_PC, context(180))
+		Equal(buy.kind, "Buy")
+		Equal(buy.item, "GreenB")
+		Equal(buy.price, 180)
+		Equal(buy.cents, 0, "un achat ne crédite rien")
+		-- L'achat inscrit : état neuf, l'ancien n'est pas touché ; une 2e fois : le MÊME état.
+		local owned = R.Buy(state, "GreenB")
+		True(owned ~= state)
+		Nil(state.bought.GreenB, "l'état d'entrée n'est jamais modifié")
+		Equal(owned.bought.GreenB, true)
+		Equal(R.Buy(owned, "GreenB"), owned, "jamais deux fois")
+		Equal(R.Buy(owned, "Autre"), owned, "achat inconnu : rien")
+		Equal(R.Buy(owned, "GreenSlope"), owned, "la verte A passe par la plaque, pas par ici")
+		-- L'appui suivant propose l'achat SUIVANT, jamais le même.
+		local _, nextBuy = R.Press(owned, now + 1, AT_PC, context(10_000))
+		Equal(nextBuy.item, "Carry4")
+		Equal(nextBuy.price, 250)
+		-- Effet sur le prix payé par client : x1,5 au tampon et aux skis.
+		local s1, stamp = R.Press(owned, now + 1, AT_COUNTER, context(0))
+		Equal(stamp.cents, 38)
+		local s2 = R.Press(s1, now + 2, AT_RACK, context(0))
+		local _, give = R.Press(s2, now + 3, AT_COUNTER, context(0))
+		Equal(give.cents, 53)
+		-- Porter 4 paires : la portée passe à 4, et un seul passage au râtelier suffit pour 4 clients.
+		Equal(owned.carryMax, C.CarryPairs)
+		local carry = R.Buy(owned, "Carry4")
+		Equal(carry.carryMax, C.CarryPairsMax)
+		Equal(C.CarryPairsMax, 4)
+		local four, at = waiting(4)
+		four = R.Buy(four, "Carry4")
+		local stamped = R.Press(four, at, AT_COUNTER, context(0))
+		local loaded, take = R.Press(stamped, at + 1, AT_RACK, context(0))
+		Equal(take.count, 4)
+		Equal(loaded.carrying, 4)
+		-- Léa au niveau 2 : son tampon et celui du joueur rapportent le même forfait.
+		local lea, _, cents = R.LeaStamp(R.Buy(state, "GreenB"), now + C.LeaStampSeconds, 2)
+		Equal(cents, R.StampEach({ GreenB = true }, 2))
+		Equal(lea.paidCents, cents)
+		-- Sans piste ouverte, rien de tout cela : la verte A d'abord.
+		local _, first = R.Press(owned, now + 5, AT_PC, { slopeOpen = false, balance = 10_000, repaired = true })
+		Equal(first.item, "GreenSlope")
+	end)
+
+	test("lot 5 : le 2e râtelier compte comme un râtelier ; sa place est près du tapis", function()
+		local mat, rack, pc, rack2 = Vector2.new(0, 0), Vector2.new(100, 0), Vector2.new(-30, 20), Vector2.new(-14, 5)
+		local far = R.Where(Vector2.new(-14, 6), mat, rack, pc)
+		Equal(far.atRack, false, "pas acheté : pas de râtelier ici")
+		local near = R.Where(Vector2.new(-14, 6), mat, rack, pc, rack2)
+		Equal(near.atRack, true)
+		Equal(near.atCounter, false)
+		local counter = R.Where(Vector2.new(-1, 0), mat, rack, pc, rack2)
+		Equal(counter.atCounter, true, "au tapis : le guichet, une seule place à la fois")
+		local places = R.Places(Vector2.new(20, -38), Vector2.new(20, -34), Vector2.new(36, -36))
+		local gap = (places.rack2 - Vector2.new(20, -34)).Magnitude
+		True(gap > 2 and gap < 6, "à quelques pas du tapis")
+		True((places.rack2 - places.pc).Magnitude > 3, "pas sur le PC")
+		True((places.rack2 - places.lea).Magnitude > 5, "pas sur Léa")
 	end)
 end

@@ -36,6 +36,9 @@
 --   HandsOnRules.CanBuy(price, balance, lit, item): (boolean, string?)
 --   Lot 4, Léa : LeaState(served, hired), LeaLevel(steps), LeaStampSeconds(level), LeaTrainPrice(level),
 --   CheckHire(input), CheckTrain(input), LeaStamp(state, now, level): (State, ids, cents)
+--   Lot 5, prix du début (tout au PC, dans l'ordre de Config.ShopOrder, puis Léa, puis la verte C) :
+--   ShopOffer(bought, leaLevel), ShopPrice(item), ShopKind(item), ChainDone(bought), Buy(state, item),
+--   StampEach(bought, leaLevel), SkisEach(bought), Advised(mapOffer, teamSelling). Achats de SESSION (State.bought).
 --   HandsOnRules.Spawn(state, now, count): (State, { Event }?) -- arrivée forcée (preuve MET_Debug), places libres seulement
 --   HandsOnRules.Press(state, now, where, context?): (State, Outcome)
 --   HandsOnRules.PcLit(repaired, slopeOpen): boolean / HandsOnRules.PcOffer(slopeOpen): string?
@@ -50,6 +53,7 @@ local HandsOnStart = require(script.Parent.Parent.Config.HandsOnStart)
 local HandsOnRules = {}
 
 export type Phase = "Arriving" | "WaitStamp" | "WaitSkis" | "Leaving"
+export type Bought = { [string]: boolean }
 export type EventKind = "Arrive" | "Ready" | "Gone"
 export type Event = { kind: EventKind, id: number, slot: number }
 
@@ -70,10 +74,12 @@ export type State = {
 	lastPressAt: number?, -- dernier appui pris en compte (anti-répétition)
 	paidCents: number, -- total payé dans la session (diagnostic)
 	served: number, -- clients servis en entier dans la session (diagnostic)
+	bought: Bought, -- achats du PC faits dans la session (lot 5) ; jamais modifié en place
 }
 
--- Ce que le serveur lit ailleurs au moment de l'appui : téléski réparé et piste ouverte (état existant), solde.
-export type Context = { slopeOpen: boolean, balance: number, repaired: boolean? }
+-- Ce que le serveur lit ailleurs au moment de l'appui : téléski réparé et piste ouverte (état existant), solde,
+-- niveau du trait de Léa (champ `crew` existant ; absent = 0).
+export type Context = { slopeOpen: boolean, balance: number, repaired: boolean?, leaLevel: number? }
 
 export type Stage = "Repair" | "Pc" | "Customers"
 
@@ -103,6 +109,7 @@ export type Places = {
 	leaveSide: Vector2, -- 1er point du départ (ils contournent le guichet)
 	leaveEnd: Vector2, -- 2e point du départ (vers la piste), où ils disparaissent
 	rack: Vector2, -- râtelier, devant la location
+	rack2: Vector2, -- 2e râtelier (achat du PC), à quelques pas du tapis
 	pc: Vector2, -- ordinateur, près du tapis, côté location
 	lea: Vector2, -- où Léa attend une fois débloquée (de l'autre côté du tapis)
 }
@@ -134,6 +141,7 @@ function HandsOnRules.New(now: number, carryMax: number?): State
 		lastPressAt = nil,
 		paidCents = 0,
 		served = 0,
+		bought = {},
 	}
 end
 
@@ -199,9 +207,115 @@ function HandsOnRules.OpenArrivals(state: State, now: number): State
 	return after
 end
 
--- Seul achat du PC : la piste verte, tant qu'elle n'est pas ouverte. nil : rien à vendre pour l'instant.
-function HandsOnRules.PcOffer(slopeOpen: boolean): string?
-	return if slopeOpen then nil else "GreenSlope"
+-- ===== Lot 5 : les prix du début =====
+-- Tout s'achète au PC, UN achat proposé à la fois sur la Carte : la verte A (offerte), puis Config.ShopOrder dans
+-- l'ordre (chaque achat débloque le suivant), puis, une fois Léa embauchée et son trait au niveau
+-- GreenCAfterLeaLevel, la verte C. Les achats d'après la verte A sont un état de SESSION (State.bought).
+
+local function levelOf(level: number?): number
+	if level == nil or not finite(level) then
+		return 0
+	end
+	return math.clamp(math.floor(level), 0, HandsOnStart.LeaLevels)
+end
+
+-- Arrondi à l'entier le plus proche, la moitié vers le haut (même règle que
+-- tools/validation/economy_handson_start_sim.py). Le millionième protège la moitié exacte des erreurs de virgule
+-- (35 × 1,4 × 1,5 doit donner 74, pas 73).
+local function whole(value: number): number
+	return math.floor(value + 0.5 + 1e-6)
+end
+
+local function slopeFactor(bought: Bought): number
+	return (if bought.GreenB then HandsOnStart.GreenBFactor else 1)
+		* (if bought.GreenC then HandsOnStart.GreenCFactor else 1)
+end
+
+-- Ce que paie UN client au tampon : (forfait + LeaForfaitStepCents par niveau de Léa) × pistes B et C.
+function HandsOnRules.StampEach(bought: Bought, leaLevel: number?): number
+	local base = HandsOnStart.StampCents + HandsOnStart.LeaForfaitStepCents * levelOf(leaLevel)
+	return whole(base * slopeFactor(bought))
+end
+
+-- Ce que paie UN client à la remise des skis : location × skis neufs × pistes B et C.
+function HandsOnRules.SkisEach(bought: Bought): number
+	local base = HandsOnStart.SkisCents * (if bought.NewSkis then HandsOnStart.NewSkisFactor else 1)
+	return whole(base * slopeFactor(bought))
+end
+
+-- Toute la liste d'avant Léa est achetée (Léa garde en plus sa condition des clients servis).
+function HandsOnRules.ChainDone(bought: Bought): boolean
+	for _, id in HandsOnStart.ShopOrder do
+		if not bought[id] then
+			return false
+		end
+	end
+	return true
+end
+
+-- L'achat proposé sur la Carte une fois la verte A ouverte ; nil : rien pour l'instant.
+function HandsOnRules.ShopOffer(bought: Bought, leaLevel: number?): string?
+	for _, id in HandsOnStart.ShopOrder do
+		if not bought[id] then
+			return id
+		end
+	end
+	if not bought.GreenC and levelOf(leaLevel) >= HandsOnStart.GreenCAfterLeaLevel then
+		return "GreenC"
+	end
+	return nil
+end
+
+-- Prix d'un achat de la Carte (Config) ; nil : inconnu.
+function HandsOnRules.ShopPrice(item: string?): number?
+	if item == "GreenSlope" then
+		return HandsOnStart.SlopePriceCents
+	elseif item == "GreenC" then
+		return HandsOnStart.GreenCCents
+	elseif item ~= nil and table.find(HandsOnStart.ShopOrder, item) ~= nil then
+		local price = (HandsOnStart :: any)[`{item}Cents`]
+		return if typeof(price) == "number" then price else nil
+	end
+	return nil
+end
+
+-- Où l'achat se choisit sur la Carte : une piste (son tracé) ou la Location (sa fiche).
+function HandsOnRules.ShopKind(item: string?): "Slope" | "Building" | nil
+	if item == "GreenSlope" or item == "GreenB" or item == "GreenC" then
+		return "Slope"
+	end
+	return if HandsOnRules.ShopPrice(item) ~= nil then "Building" else nil
+end
+
+-- L'achat est fait (état de session) : inscrit, et son effet immédiat (portée). Déjà fait : le MÊME état.
+function HandsOnRules.Buy(state: State, item: string): State
+	if state.bought[item] or HandsOnRules.ShopPrice(item) == nil or item == "GreenSlope" then
+		return state
+	end
+	local after = table.clone(state)
+	local bought = table.clone(state.bought)
+	bought[item] = true
+	after.bought = bought
+	if item == "Carry4" then
+		after.carryMax = math.max(state.carryMax, HandsOnStart.CarryPairsMax)
+	end
+	return after
+end
+
+-- L'achat « conseillé » (un seul) : celui de la Carte s'il y en a un, sinon celui de l'Équipe.
+function HandsOnRules.Advised(mapOffer: string?, teamSelling: boolean): "Map" | "Team" | nil
+	if mapOffer ~= nil then
+		return "Map"
+	end
+	return if teamSelling then "Team" else nil
+end
+
+-- Achat proposé au PC : la verte A tant qu'elle n'est pas ouverte, puis la liste du lot 5. nil : rien à vendre.
+function HandsOnRules.PcOffer(slopeOpen: boolean, bought: Bought?, leaLevel: number?): string?
+	if not slopeOpen then
+		return "GreenSlope"
+	end
+	return HandsOnRules.ShopOffer(bought or {}, leaLevel)
 end
 
 -- Clients par arrivée : 1, puis GroupSize à partir de GroupAfterSeconds de boucle ; Léa embauchée : LeaGroupSize.
@@ -218,9 +332,13 @@ end
 
 export type LeaState = "Locked" | "Ready" | "Hired"
 
-function HandsOnRules.LeaState(served: number, hired: boolean): LeaState
+-- `chainDone` (lot 5) : toute la liste d'avant elle est achetée (absent = vrai).
+function HandsOnRules.LeaState(served: number, hired: boolean, chainDone: boolean?): LeaState
 	if hired then
 		return "Hired"
+	end
+	if chainDone == false then
+		return "Locked"
 	end
 	return if finite(served) and served >= HandsOnStart.LeaUnlockServed then "Ready" else "Locked"
 end
@@ -233,18 +351,19 @@ function HandsOnRules.LeaLevel(steps: unknown): number
 	return math.clamp(math.floor(steps), 0, HandsOnStart.LeaLevels)
 end
 
--- Délai entre l'arrivée d'un client à la fenêtre et le tampon de Léa.
-function HandsOnRules.LeaStampSeconds(level: number): number
-	return HandsOnStart.LeaStampSeconds - HandsOnRules.LeaLevel(level) * HandsOnStart.LeaStampStepSeconds
+-- Délai entre l'arrivée d'un client à la fenêtre et le tampon de Léa. Lot 5 : le même à tous les niveaux (elle
+-- tamponne déjà plus vite que les clients n'arrivent : son trait rend le forfait plus cher, StampEach).
+function HandsOnRules.LeaStampSeconds(_level: number?): number
+	return HandsOnStart.LeaStampSeconds
 end
 
--- Prix du niveau SUIVANT (level = niveau actuel) : LeaTrainCents × LeaTrainFactor^level, entier. nil au maximum.
+-- Prix du niveau SUIVANT (level = niveau actuel) : Config.LeaTrainPrices. nil au maximum.
 function HandsOnRules.LeaTrainPrice(level: number): number?
 	local current = HandsOnRules.LeaLevel(level)
 	if current >= HandsOnStart.LeaLevels then
 		return nil
 	end
-	return math.floor(HandsOnStart.LeaTrainCents * HandsOnStart.LeaTrainFactor ^ current + 0.5)
+	return HandsOnStart.LeaTrainPrices[current + 1]
 end
 
 export type TeamInput = { lea: LeaState, level: number, balance: number, atPc: boolean, lit: boolean }
@@ -317,7 +436,7 @@ function HandsOnRules.LeaStamp(state: State, now: number, level: number): (State
 	if after == nil then
 		return state, ids, 0
 	end
-	local cents = #ids * HandsOnStart.StampCents
+	local cents = #ids * HandsOnRules.StampEach(state.bought, level)
 	after.paidCents = state.paidCents + cents
 	return after, ids, cents
 end
@@ -441,8 +560,8 @@ function HandsOnRules.Press(state: State, now: number, where: Where, context: Co
 	local slopeOpen = context ~= nil and context.slopeOpen
 	if where.atPc and not where.atCounter and not where.atRack then
 		local lit = HandsOnRules.PcLit(context ~= nil and context.repaired == true, slopeOpen)
-		local item = HandsOnRules.PcOffer(slopeOpen)
-		local price = HandsOnStart.SlopePriceCents
+		local item = HandsOnRules.PcOffer(slopeOpen, state.bought, if context then context.leaLevel else nil)
+		local price = HandsOnRules.ShopPrice(item) or 0
 		local allowed, reason = HandsOnRules.CanBuy(price, if context then context.balance else 0, lit, item)
 		if not allowed or item == nil then
 			return none(after, reason or "Owned")
@@ -481,7 +600,9 @@ function HandsOnRules.Press(state: State, now: number, where: Where, context: Co
 	if #ids == 0 then
 		return none(after, if counts.skis > 0 then "NeedSkis" else "NoCustomer")
 	end
-	local each = if giving then HandsOnStart.SkisCents else HandsOnStart.StampCents
+	local each = if giving
+		then HandsOnRules.SkisEach(state.bought)
+		else HandsOnRules.StampEach(state.bought, if context then context.leaLevel else nil)
 	local cents = #ids * each
 	if giving then
 		after.carrying = state.carrying - #ids
@@ -492,7 +613,8 @@ function HandsOnRules.Press(state: State, now: number, where: Where, context: Co
 end
 
 -- Places du joueur : `feet` = personnage dans le plan local (studs), nil = position inconnue ou pas fiable.
-function HandsOnRules.Where(feet: Vector2?, counterMat: Vector2, rack: Vector2, pc: Vector2?): Where
+-- `rack2` : 2e râtelier s'il est acheté (même place « râtelier », le plus proche compte).
+function HandsOnRules.Where(feet: Vector2?, counterMat: Vector2, rack: Vector2, pc: Vector2?, rack2: Vector2?): Where
 	if feet == nil or not valid(feet) then
 		return { atCounter = false, atRack = false, atPc = false }
 	end
@@ -509,6 +631,7 @@ function HandsOnRules.Where(feet: Vector2?, counterMat: Vector2, rack: Vector2, 
 	end
 	try("Counter", counterMat, HandsOnStart.CounterReachStuds)
 	try("Rack", rack, HandsOnStart.RackReachStuds)
+	try("Rack", rack2, HandsOnStart.RackReachStuds)
 	try("Pc", pc, HandsOnStart.PcReachStuds)
 	return { atCounter = best == "Counter", atRack = best == "Rack", atPc = best == "Pc" }
 end
@@ -551,6 +674,8 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 		leaveSide = leaveSide,
 		leaveEnd = leaveEnd,
 		rack = rental + rackDir * HandsOnStart.RackFrontMeters,
+		-- 2e râtelier : à quelques pas du tapis, du côté de la location, un peu en arrière (entre le tapis et le PC).
+		rack2 = mat - side * HandsOnStart.Rack2SideMeters + axis * HandsOnStart.Rack2BackMeters,
 	}
 end
 

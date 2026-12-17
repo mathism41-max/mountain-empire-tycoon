@@ -52,16 +52,36 @@ export type HandsOnStartConfig = {
 	-- affiché en chiffres) ; on l'EMBAUCHE au PC (gros achat) ; embauchée, elle tamponne seule et il vient plus de
 	-- monde ; UN seul trait s'améliore (sa vitesse), LeaLevels fois, chaque niveau × LeaTrainFactor.
 	LeaUnlockServed: number, -- clients servis en entier par le joueur avant « Léa veut travailler ici ! »
-	LeaHireCents: number, -- prix de l'embauche au PC (sera recalé au lot 5 ; visé : vers 7 à 8 min de jeu)
-	LeaTrainCents: number, -- prix du 1er niveau de son trait
-	LeaTrainFactor: number, -- chaque niveau suivant coûte × ce facteur (arrondi à l'entier)
+	LeaHireCents: number, -- prix de l'embauche au PC (lot 5 ; visé : vers 7 à 8 min de jeu)
+	LeaTrainPrices: { number }, -- prix de chaque niveau de son trait (LeaLevels prix)
 	LeaLevels: number, -- niveaux du trait
-	LeaStampSeconds: number, -- elle tamponne un client ce délai après son arrivée à la fenêtre (niveau 0)
-	LeaStampStepSeconds: number, -- chaque niveau raccourcit ce délai d'autant
+	LeaForfaitStepCents: number, -- chaque niveau : le forfait rapporte autant de plus (avant les multiplicateurs)
+	LeaStampSeconds: number, -- elle tamponne un client ce délai après son arrivée à la fenêtre (à tous les niveaux)
 	LeaGroupSize: number, -- Léa embauchée : clients par arrivée (toutes les ArrivalSeconds)
 	LeaPost: string, -- poste de l'équipe existante (champ `crew`, CrewService)
 	LeaTrait: string, -- LE trait utilisé, parmi ceux de l'équipe existante
 	LeaWaitSideMeters: number, -- débloquée, pas embauchée : elle attend à cette distance du tapis, côté opposé au PC
+	-- Lot 5 : les prix du début (note du Studio Director du 17/12, rejoués par
+	-- tools/validation/economy_handson_start_sim.py, qui vérifie que ces valeurs sont celles de sa proposition).
+	-- Tout s'achète au PC, dans l'ORDRE de ShopOrder (chaque achat débloque le suivant), puis Léa (qui garde en plus
+	-- sa condition des LeaUnlockServed clients), puis la verte C après GreenCAfterLeaLevel niveau(x) de Léa.
+	-- Arrondi : chaque part (forfait, skis) est arrondie à l'entier le plus proche, par client.
+	ShopOrder: { string },
+	GreenBCents: number, -- 2e piste verte (B)
+	GreenBFactor: number, -- chaque client paie × ce facteur (forfait et skis)
+	Carry4Cents: number, -- porter CarryPairsMax paires
+	NewSkisCents: number, -- skis neufs au râtelier
+	NewSkisFactor: number, -- la part « skis » × ce facteur
+	Rack2Cents: number, -- 2e râtelier, près du guichet
+	Rack2SideMeters: number, -- sa place : à cette distance du tapis, du côté de la location…
+	Rack2BackMeters: number, -- … et d'autant en arrière du tapis (côté joueur)
+	GreenCCents: number, -- 3e piste verte (C)
+	GreenCFactor: number, -- chaque client paie encore × ce facteur
+	GreenCAfterLeaLevel: number, -- proposée à partir de ce niveau du trait de Léa
+	-- Tracés PROVISOIRES des vertes B et C (mètres du plan de la vallée, du haut vers le bas) : un ruban au sol et un
+	-- trait sur la Carte, en session ; la vraie piste en 3D viendra dans un lot suivant.
+	GreenBPath: { Vector2 },
+	GreenCPath: { Vector2 },
 	-- Personnage du client (gabarit nommé de Config/CharacterRigs.Named) ; absent : pas de corps, le jeu continue.
 	CustomerRig: string,
 }
@@ -99,16 +119,34 @@ local Config: HandsOnStartConfig = table.freeze({
 	LeaveSlopeMaxMeters = 20,
 	UnpaidObjectives = table.freeze({ "TraceSlope", "OpenStation", "HireFirst" }),
 	LeaUnlockServed = 20,
-	LeaHireCents = 1_800,
-	LeaTrainCents = 2_500,
-	LeaTrainFactor = 1.8,
+	LeaHireCents = 2_200,
+	LeaTrainPrices = table.freeze({ 920, 1_500, 1_900, 2_100, 2_400 }),
 	LeaLevels = 5,
+	LeaForfaitStepCents = 10,
 	LeaStampSeconds = 2.5,
-	LeaStampStepSeconds = 0.3,
 	LeaGroupSize = 3,
 	LeaPost = "Tickets",
 	LeaTrait = "Speed",
 	LeaWaitSideMeters = 5,
+	ShopOrder = table.freeze({ "GreenB", "Carry4", "NewSkis", "Rack2" }),
+	GreenBCents = 180,
+	GreenBFactor = 1.5,
+	Carry4Cents = 250,
+	NewSkisCents = 290,
+	NewSkisFactor = 1.4,
+	Rack2Cents = 360,
+	Rack2SideMeters = 3.5,
+	Rack2BackMeters = 1.5,
+	GreenCCents = 1_200,
+	GreenCFactor = 1.35,
+	GreenCAfterLeaLevel = 1,
+	GreenBPath = table.freeze({ Vector2.new(70, 270), Vector2.new(78, 170), Vector2.new(52, 80), Vector2.new(20, 16) }),
+	GreenCPath = table.freeze({
+		Vector2.new(-80, 280),
+		Vector2.new(-96, 180),
+		Vector2.new(-66, 90),
+		Vector2.new(-14, 16),
+	}),
 	CustomerRig = "Staff",
 })
 
@@ -125,15 +163,26 @@ assert(positiveInteger(Config.QueueMax) and positiveInteger(Config.QueueColumns)
 assert(Config.GroupSize <= Config.QueueMax, "[Config.HandsOnStart] groupe plus grand que la file")
 assert(positiveInteger(Config.LeaUnlockServed), "[Config.HandsOnStart] LeaUnlockServed invalide")
 assert(positiveInteger(Config.LeaHireCents), "[Config.HandsOnStart] LeaHireCents invalide")
-assert(
-	positiveInteger(Config.LeaTrainCents) and Config.LeaTrainFactor >= 1,
-	"[Config.HandsOnStart] prix du trait invalides"
-)
 assert(positiveInteger(Config.LeaLevels), "[Config.HandsOnStart] LeaLevels invalide")
+assert(#Config.LeaTrainPrices == Config.LeaLevels, "[Config.HandsOnStart] un prix par niveau du trait de Léa")
+for _, price in Config.LeaTrainPrices do
+	assert(positiveInteger(price), "[Config.HandsOnStart] prix du trait invalide")
+end
+assert(positiveInteger(Config.LeaForfaitStepCents), "[Config.HandsOnStart] LeaForfaitStepCents invalide")
+assert(Config.LeaStampSeconds > 0, "[Config.HandsOnStart] LeaStampSeconds invalide")
+for _, id in Config.ShopOrder do
+	assert(positiveInteger((Config :: any)[`{id}Cents`]), `[Config.HandsOnStart] prix de {id} invalide`)
+end
 assert(
-	Config.LeaStampSeconds - Config.LeaLevels * Config.LeaStampStepSeconds > 0,
-	"[Config.HandsOnStart] cadence de Léa nulle ou négative au dernier niveau"
+	positiveInteger(Config.GreenCCents) and Config.GreenBFactor >= 1 and Config.GreenCFactor >= 1,
+	"[Config.HandsOnStart] pistes B et C invalides"
 )
+assert(Config.NewSkisFactor >= 1, "[Config.HandsOnStart] NewSkisFactor invalide")
+assert(
+	Config.GreenCAfterLeaLevel >= 0 and Config.GreenCAfterLeaLevel <= Config.LeaLevels,
+	"[Config.HandsOnStart] GreenCAfterLeaLevel invalide"
+)
+assert(#Config.GreenBPath >= 2 and #Config.GreenCPath >= 2, "[Config.HandsOnStart] tracés B et C invalides")
 assert(
 	positiveInteger(Config.LeaGroupSize) and Config.LeaGroupSize <= Config.QueueMax,
 	"[Config.HandsOnStart] LeaGroupSize invalide"
