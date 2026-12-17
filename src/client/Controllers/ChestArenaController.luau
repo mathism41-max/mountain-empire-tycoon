@@ -1560,7 +1560,7 @@ local function drawStory(p: Playback, t: number, now: number, color: Color3)
 	-- Compteur.
 	local state = R.CounterAt(tl, t, p.counter)
 	if state.visible then
-		local label = R.FormatOneIn(state.value)
+		local label = R.CounterLabel(state)
 		if label ~= p.counterText then
 			p.counterText = label
 			if now - p.lastTickAt >= cfg.tickGap and not state.final then
@@ -1577,9 +1577,13 @@ local function drawStory(p: Playback, t: number, now: number, color: Color3)
 		local settle = ease("InOutSine", window(t, tl.riseEnd, tl.revealAt))
 		local y = cfg.y + (cfg.finalY - cfg.y) * settle
 		local height = cfg.height + (cfg.finalHeight - cfg.height) * settle
+		local strength = if state.final then cfg.finalPop else cfg.pop
 		local pop = if o.reduced
 			then 1
-			else 1 + cfg.pop * (1 - ease("OutCubic", window(t, p.popAt, p.popAt + cfg.popSeconds)))
+			else 1 + strength * (1 - ease(
+				"OutCubic",
+				window(t, p.popAt, p.popAt + cfg.popSeconds * (if state.final then 2 else 1))
+			))
 		local alpha = appear * (if t >= tl.falseEnd and t < tl.falseEndUntil then 0.55 else 1)
 		ArenaOverlay.SetCounter(label, tint, alpha, y, height, pop)
 	else
@@ -1944,7 +1948,7 @@ function ChestArenaController.PlayBatch(requests: { ArenaRequest }, options: Are
 		opts = opts,
 		plan = preparePlan(queue[1], opts),
 		timeline = nil :: any, -- posé par useTimeline juste après
-		counter = { paliers = {}, final = 1 },
+		counter = { paliers = {}, next = {}, nextRarity = {}, final = 1 },
 		events = {},
 		cursor = 1,
 		scene = nil,

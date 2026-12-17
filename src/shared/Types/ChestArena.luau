@@ -144,7 +144,14 @@ export type Timeline = {
 
 -- Compteur « 1 sur X » à l'instant t : valeur affichée, couleur du palier atteint, visible ou non, et `final` vrai
 -- quand il montre la vraie chance de l'objet.
-export type CounterState = { value: number, rarity: CosmeticRarity?, visible: boolean, final: boolean }
+-- `teaser` : rareté espérée affichée pendant la montée (« Divin : 1 sur 1 000 ? »), nil quand l'objet sort.
+export type CounterState = {
+	value: number,
+	rarity: CosmeticRarity?,
+	visible: boolean,
+	final: boolean,
+	teaser: string?,
+}
 
 -- Repère son, particules ou vibration (signal Cue du contrôleur).
 export type ArenaCue = {

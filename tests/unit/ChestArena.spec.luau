@@ -284,7 +284,16 @@ return function(test: TestKit.TestFn)
 				for index = 2, #values.paliers do
 					True(values.paliers[index] >= values.paliers[index - 1], `{rarity} : jamais en baisse`)
 				end
-				True(values.final >= values.paliers[#values.paliers], `{rarity} : la fin au moins la dernière valeur`)
+				for index = 2, #values.next do
+					True(values.next[index] >= values.next[index - 1], `{rarity} : rareté espérée jamais en baisse`)
+				end
+				for index, teaser in values.nextRarity do
+					local own = tl.paliers[index].rarity
+					True(
+						R.Rank(teaser) > R.Rank(own) or (teaser == own and (own == "Divine" or own == "Limited")),
+						`{rarity} : palier {own}, rareté espérée au-dessus ({teaser})`
+					)
+				end
 				Near(values.final, R.ItemOneIn(req) :: number, 1e-6, `{rarity} : vraie chance de l'objet`)
 				Equal(
 					R.CounterAt(tl, tl.tensionEnd - 0.01, values).visible,
@@ -298,13 +307,17 @@ return function(test: TestKit.TestFn)
 						break
 					end
 					local state = R.CounterAt(tl, t, values)
-					True(state.value >= previous - 1e-6, `{rarity} : grimpe ({string.format("%.2f", t)} s)`)
-					previous = state.value
+					if state.teaser ~= nil then
+						True(state.value >= previous - 1e-6, `{rarity} : grimpe ({string.format("%.2f", t)} s)`)
+						previous = state.value
+					end
 					True(R.Rank(state.rarity) <= R.Rank(rarity), `{rarity} : couleur jamais au-dessus`)
 				end
 				local final = R.CounterAt(tl, tl.revealAt, values)
 				True(final.visible and final.final, `{rarity} : visible et final à la révélation`)
 				Near(final.value, values.final, 1e-9, `{rarity} : vraie chance affichée`)
+				Nil(final.teaser, `{rarity} : à la fin, la chance de l'objet, sans rareté espérée`)
+				Equal(R.CounterLabel(final), R.FormatOneIn(values.final), `{rarity} : texte final « 1 sur N »`)
 				if tl.sequence == "C" then
 					Equal(R.CounterAt(tl, tl.summitAt + 1, values).visible, false, `{rarity} : caché au sommet`)
 				end
@@ -348,7 +361,13 @@ return function(test: TestKit.TestFn)
 	)
 
 	test("compteur : texte lisible « 1 sur 1 234 »", function()
-		Equal(R.FormatOneIn(1.43), "1 sur 1,4", "une décimale sous 10")
+		Equal(R.FormatOneIn(1.43), "1 sur 1", "nombres ronds (17/12)")
+		Equal(R.FormatOneIn(4.6), "1 sur 5", "arrondi")
+		Equal(
+			R.CounterLabel({ value = 1000, rarity = "Mythic", visible = true, final = false, teaser = "Divine" }),
+			"Divin : 1 sur 1 000 ?",
+			"montée : rareté espérée"
+		)
 		Equal(R.FormatOneIn(2), "1 sur 2", "entier sans décimale")
 		Equal(R.FormatOneIn(9.96), "1 sur 10")
 		Equal(R.FormatOneIn(46), "1 sur 46")

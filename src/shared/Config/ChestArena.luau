@@ -295,6 +295,7 @@ export type CounterSpec = {
 	finalY: number,
 	height: number,
 	finalHeight: number,
+	finalPop: number, -- coup de zoom du nombre quand il se fige sur la vraie chance
 	tickGap: number, -- au plus un tic sonore toutes les tickGap s
 }
 
@@ -344,6 +345,7 @@ export type FakeBugSpec = {
 export type ArenaTexts = {
 	OneIn: string, -- « 1 sur {n} »
 	OneInUnknown: string,
+	OneInTeaser: string, -- « {rarity} : {oneIn} ? » pendant la montée
 	ChooseDoor: string,
 	DoorHintPad: string,
 	DoorHintKeys: string,
@@ -1108,7 +1110,8 @@ local ChestArena: ChestArenaConfig = {
 		y = 0.07,
 		finalY = 0.16,
 		height = 0.12,
-		finalHeight = 0.08,
+		finalHeight = 0.15, -- la vraie chance de l'objet s'affiche en grand (17/12)
+		finalPop = 0.6,
 		tickGap = 0.06,
 	}),
 	Camera = table.freeze({
@@ -1390,6 +1393,7 @@ local ChestArena: ChestArenaConfig = {
 	Texts = table.freeze({
 		OneIn = "1 sur {n}",
 		OneInUnknown = "1 sur ???",
+		OneInTeaser = "{rarity} : {oneIn} ?",
 		ChooseDoor = "Choisis une porte",
 		DoorHintPad = "Gauche / droite, puis Croix",
 		DoorHintKeys = "Gauche / droite ou 1, 2, 3, puis E",
