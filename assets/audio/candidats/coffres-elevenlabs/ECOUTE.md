@@ -42,3 +42,23 @@ Le son de l'objet (révélation par rareté) reste celui choisi le 12/12 (`asset
 | 12 | summit_wind | v1 | SummitWind |
 | 13 | doors | v3 | DoorsIn |
 | 14 | door_pick | v2 | DoorPick |
+
+## Les 7 moments encore muets (17/12, après l'écoute de Mathis)
+
+3 variantes générées par moment (`tools/audio/elevenlabs_sfx.py --only …`), 2 gardées par moment après mesure du volume
+moyen et de la crête (une trop faible écartée à chaque fois : `hold_v1` est presque muet). Pas encore écoutés par Mathis.
+
+`TROUS_ECOUTE.mp3` (41 s) : pour chaque moment, la variante A, 1 s de silence, la variante B, puis 2,5 s avant le moment
+suivant.
+
+| # | Moment | Quand dans l'ouverture | A | B | Clé du jeu |
+|---|---|---|---|---|---|
+| 1 | whoosh_in | aspiration à l'appui, avant la chute | v2 | v3 | WhooshIn |
+| 2 | ice_crack | la ligne de glace se fend | v3 | v2 | IceCrack |
+| 3 | rattle | le coffre tremble (coups qui montent avant les paliers) | v2 | v1 | ChestRattle |
+| 4 | hold | souffle retenu juste avant un palier | v3 | v2 | Hold |
+| 5 | item_rise | l'objet monte hors du coffre | v2 | v1 | ItemRise |
+| 6 | frost | révélation d'un objet givré | v2 | v3 | (nouveau) |
+| 7 | diamond | révélation d'un diamant givré | v3 | v2 | (nouveau) |
+
+Rien envoyé sur Roblox, rien branché : envoi seulement après le choix et le « oui » de Mathis.

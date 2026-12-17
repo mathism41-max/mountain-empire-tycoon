@@ -47,6 +47,14 @@ MOMENTS: dict[str, tuple[str, float | None, bool, float]] = {
     "doors": ("Three heavy ice doors rise from snow, deep rumble and icy shimmer", 2.0, False, 0.5),
     "door_pick": ("Magical ice door swings open, bright chime and gust of light", 1.5, False, 0.5),
     "cave_ambience": ("Quiet frozen ice cave ambience, faint dripping, low wind hum, seamless loop", 6.0, True, 0.4),
+    # Trous de l'ouverture relevés le 17/12 apres l'ecoute de Mathis (moments encore muets).
+    "whoosh_in": ("Short cold suction whoosh, air pulled inward into a frozen cave, soft and airy, no impact", 0.8, False, 0.5),
+    "ice_crack": ("Single thin line of ice cracking open on a frozen floor, crisp sharp crackle, close", 1.0, False, 0.5),
+    "rattle": ("Heavy wooden chest rattling and shaking on ice, two short muffled knocks, tense", 0.6, False, 0.5),
+    "hold": ("Soft held breath, tense silence with faint icy shimmer rising, suspense before a reveal", 1.2, False, 0.5),
+    "item_rise": ("Magical object rising out of a chest, soft upward sparkling shimmer whoosh, light", 1.2, False, 0.5),
+    "frost": ("Frost spreading fast over glass, crisp icy crystallization crackle with a bright chime, magical", 1.5, False, 0.5),
+    "diamond": ("Precious diamond ice reveal, brilliant crystal shimmer, deep resonant chime and sparkling glitter, rare and epic", 2.0, False, 0.5),
 }
 
 ROOT = Path(__file__).resolve().parents[2]
