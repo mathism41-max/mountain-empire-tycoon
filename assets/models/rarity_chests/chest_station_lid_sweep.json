@@ -1,0 +1,66 @@
+{
+ "angles": [
+  {
+   "angle": 2.5,
+   "contacts": 155,
+   "outside_axis": 0,
+   "farthest": 0.0
+  },
+  {
+   "angle": 5.0,
+   "contacts": 155,
+   "outside_axis": 0,
+   "farthest": 0.0
+  },
+  {
+   "angle": 15.0,
+   "contacts": 157,
+   "outside_axis": 0,
+   "farthest": 0.0
+  },
+  {
+   "angle": 30.0,
+   "contacts": 159,
+   "outside_axis": 0,
+   "farthest": 0.0
+  },
+  {
+   "angle": 45.0,
+   "contacts": 153,
+   "outside_axis": 0,
+   "farthest": 0.0
+  },
+  {
+   "angle": 60.0,
+   "contacts": 173,
+   "outside_axis": 0,
+   "farthest": 0.0
+  },
+  {
+   "angle": 75.0,
+   "contacts": 162,
+   "outside_axis": 0,
+   "farthest": 0.0
+  },
+  {
+   "angle": 90.0,
+   "contacts": 179,
+   "outside_axis": 0,
+   "farthest": 0.0
+  },
+  {
+   "angle": 105.0,
+   "contacts": 213,
+   "outside_axis": 0,
+   "farthest": 0.0
+  },
+  {
+   "angle": 115.5,
+   "contacts": 193,
+   "outside_axis": 0,
+   "farthest": 0.0
+  }
+ ],
+ "lowest_open_z": 2.07,
+ "farthest_back_y": -4.01
+}

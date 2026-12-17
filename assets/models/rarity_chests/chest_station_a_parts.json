@@ -1,0 +1,40 @@
+{
+ "name": "MET_ChestStation_A",
+ "target": "RarityChests.Common",
+ "triangles": 2982,
+ "parts": {
+  "MET_ChestStation_A_Base_Timber": 264,
+  "MET_ChestStation_A_Base_WoodLight": 764,
+  "MET_ChestStation_A_Glow_Light": 60,
+  "MET_ChestStation_A_Hinge_Iron": 848,
+  "MET_ChestStation_A_Lid_Brass": 84,
+  "MET_ChestStation_A_Lid_Iron": 654,
+  "MET_ChestStation_A_Lid_WoodLight": 308
+ },
+ "size_studio": [
+  4.89,
+  4.0,
+  3.51
+ ],
+ "markers": {
+  "GlowCenter": [
+   -0.007,
+   2.06,
+   0.037
+  ],
+  "BeamOrigin": [
+   -0.007,
+   2.63,
+   0.037
+  ],
+  "LidHinge": [
+   -0.007,
+   2.35,
+   1.658
+  ]
+ },
+ "colliders": [
+  "Body"
+ ],
+ "date": "2026-12-17"
+}
