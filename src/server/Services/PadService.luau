@@ -174,6 +174,27 @@ function PadService.IsAwakening(player: Player): boolean
 	return profile ~= nil and PadRules.IsActive(profile.Data.onboarding)
 end
 
+-- Nouvelle boucle du début, lot 4 : le compteur existant des clients servis par le joueur débloque Léa (lecture).
+function PadService.GetServedByHand(player: Player): number
+	local profile = PlayerDataService.GetProfile(player)
+	return if profile then profile.Data.onboarding.servedByHand else 0
+end
+
+-- MET_Debug « HandsOnServed » (Studio + store de test seulement : FeatureGate.OverridesAllowed) : règle ce compteur
+-- sur un profil d'essai (sauter à 19 clients servis). false si refusé.
+function PadService.SetServedByHandForDebug(player: Player, count: number): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or not FeatureGate.OverridesAllowed() then
+		return false
+	end
+	if typeof(count) ~= "number" or count ~= count or count < 0 or count > 1e6 then
+		return false
+	end
+	setOnboarding(profile.Data, { servedByHand = math.floor(count) })
+	PlayerDataService.MarkDirty(player)
+	return true
+end
+
 function PadService.CountServedByHand(player: Player)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile then

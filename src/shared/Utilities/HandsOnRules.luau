@@ -35,7 +35,7 @@
 --   HandsOnRules.BoltPending(input): boolean                 -- réparation proposée (lu par HeritageCinematic)
 --   HandsOnRules.CanBuy(price, balance, lit, item): (boolean, string?)
 --   Lot 4, Léa : LeaState(served, hired), LeaLevel(steps), LeaStampSeconds(level), LeaTrainPrice(level),
---   CheckHire(input), CheckTrain(input), LeaStamp(state, now, level): (State, ids, cents), Team(lea, level, balance)
+--   CheckHire(input), CheckTrain(input), LeaStamp(state, now, level): (State, ids, cents)
 --   HandsOnRules.Spawn(state, now, count): (State, { Event }?) -- arrivée forcée (preuve MET_Debug), places libres seulement
 --   HandsOnRules.Press(state, now, where, context?): (State, Outcome)
 --   HandsOnRules.PcLit(repaired, slopeOpen): boolean / HandsOnRules.PcOffer(slopeOpen): string?
@@ -104,6 +104,7 @@ export type Places = {
 	leaveEnd: Vector2, -- 2e point du départ (vers la piste), où ils disparaissent
 	rack: Vector2, -- râtelier, devant la location
 	pc: Vector2, -- ordinateur, près du tapis, côté location
+	lea: Vector2, -- où Léa attend une fois débloquée (de l'autre côté du tapis)
 }
 
 local function finite(value: unknown): boolean
@@ -543,6 +544,7 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 	local pc = mat - side * HandsOnStart.PcSideMeters + axis * HandsOnStart.PcBackMeters
 	return {
 		pc = pc,
+		lea = mat + side * HandsOnStart.LeaWaitSideMeters,
 		stand = stand,
 		slots = slots,
 		arrivals = arrivals,

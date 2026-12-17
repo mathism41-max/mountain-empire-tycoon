@@ -34,6 +34,7 @@ local RefonteRequests = require(Shared.Utilities.RefonteRequests)
 local Signal = require(Shared.Utilities.Signal)
 
 local EconomyService = require(script.Parent.EconomyService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressService = require(script.Parent.ProgressService)
 local TelemetryService = require(script.Parent.TelemetryService)
@@ -47,6 +48,12 @@ local PATTR = ClientContract.PlayerAttributes
 local CrewService = {}
 
 CrewService.CrewChanged = Signal.new() :: Signal.Signal<Player>
+
+-- Nouvelle boucle du début, lot 4 (Features.HandsOnStart, éteint par défaut) : allumée pour un joueur, ses demandes
+-- d'embauche et de qualité au GUICHET sont relayées telles quelles à Services/HandsOnService, qui décide (place au
+-- PC, Léa débloquée, prix de la boucle) puis repasse par Hire / Train ci-dessous. Rien n'est supprimé.
+CrewService.HandsOnTeam = Signal.new() :: Signal.Signal<Player, string, string?>
+local HANDS_ON_POST = "Tickets"
 
 local function openContext(player: Player, data: any): CrewRules.OpenContext
 	local rentalLevel = 0
@@ -195,6 +202,10 @@ end
 
 local function onPostHire(player: Player, postArg: unknown)
 	local post = postArg :: Refonte.StaffPost -- schéma déjà vérifié par Net (RefonteRequests)
+	if post == HANDS_ON_POST and FeatureGate.IsOn("HandsOnStart", player) then
+		CrewService.HandsOnTeam:Fire(player, "Hire", nil)
+		return
+	end
 	local ok, refusal, cost, xp = CrewService.Hire(player, post, nil)
 	sendResult(player, { action = "PostHire", ok = ok, error = refusal, cost = cost, post = post, xp = xp })
 end
@@ -202,6 +213,10 @@ end
 local function onPostTrain(player: Player, postArg: unknown, traitArg: unknown)
 	local post = postArg :: Refonte.StaffPost -- schéma déjà vérifié par Net (RefonteRequests)
 	local trait = traitArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
+	if post == HANDS_ON_POST and FeatureGate.IsOn("HandsOnStart", player) then
+		CrewService.HandsOnTeam:Fire(player, "Train", trait)
+		return
+	end
 	local ok, refusal, cost, steps, xp = CrewService.Train(player, post, trait, nil)
 	sendResult(player, {
 		action = "PostTrain",
