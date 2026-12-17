@@ -14,7 +14,9 @@ Source de lecture : `src/server/Services/SlopeService.luau`, `src/shared/Utiliti
 3. **Rendu** : remplacer `spawnModel` (ruban de Parts + fanions) par un modèle 3D préparé dans Blender par forme (ruban moulé sur le terrain, bords fondus, ~500 triangles), tronqué à la longueur choisie (découpe côté serveur ou plusieurs segments préfabriqués). Bords : tas de neige, rochers, sapins isolés pour se fondre dans la forêt.
 4. **Sapins** : forêt en lots ; à la pose, animer seulement les sapins visibles (≈ 30), les autres disparaissent d'un coup ; côté client uniquement (visuel), l'état « piste posée » reste côté serveur.
 5. **Interface** : onglet Carte du PC (vue de dessus, toucher un terrain) ; manette d'abord. Pas de placement libre.
-6. **Ouverture** : ruban + ciseaux (outil temporaire dans la main) ; la piste ne reçoit de skieurs qu'après la coupe (état « ouverte » à ajouter ; à relire avec la sauvegarde).
+6. **Ouverture (décision du 17/12, remplace ruban + ciseaux sur place)** : tout se passe sur le PC. Le joueur choisit la piste, l'étire, choisit la forme, puis valide. Le serveur valide et paie comme avant (état « posée et ouverte » en une seule étape : plus d'état intermédiaire « en attente de coupe », donc plus de bug possible entre les deux). Le client joue ensuite une **mini-cinématique automatique d'environ 4 s** : sapins qui tombent en cascade, ciseaux qui coupent le ruban d'eux-mêmes, premiers skieurs qui descendent, retour au PC. Un appui la passe. La caméra ne quitte pas la zone (travelling court, pas de vol).
+   - Ne dépend que de l'état serveur déjà validé ; si la cinématique échoue ou est passée, la piste est quand même ouverte.
+   - Cinématique = effet visuel du client, jouée une seule fois par pose ; ne pas la rejouer au chargement.
 7. **Retrait** : le tracé libre côté client et la validation de points libres deviennent inutiles. **Ne rien supprimer sans l'accord de Mathis.**
 
 ## Risques à tester en Play
