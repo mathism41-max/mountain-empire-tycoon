@@ -72,6 +72,14 @@
 --   servi (gardé en bas de la piste au plus FirstSkierKeepSeconds, attribut SceneSkier du dossier : la
 --   mini-cinématique ne montre pas son propre 1er skieur) ; le PC est sur le bureau de sa planque (UNE pièce en bois
 --   construite ici, Config PcRoom ; vue 1re personne dedans : Controllers/HandsOnCameraController).
+-- - Pas au sol (décision du créateur du 17/12 ; règles pures : Utilities/HandsOnGuide, tests/unit/HandsOnGuide.spec) :
+--   à chaque pas de la boucle, le serveur choisit l'étape guidée (poser la piste, tamponner, prendre ou donner les skis,
+--   embaucher Léa, acheter au PC) et dit si les pas sont à montrer : la 1re fois de chaque action, puis seulement s'il
+--   ne la fait pas (Config Guide : délai sans avancer, éloignement). Attributs Player HandsOnGuide / HandsOnGuideAt,
+--   dessinés par Controllers/HandsOnGuideController (UI/PadGuide). Actions apprises : mémo du joueur (`learnedBy`,
+--   jusqu'à son départ ; remis à zéro par MET_Debug « HandsOnStart » et par un profil remis à neuf) + déduction de la
+--   sauvegarde existante (piste ouverte, servedByHand, `handsOn`, Léa embauchée). Aucune Remote, aucun champ nouveau.
+--   La réparation reste guidée comme avant (HeritageBoltController.GetBoltSpot).
 --
 -- API publique (serveur) :
 --   HandsOnService.IsActive(player): boolean
@@ -89,6 +97,7 @@ local Shared = ReplicatedStorage.Shared
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Format = require(Shared.Utilities.Format)
 local HandsOnCameraRules = require(Shared.Utilities.HandsOnCameraRules)
+local HandsOnGuide = require(Shared.Utilities.HandsOnGuide)
 local HandsOnRules = require(Shared.Utilities.HandsOnRules)
 local HandsOnSave = require(Shared.Utilities.HandsOnSave)
 local HandsOnShapes = require(Shared.Utilities.HandsOnShapes)
@@ -192,6 +201,10 @@ local ATTR = table.freeze({
 	-- le « €/s » du HUD sous la boucle (UI/IncomeLine). Affichage seulement.
 	Income = "HandsOnIncomePerMinute",
 	IncomeNew = "HandsOnIncomeNew", -- boolean : elle a été embauchée dans CETTE session (« Nouveau ! » du « €/s »)
+	-- Pas au sol (décision du créateur du 17/12, Utilities/HandsOnGuide) : étape guidée et endroit où mènent les pas,
+	-- posés seulement quand les pas sont à montrer (absents sinon). Lus par Controllers/HandsOnGuideController.
+	Guide = "HandsOnGuide", -- string? : "Slope" | "Stamp" | "Give" | "Take" | "Hire" | "Shop"
+	GuideAt = "HandsOnGuideAt", -- Vector3? : endroit dans le monde (tampon, remise, râtelier, PC)
 })
 
 local WOOD = Color3.fromHex("7A5433")
@@ -272,6 +285,9 @@ type Session = {
 	creditRefused: boolean,
 	shape: HandsOnShapes.Id, -- forme choisie pour la pose de la verte A (session ; "S" = tracé actuel)
 	shapeRead: boolean, -- forme de la piste posée déjà lue
+	guide: HandsOnGuide.Track, -- pas au sol : étape guidée, depuis quand, montrés ou non
+	guideShown: string, -- dernière étape publiée ("" : aucun pas)
+	guideAt: Vector3?, -- dernier endroit publié
 }
 
 local HandsOnService = {}
@@ -280,6 +296,9 @@ local sessions: { [Player]: Session } = {}
 local proving: { [Player]: boolean } = {}
 -- Interrupteur de session du choix de forme (MET_Debug « HandsOnShapes », Studio + store de test) : éteint par défaut.
 local shapesOn: { [Player]: boolean } = {}
+-- Pas au sol : actions déjà faites par le joueur (Utilities/HandsOnGuide), gardées jusqu'à son départ, même si la session
+-- repart (vallée changée, sauvegarde relue). Le reste se déduit de la sauvegarde existante (HandsOnGuide.Derive).
+local learnedBy: { [Player]: HandsOnGuide.Learned } = {}
 
 local function log(player: Player, text: string)
 	print(`[HandsOn] {player.UserId} : {text}`)
@@ -1213,6 +1232,24 @@ local function whereOf(player: Player, session: Session): HandsOnRules.Where
 	)
 end
 
+-- Pas au sol : l'action `goal` vient de réussir. Elle est apprise (mémo du joueur) et le délai du rappel repart : il
+-- avance, les pas se cachent.
+local function learn(player: Player, goal: HandsOnGuide.Goal?)
+	if goal == nil then
+		return
+	end
+	local before = learnedBy[player] or {}
+	local after = HandsOnGuide.Learn(before, goal)
+	if after ~= before then
+		learnedBy[player] = after
+		log(player, `pas au sol : {goal} appris ({HandsOnGuide.List(after)})`)
+	end
+	local session = sessions[player]
+	if session then
+		session.guide = HandsOnGuide.Progress(session.guide, os.clock())
+	end
+end
+
 local function boughtList(bought: HandsOnRules.Bought): string
 	local ids: { string } = {}
 	for id, on in bought do
@@ -1618,6 +1655,9 @@ local function start(player: Player, index: number): Session?
 		creditRefused = false,
 		shape = HandsOnShapes.Default,
 		shapeRead = false,
+		guide = HandsOnGuide.NewTrack(os.clock()),
+		guideShown = "",
+		guideAt = nil,
 	}
 	sessions[player] = session
 	placeTray(player, session)
@@ -1984,6 +2024,7 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 		publish(player, session) -- l'offre suivante est publiée AVANT le compteur d'achats
 		session.buySeq += 1
 		player:SetAttribute(ATTR.BuySeq, session.buySeq)
+		learn(player, HandsOnGuide.ForOutcome(outcome.kind, item))
 		return outcome
 	end
 	if outcome.kind == "Buy" then
@@ -2055,6 +2096,7 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 				current.buySeq += 1
 				player:SetAttribute(ATTR.BuySeq, current.buySeq)
 			end
+			learn(player, HandsOnGuide.ForOutcome(outcome.kind, outcome.item or "GreenSlope"))
 			return outcome
 		end
 		local why = if okCall then tostring(refusal) else `erreur : {bought}`
@@ -2114,6 +2156,7 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 			noteServed(session, id) -- le dernier de l'appui sera le 1er skieur de la prochaine piste achetée
 		end
 	end
+	learn(player, HandsOnGuide.ForOutcome(outcome.kind, outcome.item))
 	publish(player, session)
 	return outcome
 end
@@ -2196,6 +2239,7 @@ local function team(
 		return false, reason, price
 	end
 	log(player, `équipe : {action} fait, -{price}`)
+	learn(player, HandsOnGuide.ForTeam(action))
 	local current = sessions[player]
 	if current then
 		if action == "Hire" then
@@ -2794,6 +2838,95 @@ local function prove(player: Player): Reply
 	return { ok = allOk, steps = steps }
 end
 
+-- ===== Pas au sol (décision du créateur du 17/12, Utilities/HandsOnGuide) =====
+-- Le SERVEUR choisit l'étape guidée et dit si les pas sont à montrer (attributs Player HandsOnGuide / HandsOnGuideAt) ;
+-- le client ne fait que les dessiner (Controllers/HandsOnGuideController, par UI/PadGuide). Aucune Remote, aucun champ
+-- de sauvegarde : les actions apprises viennent du mémo du joueur (learnedBy) et de l'état sauvegardé existant.
+
+local function feetOf(player: Player): Vector3?
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then root.Position else nil
+end
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
+end
+
+-- Où mènent les pas de l'étape : place du tampon, place réservée de la remise, râtelier (le plus proche une fois le 2e
+-- acheté), PC dans sa planque (pose de la piste, embauche, achats).
+local function guideSpot(session: Session, goal: HandsOnGuide.Goal, feet: Vector3?): Vector3?
+	local points = session.points
+	if goal == "Stamp" then
+		return points.stamp
+	elseif goal == "Give" then
+		return points.giveStand
+	elseif goal == "Take" then
+		local rack = points.rack
+		local rack2 = if session.state.bought.Rack2 then points.rack2 else nil
+		if rack2 and feet and flatDistance(feet, rack2) < flatDistance(feet, rack) then
+			return rack2
+		end
+		return rack
+	end
+	return points.pc
+end
+
+local function updateGuide(
+	player: Player,
+	session: Session,
+	fixed: boolean,
+	open: boolean,
+	lea: HandsOnRules.LeaState,
+	leaLevel: number,
+	now: number
+)
+	local state = session.state
+	local counts = HandsOnRules.Count(state)
+	local balance = EconomyService.GetBalance(player) or 0
+	local offerPrice = HandsOnRules.ShopPrice(HandsOnRules.PcOffer(open, state.bought, leaLevel))
+	local trainPrice = if lea == "Hired" then HandsOnRules.LeaTrainPrice(leaLevel) else nil
+	local view: HandsOnGuide.View = {
+		stage = HandsOnRules.Stage(fixed, open),
+		stamp = counts.stamp,
+		skis = counts.skis,
+		carrying = state.carrying,
+		carryMax = state.carryMax,
+		hireReady = lea == "Ready" and balance >= HandsOnStart.LeaHireCents,
+		shopReady = (open and offerPrice ~= nil and balance >= offerPrice)
+			or (trainPrice ~= nil and balance >= trainPrice),
+	}
+	local profile = PlayerDataService.GetProfile(player)
+	local derived = HandsOnGuide.Derive({
+		slopeOpen = open,
+		servedByHand = PadService.GetServedByHand(player),
+		shopSteps = if profile then (HandsOnSave.Decode(profile.Data.handsOn)) else 0,
+		leaHired = lea == "Hired",
+	})
+	local learned = HandsOnGuide.Merge(learnedBy[player] or {}, derived)
+	local goal = HandsOnGuide.Pick(HandsOnGuide.Available(view), learned)
+	local feet = feetOf(player)
+	local spot = if goal then guideSpot(session, goal, feet) else nil
+	local distance = if spot and feet then flatDistance(feet, spot) else nil
+	local known = goal ~= nil and learned[goal] == true
+	session.guide = HandsOnGuide.Step(session.guide, if spot then goal else nil, known, distance, now)
+	local shown = if session.guide.showing and spot and goal then goal :: string else ""
+	local at = if shown ~= "" then spot else nil
+	if shown ~= session.guideShown then
+		log(
+			player,
+			if shown == ""
+				then "pas au sol : cachés"
+				else `pas au sol : {shown} ({if known then "rappel" else "1re fois"})`
+		)
+	end
+	if shown ~= session.guideShown or at ~= session.guideAt then
+		session.guideShown, session.guideAt = shown, at
+		player:SetAttribute(ATTR.Guide, if shown ~= "" then shown else nil)
+		player:SetAttribute(ATTR.GuideAt, at)
+	end
+end
+
 local function step(player: Player, now: number)
 	local session = sessions[player]
 	local wanted = FeatureGate.IsOn(FEATURE, player)
@@ -2829,13 +2962,15 @@ local function step(player: Player, now: number)
 		and HandsOnSave.Decode(profile.Data.handsOn) ~= HandsOnSave.Steps(session.state.bought)
 	then
 		log(player, "achats de la session différents de la sauvegarde : la session repart")
+		learnedBy[player] = nil -- profil remis à neuf : les pas au sol repartent de la 1re fois
 		stop(player)
 		return
 	end
 	-- Affichage seulement (prix grisé au PC) : l'achat relit le solde. Sans effet si la valeur ne change pas.
 	player:SetAttribute(ATTR.PcAfford, (EconomyService.GetBalance(player) or 0) >= session.offerPrice)
 	local open = slopeOpen(player)
-	if HandsOnRules.PcLit(repaired(player), open) ~= session.pcShown then
+	local fixed = repaired(player)
+	if HandsOnRules.PcLit(fixed, open) ~= session.pcShown then
 		publish(player, session) -- téléski réparé (ou piste posée ailleurs) : le PC s'allume
 	end
 	local lea, leaLevel = leaInfo(player)
@@ -2872,6 +3007,9 @@ local function step(player: Player, now: number)
 	elseif session.state.carrying > 0 and (session.carry == nil or session.carry.Parent == nil) then
 		publish(player, session) -- personnage réapparu : les paires reviennent sur son dos
 	end
+	if sessions[player] == session then
+		updateGuide(player, session, fixed, open, lea, leaLevel, now)
+	end
 end
 
 function HandsOnService.GetDebug(player: Player): { [string]: any }?
@@ -2907,6 +3045,9 @@ function HandsOnService.GetDebug(player: Player): { [string]: any }?
 		servedByHand = PadService.GetServedByHand(player),
 		nextArrivalIn = math.max(0, state.nextArrivalAt - os.clock()),
 		figures = figures,
+		guide = session.guide.goal,
+		guideShown = session.guideShown,
+		learned = HandsOnGuide.List(learnedBy[player] or {}),
 	}
 end
 
@@ -2931,6 +3072,9 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 		local done = true
 		if on ~= nil then
 			done = FeatureGate.SetOverride(FEATURE, player, on ~= false)
+			if done then
+				learnedBy[player] = nil -- pas au sol : mémo de session remis à zéro (le reste se déduit du profil)
+			end
 		end
 		return {
 			ok = done,
@@ -3109,6 +3253,7 @@ function HandsOnService.Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		proving[player] = nil
 		shapesOn[player] = nil
+		learnedBy[player] = nil
 		stop(player)
 	end)
 	ValleyService.ValleyReleased:Connect(function(player: Player)
