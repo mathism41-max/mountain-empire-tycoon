@@ -80,7 +80,9 @@ local SHAKE_STUDS = 0.05
 local INK = Color3.fromHex("C0392B")
 local FACE_PAPER = Color3.fromHex("F3E9D2") -- papier crème du carnet
 local FACE_INK = Color3.fromHex("3B2F2A")
-local FACE_PEAK = Color3.fromHex("5B7FA6")
+local FACE_PEAK = Color3.fromHex("2F5D8A")
+local FACE_PEAK_FAR = Color3.fromHex("7FA3C7")
+local FACE_SNOW = Color3.fromHex("B9D2E8") -- neige du sommet (bleu très clair : lisible sur le papier crème)
 local FACE_FILL = 0.9 -- part du dessus de la carte couverte par la face imprimée
 
 local JOINT_NAMES = { "RightShoulder", "RightElbow", "LeftShoulder", "LeftElbow", "Waist", "Root", "RightAnkle" }
@@ -366,6 +368,31 @@ local function faceText(parent: Instance, text: string, at: UDim2, size: UDim2, 
 	return label
 end
 
+-- Petite montagne DESSINÉE (deux sommets en bandes, le grand coiffé de neige) : aucun caractère de police.
+local function peaks(parent: Instance, at: UDim2, size: UDim2)
+	local holder = Instance.new("Frame")
+	holder.Name = "Peaks"
+	holder.BackgroundTransparency = 1
+	holder.Position = at
+	holder.Size = size
+	local function peak(center: number, top: number, half: number, color: Color3, snow: number)
+		local rows = 8
+		local height = (1 - top) / rows
+		for row = 1, rows do
+			local bar = Instance.new("Frame")
+			bar.BorderSizePixel = 0
+			bar.BackgroundColor3 = if row <= snow then FACE_SNOW else color
+			bar.AnchorPoint = Vector2.new(0.5, 0)
+			bar.Position = UDim2.fromScale(center, top + (row - 1) * height)
+			bar.Size = UDim2.fromScale(half * 2 * row / rows, height * 1.08) -- léger recouvrement : pas de fente
+			bar.Parent = holder
+		end
+	end
+	peak(0.68, 0.38, 0.32, FACE_PEAK_FAR, 0)
+	peak(0.38, 0, 0.38, FACE_PEAK, 2)
+	holder.Parent = parent
+end
+
 -- Face imprimée d'un forfait posé (papier crème du carnet) : titre, petite montagne, durée, et un cadre vide où la
 -- marque du tampon vient se poser. Collée sur le dessus de la CARTE (la plus grosse pièce du modèle de l'Art), sur une
 -- pièce invisible orientée comme `base` (haut du texte vers le client : le joueur le lit à l'endroit). Rend le milieu
@@ -395,11 +422,21 @@ local function printFace(pass: Model, base: CFrame): (Vector3?, GuiObject?, UISc
 		return nil, nil, nil
 	end
 	local center = Vector3.new(cardAt.X, cardAt.Y + extent(Vector3.yAxis) / 2 + 0.006, cardAt.Z)
+	-- Sur le dessus d'une pièce, un SurfaceGui a sa DROITE vers l'avant de la pièce (LookVector) et son HAUT vers sa
+	-- gauche (constat du studio, 17/12 : texte couché avec la pièce orientée comme le forfait). La pièce est donc
+	-- tournée d'un quart de tour : droite du texte = droite du joueur, haut du texte = vers le client. FaceTurns
+	-- (MET_Debug HandsOnView) ajoute des quarts de tour si c'est encore faux.
+	local turns = math.floor(tune("FaceTurns") + 0.5) % 4
 	local face = Instance.new("Part")
 	face.Name = "Face"
 	face.Transparency = 1
-	face.Size = Vector3.new(width, 0.01, depth)
-	face.CFrame = base.Rotation + center
+	face.CFrame = base.Rotation * CFrame.Angles(0, -math.pi / 2 + turns * math.pi / 2, 0) + center
+	-- Toile : largeur le long de l'avant de la pièce (Size.Z), hauteur le long de son côté (Size.X).
+	local canvasWide, canvasTall = width, depth
+	if turns % 2 == 1 then
+		canvasWide, canvasTall = depth, width
+	end
+	face.Size = Vector3.new(canvasTall, 0.01, canvasWide)
 	placed(face)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Print"
@@ -421,23 +458,23 @@ local function printFace(pass: Model, base: CFrame): (Vector3?, GuiObject?, UISc
 	edge.Parent = paper
 	paper.Parent = gui
 	-- Carte en long (cas attendu) : texte à gauche, cadre à droite ; en hauteur : texte en haut, cadre en bas.
-	local long = width >= depth
+	local long = canvasWide >= canvasTall
 	local S = Strings.StampPass
 	if long then
-		faceText(paper, S.Title, UDim2.fromScale(0.07, 0.1), UDim2.fromScale(0.5, 0.3), FACE_INK, true)
-		faceText(paper, "▲", UDim2.fromScale(0.07, 0.46), UDim2.fromScale(0.16, 0.42), FACE_PEAK, true)
-		faceText(paper, S.Day, UDim2.fromScale(0.25, 0.52), UDim2.fromScale(0.3, 0.3), FACE_INK, false)
+		faceText(paper, S.Title, UDim2.fromScale(0.06, 0.1), UDim2.fromScale(0.42, 0.28), FACE_INK, true)
+		peaks(paper, UDim2.fromScale(0.06, 0.46), UDim2.fromScale(0.2, 0.42))
+		faceText(paper, S.Day, UDim2.fromScale(0.28, 0.56), UDim2.fromScale(0.2, 0.28), FACE_INK, false)
 	else
 		faceText(paper, S.Title, UDim2.fromScale(0.1, 0.05), UDim2.fromScale(0.8, 0.16), FACE_INK, true)
-		faceText(paper, "▲", UDim2.fromScale(0.1, 0.23), UDim2.fromScale(0.25, 0.18), FACE_PEAK, true)
-		faceText(paper, S.Day, UDim2.fromScale(0.4, 0.26), UDim2.fromScale(0.5, 0.13), FACE_INK, false)
+		peaks(paper, UDim2.fromScale(0.1, 0.23), UDim2.fromScale(0.3, 0.16))
+		faceText(paper, S.Day, UDim2.fromScale(0.46, 0.26), UDim2.fromScale(0.44, 0.13), FACE_INK, false)
 	end
-	local boxAt = if long then Vector2.new(0.77, 0.5) else Vector2.new(0.5, 0.72)
+	local boxAt = if long then Vector2.new(0.74, 0.5) else Vector2.new(0.5, 0.72)
 	local box = Instance.new("Frame")
 	box.Name = "StampBox"
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
 	box.Position = UDim2.fromScale(boxAt.X, boxAt.Y)
-	box.Size = if long then UDim2.fromScale(0.36, 0.76) else UDim2.fromScale(0.72, 0.46)
+	box.Size = if long then UDim2.fromScale(0.46, 0.86) else UDim2.fromScale(0.8, 0.5)
 	box.BackgroundTransparency = 1
 	local boxEdge = Instance.new("UIStroke")
 	boxEdge.Color = FACE_INK
@@ -453,7 +490,7 @@ local function printFace(pass: Model, base: CFrame): (Vector3?, GuiObject?, UISc
 	mark.Name = "Mark"
 	mark.AnchorPoint = Vector2.new(0.5, 0.5)
 	mark.Position = UDim2.fromScale(0.5, 0.5)
-	mark.Size = UDim2.fromScale(0.88, 0.88)
+	mark.Size = UDim2.fromScale(0.94, 0.94)
 	mark.BackgroundTransparency = 1
 	mark.Rotation = math.deg(INK_TURN)
 	mark.Visible = false
@@ -474,7 +511,10 @@ local function printFace(pass: Model, base: CFrame): (Vector3?, GuiObject?, UISc
 	gui.Parent = face
 	face.Parent = pass
 	-- Milieu du cadre dans le monde (haut de la face = vers le client, droite = droite du joueur).
-	local at = center + base.RightVector * ((boxAt.X - 0.5) * width) - base.LookVector * ((boxAt.Y - 0.5) * depth)
+	-- Milieu du cadre dans le monde : droite de la toile = avant de la pièce, bas de la toile = sa droite.
+	local at = center
+		+ face.CFrame.LookVector * ((boxAt.X - 0.5) * canvasWide)
+		+ face.CFrame.RightVector * ((boxAt.Y - 0.5) * canvasTall)
 	return at, mark, scale
 end
 
@@ -598,7 +638,8 @@ local function stepProps(t: number, reduced: boolean)
 		-- Rebond léger (Back Out) : la marque dépasse sa taille puis s'y pose.
 		local a = scene.ink
 		mark.Visible = a > 0.02
-		markScale.Scale = if reduced then 1 else math.max((1 + 2.2 * (1 - a) * a) * math.min(1, a * 2.5), 0.05)
+		local pop = if reduced then 1 else math.max((1 + 2.2 * (1 - a) * a) * math.min(1, a * 2.5), 0.05)
+		markScale.Scale = pop * tune("MarkScale")
 	end
 	local tool, base = current.tool, current.base
 	if tool and base and tool.Parent ~= nil then

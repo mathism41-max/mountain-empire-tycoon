@@ -80,6 +80,7 @@ local PUNCH_IN = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection
 local PUNCH_OUT = TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local OWNER = "Stamp" -- nom de ce contrôleur comme propriétaire de la caméra
 local VIEW_STEP = "HandsOnStampView"
+local RESCUE_WATCH = 8 -- s après une réapparition : surveillance du filet de sécurité
 local RELEASE_WATCH = 120 -- s : surveillance au plus d'une caméra lâchée pendant qu'une cinématique s'annonce
 local FADE_OUT = 0.12 -- s : le noir se lève
 local EYE_HEIGHT = 1.6 -- studs au-dessus de la racine du personnage
@@ -415,6 +416,7 @@ type View = {
 }
 local view: View? = nil
 local viewToken = 0
+local baseFov: number? = nil -- champ de la caméra du joueur, lu avant la 1re vue
 local settleAt = 0
 local planSeq = -1
 local plan: HandsOnCameraRules.Plan? = nil
@@ -435,23 +437,30 @@ endView = function()
 		tween:Cancel()
 		tween:Destroy()
 	end
-	fadeTo(1, FADE_OUT) -- le noir ne reste jamais
-	local camera = Workspace.CurrentCamera
-	if camera and owner == OWNER then
-		-- La caméra du joueur repart de là où elle était (même direction, même zoom), sans trajet.
-		camera.CFrame = current.back
-		camera.FieldOfView = current.fov
-		if current.subject and current.subject.Parent ~= nil and camera.CameraSubject ~= current.subject then
-			camera.CameraSubject = current.subject
+	-- Chaque rendu est protégé : une erreur sur l'un (personnage détruit pendant une mort…) n'empêche JAMAIS de
+	-- rendre la caméra, dernière ligne.
+	local ok, err = pcall(function()
+		fadeTo(1, FADE_OUT) -- le noir ne reste jamais
+		local camera = Workspace.CurrentCamera
+		if camera and owner == OWNER then
+			-- La caméra du joueur repart de là où elle était (même direction, même zoom), sans trajet.
+			camera.CFrame = current.back
+			camera.FieldOfView = current.fov
+			if current.subject and current.subject.Parent ~= nil and camera.CameraSubject ~= current.subject then
+				camera.CameraSubject = current.subject
+			end
 		end
-	end
-	if current.character.Parent ~= nil then
-		setCharacterHidden(current.character, false)
-	end
-	for _, item in current.hidden do
-		if item.Parent ~= nil then
-			item.LocalTransparencyModifier = 0
+		for _, item in current.hidden do
+			if item.Parent ~= nil then
+				item.LocalTransparencyModifier = 0
+			end
 		end
+		if current.character.Parent ~= nil then
+			setCharacterHidden(current.character, false)
+		end
+	end)
+	if not ok then
+		warn(`[HandsOnCamera] rendu de la vue incomplet : {err}`)
 	end
 	HandsOnCameraController.Release(OWNER)
 end
@@ -568,6 +577,7 @@ local function runView(current: HandsOnCameraRules.Plan)
 		return
 	end
 	local back, fov, subject = camera.CFrame, camera.FieldOfView, camera.CameraSubject
+	baseFov = baseFov or fov
 	if not HandsOnCameraController.Take(OWNER) then
 		fadeTo(1, FADE_OUT)
 		return -- caméra tenue par un autre : la scène se joue en vue normale
@@ -618,6 +628,7 @@ local function holdView()
 		return
 	end
 	local back, fov, subject = camera.CFrame, camera.FieldOfView, camera.CameraSubject
+	baseFov = baseFov or fov
 	if not HandsOnCameraController.Take(OWNER) then
 		return
 	end
@@ -753,18 +764,86 @@ function HandsOnCameraController.Init() end
 
 function HandsOnCameraController.Start()
 	player:GetAttributeChangedSignal(ATTR_PAID_SEQ):Connect(onPaid)
-	-- Rien ne reste coincé : mort ou nouveau personnage, boucle éteinte.
+	-- Rien ne reste coincé : mort, personnage retiré ou nouveau personnage, boucle éteinte ; à n'importe quelle
+	-- phase (endView arrête aussi la tâche d'une vue pas encore posée : fondu d'entrée).
 	local function reset()
 		endView()
 		endPunch()
+		fadeTo(1, FADE_OUT)
+		if owner == OWNER then
+			-- Vue finie mais caméra encore à notre nom (ne devrait pas arriver) : rendue de force.
+			owner = nil
+			local camera = Workspace.CurrentCamera
+			if camera and camera.CameraType == Enum.CameraType.Scriptable and not sceneBusy() then
+				camera.CameraType = Enum.CameraType.Custom
+			end
+		end
+	end
+	-- Filet de sécurité, indépendant de la vue : quelques secondes après chaque réapparition sous la boucle, une
+	-- caméra restée scriptée, immobile, sans propriétaire ni cinématique est rendue au NOUVEAU personnage.
+	local rescueToken = 0
+	local function rescue(character: Model)
+		rescueToken += 1
+		local token = rescueToken
+		task.spawn(function()
+			local stillSince = os.clock()
+			local last: CFrame? = nil
+			local deadline = os.clock() + RESCUE_WATCH
+			while os.clock() < deadline and rescueToken == token and player.Character == character do
+				local camera = Workspace.CurrentCamera
+				if camera and player:GetAttribute("HandsOn") == true then
+					if last == nil or camera.CFrame ~= last then
+						last, stillSince = camera.CFrame, os.clock()
+					end
+					local scriptable = camera.CameraType == Enum.CameraType.Scriptable
+					if HandsOnCameraRules.Rescue(scriptable, owner, sceneBusy(), os.clock() - stillSince) then
+						warn("[HandsOnCamera] caméra restée scriptée après la réapparition : rendue au joueur")
+						camera.CameraType = Enum.CameraType.Custom
+						local humanoid = character:FindFirstChildOfClass("Humanoid")
+						if humanoid then
+							camera.CameraSubject = humanoid
+						end
+						if baseFov then
+							camera.FieldOfView = baseFov
+						end
+						fadeTo(1, FADE_OUT)
+						return
+					end
+				end
+				task.wait(0.2)
+			end
+		end)
+	end
+	local diedConnection: RBXScriptConnection? = nil
+	local function watch(character: Model)
+		if diedConnection then
+			diedConnection:Disconnect()
+			diedConnection = nil
+		end
+		task.spawn(function()
+			local humanoid = character:WaitForChild("Humanoid", 10)
+			if humanoid and humanoid:IsA("Humanoid") and player.Character == character then
+				diedConnection = humanoid.Died:Connect(reset)
+				if humanoid.Health <= 0 then
+					reset()
+				end
+			end
+		end)
 	end
 	player:GetAttributeChangedSignal(ATTR_HOLD):Connect(function()
 		if player:GetAttribute(ATTR_HOLD) == true then
 			holdView()
 		end -- éteint : la boucle de la vue figée rend tout elle-même
 	end)
-	player.CharacterAdded:Connect(reset)
+	player.CharacterAdded:Connect(function(character: Model)
+		reset()
+		watch(character)
+		rescue(character)
+	end)
 	player.CharacterRemoving:Connect(reset)
+	if player.Character then
+		watch(player.Character)
+	end
 	player:GetAttributeChangedSignal("HandsOn"):Connect(function()
 		if player:GetAttribute("HandsOn") ~= true then
 			reset()

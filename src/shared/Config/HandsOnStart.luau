@@ -156,6 +156,8 @@ export type HandsOnStartConfig = {
 		SlateInStuds: number, -- ardoise : le long du comptoir, vers son milieu
 		SlateFrontStuds: number, -- … et vers le client
 		SlateScale: number,
+		FaceTurns: number,
+		MarkScale: number,
 	},
 	LeaIncomeWindowSeconds: number, -- « €/s » : moyenne des encaisses de Léa sur cette durée
 	LeaIncomeMinSeconds: number, -- … jamais sur moins que cela (la 1re encaisse ne donne pas un chiffre énorme)
@@ -323,6 +325,10 @@ local Config: HandsOnStartConfig = table.freeze({
 		SlateInStuds = 2.5,
 		SlateFrontStuds = 0.85,
 		SlateScale = 0.75,
+		-- Face imprimée du forfait : quarts de tour en plus (0 à 3) si le texte ne se lit pas à l'endroit depuis le
+		-- joueur ; taille de la marque « VALIDÉ » (× le cadre).
+		FaceTurns = 0,
+		MarkScale = 1,
 	}),
 	LeaIncomeWindowSeconds = 60,
 	LeaIncomeMinSeconds = 20,

@@ -1118,6 +1118,9 @@ return function(test: TestKit.TestFn)
 		Nil(K.Default("MaxSeconds"), "seuls les réglages de cadre se règlent")
 		Equal(K.Value("Inconnu", 3), 0)
 		Equal(K.TuneAttribute("Fov"), "HandsOnTune_Fov")
+		Equal(K.Value("FaceTurns", 5), 1, "quarts de tour : entier, de 0 à 3")
+		Equal(K.Value("FaceTurns", -1), 3)
+		Equal(K.Value("MarkScale", 9), 3)
 		-- Le forfait est frappé SUR le plateau (profond de 1,5 stud, ancre à TrayInsetStuds du bord côté employé) ; il
 		-- arrive de la main du client, au plus 0,6 stud au-delà du bord ; tampon levé de 0,75 au plus.
 		local edge = 1.5 - C.TrayInsetStuds
@@ -1127,6 +1130,35 @@ return function(test: TestKit.TestFn)
 
 		-- Instants : jamais de vue pendant le déplacement du joueur ; attente bornée.
 		local plan = K.Plan(100, 100.25, true)
+		-- Mort à CHAQUE phase (Play du studio, 17/12 : caméra restée figée après une mort pendant le fondu d'entrée) :
+		-- la tâche s'arrête toujours ; le noir est levé dès le fondu ; caméra et cabane rendues dès que la vue est posée.
+		local fadeIn, fadeOut = C.StampView.InSeconds / 2, C.StampView.OutSeconds / 2
+		local at = {
+			Wait = plan.viewAt - 0.05,
+			FadeIn = plan.viewAt + fadeIn / 2,
+			View = (plan.viewAt + fadeIn + plan.backAt) / 2,
+			FadeOut = plan.backAt + fadeOut / 2,
+			Done = plan.backAt + fadeOut + 0.01,
+		}
+		for phase, when in at do
+			Equal(K.Phase(when, plan, fadeIn, fadeOut), phase, `phase à {when}`)
+			local undo = K.Abort(K.Phase(when, plan, fadeIn, fadeOut))
+			Equal(undo.cancel, phase ~= "Done", `{phase} : la tâche s'arrête`)
+			Equal(undo.unfade, phase ~= "Wait" and phase ~= "Done", `{phase} : noir levé`)
+			Equal(undo.restore, phase == "View" or phase == "FadeOut", `{phase} : caméra et cabane rendues`)
+			if phase == "View" or phase == "FadeOut" then
+				True(K.ShouldEnd(when, plan, false, true), `{phase} : mort, la vue finit dans l'image`)
+			end
+		end
+		Equal(K.Phase(100.5, K.Plan(100, 100.25, false), fadeIn, fadeOut), "Done", "sans vue : rien à défaire")
+		Equal(K.Phase(0 / 0, plan, fadeIn, fadeOut), "Done")
+		-- Filet de sécurité après réapparition : scriptée, immobile, sans propriétaire ni cinématique.
+		True(K.Rescue(true, nil, false, K.RescueStillSeconds))
+		Equal(K.Rescue(true, "Pc", false, 5), false, "l'écran du PC la tient")
+		Equal(K.Rescue(true, nil, true, 5), false, "une cinématique la tient")
+		Equal(K.Rescue(false, nil, false, 5), false, "déjà au joueur")
+		Equal(K.Rescue(true, nil, false, 0.2), false, "elle bouge encore : quelqu'un s'en sert")
+		Equal(K.Rescue(true, nil, false, 0 / 0), false)
 		Near(plan.viewAt, 100.25, 1e-9, "la vue part quand le joueur est en place")
 		Near(plan.sceneAt, plan.viewAt + v.InSeconds, 1e-9)
 		True(v.InSeconds <= 0.2 + 1e-9 and v.OutSeconds <= 0.3)

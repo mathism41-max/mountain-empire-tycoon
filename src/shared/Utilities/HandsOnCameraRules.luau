@@ -70,6 +70,8 @@ end
 
 -- Réglages de la vue et des objets (Config StampView / StampProps, nombres seulement), dans l'ordre d'affichage.
 -- MET_Debug « HandsOnView » peut les remplacer le temps d'une session (attribut Player TuneAttribute(key)).
+HandsOnCameraRules.RescueStillSeconds = 1 -- s d'immobilité avant de rendre une caméra restée scriptée sans propriétaire
+
 HandsOnCameraRules.TuneKeys = table.freeze({
 	"EyeHeightStuds",
 	"BackStuds",
@@ -86,6 +88,8 @@ HandsOnCameraRules.TuneKeys = table.freeze({
 	"SlateInStuds",
 	"SlateFrontStuds",
 	"SlateScale",
+	"FaceTurns",
+	"MarkScale",
 })
 
 function HandsOnCameraRules.TuneAttribute(key: string): string
@@ -121,6 +125,10 @@ function HandsOnCameraRules.Value(key: string, override: unknown): number
 		return math.clamp(value, -30, 80)
 	elseif key == "PassWidthStuds" or key == "ToolScale" or key == "SlateScale" then
 		return math.clamp(value, 0.2, 5)
+	elseif key == "MarkScale" then
+		return math.clamp(value, 0.2, 3)
+	elseif key == "FaceTurns" then
+		return math.floor(value + 0.5) % 4 -- quarts de tour entiers
 	end
 	return math.clamp(value, -20, 20)
 end
@@ -173,6 +181,46 @@ function HandsOnCameraRules.Plan(now: number, settleAt: unknown, view: boolean):
 end
 
 -- La vue doit-elle être rendue TOUT DE SUITE ? Joueur mort ou sans personnage, boucle éteinte, délai de sécurité.
+-- Où en est la vue à l'instant `now` : "Wait" (le joueur se place), "FadeIn" (fondu d'entrée de `fadeIn` s, la caméra
+-- n'est pas encore prise), "View" (vue posée), "FadeOut" (fondu de sortie de `fadeOut` s), "Done". Sans vue : "Done".
+export type Phase = "Wait" | "FadeIn" | "View" | "FadeOut" | "Done"
+function HandsOnCameraRules.Phase(now: number, plan: Plan, fadeIn: number, fadeOut: number): Phase
+	if not plan.view or now ~= now then
+		return "Done"
+	elseif now < plan.viewAt then
+		return "Wait"
+	elseif now < plan.viewAt + fadeIn then
+		return "FadeIn"
+	elseif now < plan.backAt then
+		return "View"
+	elseif now < plan.backAt + fadeOut then
+		return "FadeOut"
+	end
+	return "Done"
+end
+
+-- Mort, personnage retiré ou nouveau personnage pendant la vue, À N'IMPORTE QUELLE PHASE : ce qu'il faut défaire.
+-- `cancel` : la tâche de la vue s'arrête (même avant que la vue soit posée) ; `unfade` : le noir est levé ; `restore` :
+-- la caméra, le champ, le personnage et les pièces de la cabane sont rendus (seulement si la vue les avait pris).
+function HandsOnCameraRules.Abort(phase: Phase): { cancel: boolean, unfade: boolean, restore: boolean }
+	return {
+		cancel = phase ~= "Done",
+		unfade = phase == "FadeIn" or phase == "View" or phase == "FadeOut",
+		restore = phase == "View" or phase == "FadeOut",
+	}
+end
+
+-- Filet de sécurité après une réapparition : la caméra est restée scriptée, immobile depuis `stillSeconds`, sans
+-- propriétaire (ni tampon, ni PC) et sans cinématique : elle est rendue au joueur.
+function HandsOnCameraRules.Rescue(scriptable: unknown, owner: unknown, busy: unknown, stillSeconds: unknown): boolean
+	return scriptable == true
+		and owner == nil
+		and busy ~= true
+		and typeof(stillSeconds) == "number"
+		and stillSeconds == stillSeconds
+		and stillSeconds >= HandsOnCameraRules.RescueStillSeconds
+end
+
 function HandsOnCameraRules.ShouldEnd(now: number, plan: Plan, alive: unknown, on: unknown): boolean
 	return alive ~= true or on ~= true or now ~= now or now >= plan.limitAt
 end
