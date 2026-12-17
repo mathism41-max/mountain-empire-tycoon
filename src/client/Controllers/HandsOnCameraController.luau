@@ -272,6 +272,10 @@ local function sceneBusy(): boolean
 	return Feedback.IsSuppressed() or Feedback.IsSceneMode() -- une cinématique tient (ou va tenir) la caméra
 end
 
+-- Dernier rendu de caméra demandé (diagnostic du filet de sécurité : dit pourquoi elle n'a pas été rendue).
+local lastRelease = "aucun"
+local lastReleaseAt = 0
+
 function HandsOnCameraController.Take(name: string): boolean
 	if owner == OWNER and name ~= OWNER then
 		endView() -- un autre (l'écran du PC) veut la caméra : la vue du tampon rend tout, tout de suite
@@ -289,7 +293,11 @@ end
 function HandsOnCameraController.Release(name: string)
 	local camera = Workspace.CurrentCamera
 	local scriptable = camera ~= nil and camera.CameraType == Enum.CameraType.Scriptable
-	local let, restore = HandsOnCameraRules.CanRelease(owner, name, scriptable, sceneBusy())
+	local busy = sceneBusy()
+	local let, restore = HandsOnCameraRules.CanRelease(owner, name, scriptable, busy)
+	lastRelease =
+		`{name} : tenue par {owner or "personne"}, scriptée {scriptable}, cinématique {busy}, rendue {restore}`
+	lastReleaseAt = os.clock()
 	if not let then
 		return
 	end
@@ -463,6 +471,12 @@ endView = function()
 		warn(`[HandsOnCamera] rendu de la vue incomplet : {err}`)
 	end
 	HandsOnCameraController.Release(OWNER)
+	-- La vue est finie : si la caméra est encore scriptée alors que personne ne la tient (ni nous, ni le PC, ni une
+	-- cinématique), elle revient au joueur tout de suite, sans attendre le filet de sécurité.
+	local after = Workspace.CurrentCamera
+	if after and owner == nil and after.CameraType == Enum.CameraType.Scriptable and not sceneBusy() then
+		after.CameraType = Enum.CameraType.Custom
+	end
 end
 
 -- Un menu du jeu (Paramètres…) ou le menu Roblox est ouvert : jamais de vue derrière. MenuController est chargé à
@@ -771,11 +785,20 @@ function HandsOnCameraController.Start()
 		endPunch()
 		fadeTo(1, FADE_OUT)
 		if owner == OWNER then
-			-- Vue finie mais caméra encore à notre nom (ne devrait pas arriver) : rendue de force.
-			owner = nil
-			local camera = Workspace.CurrentCamera
-			if camera and camera.CameraType == Enum.CameraType.Scriptable and not sceneBusy() then
+			owner = nil -- vue finie mais caméra encore à notre nom (ne devrait pas arriver)
+		end
+		-- Une vue vient de finir (moins de 3 s) et la caméra est encore scriptée sans propriétaire ni cinématique :
+		-- rendue tout de suite, au personnage en place.
+		local camera = Workspace.CurrentCamera
+		local recent = os.clock() - lastReleaseAt < 3
+		if camera and recent and owner == nil and not sceneBusy() then
+			if camera.CameraType == Enum.CameraType.Scriptable then
 				camera.CameraType = Enum.CameraType.Custom
+			end
+			local character = player.Character
+			local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+			if humanoid and camera.CameraSubject ~= humanoid then
+				camera.CameraSubject = humanoid
 			end
 		end
 	end
@@ -797,7 +820,14 @@ function HandsOnCameraController.Start()
 					end
 					local scriptable = camera.CameraType == Enum.CameraType.Scriptable
 					if HandsOnCameraRules.Rescue(scriptable, owner, sceneBusy(), os.clock() - stillSince) then
-						warn("[HandsOnCamera] caméra restée scriptée après la réapparition : rendue au joueur")
+						warn(
+							"[HandsOnCamera] caméra restée scriptée après la réapparition : rendue au joueur"
+								.. string.format(
+									" (dernier rendu demandé il y a %.1f s : %s)",
+									os.clock() - lastReleaseAt,
+									lastRelease
+								)
+						)
 						camera.CameraType = Enum.CameraType.Custom
 						local humanoid = character:FindFirstChildOfClass("Humanoid")
 						if humanoid then
