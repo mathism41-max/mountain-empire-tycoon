@@ -662,7 +662,13 @@ end
 
 -- ===== Remote =====
 
-local function buy(player: Player, padId: string, skipReach: boolean?): (boolean, any, number?, number?)
+-- `priceOverride` : prix imposé par le SERVEUR à la place de celui de la plaque (PadService.BuyForPc seulement).
+local function buy(
+	player: Player,
+	padId: string,
+	skipReach: boolean?,
+	priceOverride: number?
+): (boolean, any, number?, number?)
 	local profile = PlayerDataService.GetProfile(player)
 	if profile == nil then
 		return false, "NotLoaded", nil, nil
@@ -718,6 +724,9 @@ local function buy(player: Player, padId: string, skipReach: boolean?): (boolean
 	-- DEC-183 : plaque restée derrière (2e guichet...) : jamais sous le prix du niveau actuel (plancher du joueur).
 	local spec = table.clone(listedSpec)
 	spec.price = MultPrices.Floored(listedSpec.price)
+	if priceOverride ~= nil then
+		spec.price = priceOverride
+	end
 	-- Lot 4 : OpenTBar est ACCORDÉ par la fin de la cinématique (PadService.GrantLift), jamais acheté, même en Studio ;
 	-- avant lui, seules les plaques d'avant le téléski s'achètent (la voie Small attend aussi).
 	if not NewStartProgression.Placeable(padId, data.onboarding.pads, NewStartLayout.IsOn()) then
@@ -923,6 +932,32 @@ local function onPadBuy(player: Player, padIdArg: unknown)
 			xp = xp,
 		} :: ClientContract.ActionResult
 	)
+end
+
+-- Nouvelle boucle du début, lot 3 (2026-12-17, Features.HandsOnStart éteint par défaut) : l'achat de l'ordinateur
+-- (Services/HandsOnService) passe par le MÊME chemin que la plaque `padId` (mêmes contrôles, même inscription « état
+-- avant argent », même effet, mêmes champs sauvegardés par le code existant), avec le prix du PC, décidé par le
+-- serveur (Config/HandsOnStart), à la place de celui de la plaque. Jamais par une Remote ; la distance à la plaque
+-- n'est pas mesurée (HandsOnService a déjà mesuré la distance au PC). Refusé "Off" si l'interrupteur est éteint pour
+-- ce joueur ou si le prix n'est pas un entier positif.
+function PadService.BuyForPc(player: Player, padId: string, price: number): (boolean, any, number?)
+	if not FeatureGate.IsOn("HandsOnStart", player) then
+		return false, "Off", nil
+	end
+	if typeof(price) ~= "number" or price ~= price or price < 1 or price ~= math.floor(price) or price > 1e9 then
+		return false, "Off", nil
+	end
+	local freshBefore = ProgressService.FreshCount(player)
+	local ok, refusal, cost = buy(player, padId, true, price)
+	if ok then
+		lastBuyAt[player] = os.clock()
+		PlayEvents.PadBought(
+			player,
+			cost,
+			QuestRules.CountsPurchase(false, freshBefore, ProgressService.FreshCount(player))
+		)
+	end
+	return ok, refusal, cost
 end
 
 -- ===== Studio (MET_Debug PadsUntil) =====

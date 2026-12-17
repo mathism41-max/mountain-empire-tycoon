@@ -35,6 +35,15 @@ export type HandsOnStartConfig = {
 	LeaveSideMeters: number, -- il contourne le guichet à cette distance de l'axe
 	LeavePastMeters: number, -- puis s'éloigne d'autant au-delà du tapis, vers la piste
 	RackFrontMeters: number, -- râtelier à cette distance du centre de la location, vers le guichet
+	-- Lot 3 : l'ordinateur (PC) et la piste verte. Le PC s'allume après le 1er client servi en entier ; son seul achat
+	-- pose la piste par le chemin serveur de la plaque SlopePad ; piste ouverte : chaque client paie × SlopePayFactor.
+	SlopePad: string, -- plaque du Réveil dont l'achat du PC reprend le chemin (PadService)
+	SlopePriceCents: number, -- prix de la piste verte au PC
+	SlopePayFactor: number, -- multiplicateur des clients une fois la piste ouverte (déduit de l'état, jamais stocké)
+	PcReachStuds: number, -- portée autour du PC
+	PcSideMeters: number, -- place du PC : à cette distance du tapis, du côté de la location…
+	PcBackMeters: number, -- … et d'autant en arrière du tapis (côté joueur)
+	LeaveSlopeMaxMeters: number, -- piste ouverte : les clients partent vers elle, sur cette distance au plus
 	-- Personnage du client (gabarit nommé de Config/CharacterRigs.Named) ; absent : pas de corps, le jeu continue.
 	CustomerRig: string,
 }
@@ -63,6 +72,13 @@ local Config: HandsOnStartConfig = table.freeze({
 	LeaveSideMeters = 8,
 	LeavePastMeters = 12,
 	RackFrontMeters = 7,
+	SlopePad = "OpenSlope",
+	SlopePriceCents = 150,
+	SlopePayFactor = 2,
+	PcReachStuds = 7,
+	PcSideMeters = 6,
+	PcBackMeters = 6,
+	LeaveSlopeMaxMeters = 20,
 	CustomerRig = "Staff",
 })
 
@@ -82,6 +98,9 @@ assert(
 	positiveInteger(Config.CarryPairs) and Config.CarryPairsMax >= Config.CarryPairs,
 	"[Config.HandsOnStart] portée invalide"
 )
+assert(positiveInteger(Config.SlopePriceCents), "[Config.HandsOnStart] SlopePriceCents invalide")
+assert(positiveInteger(Config.SlopePayFactor), "[Config.HandsOnStart] SlopePayFactor invalide (entier : argent entier)")
+assert(Config.PcReachStuds > 0 and Config.LeaveSlopeMaxMeters > 0, "[Config.HandsOnStart] PC invalide")
 assert(Config.PressMinSeconds > 0, "[Config.HandsOnStart] PressMinSeconds invalide")
 assert(Config.CounterReachStuds > 0 and Config.RackReachStuds > 0, "[Config.HandsOnStart] portées invalides")
 

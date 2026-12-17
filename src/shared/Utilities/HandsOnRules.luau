@@ -14,6 +14,12 @@
 --     clients qui attendent le tampon (StampCents chacun) ;
 --     au râtelier, "Take" : autant de paires que de clients qui attendent leurs skis, moins celles déjà portées, dans
 --     la limite de la portée (`carryMax`, CarryPairs au départ ; un achat l'augmentera plus tard).
+-- - Lot 3, l'ordinateur (PC) : éteint au départ, il s'allume après le 1er client servi en entier (`served`), ou tout de
+--   suite si la piste est déjà ouverte. Un appui au PC = "Buy" : son SEUL achat, la piste verte (SlopePriceCents),
+--   refusé s'il est éteint ("PcOff"), si la piste est déjà ouverte ("Owned") ou sans assez d'argent ("Funds"). Les
+--   règles ne débitent rien : le serveur passe par le chemin de la plaque (PadService), qui inscrit l'achat avant
+--   l'argent. Piste ouverte : chaque client paie × SlopePayFactor. « Piste ouverte » se DÉDUIT de l'état existant
+--   (`Context.slopeOpen`, lu par le serveur) ; rien n'est stocké ici.
 -- - Anti-répétition : deux appuis sont séparés d'au moins PressMinSeconds ; et chaque client ne paie qu'UNE fois le
 --   tampon et UNE fois les skis (sa phase avance avant le paiement : un appui en double trouve la phase suivante).
 -- - Tout est état de SESSION (rien de sauvegardé).
@@ -23,7 +29,8 @@
 --   HandsOnRules.New(now, carryMax?): State
 --   HandsOnRules.Tick(state, now): (State, { Event }?)      -- nil et le MÊME état si rien ne change
 --   HandsOnRules.Spawn(state, now, count): (State, { Event }?) -- arrivée forcée (preuve MET_Debug), places libres seulement
---   HandsOnRules.Press(state, now, where): (State, Outcome)
+--   HandsOnRules.Press(state, now, where, context?): (State, Outcome)
+--   HandsOnRules.PcLit(state, slopeOpen): boolean / HandsOnRules.PcOffer(slopeOpen): string? / HandsOnRules.PayFactor(slopeOpen): number
 --   HandsOnRules.Count(state): Counts
 --   HandsOnRules.GroupSize(elapsed): number
 --   HandsOnRules.Where(feet?, counterMat, rack): Where       -- places du joueur (studs, plan local de la vallée)
@@ -54,17 +61,30 @@ export type State = {
 	carryMax: number, -- portée (paires)
 	lastPressAt: number?, -- dernier appui pris en compte (anti-répétition)
 	paidCents: number, -- total payé dans la session (diagnostic)
+	served: number, -- clients servis en entier dans la session (le PC s'allume au 1er)
 }
+
+-- Ce que le serveur lit ailleurs au moment de l'appui : piste ouverte (état existant) et solde du joueur.
+export type Context = { slopeOpen: boolean, balance: number }
 
 export type Counts = { arriving: number, stamp: number, skis: number, leaving: number }
 
-export type Where = { atCounter: boolean, atRack: boolean }
+export type Where = { atCounter: boolean, atRack: boolean, atPc: boolean? }
 
-export type OutcomeKind = "Stamp" | "Take" | "Give" | "None"
+export type OutcomeKind = "Stamp" | "Take" | "Give" | "Buy" | "None"
 -- `count` : clients tamponnés, paires prises ou paires données par CET appui ; `ids` : clients concernés.
 -- Refus (kind "None") : "TooSoon" (appui en double), "TooFar", "NoCustomer" (personne ou en marche), "NeedSkis"
--- (au guichet sans paire), "NotAsked" (au râtelier sans demande), "Carrying" (déjà assez de paires, ou portée pleine).
-export type Outcome = { kind: OutcomeKind, cents: number, count: number, ids: { number }, reason: string? }
+-- (au guichet sans paire), "NotAsked" (au râtelier sans demande), "Carrying" (déjà assez de paires, ou portée pleine),
+-- "PcOff", "Owned", "Funds" (au PC). "Buy" : `price` à débiter par le serveur et `item` acheté ; `cents` reste 0.
+export type Outcome = {
+	kind: OutcomeKind,
+	cents: number,
+	count: number,
+	ids: { number },
+	reason: string?,
+	price: number?,
+	item: string?,
+}
 
 export type Places = {
 	stand: Vector2, -- milieu du 1er rang, devant le guichet
@@ -73,6 +93,7 @@ export type Places = {
 	leaveSide: Vector2, -- 1er point du départ (ils contournent le guichet)
 	leaveEnd: Vector2, -- 2e point du départ (vers la piste), où ils disparaissent
 	rack: Vector2, -- râtelier, devant la location
+	pc: Vector2, -- ordinateur, près du tapis, côté location
 }
 
 local function finite(value: unknown): boolean
@@ -101,7 +122,23 @@ function HandsOnRules.New(now: number, carryMax: number?): State
 		carryMax = math.max(1, max),
 		lastPressAt = nil,
 		paidCents = 0,
+		served = 0,
 	}
+end
+
+-- Piste ouverte : chaque client paie × SlopePayFactor.
+function HandsOnRules.PayFactor(slopeOpen: boolean): number
+	return if slopeOpen then HandsOnStart.SlopePayFactor else 1
+end
+
+-- Le PC est allumé après le 1er client servi en entier, ou si la piste est déjà ouverte (profil qui revient).
+function HandsOnRules.PcLit(state: State, slopeOpen: boolean): boolean
+	return slopeOpen or state.served >= 1
+end
+
+-- Seul achat du PC : la piste verte, tant qu'elle n'est pas ouverte. nil : rien à vendre pour l'instant.
+function HandsOnRules.PcOffer(slopeOpen: boolean): string?
+	return if slopeOpen then nil else "GreenSlope"
 end
 
 -- Clients par arrivée : 1, puis GroupSize à partir de GroupAfterSeconds de boucle.
@@ -211,7 +248,7 @@ local function none(state: State, reason: string): (State, Outcome)
 end
 
 -- Un appui du joueur. `where` vient du SERVEUR (HandsOnRules.Where sur la position qu'il voit).
-function HandsOnRules.Press(state: State, now: number, where: Where): (State, Outcome)
+function HandsOnRules.Press(state: State, now: number, where: Where, context: Context?): (State, Outcome)
 	if not finite(now) then
 		return none(state, "TooSoon")
 	end
@@ -219,11 +256,27 @@ function HandsOnRules.Press(state: State, now: number, where: Where): (State, Ou
 	if last ~= nil and now - last < HandsOnStart.PressMinSeconds then
 		return none(state, "TooSoon")
 	end
-	if not where.atCounter and not where.atRack then
+	if not where.atCounter and not where.atRack and not where.atPc then
 		return none(state, "TooFar")
 	end
 	local after = copy(state)
 	after.lastPressAt = now
+	local slopeOpen = context ~= nil and context.slopeOpen
+	if where.atPc and not where.atCounter and not where.atRack then
+		if not HandsOnRules.PcLit(state, slopeOpen) then
+			return none(after, "PcOff")
+		end
+		local item = HandsOnRules.PcOffer(slopeOpen)
+		if item == nil then
+			return none(after, "Owned")
+		end
+		local price = HandsOnStart.SlopePriceCents
+		local balance = if context then context.balance else 0
+		if not finite(balance) or balance < price then
+			return none(after, "Funds")
+		end
+		return after, { kind = "Buy", cents = 0, count = 1, ids = {}, price = price, item = item }
+	end
 	local counts = HandsOnRules.Count(state)
 	if where.atRack and not where.atCounter then
 		if counts.skis == 0 then
@@ -256,30 +309,36 @@ function HandsOnRules.Press(state: State, now: number, where: Where): (State, Ou
 	if #ids == 0 then
 		return none(after, if counts.skis > 0 then "NeedSkis" else "NoCustomer")
 	end
-	local cents = #ids * (if giving then HandsOnStart.SkisCents else HandsOnStart.StampCents)
+	local each = if giving then HandsOnStart.SkisCents else HandsOnStart.StampCents
+	local cents = #ids * each * HandsOnRules.PayFactor(slopeOpen)
 	if giving then
 		after.carrying = state.carrying - #ids
+		after.served = state.served + #ids
 	end
 	after.paidCents = state.paidCents + cents
 	return after, { kind = if giving then "Give" else "Stamp", cents = cents, count = #ids, ids = ids }
 end
 
 -- Places du joueur : `feet` = personnage dans le plan local (studs), nil = position inconnue ou pas fiable.
-function HandsOnRules.Where(feet: Vector2?, counterMat: Vector2, rack: Vector2): Where
+function HandsOnRules.Where(feet: Vector2?, counterMat: Vector2, rack: Vector2, pc: Vector2?): Where
 	if feet == nil or not valid(feet) then
-		return { atCounter = false, atRack = false }
+		return { atCounter = false, atRack = false, atPc = false }
 	end
-	local atCounter = valid(counterMat) and (feet - counterMat).Magnitude <= HandsOnStart.CounterReachStuds
-	local atRack = valid(rack) and (feet - rack).Magnitude <= HandsOnStart.RackReachStuds
-	if atCounter and atRack then
-		-- Les deux à portée (places très proches) : la plus proche gagne, une seule action par appui.
-		if (feet - counterMat).Magnitude <= (feet - rack).Magnitude then
-			atRack = false
-		else
-			atCounter = false
+	-- Une seule place par appui : parmi celles à portée, la plus proche gagne.
+	local best: string? = nil
+	local bestDistance = math.huge
+	local function try(name: string, at: Vector2?, reach: number)
+		if at ~= nil and valid(at) then
+			local distance = (feet - at).Magnitude
+			if distance <= reach and distance < bestDistance then
+				best, bestDistance = name, distance
+			end
 		end
 	end
-	return { atCounter = atCounter, atRack = atRack }
+	try("Counter", counterMat, HandsOnStart.CounterReachStuds)
+	try("Rack", rack, HandsOnStart.RackReachStuds)
+	try("Pc", pc, HandsOnStart.PcReachStuds)
+	return { atCounter = best == "Counter", atRack = best == "Rack", atPc = best == "Pc" }
 end
 
 -- Points de la boucle, en mètres du repère de la vallée, à partir des places DU MOMENT (ancien ou nouveau début) :
@@ -309,7 +368,10 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 	local leaveEnd = mat + side * HandsOnStart.LeaveSideMeters + axis * HandsOnStart.LeavePastMeters
 	local toCounter = counter - rental
 	local rackDir = if toCounter.Magnitude > 0.01 then toCounter.Unit else -axis
+	-- PC : près du tapis, du côté de la location (à l'opposé du départ des clients), un peu en arrière.
+	local pc = mat - side * HandsOnStart.PcSideMeters + axis * HandsOnStart.PcBackMeters
 	return {
+		pc = pc,
 		stand = stand,
 		slots = slots,
 		arrivals = arrivals,
@@ -320,12 +382,17 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 end
 
 -- Ce que le client connaît de la file (attributs posés par le serveur).
-export type PromptView = { stamp: number, skis: number, carry: number, carryMax: number }
-export type PromptOffer = { action: "Stamp" | "Take" | "Give", ready: boolean }
+-- `pc` : le PC est allumé (absent = éteint).
+export type PromptView = { stamp: number, skis: number, carry: number, carryMax: number, pc: boolean? }
+export type PromptOffer = { action: "Stamp" | "Take" | "Give" | "Pc", ready: boolean }
 
 -- Invite à montrer au joueur (affichage seulement : le serveur refait le même choix à l'appui, HandsOnRules.Press).
 -- `ready` faux : l'invite est grisée (personne au comptoir, ou pas encore de paire à donner). nil : aucune invite.
 function HandsOnRules.Prompt(view: PromptView, where: Where): PromptOffer?
+	if where.atPc and not where.atCounter and not where.atRack then
+		-- PC éteint : aucune invite (c'est un objet du décor). Allumé : un appui ouvre son écran (côté client).
+		return if view.pc == true then { action = "Pc", ready = true } else nil
+	end
 	if where.atRack and not where.atCounter then
 		if view.skis > view.carry and view.carry < view.carryMax then
 			return { action = "Take", ready = true }

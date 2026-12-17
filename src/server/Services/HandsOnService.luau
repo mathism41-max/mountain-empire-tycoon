@@ -12,6 +12,12 @@
 --   (signal HandsOnPress) vers `press`. L'invite est celle du jeu (UI/Refonte, offre de Controllers/HandsOnController ;
 --   le jeu n'a aucun ProximityPrompt). Anti-répétition (HandsOnRules.Press, PressMinSeconds) : un appui en double ne
 --   paie jamais deux fois. La place est celle que le SERVEUR voit, sans ligne de vue : la distance au tapis suffit.
+-- - Lot 3, l'ordinateur (PC) : objet du décor en pièces simples près du tapis (place : HandsOnRules.Places), éteint
+--   au départ, allumé par le serveur après le 1er client servi en entier (un projecteur, écran clair ; le « bzzt » est
+--   joué par le client). Un appui au PC (même Remote CounterServe, place lue par le serveur) = l'achat de la piste
+--   verte, par le chemin de la 1re plaque du Réveil (PadService.BuyForPc : inscription avant l'argent, débit par le
+--   code existant, mêmes champs sauvegardés, AUCUNE clé nouvelle). « Piste ouverte » se déduit de SlopeService ;
+--   ouverte, chaque client paie ×2 et repart vers elle. Écran et mise en scène : Controllers/HandsOnPcController.
 -- - Essai de caméra du geste (lot 2 D) : MET_Debug « HandsOnCamera » pose un attribut de session lu par
 --   Controllers/HandsOnCameraController (affichage seulement).
 -- - Journal : une ligne « [HandsOn] » à chaque étape (session, arrivée, client prêt, parti) et à chaque appui
@@ -53,6 +59,8 @@ local CounterService = require(script.Parent.CounterService)
 local EconomyService = require(script.Parent.EconomyService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local MovementService = require(script.Parent.MovementService)
+local PadService = require(script.Parent.PadService)
+local SlopeService = require(script.Parent.SlopeService)
 local ValleyService = require(script.Parent.ValleyService)
 
 type Reply = { [string]: any }
@@ -64,6 +72,7 @@ local FOLDER_NAME = "MET_HandsOn"
 local GAIN_TAG = "HandsOnGain" -- BillboardGui « +25 € » (le client l'anime)
 local RACK_TAG = "HandsOnRack" -- pièce d'ancrage du râtelier (le client y lit la place)
 local COUNTER_TAG = "HandsOnCounter" -- pièce d'ancrage du tapis du guichet (idem)
+local PC_TAG = "HandsOnPc" -- pièce d'ancrage devant l'écran du PC (invite et caméra du client)
 local STAND_TAG = "HandsOnStand" -- pièce d'ancrage au milieu du 1er rang des clients (caméra d'essai du client)
 local CAMERA_ATTR = "HandsOnCamera" -- essai de caméra du geste, réglage de session : "A" | "C" | absent
 local PROOF_WAIT = 45 -- s : attente la plus longue d'un client prêt, pour la preuve
@@ -79,9 +88,15 @@ local ATTR = table.freeze({
 	PaidCents = "HandsOnPaidCents", -- number : montant du dernier paiement
 	PaidCount = "HandsOnPaidCount", -- number : clients payés par ce paiement (effet plus fort)
 	PaidKind = "HandsOnPaidKind", -- string : "Stamp" | "Give" (caméra d'essai du tampon)
+	Pc = "HandsOnPc", -- boolean : le PC est allumé
+	PcOffer = "HandsOnPcOffer", -- string? : seul achat proposé ("GreenSlope"), absent = rien à vendre
+	PcPrice = "HandsOnPcPrice", -- number : prix de cet achat
+	BuySeq = "HandsOnBuySeq", -- number : +1 à chaque achat réussi au PC (mise en scène du client)
 })
 
 local WOOD = Color3.fromHex("7A5433")
+local PC_OFF = Color3.fromHex("1C1F26")
+local PC_ON = Color3.fromHex("BFE3F2")
 local SKI_COLORS = { Color3.fromHex("C8372D"), Color3.fromHex("1B2A4E"), Color3.fromHex("E8B23A") }
 local CUSTOMER_LOOK = table.freeze({
 	skin = Color3.fromHex("E0B08C"),
@@ -100,6 +115,13 @@ type Session = {
 	rackStuds: Vector2,
 	points: { [string]: Vector3 }, -- monde : stand, leaveSide, leaveEnd, rack, mat, counter
 	slots: { Vector3 }, -- monde : place de chaque rang de la file
+	pcStuds: Vector2, -- plan local, studs
+	leaveSideStuds: Vector2,
+	slopeEnds: { Vector2 }, -- plan local, studs : les deux bouts du tracé de la piste verte
+	pcScreen: BasePart?,
+	pcLight: SpotLight?,
+	pcShown: boolean, -- le PC est montré allumé
+	buySeq: number,
 	arrivals: { Vector3 }, -- monde : où apparaît le client de chaque place
 	figures: { [number]: Figure }, -- par numéro de client
 	carry: Model?,
@@ -169,6 +191,34 @@ local function buildRack(folder: Folder, at: Vector3, face: Vector3): Part
 	local hold = anchor(folder, "RackAnchor", at + Vector3.new(0, 3, 0))
 	hold:AddTag(RACK_TAG)
 	return hold
+end
+
+-- PC provisoire : un bureau, un écran sombre, un projecteur éteint au-dessus. Renvoie l'écran et la lumière.
+local function buildPc(folder: Folder, at: Vector3, face: Vector3): (BasePart, SpotLight)
+	local flat = Vector3.new(face.X, 0, face.Z)
+	local frame = if flat.Magnitude > 0.05 then CFrame.lookAt(at, at + flat) else CFrame.new(at)
+	local model = Instance.new("Model")
+	model.Name = "Pc"
+	local desk = part(model, "Desk", frame * CFrame.new(0, 1.3, 0), Vector3.new(4.5, 2.6, 2.2), WOOD)
+	desk.CanCollide = true
+	part(model, "Foot", frame * CFrame.new(0, 2.8, 0.2), Vector3.new(0.5, 0.5, 0.5), Color3.fromHex("2B2B2B"))
+	local screen = part(model, "Screen", frame * CFrame.new(0, 4.1, 0.2), Vector3.new(3.4, 2.2, 0.25), PC_OFF)
+	local lamp =
+		part(model, "Lamp", frame * CFrame.new(0, 11, -1), Vector3.new(0.6, 0.3, 0.6), Color3.fromHex("2B2B2B"))
+	local light = Instance.new("SpotLight")
+	light.Face = Enum.NormalId.Bottom
+	light.Angle = 38
+	light.Range = 18
+	light.Brightness = 3
+	light.Color = Color3.fromHex("FFE9B8")
+	light.Shadows = false
+	light.Enabled = false
+	light.Parent = lamp
+	model.Parent = folder
+	local hold = anchor(folder, "PcAnchor", at)
+	hold.CFrame = frame * CFrame.new(0, 4.1, 0)
+	hold:AddTag(PC_TAG)
+	return screen, light
 end
 
 -- ===== Clients (figurants) =====
@@ -346,9 +396,32 @@ local function showGain(session: Session, cents: number, count: number)
 	Debris:AddItem(hold, 1.6)
 end
 
+-- « Piste ouverte » : déduit de l'état existant (une piste valide dans la station), jamais stocké ici.
+local function slopeOpen(player: Player): boolean
+	return #SlopeService.GetValidSlopes(player) > 0
+end
+
 local function publish(player: Player, session: Session)
 	local state = session.state
 	local counts = HandsOnRules.Count(state)
+	local open = slopeOpen(player)
+	local lit = HandsOnRules.PcLit(state, open)
+	if lit ~= session.pcShown then
+		session.pcShown = lit
+		if session.pcScreen then
+			session.pcScreen.Color = if lit then PC_ON else PC_OFF
+			session.pcScreen.Material = if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		end
+		if session.pcLight then
+			session.pcLight.Enabled = lit
+		end
+		if lit then
+			log(player, "PC allumé")
+		end
+	end
+	player:SetAttribute(ATTR.Pc, lit)
+	player:SetAttribute(ATTR.PcOffer, HandsOnRules.PcOffer(open))
+	player:SetAttribute(ATTR.PcPrice, HandsOnStart.SlopePriceCents)
 	player:SetAttribute(ATTR.On, true)
 	player:SetAttribute(ATTR.Stamp, counts.stamp)
 	player:SetAttribute(ATTR.Skis, counts.skis)
@@ -438,6 +511,7 @@ local function start(player: Player, index: number): Session?
 		leaveSide = places.leaveSide,
 		leaveEnd = places.leaveEnd,
 		rack = places.rack,
+		pc = places.pc,
 		mat = mat,
 		counter = counter,
 	}
@@ -462,6 +536,20 @@ local function start(player: Player, index: number): Session?
 	anchor(folder, "CounterAnchor", points.mat + Vector3.new(0, 3.5, 0)):AddTag(COUNTER_TAG)
 	anchor(folder, "StandAnchor", points.stand + Vector3.new(0, 3, 0)):AddTag(STAND_TAG)
 	buildRack(folder, points.rack, points.counter - points.rack)
+	local pcScreen, pcLight = buildPc(folder, points.pc, points.mat - points.pc)
+	-- Tracé conseillé de la piste verte (celui que pose la plaque) : ses deux bouts, pour le départ des clients et
+	-- pour la mise en scène du client (attributs du dossier, positions du monde).
+	local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter)
+	local slopeEnds: { Vector2 } = {}
+	if #guide >= 2 then
+		slopeEnds = { guide[1], guide[#guide] }
+		for i, name in { "SlopeA", "SlopeB" } do
+			local at = ValleyService.ToWorld(index, slopeEnds[i])
+			if at then
+				folder:SetAttribute(name, at)
+			end
+		end
+	end
 	local session: Session = {
 		state = HandsOnRules.New(os.clock()),
 		index = index,
@@ -472,6 +560,13 @@ local function start(player: Player, index: number): Session?
 		points = points,
 		slots = slots,
 		arrivals = arrivals,
+		pcStuds = metersToStuds(places.pc),
+		leaveSideStuds = metersToStuds(places.leaveSide),
+		slopeEnds = slopeEnds,
+		pcScreen = pcScreen,
+		pcLight = pcLight,
+		pcShown = false,
+		buySeq = 0,
 		figures = {},
 		carry = nil,
 		carryCount = 0,
@@ -507,7 +602,25 @@ local function onEvent(session: Session, event: HandsOnRules.Event)
 	end
 end
 
-local function leave(session: Session, id: number)
+-- Fin du départ : vers le bout le plus proche de la piste si elle est ouverte (sur LeaveSlopeMaxMeters au plus),
+-- sinon comme avant (au-delà du tapis).
+local function leaveTarget(session: Session, toSlope: boolean): Vector3
+	local fallback = session.points.leaveEnd
+	if not toSlope or #session.slopeEnds < 2 then
+		return fallback
+	end
+	local from = session.leaveSideStuds
+	local a, b = session.slopeEnds[1], session.slopeEnds[2]
+	local near = if (a - from).Magnitude <= (b - from).Magnitude then a else b
+	local path = near - from
+	local reach = HandsOnStart.LeaveSlopeMaxMeters * World.StudsPerMeter
+	if path.Magnitude > reach then
+		path = path.Unit * reach
+	end
+	return ValleyService.ToWorld(session.index, from + path) or fallback
+end
+
+local function leave(session: Session, id: number, toSlope: boolean)
 	local figure = session.figures[id]
 	if figure == nil then
 		return
@@ -515,8 +628,9 @@ local function leave(session: Session, id: number)
 	local points = session.points
 	setClip(figure.model, "Walk")
 	local first = HandsOnStart.WalkOutSeconds * 0.45
+	local last = leaveTarget(session, toSlope)
 	walk(figure, points.leaveSide, first, function()
-		walk(figure, points.leaveEnd, HandsOnStart.WalkOutSeconds - first, nil)
+		walk(figure, last, HandsOnStart.WalkOutSeconds - first, nil)
 	end)
 end
 
@@ -530,12 +644,13 @@ function HandsOnService.IsActive(player: Player): boolean
 end
 
 local function placeName(where: HandsOnRules.Where): string
-	return if where.atRack and not where.atCounter then "râtelier" elseif where.atCounter then "guichet" else "loin"
+	return if where.atCounter then "guichet" elseif where.atRack then "râtelier" elseif where.atPc then "PC" else "loin"
 end
 
 -- Un appui du joueur (CounterServe relayée). Aucune donnée du client. `forced` : place imposée par la preuve
 -- (MET_Debug « HandsOnProof », Studio + store de test seulement) ; un vrai appui est ignoré pendant la preuve.
-local function press(player: Player, forced: HandsOnRules.Where?): HandsOnRules.Outcome?
+-- `forcedBalance` (preuve seulement) : solde présenté aux règles, pour prouver le refus « Funds » sans toucher à l'argent.
+local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance: number?): HandsOnRules.Outcome?
 	local session = sessions[player]
 	if session == nil or not FeatureGate.IsOn(FEATURE, player) or not ValleyService.IsOccupiedBy(player) then
 		return nil
@@ -544,9 +659,36 @@ local function press(player: Player, forced: HandsOnRules.Where?): HandsOnRules.
 		return nil
 	end
 	local feet = if MovementService.IsPositionTrusted(player) then ValleyService.GetCharacterLocal(player) else nil
-	local where: HandsOnRules.Where = forced or HandsOnRules.Where(feet, session.matStuds, session.rackStuds)
-	local after, outcome = HandsOnRules.Press(session.state, os.clock(), where)
+	local where: HandsOnRules.Where = forced
+		or HandsOnRules.Where(feet, session.matStuds, session.rackStuds, session.pcStuds)
+	local open = slopeOpen(player)
+	local context: HandsOnRules.Context = {
+		slopeOpen = open,
+		balance = forcedBalance or EconomyService.GetBalance(player) or 0,
+	}
+	local after, outcome = HandsOnRules.Press(session.state, os.clock(), where, context)
 	session.state = after -- état AVANT argent ; aucun yield jusqu'au crédit
+	if outcome.kind == "Buy" then
+		-- Achat du PC : même chemin serveur que la plaque (inscription avant l'argent, débit par le code existant).
+		local price = outcome.price or HandsOnStart.SlopePriceCents
+		local okCall, bought, refusal = pcall(PadService.BuyForPc, player, HandsOnStart.SlopePad, price)
+		if okCall and bought == true then
+			log(
+				player,
+				`achat au PC : {outcome.item}, -{price} ; piste ouverte, clients x{HandsOnStart.SlopePayFactor}`
+			)
+			local current = sessions[player]
+			if current then
+				current.buySeq += 1
+				player:SetAttribute(ATTR.BuySeq, current.buySeq)
+				publish(player, current)
+			end
+			return outcome
+		end
+		local why = if okCall then tostring(refusal) else `erreur : {bought}`
+		log(player, `achat au PC refusé par la plaque ({why})`)
+		return { kind = "None", cents = 0, count = 0, ids = {}, reason = why }
+	end
 	if outcome.kind == "None" then
 		log(player, `appui refusé ({outcome.reason or "?"}) ; place {placeName(where)} ; {describe(after)}`)
 		return outcome
@@ -568,7 +710,7 @@ local function press(player: Player, forced: HandsOnRules.Where?): HandsOnRules.
 	end
 	if outcome.kind == "Give" then
 		for _, id in outcome.ids do
-			leave(session, id)
+			leave(session, id, open)
 		end
 	end
 	publish(player, session)
@@ -586,7 +728,9 @@ end
 
 -- Preuve de la boucle entière sans joueur humain : mêmes règles, même `press`, même crédit ; seules la place du
 -- joueur et les arrivées sont imposées (la file est vidée d'abord, les arrivées normales reprennent à la fin).
--- Deux cas : 2 clients avec une portée de 2, puis 3 clients avec une portée de 2 (il en reste un à servir).
+-- Deux cas : 2 clients avec une portée de 2, puis 3 clients avec une portée de 2 (il en reste un à servir). Entre
+-- les deux (lot 3) : PC éteint puis allumé, achat refusé sans argent, achat de la piste (VRAI achat sur ce profil
+-- d'essai, par le chemin de la plaque), 2e achat refusé, puis clients payés x2. Piste déjà ouverte : achat sauté.
 -- Rend { ok, steps } et écrit une ligne « [HandsOn][Proof] » par étape.
 local function prove(player: Player): Reply
 	if sessions[player] == nil then
@@ -607,6 +751,7 @@ local function prove(player: Player): Reply
 	local COUNTER: HandsOnRules.Where = { atCounter = true, atRack = false }
 	local RACK: HandsOnRules.Where = { atCounter = false, atRack = true }
 	local FAR: HandsOnRules.Where = { atCounter = false, atRack = false }
+	local PC: HandsOnRules.Where = { atCounter = false, atRack = false, atPc = true }
 	local gap = HandsOnStart.PressMinSeconds + 0.1
 	local function balance(): number
 		return EconomyService.GetBalance(player) or 0
@@ -621,10 +766,11 @@ local function prove(player: Player): Reply
 		kind: string,
 		count: number,
 		reason: string?,
-		cents: number
+		cents: number,
+		forcedBalance: number?
 	)
 		local had = balance()
-		local outcome = press(player, where)
+		local outcome = press(player, where, forcedBalance)
 		local gained = balance() - had
 		local ok = outcome ~= nil
 			and outcome.kind == kind
@@ -632,7 +778,7 @@ local function prove(player: Player): Reply
 			and outcome.reason == reason
 			and gained == cents
 		local got = if outcome then name(outcome.kind, outcome.count, outcome.reason) else "rien"
-		note(ok, `{label} -> {got}, +{gained} (attendu {name(kind, count, reason)}, +{cents})`)
+		note(ok, `{label} -> {got}, {gained} (attendu {name(kind, count, reason)}, {cents})`)
 	end
 	-- Attend que `test` soit vrai sur l'état de la session (qui avance dans la boucle du serveur).
 	local function waitFor(seconds: number, test: (HandsOnRules.State) -> boolean): boolean
@@ -671,14 +817,27 @@ local function prove(player: Player): Reply
 	end
 
 	local session = sessions[player] :: Session
-	-- File vidée, aucune arrivée normale pendant la preuve.
+	-- File vidée, aucune arrivée normale pendant la preuve. Le compteur de clients servis repart de zéro : le PC est
+	-- donc éteint au début, sauf si la piste est déjà ouverte sur ce profil.
 	removeFigures(session)
 	local fresh = HandsOnRules.New(os.clock())
 	fresh.nextArrivalAt = os.clock() + 3600
 	session.state = fresh
 	publish(player, session)
 	local stamp, skis = HandsOnStart.StampCents, HandsOnStart.SkisCents
+	local price, factor = HandsOnStart.SlopePriceCents, HandsOnStart.SlopePayFactor
 	local start = balance()
+	local openAtStart = slopeOpen(player)
+	local first = if openAtStart then factor else 1 -- multiplicateur du cas 1
+	local wanted = 0
+
+	if openAtStart then
+		note(session.pcShown, "PC déjà allumé : la piste est déjà ouverte sur ce profil (achat non proposé)")
+	else
+		note(not session.pcShown, "PC éteint avant le 1er client")
+		expect("appui au PC éteint", PC, "None", 0, "PcOff", 0)
+		task.wait(gap)
+	end
 
 	if not arrive(2) then
 		note(false, "cas 1 : les 2 clients ne sont pas arrivés devant le guichet")
@@ -686,7 +845,7 @@ local function prove(player: Player): Reply
 		note(true, "cas 1 : 2 clients devant le guichet, chacun sa place, ils attendent leur tampon")
 		expect("appui de loin", FAR, "None", 0, "TooFar", 0)
 		task.wait(gap)
-		expect("UN tampon pour les 2", COUNTER, "Stamp", 2, nil, 2 * stamp)
+		expect("UN tampon pour les 2", COUNTER, "Stamp", 2, nil, 2 * stamp * first)
 		expect("double appui tout de suite", COUNTER, "None", 0, "TooSoon", 0)
 		task.wait(gap)
 		expect("guichet sans les skis", COUNTER, "None", 0, "NeedSkis", 0)
@@ -695,33 +854,56 @@ local function prove(player: Player): Reply
 		task.wait(gap)
 		expect("2e passage au râtelier", RACK, "None", 0, "Carrying", 0)
 		task.wait(gap)
-		expect("UN appui donne les 2 paires", COUNTER, "Give", 2, nil, 2 * skis)
+		expect("UN appui donne les 2 paires", COUNTER, "Give", 2, nil, 2 * skis * first)
 		task.wait(gap)
 		expect("guichet, clients partis", COUNTER, "None", 0, "NoCustomer", 0)
-		note(empty(), "cas 1 : les 2 clients sont partis vers la piste")
+		wanted += 2 * (stamp + skis) * first
+		note(empty(), "cas 1 : les 2 clients sont partis")
 	end
 
+	-- L'ordinateur : allumé après le 1er client servi ; un seul achat, la piste verte.
+	local lit = sessions[player]
+	note(lit ~= nil and lit.pcShown, "PC allumé après le 1er client servi en entier")
+	if openAtStart then
+		expect("PC, piste déjà ouverte", PC, "None", 0, "Owned", 0)
+	else
+		expect("achat sans assez d'argent", PC, "None", 0, "Funds", 0, price - 1)
+		task.wait(gap)
+		if balance() < price then
+			note(false, `solde de {balance()} : pas assez pour acheter la piste ({price}), achat non prouvé`)
+		else
+			expect("achat de la piste verte", PC, "Buy", 1, nil, -price)
+			wanted -= price
+			note(slopeOpen(player), "piste ouverte dans la station (état existant, chemin de la plaque)")
+			task.wait(gap)
+			expect("2e achat", PC, "None", 0, "Owned", 0)
+		end
+	end
+	task.wait(gap)
+
+	local second = HandsOnRules.PayFactor(slopeOpen(player))
+	note(second == factor, `piste ouverte : les clients paient x{second} (attendu x{factor})`)
 	if not arrive(3) then
 		note(false, "cas 2 : les 3 clients ne sont pas arrivés devant le guichet")
 	else
 		note(true, "cas 2 : 3 clients devant le guichet")
-		expect("UN tampon pour les 3", COUNTER, "Stamp", 3, nil, 3 * stamp)
+		expect("UN tampon pour les 3", COUNTER, "Stamp", 3, nil, 3 * stamp * second)
 		task.wait(gap)
 		expect("râtelier, portée de 2", RACK, "Take", 2, nil, 0)
 		task.wait(gap)
-		expect("UN appui donne 2 paires", COUNTER, "Give", 2, nil, 2 * skis)
+		expect("UN appui donne 2 paires", COUNTER, "Give", 2, nil, 2 * skis * second)
 		task.wait(gap)
 		expect("il en reste un, sans paire", COUNTER, "None", 0, "NeedSkis", 0)
 		task.wait(gap)
 		expect("râtelier pour le dernier", RACK, "Take", 1, nil, 0)
 		task.wait(gap)
-		expect("la dernière paire", COUNTER, "Give", 1, nil, skis)
+		expect("la dernière paire", COUNTER, "Give", 1, nil, skis * second)
+		wanted += 3 * (stamp + skis) * second
 		note(empty(), "cas 2 : les 3 clients sont partis vers la piste")
 	end
 
 	local total = balance() - start
-	local wanted = 5 * (stamp + skis)
-	note(total == wanted, `total gagné +{total} (attendu +{wanted} pour 5 clients)`)
+	note(total == wanted, `total de la preuve {total} (attendu {wanted})`)
 
 	-- Les arrivées normales reprennent.
 	local last = sessions[player]
@@ -788,6 +970,10 @@ function HandsOnService.GetDebug(player: Player): { [string]: any }?
 		carrying = state.carrying,
 		carryMax = state.carryMax,
 		paidCents = state.paidCents,
+		served = state.served,
+		pcLit = session.pcShown,
+		slopeOpen = slopeOpen(player),
+		payFactor = HandsOnRules.PayFactor(slopeOpen(player)),
 		groupSize = HandsOnRules.GroupSize(os.clock() - state.startedAt),
 		nextArrivalIn = math.max(0, state.nextArrivalAt - os.clock()),
 		figures = figures,
@@ -800,7 +986,7 @@ HandsOnService.Help = table.freeze({
 	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, pour ce joueur et cette session)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
 	'HandsOnCamera "A"|"C"|"Off" [cible]  (Studio : essai de caméra au coup de tampon ; A = première personne, C = par-dessus l\'épaule)',
-	"HandsOnProof [cible]  (Studio : joue la boucle sans joueur, 2 puis 3 clients, ≈ 25 s ; lignes [HandsOn][Proof], rend { ok, steps })",
+	"HandsOnProof [cible]  (Studio : joue la boucle sans joueur, 2 clients, achat de la piste au PC, puis 3 clients payés x2, ≈ 30 s ; ACHÈTE vraiment la piste sur le profil d'essai ; lignes [HandsOn][Proof], rend { ok, steps })",
 })
 
 function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) -> Player?, noPlayer: (unknown) -> Reply)

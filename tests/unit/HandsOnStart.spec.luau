@@ -17,6 +17,7 @@ local C = HandsOnStart
 local AT_COUNTER: HandsOnRules.Where = { atCounter = true, atRack = false }
 local AT_RACK: HandsOnRules.Where = { atCounter = false, atRack = true }
 local NOWHERE: HandsOnRules.Where = { atCounter = false, atRack = false }
+local AT_PC: HandsOnRules.Where = { atCounter = false, atRack = false, atPc = true }
 
 -- Fait avancer l'état jusqu'à `now` par pas de 0,1 s (comme la boucle du serveur) ; renvoie les événements vus.
 local function run(state: HandsOnRules.State, from: number, now: number): (HandsOnRules.State, { string })
@@ -374,5 +375,84 @@ return function(test: TestKit.TestFn)
 		-- Guichet et tapis confondus : aucun NaN.
 		local flat = R.Places(counter, counter, counter)
 		True(flat.stand.X == flat.stand.X and flat.rack.X == flat.rack.X, "aucun NaN")
+		-- Lot 3 : le PC, près du tapis, du côté de la location ; trois places distinctes (studs).
+		True(p.pc.X > 20 and p.pc.Y > -34, "côté location, en arrière du tapis")
+		True((p.pc - mat).Magnitude * 2.5 > C.CounterReachStuds + C.PcReachStuds, "PC et tapis distincts")
+		True((p.pc - p.rack).Magnitude * 2.5 > C.RackReachStuds + C.PcReachStuds, "PC et râtelier distincts")
+		True(old.pc.X < 20, "ancien début : location à gauche, PC à gauche")
+		True((old.pc - old.rack).Magnitude * 2.5 > C.RackReachStuds + C.PcReachStuds)
+		local atPc = R.Where(p.pc * 2.5, mat * 2.5, p.rack * 2.5, p.pc * 2.5)
+		True(atPc.atPc == true and not atPc.atCounter and not atPc.atRack, "au PC")
+		local noPc = R.Where(p.pc * 2.5, mat * 2.5, p.rack * 2.5)
+		True(noPc.atPc ~= true and not noPc.atCounter, "sans PC : nulle part")
+	end)
+
+	test("PC : éteint au départ, allumé après le 1er client servi en entier", function()
+		Equal(C.SlopePriceCents, 150, "prix provisoire de la piste verte")
+		Equal(C.SlopePayFactor, 2)
+		Equal(C.SlopePad, "OpenSlope", "même chemin serveur que la 1re plaque du Réveil")
+		local state, now = waiting(1)
+		Equal(R.PcLit(state, false), false, "éteint au départ")
+		local rich: HandsOnRules.Context = { slopeOpen = false, balance = 100000 }
+		local _, off = R.Press(state, now, AT_PC, rich)
+		Equal(off.kind, "None")
+		Equal(off.reason, "PcOff", "rien à acheter tant qu'il est éteint")
+		state = R.Press(state, now, AT_COUNTER)
+		Equal(R.PcLit(state, false), false, "le tampon seul ne suffit pas")
+		state = R.Press(state, now + 1, AT_RACK)
+		state = R.Press(state, now + 2, AT_COUNTER)
+		Equal(state.served, 1)
+		Equal(R.PcLit(state, false), true, "tampon + skis : il s'allume")
+		Equal(R.PcLit(R.New(0), true), true, "piste déjà ouverte : allumé tout de suite")
+		-- Invite : rien tant qu'il est éteint, un appui pour ouvrir l'écran ensuite.
+		local view: HandsOnRules.PromptView = { stamp = 0, skis = 0, carry = 0, carryMax = 2, pc = false }
+		Nil(R.Prompt(view, AT_PC), "éteint : objet du décor")
+		view.pc = true
+		local offer = R.Prompt(view, AT_PC)
+		True(offer ~= nil and offer.action == "Pc" and offer.ready, "allumé : ouvrir l'écran")
+	end)
+
+	test("PC : un seul achat, la piste verte ; refus propres ; jamais deux fois", function()
+		local state, now = waiting(1)
+		state = R.Press(state, now, AT_COUNTER)
+		state = R.Press(state, now + 1, AT_RACK)
+		state = R.Press(state, now + 2, AT_COUNTER)
+		Equal(R.PcOffer(false), "GreenSlope")
+		Nil(R.PcOffer(true), "piste ouverte : plus rien à vendre")
+		local paidBefore = state.paidCents
+		local _, poor = R.Press(state, now + 3, AT_PC, { slopeOpen = false, balance = C.SlopePriceCents - 1 })
+		Equal(poor.reason, "Funds", "pas assez d'argent")
+		local _, noContext = R.Press(state, now + 3, AT_PC)
+		Equal(noContext.reason, "Funds", "sans solde connu : refus")
+		local _, nan = R.Press(state, now + 3, AT_PC, { slopeOpen = false, balance = 0 / 0 })
+		Equal(nan.reason, "Funds", "solde invalide : refus")
+		local bought, buy = R.Press(state, now + 3, AT_PC, { slopeOpen = false, balance = C.SlopePriceCents })
+		Equal(buy.kind, "Buy")
+		Equal(buy.price, C.SlopePriceCents, "prix de la Config, jamais du client")
+		Equal(buy.item, "GreenSlope")
+		Equal(buy.cents, 0, "un achat ne crédite rien")
+		Equal(bought.paidCents, paidBefore)
+		-- Double appui : trop tôt ; puis, la piste ouverte (état existant relu par le serveur) : déjà achetée.
+		local _, double = R.Press(bought, now + 3, AT_PC, { slopeOpen = false, balance = 100000 })
+		Equal(double.reason, "TooSoon")
+		local _, owned = R.Press(bought, now + 4, AT_PC, { slopeOpen = true, balance = 100000 })
+		Equal(owned.kind, "None")
+		Equal(owned.reason, "Owned")
+	end)
+
+	test("piste ouverte : chaque client paie ×2 (déduit de l'état, pas stocké)", function()
+		Equal(R.PayFactor(false), 1)
+		Equal(R.PayFactor(true), C.SlopePayFactor)
+		local open: HandsOnRules.Context = { slopeOpen = true, balance = 0 }
+		local state, now = waiting(2)
+		local s1, stamp = R.Press(state, now, AT_COUNTER, open)
+		Equal(stamp.cents, 2 * 50, "tampon 50 chacun")
+		local s2 = R.Press(s1, now + 1, AT_RACK, open)
+		local s3, give = R.Press(s2, now + 2, AT_COUNTER, open)
+		Equal(give.cents, 2 * 70, "skis 70 chacun")
+		Equal(s3.paidCents, 240)
+		-- Même file, piste fermée : montants simples (rien n'est gardé dans l'état).
+		local _, plain = R.Press(state, now, AT_COUNTER, { slopeOpen = false, balance = 0 })
+		Equal(plain.cents, 50)
 	end)
 end
