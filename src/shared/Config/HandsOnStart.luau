@@ -56,8 +56,10 @@ export type HandsOnStartConfig = {
 	SlopePriceCents: number, -- prix de la 1re piste verte au PC : 0 = offerte
 	AfterSlopeArrivalSeconds: number, -- 1er client : ce délai après la pose de la piste (la mini-cinématique passe)
 	PcReachStuds: number, -- portée autour du PC
-	PcSideMeters: number, -- place du PC : à cette distance du tapis, du côté de la location…
-	PcBackMeters: number, -- … et d'autant en arrière du tapis (côté joueur)
+	-- Ancienne place du PC (avant la planque du 17/12, PLUS LUE : voir PcRoom) : à cette distance du tapis, du côté de
+	-- la location, et d'autant en arrière du tapis (côté joueur).
+	PcSideMeters: number,
+	PcBackMeters: number,
 	LeaveSlopeMaxMeters: number, -- piste ouverte : les clients partent vers elle, sur cette distance au plus
 	-- Objectifs de l'ancien début validés SANS prime tant que l'interrupteur est allumé pour le joueur (l'achat au PC
 	-- coûte son prix, rien d'autre) : marqués réussis pour toujours, jamais payés ensuite.
@@ -170,6 +172,36 @@ export type HandsOnStartConfig = {
 	GiveSeconds: number, -- durée du geste « remise des skis » joué par le code
 	HappySeconds: number, -- durée de la joie du client
 	PassScale: number, -- taille du forfait tenu (× la taille du gabarit importé)
+	-- ===== Storyboard du 17/12 (Utilities/HandsOnTrack ; réglages à l'œil du créateur) =====
+	-- Téléski du début : « petite verte ». Part de la ligne fixe (Config/NewStart.Layout.liftLine) gardée depuis la gare
+	-- aval (1 = ligne entière) ; jamais plus court que la longueur minimale d'un téléski (Economy.Lift.MinLength + marge).
+	LiftTopShare: number,
+	-- 1re piste verte (A) posée au PC (mètres du plan de la vallée, du haut vers le bas) : part près de la gare amont
+	-- RACCOURCIE, arrive près de la gare aval (à moins d'Economy.Slope.StationReach des deux). Remplace, boucle allumée
+	-- seulement, le tracé conseillé de la plaque (Layout.guideSlope).
+	GreenAPath: { Vector2 },
+	-- Couloir réservé de chaque côté de la ligne du téléski (studs) : aucun point ni segment des vertes A, B et C dedans.
+	LiftCorridorStuds: number,
+	-- 1er skieur d'une piste achetée = le dernier client servi, s'il a été servi il y a au plus ce délai (sinon : les
+	-- skieurs ordinaires de la mini-cinématique). Servi, il attend en bas de la piste jusque-là.
+	FirstSkierKeepSeconds: number,
+	-- Planque du PC : UNE pièce en bois construite par le serveur, porte ouverte vers le tapis, bureau, écran, lampe.
+	-- Place du centre : comme StampPoint / GivePoint (`sideMeters` > 0 = du côté OPPOSÉ à la location, `backMeters` > 0 =
+	-- derrière le comptoir, côté employé). Remplace PcSideMeters / PcBackMeters (gardés, plus lus).
+	PcRoom: {
+		sideMeters: number,
+		backMeters: number,
+		InsideStuds: number, -- largeur intérieure (pièce carrée)
+		HeightStuds: number, -- hauteur sous plafond
+		DoorStuds: number, -- largeur de la porte (ouverte, sans battant)
+		ScreenBackStuds: number, -- l'écran est à cette distance du centre, vers le mur du fond (bureau contre lui)
+		FirstPersonZoom: number, -- zoom de la caméra dans la pièce (min = max : vue 1re personne)
+		LampBrightness: number, -- UNE PointLight faible dans la lampe du bureau, allumée avec le PC
+		LampRange: number,
+	},
+	-- Caméra de l'écran du PC (Controllers/HandsOnPcController) : recul derrière l'écran, hauteur, champ. Réglable en
+	-- direct par MET_Debug « HandsOnView » (PcBackStuds, PcUpStuds, PcFov), relu à chaque ouverture du PC.
+	PcView: { PcBackStuds: number, PcUpStuds: number, PcFov: number },
 }
 
 local Config: HandsOnStartConfig = table.freeze({
@@ -239,7 +271,9 @@ local Config: HandsOnStartConfig = table.freeze({
 	GreenCCents = 1_200,
 	GreenCFactor = 1.35,
 	GreenCAfterLeaLevel = 1,
-	GreenBPath = table.freeze({ Vector2.new(70, 270), Vector2.new(78, 170), Vector2.new(52, 80), Vector2.new(20, 16) }),
+	-- Storyboard du 17/12 : la fin passe de (20 ; 16) à (44 ; 12). L'ancienne fin était SUR la ligne du téléski (verte
+	-- B posée sur le téléski) ; règle HandsOnTrack.ClearOfLift (couloir LiftCorridorStuds), tests/unit/HandsOnTrack.spec.
+	GreenBPath = table.freeze({ Vector2.new(70, 270), Vector2.new(78, 170), Vector2.new(52, 80), Vector2.new(44, 12) }),
 	GreenCPath = table.freeze({
 		Vector2.new(-80, 280),
 		Vector2.new(-96, 180),
@@ -343,6 +377,30 @@ local Config: HandsOnStartConfig = table.freeze({
 	GiveSeconds = 0.8,
 	HappySeconds = 1.2,
 	PassScale = 2.2,
+	-- Storyboard du 17/12 : valeurs de départ, À RÉGLER À L'ŒIL.
+	-- 0,6 : gare amont vers (34,4 ; 173,6) au lieu de (44 ; 300), environ 190 m de ligne au lieu de 317.
+	LiftTopShare = 0.6,
+	-- Départ à 20,5 m de la gare amont raccourcie, arrivée à 26 m de la gare aval (près de la fin du tracé conseillé,
+	-- (4 ; 8), au départ de l'allée N3a) ; environ 177 m à plat.
+	GreenAPath = table.freeze({ Vector2.new(14, 176), Vector2.new(-14, 120), Vector2.new(-10, 60), Vector2.new(6, 6) }),
+	LiftCorridorStuds = 20, -- 8 m de chaque côté de la ligne
+	FirstSkierKeepSeconds = 30,
+	-- Centre en (14,5 ; -30) au nouveau début : entre l'allée N3b (x ≤ 11) et l'allée N2 (x ≥ 17), 2 m derrière Léa
+	-- qui attend, à l'écart du chemin des clients servis ; porte vers le tapis.
+	PcRoom = table.freeze({
+		sideMeters = 5.5,
+		backMeters = 8,
+		InsideStuds = 10,
+		HeightStuds = 9,
+		DoorStuds = 4.5,
+		ScreenBackStuds = 3.4,
+		FirstPersonZoom = 0.5,
+		LampBrightness = 0.8,
+		LampRange = 10,
+	}),
+	-- Avant le 17/12 : 5,5 studs devant l'écran, champ du joueur (70). Un peu plus loin et plus serré : la planque se
+	-- voit autour de l'écran.
+	PcView = table.freeze({ PcBackStuds = 7.5, PcUpStuds = 0.5, PcFov = 60 }),
 })
 
 local function positiveInteger(value: number): boolean
@@ -427,6 +485,36 @@ assert(
 	"[Config.HandsOnStart] durées des gestes invalides"
 )
 assert(Config.PlayerHandoverSpeed > 0 and Config.PassScale > 0, "[Config.HandsOnStart] réglages du tampon invalides")
+assert(
+	Config.LiftTopShare > 0 and Config.LiftTopShare <= 1,
+	"[Config.HandsOnStart] LiftTopShare invalide (part de la ligne, 0 à 1)"
+)
+assert(#Config.GreenAPath >= 3, "[Config.HandsOnStart] GreenAPath : 3 points au moins")
+assert(
+	Config.LiftCorridorStuds > 0 and Config.FirstSkierKeepSeconds >= 0,
+	"[Config.HandsOnStart] couloir du téléski ou 1er skieur invalides"
+)
+assert(
+	Config.PcRoom.InsideStuds >= 6
+		and Config.PcRoom.HeightStuds >= 7
+		and Config.PcRoom.DoorStuds > 0
+		and Config.PcRoom.DoorStuds < Config.PcRoom.InsideStuds
+		and Config.PcRoom.ScreenBackStuds > 0
+		and Config.PcRoom.ScreenBackStuds < Config.PcRoom.InsideStuds / 2,
+	"[Config.HandsOnStart] planque du PC invalide"
+)
+assert(
+	Config.PcRoom.FirstPersonZoom >= 0.5 and Config.PcRoom.LampBrightness >= 0 and Config.PcRoom.LampRange >= 0,
+	"[Config.HandsOnStart] vue ou lampe de la planque invalides"
+)
+-- La caméra de l'écran reste dans la pièce (recul compté depuis l'écran, vers la porte).
+assert(
+	Config.PcView.PcBackStuds > 0
+		and Config.PcView.PcBackStuds < Config.PcRoom.InsideStuds / 2 + Config.PcRoom.ScreenBackStuds
+		and Config.PcView.PcFov >= 20
+		and Config.PcView.PcFov <= 110,
+	"[Config.HandsOnStart] caméra du PC invalide"
+)
 for name, id in Config.Animations do
 	assert(id >= 0 and id == math.floor(id), `[Config.HandsOnStart] animation {name} : identifiant invalide`)
 end

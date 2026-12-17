@@ -58,6 +58,10 @@
 
 local HandsOnSave = require(script.Parent.HandsOnSave)
 local HandsOnStart = require(script.Parent.Parent.Config.HandsOnStart)
+local HandsOnTrack = require(script.Parent.HandsOnTrack)
+local World = require(script.Parent.Parent.Config.World)
+
+local STUDS_PER_METER = World.StudsPerMeter
 
 local HandsOnRules = {}
 
@@ -133,7 +137,9 @@ export type Places = {
 	leaveEnd: Vector2, -- 2e point du départ (vers la piste), où ils disparaissent
 	rack: Vector2, -- râtelier, devant la location
 	rack2: Vector2, -- 2e râtelier (achat du PC), à quelques pas du tapis
-	pc: Vector2, -- ordinateur, près du tapis, côté location
+	pc: Vector2, -- ordinateur : l'écran, sur le bureau de la planque (Config PcRoom)
+	room: Vector2, -- centre de la planque du PC (storyboard du 17/12)
+	roomDoor: Vector2, -- unité : du centre de la planque vers sa porte (vers le tapis, aligné sur le guichet)
 	lea: Vector2, -- où Léa attend une fois débloquée (de l'autre côté du tapis)
 	stamp: Vector2, -- point « tampon » : où le joueur se tient, derrière le comptoir (Config StampPoint)
 	give: Vector2, -- point « remise des skis » : centre des clients qui attendent leur paire (Config GivePoint)
@@ -729,11 +735,15 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 	local leaveEnd = mat + side * HandsOnStart.LeaveSideMeters + axis * HandsOnStart.LeavePastMeters
 	local toCounter = counter - rental
 	local rackDir = if toCounter.Magnitude > 0.01 then toCounter.Unit else -axis
-	-- PC : près du tapis, du côté de la location (à l'opposé du départ des clients), un peu en arrière.
-	local pc = mat - side * HandsOnStart.PcSideMeters + axis * HandsOnStart.PcBackMeters
 	local function service(point: HandsOnStart.ServicePoint): Vector2
 		return counter + side * point.sideMeters + axis * point.backMeters
 	end
+	-- Storyboard du 17/12 : le PC est sur le bureau de sa planque (Config PcRoom, même repère que les points du service),
+	-- contre le mur du fond, à l'opposé de la porte (qui regarde le tapis). Remplace l'ancienne place près du tapis
+	-- (PcSideMeters / PcBackMeters).
+	local room = service({ sideMeters = HandsOnStart.PcRoom.sideMeters, backMeters = HandsOnStart.PcRoom.backMeters })
+	local roomDoor = HandsOnTrack.RoomDoor(room, mat, axis)
+	local pc = room - roomDoor * (HandsOnStart.PcRoom.ScreenBackStuds / STUDS_PER_METER)
 	local give = service(HandsOnStart.GivePoint)
 	-- Clients qui attendent leurs skis : en ligne devant le comptoir (1er rang centré sur le point de remise), tournés
 	-- vers le joueur ; un 2e rang derrière si la ligne est pleine. Places données dans l'ordre d'arrivée (1 = la plus
@@ -754,6 +764,8 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 		giveSlots = giveSlots,
 		axis = axis,
 		pc = pc,
+		room = room,
+		roomDoor = roomDoor,
 		lea = mat + side * HandsOnStart.LeaWaitSideMeters,
 		stand = stand,
 		slots = slots,

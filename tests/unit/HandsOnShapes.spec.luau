@@ -20,6 +20,7 @@ local H = HandsOnShapes
 local GUIDES: { [string]: { Vector2 } } = {
 	["nouveau début"] = NewStart.Layout.guideSlope,
 	["ancien début"] = ValleyTemplate.GuideSlope,
+	["boucle du début (verte A, 17/12)"] = HandsOnStart.GreenAPath,
 }
 
 return function(test: TestKit.TestFn)

@@ -90,6 +90,10 @@ HandsOnCameraRules.TuneKeys = table.freeze({
 	"SlateScale",
 	"FaceTurns",
 	"MarkScale",
+	-- Caméra de l'écran du PC (Config PcView, storyboard du 17/12) : relue à chaque ouverture du PC.
+	"PcBackStuds",
+	"PcUpStuds",
+	"PcFov",
 })
 
 function HandsOnCameraRules.TuneAttribute(key: string): string
@@ -105,6 +109,9 @@ function HandsOnCameraRules.Default(key: unknown): number?
 	if value == nil then
 		value = (HandsOnStart.StampProps :: any)[key]
 	end
+	if value == nil then
+		value = (HandsOnStart.PcView :: any)[key]
+	end
 	return if typeof(value) == "number" then value else nil
 end
 
@@ -119,8 +126,12 @@ function HandsOnCameraRules.Value(key: string, override: unknown): number
 		return default
 	end
 	local value = override :: number
-	if key == "Fov" then
+	if key == "Fov" or key == "PcFov" then
 		return math.clamp(value, 20, 110)
+	elseif key == "PcBackStuds" then
+		return math.clamp(value, 1, 20) -- jamais derrière l'écran
+	elseif key == "PcUpStuds" then
+		return math.clamp(value, -3, 5)
 	elseif key == "PitchDegrees" then
 		return math.clamp(value, -30, 80)
 	elseif key == "PassWidthStuds" or key == "ToolScale" or key == "SlateScale" then

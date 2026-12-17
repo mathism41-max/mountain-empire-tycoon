@@ -388,11 +388,12 @@ return function(test: TestKit.TestFn)
 		-- Guichet et tapis confondus : aucun NaN.
 		local flat = R.Places(counter, counter, counter)
 		True(flat.stand.X == flat.stand.X and flat.rack.X == flat.rack.X, "aucun NaN")
-		-- Lot 3 : le PC, près du tapis, du côté de la location ; trois places distinctes (studs).
-		True(p.pc.X > 20 and p.pc.Y > -34, "côté location, en arrière du tapis")
+		-- Lot 3, puis storyboard du 17/12 : le PC est dans sa planque, du côté OPPOSÉ à la location (à l'écart du chemin
+		-- des clients servis), derrière le comptoir ; trois places distinctes (studs).
+		True(p.pc.X < 20 and p.pc.Y > -34, "côté opposé à la location, en arrière du tapis")
 		True((p.pc - mat).Magnitude * 2.5 > C.CounterReachStuds + C.PcReachStuds, "PC et tapis distincts")
 		True((p.pc - p.rack).Magnitude * 2.5 > C.RackReachStuds + C.PcReachStuds, "PC et râtelier distincts")
-		True(old.pc.X < 20, "ancien début : location à gauche, PC à gauche")
+		True(old.pc.X > 20, "ancien début : location à gauche, planque du PC à droite")
 		True((old.pc - old.rack).Magnitude * 2.5 > C.RackReachStuds + C.PcReachStuds)
 		local atPc = R.Where(p.pc * 2.5, mat * 2.5, p.rack * 2.5, p.pc * 2.5)
 		True(atPc.atPc == true and not atPc.atCounter and not atPc.atRack, "au PC")
