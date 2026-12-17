@@ -202,6 +202,11 @@ export type HandsOnStartConfig = {
 	-- Caméra de l'écran du PC (Controllers/HandsOnPcController) : recul derrière l'écran, hauteur, champ. Réglable en
 	-- direct par MET_Debug « HandsOnView » (PcBackStuds, PcUpStuds, PcFov), relu à chaque ouverture du PC.
 	PcView: { PcBackStuds: number, PcUpStuds: number, PcFov: number },
+	-- Pas au sol de la boucle (décision du créateur du 17/12 ; règles pures : Utilities/HandsOnGuide) : la 1re fois de
+	-- chaque action, les pas mènent au bon endroit ; une action déjà apprise n'en a plus, SAUF s'il ne la fait pas :
+	-- ils reviennent après RemindIdleSeconds sans avancer, ou dès qu'il est à plus de RemindFarStuds de l'endroit
+	-- (à plat), et repartent quand il y arrive (ArriveStuds, comme les pas de UI/PadGuide : 3 m = 7,5 studs).
+	Guide: { RemindIdleSeconds: number, RemindFarStuds: number, ArriveStuds: number },
 }
 
 local Config: HandsOnStartConfig = table.freeze({
@@ -401,6 +406,8 @@ local Config: HandsOnStartConfig = table.freeze({
 	-- Avant le 17/12 : 5,5 studs devant l'écran, champ du joueur (70). Un peu plus loin et plus serré : la planque se
 	-- voit autour de l'écran.
 	PcView = table.freeze({ PcBackStuds = 7.5, PcUpStuds = 0.5, PcFov = 60 }),
+	-- Valeurs de départ, À RÉGLER au Play : 15 s sans avancer, ou plus de 18 m (45 studs) de l'endroit ; arrivé à 3 m.
+	Guide = table.freeze({ RemindIdleSeconds = 15, RemindFarStuds = 45, ArriveStuds = 7.5 }),
 })
 
 local function positiveInteger(value: number): boolean
@@ -514,6 +521,12 @@ assert(
 		and Config.PcView.PcFov >= 20
 		and Config.PcView.PcFov <= 110,
 	"[Config.HandsOnStart] caméra du PC invalide"
+)
+assert(
+	Config.Guide.RemindIdleSeconds > 0
+		and Config.Guide.ArriveStuds > 0
+		and Config.Guide.RemindFarStuds > Config.Guide.ArriveStuds,
+	"[Config.HandsOnStart] pas au sol invalides (délai > 0, 0 < arrivée < éloignement)"
 )
 for name, id in Config.Animations do
 	assert(id >= 0 and id == math.floor(id), `[Config.HandsOnStart] animation {name} : identifiant invalide`)

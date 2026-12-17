@@ -241,6 +241,7 @@ local EXPECTED_SPECS = {
 	"HandsOnShapes.spec", -- 2026-12-17 : 2 formes de la 1re piste verte (interrupteur HandsOnShapes, Remote HandsOnShape)
 	"HandsOnSave.spec", -- 2026-12-17 : achats du début sauvegardés (champ facultatif `handsOn` / `ho`)
 	"HandsOnTrack.spec", -- 2026-12-17 : storyboard du début (téléski court, couloir, 1er skieur, planque du PC)
+	"HandsOnGuide.spec", -- 2026-12-17 : pas au sol de la boucle du début (1re fois de chaque action, pas qui reviennent)
 	"BuyAll.spec", -- 2026-12-11 : DEC-144 point 4, « Tout acheter » par ligne (UpgradeRules.PlanBuyAll, Remote StepBuyAll)
 	"TrialProfile.spec", -- 2026-12-11 : profil d'essai de Studio, le reset du nouveau début refuse le vrai profil
 	"NextAction.spec",
