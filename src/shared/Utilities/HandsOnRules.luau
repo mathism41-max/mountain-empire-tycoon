@@ -34,6 +34,8 @@
 --   HandsOnRules.Stage(repaired, slopeOpen): "Repair" | "Pc" | "Customers"
 --   HandsOnRules.BoltPending(input): boolean                 -- réparation proposée (lu par HeritageCinematic)
 --   HandsOnRules.CanBuy(price, balance, lit, item): (boolean, string?)
+--   Lot 4, Léa : LeaState(served, hired), LeaLevel(steps), LeaStampSeconds(level), LeaTrainPrice(level),
+--   CheckHire(input), CheckTrain(input), LeaStamp(state, now, level): (State, ids, cents), Team(lea, level, balance)
 --   HandsOnRules.Spawn(state, now, count): (State, { Event }?) -- arrivée forcée (preuve MET_Debug), places libres seulement
 --   HandsOnRules.Press(state, now, where, context?): (State, Outcome)
 --   HandsOnRules.PcLit(repaired, slopeOpen): boolean / HandsOnRules.PcOffer(slopeOpen): string?
@@ -201,9 +203,122 @@ function HandsOnRules.PcOffer(slopeOpen: boolean): string?
 	return if slopeOpen then nil else "GreenSlope"
 end
 
--- Clients par arrivée : 1, puis GroupSize à partir de GroupAfterSeconds de boucle.
-function HandsOnRules.GroupSize(elapsed: number): number
+-- Clients par arrivée : 1, puis GroupSize à partir de GroupAfterSeconds de boucle ; Léa embauchée : LeaGroupSize.
+function HandsOnRules.GroupSize(elapsed: number, leaHired: boolean?): number
+	if leaHired then
+		return HandsOnStart.LeaGroupSize
+	end
 	return if finite(elapsed) and elapsed >= HandsOnStart.GroupAfterSeconds then HandsOnStart.GroupSize else 1
+end
+
+-- ===== Lot 4 : Léa =====
+-- Rien n'est stocké ici : `served` = compteur EXISTANT des clients servis par le joueur (onboarding.servedByHand),
+-- `hired` et les pastilles du trait = champ `crew` existant (CrewService). Débloquer n'est pas embaucher.
+
+export type LeaState = "Locked" | "Ready" | "Hired"
+
+function HandsOnRules.LeaState(served: number, hired: boolean): LeaState
+	if hired then
+		return "Hired"
+	end
+	return if finite(served) and served >= HandsOnStart.LeaUnlockServed then "Ready" else "Locked"
+end
+
+-- Niveau du trait (0..LeaLevels) à partir des pastilles de l'équipe existante (qui en compte plus : bornées).
+function HandsOnRules.LeaLevel(steps: unknown): number
+	if typeof(steps) ~= "number" or not finite(steps) then
+		return 0
+	end
+	return math.clamp(math.floor(steps), 0, HandsOnStart.LeaLevels)
+end
+
+-- Délai entre l'arrivée d'un client à la fenêtre et le tampon de Léa.
+function HandsOnRules.LeaStampSeconds(level: number): number
+	return HandsOnStart.LeaStampSeconds - HandsOnRules.LeaLevel(level) * HandsOnStart.LeaStampStepSeconds
+end
+
+-- Prix du niveau SUIVANT (level = niveau actuel) : LeaTrainCents × LeaTrainFactor^level, entier. nil au maximum.
+function HandsOnRules.LeaTrainPrice(level: number): number?
+	local current = HandsOnRules.LeaLevel(level)
+	if current >= HandsOnStart.LeaLevels then
+		return nil
+	end
+	return math.floor(HandsOnStart.LeaTrainCents * HandsOnStart.LeaTrainFactor ^ current + 0.5)
+end
+
+export type TeamInput = { lea: LeaState, level: number, balance: number, atPc: boolean, lit: boolean }
+
+local function teamGate(input: TeamInput): string?
+	if not input.atPc then
+		return "TooFar"
+	end
+	return if input.lit then nil else "PcOff"
+end
+
+-- Embauche au PC : (accepté, refus, prix). Refus : "TooFar", "PcOff", "Locked" (pas débloquée), "Owned", "Funds".
+function HandsOnRules.CheckHire(input: TeamInput): (boolean, string?, number?)
+	local gate = teamGate(input)
+	if gate then
+		return false, gate, nil
+	end
+	if input.lea ~= "Ready" then
+		return false, if input.lea == "Hired" then "Owned" else "Locked", nil
+	end
+	local price = HandsOnStart.LeaHireCents
+	if not finite(input.balance) or input.balance < price then
+		return false, "Funds", price
+	end
+	return true, nil, price
+end
+
+-- Amélioration du trait au PC : (accepté, refus, prix, niveau après). Refus : "TooFar", "PcOff", "Locked" (pas
+-- embauchée), "Cap" (dernier niveau), "Funds".
+function HandsOnRules.CheckTrain(input: TeamInput): (boolean, string?, number?, number?)
+	local gate = teamGate(input)
+	if gate then
+		return false, gate, nil, nil
+	end
+	if input.lea ~= "Hired" then
+		return false, "Locked", nil, nil
+	end
+	local level = HandsOnRules.LeaLevel(input.level)
+	local price = HandsOnRules.LeaTrainPrice(level)
+	if price == nil then
+		return false, "Cap", nil, nil
+	end
+	if not finite(input.balance) or input.balance < price then
+		return false, "Funds", price, nil
+	end
+	return true, nil, price, level + 1
+end
+
+-- Léa tamponne : chaque client à la fenêtre depuis LeaStampSeconds(level) passe aux skis (StampCents chacun, sans
+-- appui du joueur). Renvoie le MÊME état, aucune id et 0 si personne n'est prêt. Un client n'est payé qu'une fois
+-- (sa phase avance ici, comme à l'appui : le joueur qui tamponne en même temps au 2e poste trouve la phase suivante).
+function HandsOnRules.LeaStamp(state: State, now: number, level: number): (State, { number }, number)
+	if not finite(now) then
+		return state, {}, 0
+	end
+	local delay = HandsOnRules.LeaStampSeconds(level)
+	local after: State? = nil
+	local ids: { number } = {}
+	for i, customer in state.customers do
+		if customer.phase == "WaitStamp" and now - customer.phaseAt >= delay then
+			local current = after or copy(state)
+			after = current
+			local stamped = table.clone(customer)
+			stamped.phase = "WaitSkis"
+			stamped.phaseAt = now
+			current.customers[i] = stamped
+			table.insert(ids, customer.id)
+		end
+	end
+	if after == nil then
+		return state, ids, 0
+	end
+	local cents = #ids * HandsOnStart.StampCents
+	after.paidCents = state.paidCents + cents
+	return after, ids, cents
 end
 
 function HandsOnRules.Count(state: State): Counts
@@ -253,7 +368,7 @@ end
 
 -- Fait avancer ce qui dépend du temps (marches, arrivées). Renvoie le MÊME état (et nil) si rien ne change.
 -- `arrivalsOpen` (faux : aucune arrivée, la piste n'est pas encore ouverte ; absent = vrai).
-function HandsOnRules.Tick(state: State, now: number, arrivalsOpen: boolean?): (State, { Event }?)
+function HandsOnRules.Tick(state: State, now: number, arrivalsOpen: boolean?, leaHired: boolean?): (State, { Event }?)
 	if not finite(now) then
 		return state, nil
 	end
@@ -283,7 +398,7 @@ function HandsOnRules.Tick(state: State, now: number, arrivalsOpen: boolean?): (
 	-- Arrivée due : seulement s'il reste une place (sinon elle attend, et part dès qu'une place se libère).
 	if arrivalsOpen ~= false and now >= state.nextArrivalAt and freeSlot((after or state).customers) ~= nil then
 		local current = edit()
-		add(current, now, HandsOnRules.GroupSize(now - state.startedAt), events)
+		add(current, now, HandsOnRules.GroupSize(now - state.startedAt, leaHired), events)
 		-- Cadence d'arrivée en arrivée : la suivante est due ArrivalSeconds après CELLE-CI.
 		current.nextArrivalAt = now + HandsOnStart.ArrivalSeconds
 	end

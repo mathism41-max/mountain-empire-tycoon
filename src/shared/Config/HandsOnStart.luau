@@ -48,6 +48,20 @@ export type HandsOnStartConfig = {
 	-- Objectifs de l'ancien début validés SANS prime tant que l'interrupteur est allumé pour le joueur (l'achat au PC
 	-- coûte son prix, rien d'autre) : marqués réussis pour toujours, jamais payés ensuite.
 	UnpaidObjectives: { string },
+	-- Lot 4 : Léa (décisions du créateur du 17/12). Un compteur de clients servis en entier la DÉBLOQUE (jamais
+	-- affiché en chiffres) ; on l'EMBAUCHE au PC (gros achat) ; embauchée, elle tamponne seule et il vient plus de
+	-- monde ; UN seul trait s'améliore (sa vitesse), LeaLevels fois, chaque niveau × LeaTrainFactor.
+	LeaUnlockServed: number, -- clients servis en entier par le joueur avant « Léa veut travailler ici ! »
+	LeaHireCents: number, -- prix de l'embauche au PC (sera recalé au lot 5 ; visé : vers 7 à 8 min de jeu)
+	LeaTrainCents: number, -- prix du 1er niveau de son trait
+	LeaTrainFactor: number, -- chaque niveau suivant coûte × ce facteur (arrondi à l'entier)
+	LeaLevels: number, -- niveaux du trait
+	LeaStampSeconds: number, -- elle tamponne un client ce délai après son arrivée à la fenêtre (niveau 0)
+	LeaStampStepSeconds: number, -- chaque niveau raccourcit ce délai d'autant
+	LeaGroupSize: number, -- Léa embauchée : clients par arrivée (toutes les ArrivalSeconds)
+	LeaPost: string, -- poste de l'équipe existante (champ `crew`, CrewService)
+	LeaTrait: string, -- LE trait utilisé, parmi ceux de l'équipe existante
+	LeaWaitSideMeters: number, -- débloquée, pas embauchée : elle attend à cette distance du tapis, côté opposé au PC
 	-- Personnage du client (gabarit nommé de Config/CharacterRigs.Named) ; absent : pas de corps, le jeu continue.
 	CustomerRig: string,
 }
@@ -83,7 +97,18 @@ local Config: HandsOnStartConfig = table.freeze({
 	PcSideMeters = 6,
 	PcBackMeters = 6,
 	LeaveSlopeMaxMeters = 20,
-	UnpaidObjectives = table.freeze({ "TraceSlope", "OpenStation" }),
+	UnpaidObjectives = table.freeze({ "TraceSlope", "OpenStation", "HireFirst" }),
+	LeaUnlockServed = 20,
+	LeaHireCents = 1_800,
+	LeaTrainCents = 2_500,
+	LeaTrainFactor = 1.8,
+	LeaLevels = 5,
+	LeaStampSeconds = 2.5,
+	LeaStampStepSeconds = 0.3,
+	LeaGroupSize = 3,
+	LeaPost = "Tickets",
+	LeaTrait = "Speed",
+	LeaWaitSideMeters = 5,
 	CustomerRig = "Staff",
 })
 
@@ -98,6 +123,21 @@ assert(Config.WalkInSeconds > 0 and Config.WalkOutSeconds > 0, "[Config.HandsOnS
 assert(positiveInteger(Config.GroupSize) and Config.GroupAfterSeconds >= 0, "[Config.HandsOnStart] groupes invalides")
 assert(positiveInteger(Config.QueueMax) and positiveInteger(Config.QueueColumns), "[Config.HandsOnStart] file invalide")
 assert(Config.GroupSize <= Config.QueueMax, "[Config.HandsOnStart] groupe plus grand que la file")
+assert(positiveInteger(Config.LeaUnlockServed), "[Config.HandsOnStart] LeaUnlockServed invalide")
+assert(positiveInteger(Config.LeaHireCents), "[Config.HandsOnStart] LeaHireCents invalide")
+assert(
+	positiveInteger(Config.LeaTrainCents) and Config.LeaTrainFactor >= 1,
+	"[Config.HandsOnStart] prix du trait invalides"
+)
+assert(positiveInteger(Config.LeaLevels), "[Config.HandsOnStart] LeaLevels invalide")
+assert(
+	Config.LeaStampSeconds - Config.LeaLevels * Config.LeaStampStepSeconds > 0,
+	"[Config.HandsOnStart] cadence de Léa nulle ou négative au dernier niveau"
+)
+assert(
+	positiveInteger(Config.LeaGroupSize) and Config.LeaGroupSize <= Config.QueueMax,
+	"[Config.HandsOnStart] LeaGroupSize invalide"
+)
 assert(Config.QueueSideMeters > 0 and Config.QueueBackMeters > 0, "[Config.HandsOnStart] écarts de file invalides")
 assert(
 	positiveInteger(Config.CarryPairs) and Config.CarryPairsMax >= Config.CarryPairs,
