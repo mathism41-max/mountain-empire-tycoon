@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+elevenlabs_music.py : musique sur mesure de la cinematique d'ouverture (21 s, calee sur les plans), API Music
+d'ElevenLabs (decision de Mathis du 2026-12-18 : musique et sons faits sur mesure, plus de musique de banque Roblox).
+Proprietaire : lead-luau-developer (outil) ; les pistes retenues sont choisies par Mathis a l'ecoute.
+
+- La cle est lue dans ELEVENLABS_API_KEY (PC de Mathis) ; jamais ecrite, affichee ni journalisee.
+- Plan de composition (modele music_v2_5, durees respectees) cale sur Config/HandsOnOpening :
+  0-8,5 s Marcel sur son banc (melodie douce) ; 8,5-11,5 s elle ralentit et s'eteint ; 11,5-14,5 s presque silence
+  (le vent de la scene) ; 14,5-21 s la meme melodie revient, plus lumineuse (Marcel leve les yeux, la cle).
+- Fichiers : assets/audio/candidats/ouverture-elevenlabs/<variante>.mp3 ; un fichier deja present n'est pas refait
+  (credits) sauf --force. Rien n'est envoye sur Roblox.
+
+Usage (racine du depot) :  py -3 -I tools/audio/elevenlabs_music.py [--only A B] [--force]
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+API = "https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128"
+MODEL = "music_v2_5"
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "assets" / "audio" / "candidats" / "ouverture-elevenlabs"
+
+NEG = ["vocals", "choir", "drums", "percussion loops", "electronic", "epic", "fanfare", "brass", "dark", "horror"]
+
+# Variante -> (instruments du theme, instruments du retour)
+VARIANTS: dict[str, tuple[list[str], list[str]]] = {
+    "A_piano_celesta": (
+        ["felt piano", "celesta doubling the melody", "very light sleigh bells"],
+        ["felt piano", "celesta", "soft warm strings", "glockenspiel"],
+    ),
+    "B_boite_a_musique": (
+        ["wooden music box melody", "soft nylon string guitar", "light pizzicato strings"],
+        ["music box", "nylon guitar", "soft flute", "warm strings"],
+    ),
+    "C_piano_cordes": (
+        ["solo upright piano", "soft cello pad", "gentle harp"],
+        ["upright piano", "soft string ensemble", "harp", "gentle french horn pad"],
+    ),
+}
+
+
+def plan(theme: list[str], back: list[str]) -> dict:
+    base = ["cozy cartoon winter game", "instrumental", "simple 4-bar lullaby melody", "D major", "72 BPM",
+            "intimate", "warm", "great production quality"]
+    return {
+        "chunks": [
+            {"text": "[Intro]", "duration_ms": 8500,
+             "positive_styles": base + theme + ["gently playful", "lively little ski village at dusk"],
+             "negative_styles": NEG, "context_adherence": "high"},
+            {"text": "[Falling asleep]", "duration_ms": 3000,
+             "positive_styles": theme + ["same melody slowing down", "ritardando", "thinning out",
+                                         "fewer notes", "fading to silence", "decrescendo"],
+             "negative_styles": NEG + ["loud", "new melody"], "context_adherence": "high"},
+            {"text": "[Silence] {near silence}", "duration_ms": 3000,
+             "positive_styles": ["near silence", "single very soft sustained low note", "almost nothing",
+                                 "faint", "still"],
+             "negative_styles": NEG + ["melody", "loud", "rhythm"], "context_adherence": "high"},
+            {"text": "[Return]", "duration_ms": 6500,
+             "positive_styles": back + ["same lullaby melody returns", "brighter and hopeful", "one octave higher",
+                                        "gentle swell", "ends on a soft resolved chord", "tender"],
+             "negative_styles": NEG + ["abrupt ending", "sad"], "context_adherence": "high"},
+        ]
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", nargs="*")
+    ap.add_argument("--force", action="store_true")
+    a = ap.parse_args()
+    key = os.environ.get("ELEVENLABS_API_KEY")
+    if not key:
+        print("ELEVENLABS_API_KEY absente")
+        return 1
+    OUT.mkdir(parents=True, exist_ok=True)
+    for name, (theme, back) in VARIANTS.items():
+        if a.only and name not in a.only:
+            continue
+        dest = OUT / f"{name}.mp3"
+        if dest.exists() and not a.force:
+            print(f"{name} : deja la")
+            continue
+        body = json.dumps({"composition_plan": plan(theme, back), "model_id": MODEL}).encode()
+        req = urllib.request.Request(API, data=body, method="POST",
+                                     headers={"xi-api-key": key, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                dest.write_bytes(r.read())
+            print(f"{name} : ok ({dest.stat().st_size // 1024} Ko)")
+        except urllib.error.HTTPError as e:
+            print(f"{name} : erreur HTTP {e.code} {e.read()[:300]!r}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
