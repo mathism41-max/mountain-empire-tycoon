@@ -16,6 +16,7 @@
 local Alpha = require(script.Parent.Parent.Types.Alpha)
 local CollectionSave = require(script.Parent.CollectionSave)
 local Limits = require(script.Parent.Parent.Config.Limits)
+local MultPrices = require(script.Parent.MultPrices)
 local RenownRules = require(script.Parent.RenownRules)
 local Station = require(script.Parent.Parent.Types.Station)
 
@@ -185,7 +186,15 @@ local function decodeAway(raw: unknown, tally: Tally): Alpha.AwayData
 		departedAt = clampInt(r.t, 0, INT_MAX, 0, tally),
 		-- Relecture QA MA6 : borne de DÉCODAGE = garde-fou actuel, ou plus grand plafond des paliers quand la courbe B est
 		-- active (le plafond du palier du joueur s'applique au calcul : OfflineRules, RenownTier.OfflineRefCap).
-		refCents = clampInt(r.r, 0, RenownRules.OfflineRefDecodeCap(), 0, tally),
+		-- Audit du 17/12 (point B) : économie multiplicative : même plafond qu'au calcul (MultPrices.OfflineRefCap),
+		-- sinon la référence sauvegardée retombait à 15 000 €/min à chaque rechargement.
+		refCents = clampInt(
+			r.r,
+			0,
+			if MultPrices.Enabled() then MultPrices.OfflineRefCap() else RenownRules.OfflineRefDecodeCap(),
+			0,
+			tally
+		),
 		roles = clampInt(r.n, 0, #Alpha.StaffRoleList, 0, tally),
 		wasOpen = flag(r.o, tally),
 		teleport = flag(r.p, tally),

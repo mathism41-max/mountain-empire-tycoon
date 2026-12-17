@@ -15,8 +15,19 @@
 
 local EconomyMult = require(script.Parent.Parent.Config.EconomyMult)
 local Features = require(script.Parent.Parent.Config.Features)
+local Limits = require(script.Parent.Parent.Config.Limits)
 
 local MultPrices = {}
+
+-- Audit du 17/12 (point B) : plafond de la référence hors ligne (centimes / min) de l'économie multiplicative, à UN
+-- seul endroit : le calcul (OfflineService) ET la relecture de la sauvegarde (AlphaSave) lisent la même valeur. Avant,
+-- la relecture gardait l'ancien plafond (15 000 €/min) et rabotait la référence à chaque reconnexion.
+-- Garde-fou (DEC-183) : 8 h d'absence ne dépassent jamais Limits.MaxCents.
+local OFFLINE_REF_CAP = math.floor(Limits.MaxCents / (8 * 60))
+
+function MultPrices.OfflineRefCap(): number
+	return OFFLINE_REF_CAP
+end
 
 local PRICES: { [string]: number } = {}
 -- Test PS5 du 14/12 (option A cachée, créateur) : palier qu'il faut avoir OUVERT pour acheter la clé. Ouvreur du palier p :

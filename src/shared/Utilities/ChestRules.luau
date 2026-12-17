@@ -309,6 +309,23 @@ function ChestRules.Pool(rarity: string): { string }?
 	return POOLS[rarity]
 end
 
+-- Audit du 17/12 (point A) : recette (centimes / min) qui sert au prix d'un coffre = la plus grande des deux :
+-- recette en direct (`live`, nil juste après une reconnexion ou station à l'arrêt) et référence sauvegardée par le
+-- serveur (`savedRef` : away.refCents). Avant, une recette en direct absente donnait le prix minimum (500 €) à un
+-- joueur riche qui revenait. nil : aucune des deux n'est lisible (joueur neuf : prix de la Config).
+function ChestRules.PriceIncome(live: unknown, savedRef: unknown): number?
+	local function valid(value: unknown): number
+		return if typeof(value) == "number"
+				and value == value
+				and value > 0
+				and value < math.huge
+			then value :: number
+			else 0
+	end
+	local best = math.max(valid(live), valid(savedRef))
+	return if best > 0 then math.min(best, 2 ^ 53 - 1) else nil
+end
+
 -- Prix d'un coffre en euros du jeu (centimes) pour un joueur au palier de renommée `tier` (COFFRES_V7 §21.3). Courbe B
 -- éteinte : prix de la Config (palier 0, inchangés) ; allumée : sig2(ShopMinutes.Chests[genre] × refStartCents du
 -- palier). nil si le genre est inconnu.
@@ -319,9 +336,7 @@ function ChestRules.PriceCents(kind: ChestKind, tier: number, incomePerMinute: n
 	end
 	local minutes = (EconomyRenown.ShopMinutes.Chests :: { [string]: number })[kind]
 	local validMinutes = typeof(minutes) == "number" and minutes == minutes and minutes > 0
-	local base = if RenownRules.Enabled and validMinutes
-		then RenownRules.ShopPriceCents(minutes, tier)
-		else spec.price
+	local base = if RenownRules.Enabled and validMinutes then RenownRules.ShopPriceCents(minutes, tier) else spec.price
 	-- 15/12 (Play du créateur : coffre à 50 K € avec 20 Md € en poche) : jamais moins que ses minutes de VRAIE
 	-- recette (`incomePerMinute`, multiplicateur compris), même courbe B éteinte.
 	if

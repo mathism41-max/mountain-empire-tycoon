@@ -64,7 +64,8 @@ local MultRules = require(Shared.Utilities.MultRules)
 -- DEC-183 (Play du 15/12 : 5,6 M € pour 15 min d'absence à 3,4 Md €/s) : avec les achats multiplicatifs, la référence
 -- hors ligne suit la VRAIE recette mesurée (fenêtre des encaissements clients, temporaires ôtés) ; les plafonds de
 -- l'ancienne courbe B (1,5 M €/min) ne s'appliquent plus. Garde-fou : 8 h d'absence ne dépassent jamais Limits.MaxCents.
-local MULT_REF_CAP = math.floor(Limits.MaxCents / (8 * 60))
+-- Audit du 17/12 (point B) : valeur lue dans MultPrices.OfflineRefCap, la même que la relecture (AlphaSave).
+local MULT_REF_CAP = MultPrices.OfflineRefCap()
 
 local function refCapOf(data: any): number
 	if MultPrices.Enabled() then

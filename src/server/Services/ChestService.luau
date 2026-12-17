@@ -196,14 +196,19 @@ end
 -- tant que la courbe B est éteinte. nil : profil absent ou genre inconnu. Lu par Buy (ChestBuy) et la vitrine.
 -- 15/12 : recette actuelle (centimes / min) multiplicateur compris, d'après les attributs posés par le SERVEUR
 -- (VisitorService : IncomePerMinute, avant le multiplicateur ; EconomyService : MultFactor). nil : rien de lisible.
-local function currentIncome(player: Player): number?
+-- Audit du 17/12 (point A) : jamais moins que la référence SAUVEGARDÉE (data.away.refCents, centimes / min, écrite
+-- par OfflineService) : juste après une reconnexion, ou station à l'arrêt, IncomePerMinute n'est pas encore publié et
+-- le coffre retombait au prix minimum. `data` : profil.Data du joueur.
+local function currentIncome(player: Player, data: any): number?
+	local live: number? = nil
 	local base = player:GetAttribute(ATTR.IncomePerMinute)
-	if typeof(base) ~= "number" or base ~= base or base <= 0 then
-		return nil
+	if typeof(base) == "number" and base == base and base > 0 then
+		local factor = player:GetAttribute(ATTR.MultFactor)
+		local f = if typeof(factor) == "number" and factor == factor and factor >= 1 then factor else 1
+		live = math.min(base * f, 2 ^ 53 - 1)
 	end
-	local factor = player:GetAttribute(ATTR.MultFactor)
-	local f = if typeof(factor) == "number" and factor == factor and factor >= 1 then factor else 1
-	return math.min(base * f, 2 ^ 53 - 1)
+	local away = if typeof(data) == "table" then data.away else nil
+	return ChestRules.PriceIncome(live, if typeof(away) == "table" then away.refCents else nil)
 end
 
 function ChestService.PriceFor(player: Player, kind: Chest.ChestKind): number?
@@ -211,7 +216,7 @@ function ChestService.PriceFor(player: Player, kind: Chest.ChestKind): number?
 	if profile == nil then
 		return nil
 	end
-	return ChestRules.PriceCents(kind, RenownTier.TierOf(profile.Data), currentIncome(player))
+	return ChestRules.PriceCents(kind, RenownTier.TierOf(profile.Data), currentIncome(player, profile.Data))
 end
 
 local function refuse(player: Player, reason: string, err: string, action: ClientContract.ActionKind?)
@@ -254,7 +259,7 @@ local function pickerState(player: Player): Chest.PickerState?
 		luck = LuckService.For(player),
 		tier = RenownTier.TierOf(data), -- DEC-189
 	})
-	state.prices = shopPrices(data, currentIncome(player))
+	state.prices = shopPrices(data, currentIncome(player, data))
 	state.restricted = RegionPolicyService.IsPaidRandomRestricted(player)
 	-- DEC-189 (Play du 16/12) : coffre unique pas encore en vente : dire quand (« 786 / 1 000 clients »).
 	local single = ChestRules.Spec(EconomyShop.SingleChest.Kind)

@@ -18,6 +18,7 @@ local HeritageTypes = require(ReplicatedStorage.Shared.Types.Heritage)
 local Limits = require(ReplicatedStorage.Shared.Config.Limits)
 local LiveSave = require(ReplicatedStorage.Shared.Utilities.LiveSave)
 local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
+local MultPrices = require(ReplicatedStorage.Shared.Utilities.MultPrices)
 local PlayerData = require(ReplicatedStorage.Shared.Types.PlayerData)
 local RenownRules = require(ReplicatedStorage.Shared.Utilities.RenownRules)
 local RobuxShopRules = require(ReplicatedStorage.Shared.Utilities.RobuxShopRules)
@@ -542,7 +543,7 @@ return function(test: TestKit.TestFn)
 			k = -4,
 		}
 		record.staff = { SnowGroomer = 2, Waiter = 9, Cashier = 0, Janitor = 1 }
-		record.away = { t = NOW - 60, r = Limits.MaxOfflineRefCents * 10, n = 7, o = 2, p = 1 }
+		record.away = { t = NOW - 60, r = Limits.MaxCents, n = 7, o = 2, p = 1 }
 		record.returnReward = { a = NOW, u = 9 }
 		record.domain = { l = -5, d = 12.7 }
 		record.guide = { f = 4, b = 2, v = 1e9, l = -1, p = 250 }
@@ -590,7 +591,11 @@ return function(test: TestKit.TestFn)
 		Nil(data.staff.Cashier)
 		Nil((data.staff :: any).Janitor)
 		-- Absence et retour bornés.
-		Equal(data.away.refCents, Limits.MaxOfflineRefCents)
+		-- Audit du 17/12 (point B) : plafond de relecture = celui du calcul (économie multiplicative), sinon l'ancien.
+		Equal(
+			data.away.refCents,
+			if MultPrices.Enabled() then MultPrices.OfflineRefCap() else RenownRules.OfflineRefDecodeCap()
+		)
 		Equal(data.away.roles, #Alpha.StaffRoleList)
 		Equal(data.away.wasOpen, false, "valeur inconnue -> station fermée (0 €)")
 		Equal(data.away.teleport, true)

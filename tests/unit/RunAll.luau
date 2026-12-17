@@ -278,6 +278,7 @@ local EXPECTED_SPECS = {
 	"NextStep.spec", -- 2026-12-15 : DEC-181, « Pour aller plus loin » d'un menu bloqué (UI/NextStepRules)
 	"MultNoDrop.spec", -- 2026-12-14 : test PS5, aucun achat ne baisse le facteur ni la base du guichet ; fin de Fête
 	"OfflineMult.spec", -- 2026-12-15 (DEC-185) : hors ligne 10 %, 2 h puis 4 h au plus
+	"Audit1712.spec", -- 2026-12-17 (audit Fable, points A et B) : coffre jamais au prix minimum au retour, référence hors ligne relue intacte
 	"MultTierLock.spec", -- 2026-12-14 : option A cachée, clé d'un palier fermé ni vendue ni affichée
 	"PS5Lot1412.spec", -- 2026-12-14 : €/s affichés sans Fête, trouvaille de Steve, Fête offerte, catalogue Bâtir
 	"MeasureKeys.spec", -- 2026-12-14 : liste d'achats de MET_Debug « MeasureBase » (clés, inventaire du simulateur, CSV collé)
