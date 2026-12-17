@@ -22,7 +22,11 @@ export type RigMode = "R15" | "Legacy"
 -- (Services/CharacterRigService, journal en Studio). Identifiants vérifiés le 2026-12-10 (economy.roblox.com/v2/assets/
 -- <id>/details, mêmes données que MarketplaceService:GetProductInfo ; contrôle répété en Studio au démarrage) :
 -- créateur Roblox (id 1), type 11 Shirt, 12 Pants, 8 Hat, 43 Neck. Belles tenues des PNJ essentiels : plus tard.
-export type OutfitKind = "Hat" | "Face" | "Neck"
+-- Cheveux (décision du créateur du 2026-12-17) : tous les PNJ ont une coiffure (1 ou 2 restent chauves), toujours ni
+-- bonnet ni casque ni masque. Accessoire « Hair » RIGIDE, GRATUIT, publié par le compte Roblox (créateur id 1, type 41
+-- HairAccessory, prix 0 : vérifiés le 2026-12-17 sur economy.roblox.com/v2/assets/<id>/details). La couleur est celle
+-- de l'article (un accessoire classique ne se recolore pas). Liste : Config.HairStyles. Léa : Config.LeaHair, à elle.
+export type OutfitKind = "Hat" | "Face" | "Neck" | "Hair"
 export type OutfitItem = { id: number, kind: OutfitKind, name: string }
 
 export type Appearance = {
@@ -149,7 +153,12 @@ export type CharacterRigsConfig = {
 	SkiThickness: number, -- studs : hauteur des skis sous les pieds
 	SkiSize: Vector3,
 	SkiColors: { Color3 },
-	MaxAccessories: number, -- DEC-117 : tenues de foule simples (0 à 1 accessoire)
+	MaxAccessories: number, -- tenues de foule simples : une coiffure et, au plus, une écharpe
+	-- Coiffures permises (les seules utilisables dans Appearances et Named). `checked` faux : identifiant vérifié
+	-- (créateur, type, prix) mais accessoire récent, à confirmer en Studio (rigide, sans WrapLayer ; sinon le serveur
+	-- le retire du gabarit).
+	HairStyles: { { id: number, name: string, style: string, checked: boolean } },
+	LeaHair: number, -- la coiffure de Léa (natte châtain), portée par elle seule
 	LogSeconds: number, -- Studio seulement : bilan « [R15Rig] n animés / n visibles » toutes les LogSeconds secondes
 }
 
@@ -177,7 +186,7 @@ local Config: CharacterRigsConfig = {
 			-- combinaison de ski couleur du corps (à fabriquer)
 			shirtId = 0,
 			pantsId = 0,
-			accessories = {}, -- White Helmet with Goggles (113326416) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
+			accessories = { { id = 62234425, kind = "Hair", name = "Brown Hair" } }, -- White Helmet with Goggles (113326416) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
 		},
 		{
 			skin = Color3.fromHex("C68E64"),
@@ -195,7 +204,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 144076358, -- Blue and Black Motorcycle Shirt
 			pantsId = 382537569, -- Black Jeans
-			accessories = {}, -- Snow Patrol Beanie (99855766) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
+			accessories = { { id = 7193452166, kind = "Hair", name = "Short Curls - Black" } }, -- Snow Patrol Beanie (99855766) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
 		},
 		{
 			skin = Color3.fromHex("F3D2B7"),
@@ -214,7 +223,7 @@ local Config: CharacterRigsConfig = {
 			-- combinaison de ski couleur du corps (à fabriquer)
 			shirtId = 0,
 			pantsId = 0,
-			accessories = {}, -- Super Ski Goggles (151313133) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
+			accessories = { { id = 376526888, kind = "Hair", name = "Straight Blonde Hair" } }, -- Super Ski Goggles (151313133) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
 		},
 		{
 			skin = Color3.fromHex("8D5A3B"),
@@ -232,7 +241,10 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 144076436, -- Grey Striped Shirt with Denim Jacket
 			pantsId = 144076760, -- Dark Green Jeans
-			accessories = { { id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" } },
+			accessories = {
+				{ id = 7193450455, kind = "Hair", name = "Curly Afro - Black" },
+				{ id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" },
+			},
 		},
 		{
 			skin = Color3.fromHex("E0B08C"),
@@ -251,7 +263,10 @@ local Config: CharacterRigsConfig = {
 			-- combinaison de ski couleur du corps (à fabriquer)
 			shirtId = 0,
 			pantsId = 0,
-			accessories = { { id = 323420663, kind = "Neck", name = "Purple Winter Scarf" } },
+			accessories = {
+				{ id = 2956239660, kind = "Hair", name = "Belle Of Belfast Long Red Hair" },
+				{ id = 323420663, kind = "Neck", name = "Purple Winter Scarf" },
+			},
 		},
 		{
 			skin = Color3.fromHex("5E3A26"),
@@ -269,7 +284,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 398633584, -- Denim Jacket with White Hoodie
 			pantsId = 382538503, -- Black Jeans with Sneakers
-			accessories = {}, -- Snowboarding Beanie (100930416) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
+			accessories = {}, -- Snowboarding Beanie (100930416) retiré : pas de bonnet ni de masque (créateur, 2026-12-10) ; chauve (naturel)
 		},
 		{
 			skin = Color3.fromHex("F1C9A5"),
@@ -288,7 +303,7 @@ local Config: CharacterRigsConfig = {
 			-- combinaison de ski couleur du corps (à fabriquer)
 			shirtId = 0,
 			pantsId = 0,
-			accessories = {}, -- Winter Ski Cap (17614431) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
+			accessories = { { id = 376524487, kind = "Hair", name = "Blonde Spiked Hair" } }, -- Winter Ski Cap (17614431) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
 		},
 		{
 			skin = Color3.fromHex("B97A56"),
@@ -306,7 +321,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 398635081, -- Blue Plaid Shirt
 			pantsId = 129459077, -- Black Slacks
-			accessories = {},
+			accessories = { { id = 376527350, kind = "Hair", name = "Black Ponytail" } },
 		},
 	},
 	-- Play du Studio Director (2026-12-10) : le personnage qui tend la lettre à l'ouverture (Marcel le gardien,
@@ -330,7 +345,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = {}, -- ni bonnet ni masque (créateur, 2026-12-10)
+			accessories = { { id = 63690008, kind = "Hair", name = "Pal Hair" } }, -- ni bonnet ni masque (créateur, 2026-12-10)
 		},
 		-- Steve (DEC-112 : nom affiché Steve, identifiants EmileYoung / EmileOld inchangés), « L'héritage » (plans 2 à 6).
 		-- Retour du créateur (test PS5 du 2026-12-10) : « notre Steve actuel n'est pas un personnage Roblox » (rigs de
@@ -356,7 +371,10 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = { { id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" } },
+			accessories = {
+				{ id = 376548738, kind = "Hair", name = "Brown Charmer Hair" },
+				{ id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" },
+			},
 		},
 		EmileOld = {
 			skin = Color3.fromHex("DEB296"),
@@ -374,7 +392,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = { { id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" } },
+			accessories = { { id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" } }, -- chauve (naturel)
 		},
 		-- ===== PNJ du monde (règle du créateur, DEC-115 rappelée le 2026-12-10 : « Steve, comme tous les PNJ, devront être
 		-- des personnages Roblox »). Couleurs unies des fiches (assets/models/characters/*_FICHE.md, Art Bible §29 : une
@@ -398,7 +416,10 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = { { id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" } },
+			accessories = {
+				{ id = 9244150641, kind = "Hair", name = "Braided Hair - Cool Brown" },
+				{ id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" },
+			},
 		},
 		-- Lina, au volant de la dameuse (Config/GroomerFx.LinaColors) : veste rouge station, pantalon bleu nuit. ASSISE
 		-- (clip Sit ; client : GroomerFxController).
@@ -418,7 +439,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = {},
+			accessories = { { id = 376527350, kind = "Hair", name = "Black Ponytail" } },
 		},
 		-- Inspecteur du Guide des Neiges (Config/Characters.Inspector, fiche npc_inspector) : manteau bleu nuit, pantalon
 		-- sombre, teint d'un ancien ; carnet rouge dans la main gauche (pièce ajoutée par VisitorController).
@@ -438,7 +459,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = {},
+			accessories = { { id = 62234425, kind = "Hair", name = "Brown Hair" } },
 		},
 		-- Moniteur de l'école (Art Bible §29 : moniteurs en bleu PisteBlue, V1Look.Life.InstructorColor).
 		Instructor = {
@@ -457,7 +478,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = {},
+			accessories = { { id = 376524487, kind = "Hair", name = "Blonde Spiked Hair" } },
 		},
 		-- Enfant de l'école (élèves, file derrière le moniteur) : gabarit réduit (`scale`), veste repeinte par copie aux
 		-- couleurs des élèves (V1Look.Life.StudentColors ; client : R15Rig.NewNamed(clé, couleurs)).
@@ -477,7 +498,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = {},
+			accessories = { { id = 63690008, kind = "Hair", name = "Pal Hair" } },
 			scale = 0.75,
 		},
 		-- Pisteur (arbre v2 : REM_03, PIS_14, technicien REM_07) : veste rouge des secours, pantalon sombre.
@@ -497,7 +518,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = {},
+			accessories = { { id = 7193452166, kind = "Hair", name = "Short Curls - Black" } },
 		},
 		-- Personnel à pied de l'arbre v2 (saisonnier, photographe, serveur : figurants « touriste » des fiches) : veste
 		-- repeinte par figurant (`look.coat` de Config/SkillVisuals), crème par défaut.
@@ -517,7 +538,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = {},
+			accessories = { { id = 376548738, kind = "Hair", name = "Brown Charmer Hair" } },
 		},
 	},
 	-- Cinématiques d'abord (Marcel, Steve) ; PNJ du monde ensuite, après la foule (aucun n'est vu dans la 1re minute).
@@ -656,7 +677,20 @@ local Config: CharacterRigsConfig = {
 	SkiThickness = 0.15,
 	SkiSize = Vector3.new(0.35, 0.12, 5.2),
 	SkiColors = { Color3.fromHex("1B2A4E"), Color3.fromHex("C8282E"), Color3.fromHex("F2F2EE") },
-	MaxAccessories = 1,
+	MaxAccessories = 2,
+	HairStyles = {
+		{ id = 62234425, name = "Brown Hair", style = "court, brun", checked = true },
+		{ id = 63690008, name = "Pal Hair", style = "court, châtain", checked = true },
+		{ id = 376524487, name = "Blonde Spiked Hair", style = "court en pointes, blond", checked = true },
+		{ id = 376548738, name = "Brown Charmer Hair", style = "mi-long, brun", checked = true },
+		{ id = 376526888, name = "Straight Blonde Hair", style = "long, blond", checked = true },
+		{ id = 2956239660, name = "Belle Of Belfast Long Red Hair", style = "long, roux", checked = true },
+		{ id = 376527350, name = "Black Ponytail", style = "attaché, noir", checked = true },
+		{ id = 7193452166, name = "Short Curls - Black", style = "bouclé court, noir", checked = false },
+		{ id = 7193450455, name = "Curly Afro - Black", style = "bouclé, noir", checked = false },
+		{ id = 9244150641, name = "Braided Hair - Cool Brown", style = "natte, châtain (Léa)", checked = false },
+	},
+	LeaHair = 9244150641,
 	LogSeconds = 10,
 }
 
@@ -700,11 +734,28 @@ do
 			`[Config.CharacterRigs] apparence {index} : trop d'accessoires`
 		)
 		for _, item in look.accessories do
+			-- Ni bonnet, ni casque, ni masque (créateur, 2026-12-10 et 2026-12-17) : cheveux et écharpe seulement.
 			assert(
-				item.kind == "Hat" or item.kind == "Face" or item.kind == "Neck",
-				`[Config.CharacterRigs] apparence {index} : accessoire rigide seulement`
+				item.kind == "Hair" or item.kind == "Neck",
+				`[Config.CharacterRigs] apparence {index} : cheveux ou écharpe seulement`
 			)
 		end
+		local hairs = 0
+		for _, item in look.accessories do
+			if item.kind == "Hair" then
+				hairs += 1
+				local known = false
+				for _, style in Config.HairStyles do
+					known = known or style.id == item.id
+				end
+				assert(known, `[Config.CharacterRigs] apparence {index} : coiffure {item.id} hors de HairStyles`)
+				assert(
+					(item.id == Config.LeaHair) == (index == "Named_Lea"),
+					`[Config.CharacterRigs] apparence {index} : la coiffure de Léa est à elle seule`
+				)
+			end
+		end
+		assert(hairs <= 1, `[Config.CharacterRigs] apparence {index} : une coiffure au plus`)
 		local scale = look.scale
 		assert(
 			scale == nil or (scale >= 0.5 and scale <= 1.2),

@@ -31,13 +31,12 @@ return function(test: TestKit.TestFn)
 			for _, id in { look.head, look.torso, look.leftArm, look.rightArm, look.leftLeg, look.rightLeg } do
 				True(id >= 0 and id % 1 == 0, `{index} : identifiant de pièce entier`)
 			end
-			-- DEC-117 : tenue de foule simple (Shirt/Pants classiques, 0 à 1 accessoire rigide, jamais « layered »).
+			-- DEC-117 : tenue de foule simple (Shirt/Pants classiques, coiffure et écharpe rigides, jamais « layered »).
 			True(look.shirtId >= 0 and look.shirtId % 1 == 0, `{index} : Shirt entier`)
 			True(look.pantsId >= 0 and look.pantsId % 1 == 0, `{index} : Pants entier`)
-			True(#look.accessories <= CharacterRigs.MaxAccessories, `{index} : 0 à 1 accessoire`)
+			True(#look.accessories <= CharacterRigs.MaxAccessories, `{index} : coiffure et écharpe au plus`)
 			for _, item in look.accessories do
 				True(item.id > 0 and item.id % 1 == 0, `{index} : accessoire {item.name}`)
-				True(item.kind == "Hat" or item.kind == "Face" or item.kind == "Neck", `{index} : rigide`)
 			end
 		end
 		-- deux apparences voisines ne portent pas la même veste
@@ -52,12 +51,73 @@ return function(test: TestKit.TestFn)
 		Equal(distinct, #CharacterRigs.Appearances, "une veste par apparence")
 	end)
 
+	-- Créateur, 2026-12-17 : cheveux variés pour tous les PNJ ; ni bonnet, ni casque, ni masque.
+	test("CharacterRigs : coiffures (0 ou 1 par PNJ, de la liste, sans bonnet ni masque, Léa à part)", function()
+		Equal(CharacterRigs.MaxAccessories, 2, "coiffure + écharpe")
+		local listed: { [number]: boolean } = {}
+		for _, style in CharacterRigs.HairStyles do
+			True(style.id > 0 and style.id % 1 == 0, `{style.name} : identifiant entier`)
+			True(not listed[style.id], `{style.name} : identifiant en double`)
+			listed[style.id] = true
+			local lower = string.lower(style.name)
+			for _, word in { "beanie", "helmet", "hat", "cap", "goggles", "mask", "headband" } do
+				True(string.find(lower, word, 1, true) == nil, `{style.name} : ni bonnet ni casque ni masque`)
+			end
+		end
+		True(#CharacterRigs.HairStyles >= 6 and #CharacterRigs.HairStyles <= 12, "6 à 12 coiffures")
+		True(listed[CharacterRigs.LeaHair] == true, "la coiffure de Léa est dans la liste")
+		local looks: { [string]: CharacterRigs.Appearance } = {}
+		for index, look in CharacterRigs.Appearances do
+			looks[tostring(index)] = look
+		end
+		for key, look in CharacterRigs.Named do
+			looks[`Named_{key}`] = look
+		end
+		local bald, used, total = 0, {} :: { [number]: boolean }, 0
+		for key, look in looks do
+			total += 1
+			local hairs = 0
+			for _, item in look.accessories do
+				True(item.kind == "Hair" or item.kind == "Neck", `{key} : cheveux ou écharpe seulement`)
+				if item.kind == "Hair" then
+					hairs += 1
+					used[item.id] = true
+					True(listed[item.id] == true, `{key} : coiffure {item.id} hors de la liste`)
+					Equal(item.id == CharacterRigs.LeaHair, key == "Named_Lea", `{key} : coiffure de Léa`)
+				end
+			end
+			True(hairs <= 1, `{key} : une coiffure au plus`)
+			if hairs == 0 then
+				bald += 1
+			end
+		end
+		True(bald <= 2, `{bald} PNJ chauves (2 au plus)`)
+		local lea = CharacterRigs.Named.Lea
+		assert(lea, "apparence nommée Lea")
+		local leaHair = 0
+		for _, item in lea.accessories do
+			if item.kind == "Hair" then
+				leaHair = item.id
+			end
+		end
+		Equal(leaHair, CharacterRigs.LeaHair, "Léa : sa coiffure fixe")
+		local styles = 0
+		for _ in used do
+			styles += 1
+		end
+		True(styles >= 6, `{styles} coiffures différentes portées (6 au moins)`)
+		True(total >= 8)
+	end)
+
 	-- Play du 2026-12-10 : Marcel (la lettre de l'ouverture) était en blocs ; vrai R15 à l'allure de notaire.
 	test("CharacterRigs : Marcel nommé, manteau marron, ni bonnet ni masque, hors de la foule", function()
 		local marcel = CharacterRigs.Named.Marcel
 		assert(marcel, "apparence nommée Marcel")
 		Equal(marcel.jacket:ToHex():lower(), "6b4528", "manteau marron")
-		Equal(#marcel.accessories, 0, "aucun accessoire (ni bonnet ni masque)")
+		-- Décision du créateur du 2026-12-17 : des cheveux pour tous les PNJ, toujours ni bonnet ni masque.
+		for _, item in marcel.accessories do
+			Equal(item.kind, "Hair", "ni bonnet ni masque : une coiffure seulement")
+		end
 		True(marcel.height >= 0.9 and marcel.height <= 1.05, "hauteur dans les bornes")
 		True(marcel.width >= 0.7 and marcel.width <= 1, "largeur dans les bornes")
 		for _, look in CharacterRigs.Appearances do

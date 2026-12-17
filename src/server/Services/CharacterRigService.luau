@@ -1,5 +1,5 @@
 --!strict
--- CharacterRigService : construit au démarrage les gabarits de personnages Roblox R15 (DEC-115) à partir de Config/CharacterRigs.Appearances (HumanoidDescription : couleurs du corps, proportions, pièces de corps gratuites ; tenues de foule simples, DEC-117 : Shirt/Pants classiques et 0 à 1 accessoire rigide, repli sans l'article) et les range dans ReplicatedStorage.<TemplateFolder>, répliqués une seule fois ; chaque client en fait ses copies locales (client/Characters/R15Rig). Propriétaire : lead-luau-developer.
+-- CharacterRigService : construit au démarrage les gabarits de personnages Roblox R15 (DEC-115) à partir de Config/CharacterRigs.Appearances (HumanoidDescription : couleurs du corps, proportions, pièces de corps gratuites ; tenues de foule simples, DEC-117 : Shirt/Pants classiques, une coiffure et au plus une écharpe, rigides : repli sans la coiffure, puis sans accessoire) et les range dans ReplicatedStorage.<TemplateFolder>, répliqués une seule fois ; chaque client en fait ses copies locales (client/Characters/R15Rig). Propriétaire : lead-luau-developer.
 --
 -- - Players:CreateHumanoidModelFromDescriptionAsync (rig R15 ; repli : l'ancienne méthode, dépréciée), sous pcall,
 --   2 essais par apparence. Un gabarit raté est sauté (le client utilise les autres ; aucun : ancien système).
@@ -62,10 +62,18 @@ local function studioWarn(message: string)
 	end
 end
 
-local RIGID_FIELD: { [string]: string } = { Hat = "HatAccessory", Face = "FaceAccessory", Neck = "NeckAccessory" }
+local RIGID_FIELD: { [string]: string } =
+	{ Hat = "HatAccessory", Face = "FaceAccessory", Neck = "NeckAccessory", Hair = "HairAccessory" }
 
--- Tenue (DEC-117) : `clothes` = Shirt/Pants classiques, `accessories` = accessoires rigides (jamais « layered »).
-local function description(look: CharacterRigs.Appearance, clothes: boolean, accessories: boolean): HumanoidDescription
+-- Tenue (DEC-117) : `clothes` = Shirt/Pants classiques, `accessories` = accessoires rigides (jamais « layered ») :
+-- coiffure (créateur, 2026-12-17) et écharpe. Chargés UNE fois, à la construction du gabarit, jamais par visiteur.
+-- `hair` faux : sans la coiffure (repli quand elle ne se charge pas ; l'écharpe reste).
+local function description(
+	look: CharacterRigs.Appearance,
+	clothes: boolean,
+	accessories: boolean,
+	hair: boolean?
+): HumanoidDescription
 	local desc = Instance.new("HumanoidDescription")
 	desc.HeadColor = look.skin
 	desc.TorsoColor = look.jacket
@@ -95,9 +103,11 @@ local function description(look: CharacterRigs.Appearance, clothes: boolean, acc
 		-- includeRigidAccessories, et une entrée rigide ne doit pas avoir d'Order : HumanoidDescription.yaml).
 		local byKind: { [string]: { string } } = {}
 		for _, item in look.accessories do
-			local list = byKind[item.kind] or {}
-			table.insert(list, tostring(item.id))
-			byKind[item.kind] = list
+			if item.kind ~= "Hair" or hair ~= false then
+				local list = byKind[item.kind] or {}
+				table.insert(list, tostring(item.id))
+				byKind[item.kind] = list
+			end
 		end
 		for kind, ids in byKind do
 			local field = RIGID_FIELD[kind]
@@ -174,10 +184,17 @@ local function checkOutfit(model: Model, look: CharacterRigs.Appearance, index: 
 end
 
 -- Studio seulement : chaque identifiant de tenue relu par MarketplaceService:GetProductInfo (créateur, type).
-local EXPECTED_TYPE: { [string]: number } = { Shirt = 11, Pants = 12, Hat = 8, Face = 42, Neck = 43 }
+local EXPECTED_TYPE: { [string]: number } = { Shirt = 11, Pants = 12, Hat = 8, Face = 42, Neck = 43, Hair = 41 }
 
 local function auditOutfits()
+	local looks: { [string]: CharacterRigs.Appearance } = {}
 	for index, look in CharacterRigs.Appearances do
+		looks[tostring(index)] = look
+	end
+	for key, look in CharacterRigs.Named do
+		looks[key] = look
+	end
+	for index, look in looks do
 		local items: { { id: number, kind: string } } = {}
 		if look.shirtId ~= 0 then
 			table.insert(items, { id = look.shirtId, kind = "Shirt" })
@@ -218,8 +235,17 @@ local function buildOne(look: CharacterRigs.Appearance, label: number | string):
 		end
 		task.wait(1)
 	end
+	local hasHair = false
+	for _, item in look.accessories do
+		hasHair = hasHair or item.kind == "Hair"
+	end
+	if model == nil and hasHair then
+		-- Coiffure refusée (identifiant, modération) : le personnage est construit sans cheveux, jamais absent.
+		warn(`[CharacterRig] apparence {label} : tenue complète impossible, essai sans la coiffure`)
+		model = create(description(look, true, true, false))
+	end
 	if model == nil then
-		studioWarn(`[CharacterRig] apparence {label} : tenue complète impossible, essai sans accessoire`)
+		studioWarn(`[CharacterRig] apparence {label} : essai sans accessoire`)
 		model = create(description(look, true, false))
 	end
 	if model == nil then
@@ -227,6 +253,13 @@ local function buildOne(look: CharacterRigs.Appearance, label: number | string):
 		model = create(description(look, false, false))
 	end
 	if model then
+		-- Jamais d'accessoire « layered » (coût PS5 et mobile) : une coiffure à WrapLayer est retirée du gabarit.
+		for _, child in model:GetChildren() do
+			if child:IsA("Accessory") and child:FindFirstChildWhichIsA("WrapLayer", true) then
+				warn(`[CharacterRig] apparence {label} : accessoire « {child.Name} » à WrapLayer retiré`)
+				child:Destroy()
+			end
+		end
 		checkOutfit(model, look, label)
 		R15Paint.Apply(model, look, CharacterRigs.FaceTexture)
 		clean(model, CharacterRigs.FaceTexture)
