@@ -41,6 +41,14 @@ VARIANTS: dict[str, tuple[list[str], list[str]]] = {
         ["wooden music box melody", "soft nylon string guitar", "light pizzicato strings"],
         ["music box", "nylon guitar", "soft flute", "warm strings"],
     ),
+    "D_piano_celesta_retour": (
+        ["felt piano", "celesta doubling the melody", "very light sleigh bells"],
+        ["felt piano", "celesta", "soft warm strings", "glockenspiel"],
+    ),
+    "E_boite_a_musique_retour": (
+        ["wooden music box melody", "soft nylon string guitar", "light pizzicato strings"],
+        ["music box", "nylon guitar", "soft flute", "warm strings"],
+    ),
     "C_piano_cordes": (
         ["solo upright piano", "soft cello pad", "gentle harp"],
         ["upright piano", "soft string ensemble", "harp", "gentle french horn pad"],
@@ -66,8 +74,10 @@ def plan(theme: list[str], back: list[str]) -> dict:
              "negative_styles": NEG + ["melody", "loud", "rhythm"], "context_adherence": "high"},
             {"text": "[Return]", "duration_ms": 6500,
              "positive_styles": back + ["same lullaby melody returns", "brighter and hopeful", "one octave higher",
+                                        "clearly audible", "mezzo forte", "full warm sound", "melody played clearly",
                                         "gentle swell", "ends on a soft resolved chord", "tender"],
-             "negative_styles": NEG + ["abrupt ending", "sad"], "context_adherence": "high"},
+             "negative_styles": NEG + ["abrupt ending", "sad", "silence", "fading out", "quiet", "sparse"],
+             "context_adherence": "high"},
         ]
     }
 
