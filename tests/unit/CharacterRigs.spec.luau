@@ -66,6 +66,13 @@ return function(test: TestKit.TestFn)
 		end
 		True(#CharacterRigs.HairStyles >= 6 and #CharacterRigs.HairStyles <= 12, "6 à 12 coiffures")
 		True(listed[CharacterRigs.LeaHair] == true, "la coiffure de Léa est dans la liste")
+		-- 17/12 : les coiffures récentes (layered) sont retirées en jeu et laissent le PNJ chauve.
+		for _, style in CharacterRigs.HairStyles do
+			True(style.id < CharacterRigs.MaxRigidHairId, `{style.name} : coiffure rigide (d'avant 2021)`)
+		end
+		for _, layered in { 7193452166, 7193450455, 9244150641 } do
+			True(listed[layered] == nil, `{layered} : coiffure layered retirée de la liste`)
+		end
 		local looks: { [string]: CharacterRigs.Appearance } = {}
 		for index, look in CharacterRigs.Appearances do
 			looks[tostring(index)] = look

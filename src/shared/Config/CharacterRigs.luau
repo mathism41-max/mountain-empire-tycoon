@@ -158,7 +158,8 @@ export type CharacterRigsConfig = {
 	-- (créateur, type, prix) mais accessoire récent, à confirmer en Studio (rigide, sans WrapLayer ; sinon le serveur
 	-- le retire du gabarit).
 	HairStyles: { { id: number, name: string, style: string, checked: boolean } },
-	LeaHair: number, -- la coiffure de Léa (natte châtain), portée par elle seule
+	LeaHair: number, -- la coiffure de Léa, portée par elle seule
+	MaxRigidHairId: number, -- au-dessus : coiffures récentes « layered », interdites (retirées en jeu)
 	LogSeconds: number, -- Studio seulement : bilan « [R15Rig] n animés / n visibles » toutes les LogSeconds secondes
 }
 
@@ -204,7 +205,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 144076358, -- Blue and Black Motorcycle Shirt
 			pantsId = 382537569, -- Black Jeans
-			accessories = { { id = 7193452166, kind = "Hair", name = "Short Curls - Black" } }, -- Snow Patrol Beanie (99855766) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
+			accessories = { { id = 376548738, kind = "Hair", name = "Brown Charmer Hair" } }, -- Snow Patrol Beanie (99855766) retiré : pas de bonnet ni de masque (créateur, 2026-12-10)
 		},
 		{
 			skin = Color3.fromHex("F3D2B7"),
@@ -242,7 +243,7 @@ local Config: CharacterRigsConfig = {
 			shirtId = 144076436, -- Grey Striped Shirt with Denim Jacket
 			pantsId = 144076760, -- Dark Green Jeans
 			accessories = {
-				{ id = 7193450455, kind = "Hair", name = "Curly Afro - Black" },
+				{ id = 63690008, kind = "Hair", name = "Pal Hair" },
 				{ id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" },
 			},
 		},
@@ -417,7 +418,7 @@ local Config: CharacterRigsConfig = {
 			shirtId = 0,
 			pantsId = 0,
 			accessories = {
-				{ id = 9244150641, kind = "Hair", name = "Braided Hair - Cool Brown" },
+				{ id = 451220849, kind = "Hair", name = "Lavender Updo" },
 				{ id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" },
 			},
 		},
@@ -518,7 +519,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = { { id = 7193452166, kind = "Hair", name = "Short Curls - Black" } },
+			accessories = { { id = 376527350, kind = "Hair", name = "Black Ponytail" } },
 		},
 		-- Personnel à pied de l'arbre v2 (saisonnier, photographe, serveur : figurants « touriste » des fiches) : veste
 		-- repeinte par figurant (`look.coat` de Config/SkillVisuals), crème par défaut.
@@ -686,11 +687,15 @@ local Config: CharacterRigsConfig = {
 		{ id = 376526888, name = "Straight Blonde Hair", style = "long, blond", checked = true },
 		{ id = 2956239660, name = "Belle Of Belfast Long Red Hair", style = "long, roux", checked = true },
 		{ id = 376527350, name = "Black Ponytail", style = "attaché, noir", checked = true },
-		{ id = 7193452166, name = "Short Curls - Black", style = "bouclé court, noir", checked = false },
-		{ id = 7193450455, name = "Curly Afro - Black", style = "bouclé, noir", checked = false },
-		{ id = 9244150641, name = "Braided Hair - Cool Brown", style = "natte, châtain (Léa)", checked = false },
+		-- 17/12, vérif du studio : les coiffures gratuites récentes du compte Roblox (séries de 2021-2022, ids
+		-- 6993…, 7193…, 9243…, 9244…) sont « layered » (WrapLayer) : retirées par CharacterRigService, le PNJ
+		-- restait chauve. Seules les coiffures RIGIDES d'avant 2021 sont permises (id < MaxRigidHairId).
+		-- Lavender Updo : 2016, chignon, la seule coiffure attachée rigide et gratuite que personne d'autre ne
+		-- porte (aucune châtain n'existe) ; rigide à confirmer en Studio.
+		{ id = 451220849, name = "Lavender Updo", style = "chignon, lavande (Léa)", checked = false },
 	},
-	LeaHair = 9244150641,
+	LeaHair = 451220849,
+	MaxRigidHairId = 6000000000,
 	LogSeconds = 10,
 }
 
@@ -749,6 +754,10 @@ do
 					known = known or style.id == item.id
 				end
 				assert(known, `[Config.CharacterRigs] apparence {index} : coiffure {item.id} hors de HairStyles`)
+				assert(
+					item.id < Config.MaxRigidHairId,
+					`[Config.CharacterRigs] apparence {index} : coiffure {item.id} récente (layered), interdite`
+				)
 				assert(
 					(item.id == Config.LeaHair) == (index == "Named_Lea"),
 					`[Config.CharacterRigs] apparence {index} : la coiffure de Léa est à elle seule`
