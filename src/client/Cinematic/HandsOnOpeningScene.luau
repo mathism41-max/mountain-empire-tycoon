@@ -55,6 +55,7 @@ local R = HandsOnOpeningRules
 local LINGER_NAME = "MET_HandsOnBench"
 local MUSIC_NAME = "MET_HandsOnOpeningMusic"
 local WIND_NAME = "MET_HandsOnOpeningWind"
+local KEY_TOUCH_NAME = "MET_HandsOnOpeningKeyTouch"
 local NIGHT_NAME = "MET_CinematicHandsOnNight"
 local SNOW_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local UP = Vector3.yAxis
@@ -783,7 +784,12 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	night.Name = NIGHT_NAME
 	night.Enabled = false
 	night.Parent = Workspace.CurrentCamera
-	local music = newSound(MUSIC_NAME, CFG.Music.id, false)
+	-- Musique de la scène : aucune tant que Config Music.enabled est faux (Sad To Hopeful abandonnée le 18/12).
+	local music: Sound? = if CFG.Music.enabled and CFG.Music.id ~= ""
+		then newSound(MUSIC_NAME, CFG.Music.id, false)
+		else nil
+	local keyTouch: Sound? = if CFG.KeyTouch.id ~= "" then newSound(KEY_TOUCH_NAME, CFG.KeyTouch.id, false) else nil
+	local effectsFactor = audioFactor("effects")
 	MusicController.Hold(MUSIC_HOLD) -- la musique du jeu se tait pendant toute la scène (locale)
 	print("[HandsOn] ouverture : musique du jeu en pause")
 	local wind = newSound(WIND_NAME, CFG.Wind.id, true)
@@ -808,36 +814,38 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	-- Musique : vitesse de lecture TOUJOURS 1 (hauteur inchangée) ; elle « ralentit » par un fondu de volume seulement.
 	local function updateSound(t: number)
 		local volume, _, pass = R.Music(t)
-		if music.IsLoaded then
+		local playing = music
+		if playing and playing.IsLoaded then
 			if pass ~= musicPass then
 				musicPass = pass
-				local length = music.TimeLength
+				local length = playing.TimeLength
 				if pass == 1 then
-					music.TimePosition = math.max(t, 0)
+					playing.TimePosition = math.max(t, 0)
 				else
 					local from = CFG.Music.secondFrom
 					if length > 0 then
 						from = math.clamp(from, 0, math.max(length - 6, 0))
 					end
-					music.TimePosition = from
+					playing.TimePosition = from
 				end
-				if not music.IsPlaying then
-					music:Play()
+				if not playing.IsPlaying then
+					playing:Play()
 				end
 				logSound(
 					string.format(
 						"musique : passage %d lancé (TimePosition %.2f s, volume 0 puis fondu)",
 						pass,
-						music.TimePosition
+						playing.TimePosition
 					),
 					t
 				)
 			end
-			music.Volume = CFG.Music.volume * musicFactor * volume
-			music.PlaybackSpeed = 1
+			playing.Volume = CFG.Music.volume * musicFactor * volume
+			playing.PlaybackSpeed = 1
+			local current: Sound = playing
 			local function musicEvent(name: string, at: number, text: string)
 				if t >= at and once(name) then
-					logSound(string.format("musique : %s (TimePosition %.2f s)", text, music.TimePosition), t)
+					logSound(string.format("musique : %s (TimePosition %.2f s)", text, current.TimePosition), t)
 				end
 			end
 			musicEvent("MusicFade", B.MusicFadeFrom, "baisse en fondu")
@@ -993,7 +1001,14 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 				if not keyLanded then
 					keyLanded = true
 					GoldenKey.Burst(key, if reduced then 6 else 16)
-					logSound("clé dans la main (aucun son, la musique porte le moment)", t)
+					local touch = keyTouch
+					if touch and touch.IsLoaded then
+						touch.Volume = CFG.KeyTouch.volume * effectsFactor
+						touch:Play()
+						logSound(string.format("clé dans la main : tintement doux (volume %.2f)", touch.Volume), t)
+					else
+						logSound("clé dans la main (tintement non chargé : rien)", t)
+					end
 				end
 			end
 		end
@@ -1032,21 +1047,34 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		local musicLeft = if wasSkipped and lastT < B.KeyJumpTo
 			then exit.skipMusicFade
 			else math.max(CFG.Music.fadeOut - math.max(lastT - B.KeyJumpTo, 0), 0.3)
+		local track = music
+		if track == nil then
+			musicLeft = 0 -- aucune musique de scène : le vent seul, puis la musique du jeu
+		end
 		local gameMusicAt = musicLeft + exit.windAlone
 		print(
 			string.format(
-				"[HandsOn] ouverture : musique Sad To Hopeful finit son fondu en %.1f s (TimePosition %.2f s), vent seul %.1f s, musique du jeu dans %.1f s",
-				musicLeft,
-				music.TimePosition,
+				"[HandsOn] ouverture : musique de scène %s, vent seul %.1f s, musique du jeu dans %.1f s",
+				if track
+					then string.format("finit son fondu en %.1f s (TimePosition %.2f s)", musicLeft, track.TimePosition)
+					else "aucune",
 				exit.windAlone,
 				gameMusicAt
 			)
 		)
-		local musicOut = TweenService:Create(music, TweenInfo.new(musicLeft, Enum.EasingStyle.Sine), { Volume = 0 })
-		musicOut:Play()
-		task.delay(musicLeft + 0.05, function()
-			music:Destroy()
-		end)
+		if track then
+			local musicOut = TweenService:Create(track, TweenInfo.new(musicLeft, Enum.EasingStyle.Sine), { Volume = 0 })
+			musicOut:Play()
+			task.delay(musicLeft + 0.05, function()
+				track:Destroy()
+			end)
+		end
+		if keyTouch then
+			local touch = keyTouch
+			task.delay(1.5, function()
+				touch:Destroy()
+			end)
+		end
 		local windOut = TweenService:Create(
 			wind,
 			TweenInfo.new(gameMusicAt + exit.gameMusicFade, Enum.EasingStyle.Sine),

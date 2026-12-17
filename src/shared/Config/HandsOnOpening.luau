@@ -183,7 +183,11 @@ export type HandsOnOpeningConfig = {
 	-- Musique « Sad To Hopeful » (bibliothèque Roblox, gratuite) : volume avant le réglage « Musique » du joueur,
 	-- vitesse au plus lent (elle ralentit en s'éteignant), départ du 2e passage dans le morceau (s, borné à la durée
 	-- du morceau moins 6 s), renfort de volume du 2e passage, fondu de fin.
+	-- `enabled = false` (créateur, 18/12 : Sad To Hopeful abandonnée, une musique sur mesure viendra) : aucune musique
+	-- dans la scène, seulement le vent et les pas ; la musique du jeu reste coupée pendant la scène et revient en fondu
+	-- après. Brancher la future piste = mettre son id et `enabled = true`.
 	Music: {
+		enabled: boolean,
 		id: string,
 		volume: number,
 		fadeIn: number,
@@ -195,6 +199,8 @@ export type HandsOnOpeningConfig = {
 	},
 	-- Vent (son existant de « L'héritage », Config/HeritageCinematic.FoleySounds.Wind) : volume au plus fort.
 	Wind: { id: string, volume: number },
+	-- Tintement très doux quand la clé touche la main du joueur (volume avant le réglage « Effets » ; id vide = rien).
+	KeyTouch: { id: string, volume: number },
 	Beats: Beats,
 	Sequence: Sequence,
 	-- Construit les instants et la séquence avec ou sans le plan du ciel (tests : les deux versions sont contrôlées).
@@ -450,7 +456,8 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	KeyScale = 0.75,
 	KeyGlow = Color3.fromHex("FFD27A"),
 	Music = {
-		id = "rbxassetid://79524851366053", -- « Sad To Hopeful »
+		enabled = false, -- aucune musique pour l'instant (piste sur mesure à venir)
+		id = "rbxassetid://79524851366053", -- ancienne piste « Sad To Hopeful », abandonnée (enabled = false)
 		volume = 0.5,
 		fadeIn = 0.5,
 		slowSpeed = 1, -- 2e passe du 17/12 : la hauteur ne change jamais, elle « ralentit » par le volume seulement
@@ -460,6 +467,8 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 		fadeOut = 3.5, -- fondu de fin, commencé quand la clé touche la main (continue après la scène)
 	},
 	Wind = { id = "rbxassetid://9113286969", volume = 0.4 },
+	-- Le plus doux des sons métalliques du projet : la petite pièce (UI/FeedbackSounds.Coin, « très discret », ≤ 0,2 s).
+	KeyTouch = { id = "rbxassetid://9113849011", volume = 0.2 },
 	Beats = BEATS,
 	Sequence = SEQUENCE,
 	Build = build,
