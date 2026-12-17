@@ -84,3 +84,33 @@ Open Cloud par Studio (`/assets/v1/assets`), type Audio, sur le compte du créat
 | pc_achat.ogg | MET_PC_Achat | 127482647396611 |
 | piste_sapin_tombe.ogg | MET_Piste_Sapin | 73618924213286 |
 | piste_ciseaux.ogg | MET_Piste_Ciseaux | 100155801047767 |
+
+## Billets : REFUSÉS (Mathis, 17/12)
+
+Les 2 variantes de billets sont refusées : c'est un bruit de papier, plat, pas agréable pour un paiement. Les fichiers
+`bills_*` restent dans le dossier, rien n'a été envoyé ni branché.
+
+## Paiement : ding et ka-ching (choix de Mathis du 17/12), candidats à écouter
+
+- **Ding** : une clochette claire, une seule note, pour CHAQUE client qui paie. Dans le jeu, la note montera quand
+  plusieurs clients paient d'affilée (vitesse de lecture du même échantillon).
+- **Ka-ching** : caisse enregistreuse façon dessin animé, pour les gros moments (embauche, gros achat).
+
+3 variantes générées de chacun, **2 présentées**. Tri fait **sur des mesures, pas à l'oreille**.
+
+`ding_ECOUTE.mp3` : **`ding_v1.mp3` puis `ding_v2.mp3`**. `kaching_ECOUTE.mp3` : **`kaching_v1.mp3` puis
+`kaching_v2.mp3`**. Dans les fichiers d'écoute, chaque variante est ramenée à une crête d'environ -3 dB ; les fichiers
+séparés sont bruts.
+
+| Variante | Fichier | Crête | Son utile | Attaque | Hauteur estimée | Tri |
+|---|---|---|---|---|---|---|
+| ding v1 | 0,48 s | -13,0 dB | 0,28 s | 7 ms | ≈ 6,4 kHz | gardée : queue la plus longue |
+| ding v2 | 0,48 s | -17,7 dB | 0,25 s | 4 ms | ≈ 5,4 kHz | gardée : la plus grave, attaque la plus nette |
+| ding v3 | 0,48 s | -12,3 dB | 0,26 s | 7 ms | ≈ 7,9 kHz | écartée : la plus aiguë (risque de fatigue à la répétition) |
+| ka-ching v1 | 0,88 s | -10,1 dB | 0,45 s | 0 ms | | gardée ; à l'écoute : vérifier que le début n'est pas coupé |
+| ka-ching v2 | 0,88 s | -0,3 dB | 0,54 s | 16 ms | | gardée : la plus pleine ; presque au maximum, à baisser avant envoi |
+| ka-ching v3 | 0,88 s | -5,1 dB | 0,29 s | 9 ms | | écartée : son utile trop court pour un tiroir et sa clochette |
+
+Aucun échantillon saturé, aucun silence au début. « Son utile » : jusqu'à 30 dB sous la crête. La hauteur est une
+estimation grossière (passages par zéro), elle sert seulement à comparer les 3 dings. Limite : le son utile des dings
+(0,25 à 0,28 s) est un peu sous la durée demandée (0,3 à 0,6 s), et celui des ka-ching (0,45 et 0,54 s) sous les 0,6 s.
