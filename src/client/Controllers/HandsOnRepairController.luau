@@ -19,6 +19,10 @@
 --   d'ouverture ; version simple) : tant que la réparation attend (attribut Player HeritageBoltPending), la clé en
 --   pièces simples est dans la main droite, avec un petit éclat et un son à l'apparition. Elle revient après une
 --   réapparition du personnage ; le plan de la réparation prend la sienne.
+-- - Ouverture du nouveau début « Marcel sur son banc » (2026-12-17, client/Cinematic/HandsOnOpeningScene) : si la clé
+--   y a sauté dans la main de la copie de l'avatar (CinematicController.HandsOnKeyLanded), la vraie clé est posée dès la
+--   fin de la cinématique (signal Ended), au même endroit de la main, sans attendre l'arrivée ni rejouer l'éclat et le
+--   son (déjà joués par la scène) : raccord sans saut. Passée avant le saut : comportement habituel.
 --
 -- API publique : aucune.
 
@@ -139,8 +143,10 @@ local function refreshHandKey()
 	if current and current.Parent ~= nil then
 		return
 	end
+	-- Clé déjà donnée par l'ouverture du nouveau début : posée tout de suite, sans éclat ni son.
+	local handed = CinematicController.HandsOnKeyLanded()
 	-- Test Studio du 17/12 : l'éclat et le son partaient sous l'écran d'arrivée. On attend qu'il soit levé.
-	if not CinematicController.IsArrivalDone() then
+	if not handed and not CinematicController.IsArrivalDone() then
 		if not keyQueued then
 			keyQueued = true
 			task.spawn(function()
@@ -154,7 +160,7 @@ local function refreshHandKey()
 		end
 		return
 	end
-	if keyQueued then
+	if keyQueued and not handed then
 		return
 	end
 	local character = player.Character
@@ -163,9 +169,11 @@ local function refreshHandKey()
 		return
 	end
 	handKey = (wrench(hand))
-	sparks(hand.Position, 14)
-	Feedback.PlayTone("Tick", 0.6, 1.4)
-	print("[HandsOn] la clé est dans la main du joueur")
+	if not handed then
+		sparks(hand.Position, 14)
+		Feedback.PlayTone("Tick", 0.6, 1.4)
+	end
+	print(`[HandsOn] la clé est dans la main du joueur{if handed then " (raccord de l'ouverture)" else ""}`)
 end
 
 local function play()
@@ -335,6 +343,12 @@ function HandsOnRepairController.Start()
 	end)
 	player:GetAttributeChangedSignal(ATTR_ON):Connect(refreshHandKey)
 	player:GetAttributeChangedSignal(ATTR_PENDING):Connect(refreshHandKey)
+	-- Fin de l'ouverture du nouveau début : la vraie clé remplace celle de la copie dans la même image.
+	CinematicController.Ended:Connect(function(info: CinematicController.Info)
+		if info.id == "HandsOnOpening" then
+			refreshHandKey()
+		end
+	end)
 	player.CharacterAdded:Connect(function(character: Model)
 		handKey = nil
 		character:WaitForChild("RightHand", 10)

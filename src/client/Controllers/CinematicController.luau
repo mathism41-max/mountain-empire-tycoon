@@ -38,6 +38,7 @@
 --                                                      -- ("VillageOpen" | "VillageComplete", scène VillageScene ; village
 --                                                      -- non chargé : version sans caméra) ; onDone à la fin
 --   CinematicController.SecondsSinceLastEnded(): number
+--   CinematicController.HandsOnKeyLanded(): boolean   -- ouverture du nouveau début : la clé est arrivée dans la main
 --   CinematicController.PlayMilestone(kind, onDone?, options?)  -- options = { markSeen: boolean? } : envoie l'accusé
 --                                                    -- « déjà vu » de la séquence (seenId) si elle est jouée ou passée,
 --                                                    -- ou si le réglage désactive les cinématiques (rattrapage)
@@ -84,6 +85,15 @@
 --   imprimé dans la sortie, préfixe [Accessoires]
 --   (barre de commande en mode Client :
 --   game.Players.LocalPlayer:SetAttribute("MET_DebugCinematic", "Notebook")).
+--
+-- Ouverture du nouveau début (2026-12-17, storyboard validé par le créateur ; Config/HandsOnOpening, scène
+-- client/Cinematic/HandsOnOpeningScene, règles Utilities/HandsOnOpeningRules) : au PREMIER lancement, si la boucle du
+-- début est allumée pour ce joueur (attribut Player « HandsOn » de Services/HandsOnService ; attendu au plus
+-- HANDS_ON_WAIT s seulement si Features.HandsOnStart est allumé), la séquence « HandsOnOpening » (≈ 21 s, passable)
+-- remplace le chemin « désactivé » ; accusé « déjà vu » Arrival inchangé. Réglage « désactivées » : chemin habituel.
+-- Interrupteur éteint : rien ne change. Scène impossible (gabarit de Marcel absent) : accusé Arrival « Off » et chemin
+-- « désactivé ». Studio : MET_DebugCinematic « HandsOnOpening », ou MET_Debug « HandsOnOpening » (ProgressEvent du
+-- même nom, Studio seulement) : rejouée sans rien envoyer.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -110,6 +120,9 @@ local SpotRules = require(Utilities:WaitForChild("SpotRules"))
 local ValleyTemplate = require(Config:WaitForChild("ValleyTemplate"))
 local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local World = require(Config:WaitForChild("World"))
+local Features = require(Config:WaitForChild("Features"))
+local HandsOnOpeningRules = require(Utilities:WaitForChild("HandsOnOpeningRules"))
+local SettingsTypes = require(Types:WaitForChild("Settings"))
 
 local CinematicShots = require(Config:WaitForChild("CinematicShots"))
 
@@ -120,6 +133,7 @@ local CinematicFolder = script.Parent.Parent:WaitForChild("Cinematic")
 local ArrivalLoader = require(CinematicFolder:WaitForChild("ArrivalLoader"))
 local ArrivalScreen = require(CinematicFolder:WaitForChild("ArrivalScreen"))
 local NotebookScene = require(CinematicFolder:WaitForChild("NotebookScene"))
+local HandsOnOpeningScene = require(CinematicFolder:WaitForChild("HandsOnOpeningScene"))
 local OpeningScene = require(CinematicFolder:WaitForChild("OpeningScene"))
 local SequencePlayer = require(CinematicFolder:WaitForChild("SequencePlayer"))
 local StreamKeeper = require(CinematicFolder:WaitForChild("StreamKeeper"))
@@ -159,6 +173,8 @@ local TITLE_SECONDS = 3.5 -- durée d'affichage du titre (premier lancement / re
 local ARRIVAL_MAX_SECONDS = 120 -- au-delà, l'arrivée est considérée comme finie (cadeau du jour, garde-fou)
 local ROOT_SETTLE_SECONDS = 0.3 -- attente du placement du personnage par le serveur avant les demandes de chargement
 local ARRIVAL_PAUSE_REASON = "Arrival" -- gel pendant le chargement du premier lancement (avant l'ouverture)
+local HANDS_ON_ATTR = "HandsOn" -- attribut Player de Services/HandsOnService : boucle du début active
+local HANDS_ON_WAIT = 2 -- s : attente au plus de cet attribut au premier lancement (drapeau de la Config allumé)
 local RAY_TOP = 2000 -- studs au-dessus de l'Origin d'où part le rayon du sol (au-dessus du massif : ≈ 830)
 
 -- Textes de repli (clés proposées pour UI/Strings.Cinematic, ui-ux).
@@ -766,7 +782,9 @@ end
 -- ===== Cinématiques v2 (séquences de Config/CinematicShots) =====
 
 local function sceneFor(sequenceId: string): SequencePlayer.SceneModule
-	if sequenceId == "Opening" or sequenceId == "OpeningShort" then
+	if sequenceId == HandsOnOpeningRules.SequenceId then
+		return HandsOnOpeningScene :: any
+	elseif sequenceId == "Opening" or sequenceId == "OpeningShort" then
 		return OpeningScene :: any
 	elseif string.sub(sequenceId, 1, 6) == "Summit" then
 		return SummitScene :: any
@@ -899,6 +917,12 @@ local function runSequence(sequenceId: string, options: PlayOptions?): boolean
 		sequencePlaying = nil
 		SequencePlayer.Abort(ctx.defaultFov)
 		BuildController.SetPaused(PAUSE_REASON, false)
+		if sequenceId == HandsOnOpeningRules.SequenceId and first then
+			-- Ouverture du nouveau début impossible (gabarit de Marcel absent) : comme le chemin « désactivé » du premier
+			-- lancement (accusé Arrival « Off », caméra posée derrière l'avatar), pour ne pas la retenter à chaque fois.
+			Net.FireServer(Network.Names.CinematicSeen, "Arrival", "Off")
+			pcall(OpeningScene.Disabled, ctx)
+		end
 		return false
 	end
 	playback.session = result
@@ -1417,6 +1441,20 @@ local function playArrival()
 	local seen = CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))
 	local first = seen.Arrival == nil
 	local setting = SettingsController.Get().cinematics
+	-- Nouveau début (Features.HandsOnStart, ÉTEINT par défaut) : « Marcel sur son banc » au premier lancement.
+	-- Interrupteur éteint dans la Config : aucune attente, aucun changement.
+	local handsOn = player:GetAttribute(HANDS_ON_ATTR) == true
+	if not handsOn and HandsOnOpeningRules.WaitForLoop(first, Features.HandsOnStart) then
+		handsOn = waitFor(function()
+			return player:GetAttribute(HANDS_ON_ATTR) == true
+		end, HANDS_ON_WAIT)
+	end
+	local handsOnPlan = HandsOnOpeningRules.Choose(first, handsOn, setting, SettingsTypes.Enums.Cinematics.Off)
+	if handsOnPlan then
+		print("[Arrival] premier lancement, boucle du début : ouverture « Marcel sur son banc »")
+		playFirstArrival(refs, handsOnPlan, false)
+		return
+	end
 	-- Ouverture du premier lancement retirée (Config/Cinematics.OpeningEnabled, 2026-12-10) : planId nil -> version
 	-- « désactivée » ci-dessus. MET_DebugCinematic « Opening » et « Revoir l'arrivée » la jouent toujours.
 	local planId, short = CinematicRules.ChooseArrival(first, setting, Cinematics.OpeningEnabled)
@@ -1429,6 +1467,12 @@ end
 
 function CinematicController.IsArrivalDone(): boolean
 	return arrivalDone
+end
+
+-- Ouverture du nouveau début : la clé a sauté dans la main de la copie de l'avatar (Controllers/HandsOnRepairController
+-- pose alors la sienne tout de suite, sans éclat ni son : raccord exact).
+function CinematicController.HandsOnKeyLanded(): boolean
+	return HandsOnOpeningScene.KeyLanded()
 end
 
 -- 2026-12-08 (retour PS5 du créateur : « je n'ai pas pu voir la cinématique ») : rejoue la cinématique d'arrivée
@@ -1518,6 +1562,11 @@ function CinematicController.Start()
 			CinematicController.PlayHeritage(options)
 		elseif kind == "HeritageProbe" and RunService:IsStudio() then
 			task.spawn(MusicProbe.Run)
+		elseif kind == "HandsOnOpening" and RunService:IsStudio() then
+			-- MET_Debug « HandsOnOpening » (Studio, boucle du début allumée) : rejouée, rien n'est envoyé.
+			if not CinematicController.Play(HandsOnOpeningRules.SequenceId) then
+				warn("[Cinematic] HandsOnOpening : refusée (une cinématique joue déjà ?)")
+			end
 		end
 	end)
 	if not okEvent then
@@ -1564,6 +1613,7 @@ function CinematicController.Start()
 				or wanted == "VillageOpenShort"
 				or wanted == "VillageComplete"
 				or wanted == "VillageCompleteShort"
+				or wanted == HandsOnOpeningRules.SequenceId
 			then
 				-- Sans `first` : aucun CinematicSeen envoyé.
 				if not CinematicController.Play(wanted) then

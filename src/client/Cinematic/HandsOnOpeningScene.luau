@@ -1,0 +1,791 @@
+--!strict
+-- HandsOnOpeningScene : scène de l'ouverture du nouveau début (« Marcel sur son banc », ≈ 21 s, Config/HandsOnOpening) : banc et Marcel assis (vrai R15, pose écrite à la main), neige qui s'empile, barbe qui blanchit, skieurs qui disparaissent, horloge accélérée, copie de l'avatar qui arrive, clé tendue puis sautée dans la main ; musique « Sad To Hopeful » et vent. Propriétaire : lead-luau-developer.
+--
+-- - Tout est LOCAL (ce client seul) ; le vrai personnage n'est jamais déplacé : il est masqué localement pendant toute
+--   la scène, et une COPIE locale de l'avatar (Props.AvatarCopy, animations de marche et d'attente du personnage)
+--   arrive à ses pieds au plan 4. La caméra finit exactement sur la caméra de jeu, dans son dos (SequencePlayer).
+-- - Repères (Config/HandsOnOpening) : « Meet » = pieds du vrai personnage, face à son regard ; « Bench » = banc posé
+--   devant lui (BenchAhead, BenchSide), Marcel tourné vers le joueur, la station derrière lui. Sol : rayon sur le
+--   décor (personnages et accessoires exclus), repli : pieds du personnage.
+-- - Marcel : gabarit R15 nommé (MarcelPose.New ; attendu au plus MarcelWait s, sinon erreur : le contrôleur joue la
+--   version « désactivée »), skis retirés, assis par les articulations (Motor6D.Transform écrits à chaque image, aucune
+--   piste : rien ne les écrase), cheveux cachés sous un bonnet ; bonnet, barbe et neige = pièces simples locales.
+-- - Lumière : Lighting.ClockTime local (LightingController est en pause pendant une cinématique) et une correction de
+--   couleur « MET_CinematicHandsOnNight » ; tout est rendu à la fin.
+-- - Après la scène (jouée ou passée) : le banc et Marcel RESTENT (dossier Workspace.MET_HandsOnBench, pièces locales),
+--   assis, la tête qui suit le joueur de près, jusqu'à LingerStuds ou LingerSeconds, puis fondu et retrait. La clé
+--   arrivée dans la main (KeyLanded) : Controllers/HandsOnRepairController pose la sienne au même endroit, sans éclat.
+-- - « Réduire les mouvements » : caméra en images fixes (ShotRules), un seul tour d'horloge, ni souffle, ni tête qui
+--   suit, ni rotation de la clé.
+--
+-- API (scène v2, SequencePlayer.SceneModule) : StreamPoints(ctx), Build(ctx), Disabled = nil (chemin habituel).
+--   HandsOnOpeningScene.KeyLanded(): boolean   -- la clé est arrivée dans la main de la copie (dernière lecture)
+--   HandsOnOpeningScene.ClearLinger()          -- retire le banc et Marcel restés après la scène
+
+local ContentProvider = game:GetService("ContentProvider")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local HandsOnOpening = require(Shared:WaitForChild("Config"):WaitForChild("HandsOnOpening"))
+local HandsOnOpeningRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnOpeningRules"))
+
+local Client = script.Parent.Parent
+local R15Rig = require(Client:WaitForChild("Characters"):WaitForChild("R15Rig"))
+local SettingsController = require(Client:WaitForChild("Controllers"):WaitForChild("SettingsController"))
+
+local MarcelPose = require(script.Parent:WaitForChild("MarcelPose"))
+local Props = require(script.Parent:WaitForChild("Props"))
+local SequencePlayer = require(script.Parent:WaitForChild("SequencePlayer"))
+
+type SceneContext = SequencePlayer.SceneContext
+type Scene = SequencePlayer.Scene
+
+local CFG = HandsOnOpening
+local B = CFG.Beats
+local R = HandsOnOpeningRules
+
+local LINGER_NAME = "MET_HandsOnBench"
+local MUSIC_NAME = "MET_HandsOnOpeningMusic"
+local WIND_NAME = "MET_HandsOnOpeningWind"
+local NIGHT_NAME = "MET_CinematicHandsOnNight"
+local SNOW_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
+local STEEL = Color3.fromHex("AEB4BA")
+local UP = Vector3.yAxis
+local SOUND_FADE = 0.4 -- s : fondu de sortie de la musique et du vent (fin ou passage)
+local HEAD_FOLLOW_STUDS = 25 -- après la scène : Marcel suit le joueur des yeux en deçà
+local HEAD_FOLLOW_MAX = 40 -- degrés
+
+local HandsOnOpeningScene = {}
+
+local keyLanded = false
+local lingerFolder: Folder? = nil
+local lingerConnection: RBXScriptConnection? = nil
+
+function HandsOnOpeningScene.KeyLanded(): boolean
+	return keyLanded
+end
+
+function HandsOnOpeningScene.ClearLinger()
+	local connection = lingerConnection
+	if connection then
+		connection:Disconnect()
+		lingerConnection = nil
+	end
+	local folder = lingerFolder
+	if folder then
+		folder:Destroy()
+		lingerFolder = nil
+	end
+end
+
+-- ===== Petites aides =====
+
+local function flat(v: Vector3): Vector3
+	local f = Vector3.new(v.X, 0, v.Z)
+	return if f.Magnitude > 1e-4 then f.Unit else Vector3.new(0, 0, -1)
+end
+
+local function part(
+	parent: Instance?,
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material?
+): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.Size = size
+	p.CFrame = cframe
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CastShadow = size.Magnitude > 2
+	p.Parent = parent
+	return p
+end
+
+local function setLocalHidden(parts: { BasePart }, hidden: boolean)
+	for _, item in parts do
+		if item.Parent then
+			item.LocalTransparencyModifier = if hidden then 1 else 0
+		end
+	end
+end
+
+local function partsOf(model: Instance): { BasePart }
+	local parts: { BasePart } = {}
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			table.insert(parts, descendant)
+		end
+	end
+	return parts
+end
+
+-- Sol sous (x, z) : rayon sur le décor (personnages, accessoires de scène exclus) ; repli `fallbackY`.
+local function groundY(position: Vector3, fallbackY: number, exclude: { Instance }): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = exclude
+	params.IgnoreWater = true
+	local hit = Workspace:Raycast(Vector3.new(position.X, fallbackY + 8, position.Z), Vector3.new(0, -20, 0), params)
+	return if hit then hit.Position.Y else fallbackY
+end
+
+-- Volumes du joueur (Paramètres > Audio, % entiers ; 80 % si les réglages manquent).
+local function audioFactor(key: string): number
+	local ok, settings = pcall(SettingsController.Get)
+	local audio = if ok and typeof(settings) == "table" then (settings :: any).audio else nil
+	local percent = if typeof(audio) == "table" then audio[key] else nil
+	return if typeof(percent) == "number" and percent == percent then math.clamp(percent / 100, 0, 1) else 0.8
+end
+
+local function newSound(name: string, id: string, looped: boolean): Sound
+	for _, child in SoundService:GetChildren() do
+		if child.Name == name and child:IsA("Sound") then
+			child:Destroy()
+		end
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = name
+	sound.SoundId = id
+	sound.Looped = looped
+	sound.Volume = 0
+	sound.Parent = SoundService
+	task.spawn(function()
+		local ok, err = pcall(function()
+			ContentProvider:PreloadAsync({ sound })
+		end)
+		if not ok then
+			warn(`[HandsOnOpening] son non chargé ({name}) : {err}`)
+		end
+	end)
+	return sound
+end
+
+local function fadeAndDestroy(sound: Sound?)
+	if sound == nil or sound.Parent == nil then
+		return
+	end
+	local tween = TweenService:Create(sound, TweenInfo.new(SOUND_FADE), { Volume = 0 })
+	tween:Play()
+	task.delay(SOUND_FADE + 0.05, function()
+		sound:Destroy()
+	end)
+end
+
+-- Repères de la scène : pieds du vrai personnage (face à son regard) et banc (Marcel tourné vers le joueur).
+local function frames(ctx: SceneContext, exclude: { Instance }): (CFrame, CFrame)
+	local root = ctx.world.root
+	local humanoid = ctx.world.character:FindFirstChildOfClass("Humanoid")
+	local rootHeight = (if humanoid then humanoid.HipHeight else 2) + root.Size.Y / 2
+	local feet = root.Position - UP * rootHeight
+	local lookSource = root.CFrame.LookVector
+	if Vector3.new(lookSource.X, 0, lookSource.Z).Magnitude < 1e-3 then
+		lookSource = ctx.gameCamera.LookVector
+	end
+	local look = flat(lookSource)
+	local meet = CFrame.lookAt(feet, feet + look)
+	local benchFlat = (meet * CFrame.new(CFG.BenchSide, 0, -CFG.BenchAhead)).Position
+	local benchPos = Vector3.new(benchFlat.X, groundY(benchFlat, feet.Y, exclude), benchFlat.Z)
+	local bench = CFrame.lookAt(benchPos, benchPos + flat(feet - benchPos))
+	return meet, bench
+end
+
+function HandsOnOpeningScene.StreamPoints(ctx: SceneContext): { Vector3 }
+	local root = ctx.world.root.Position
+	local look = flat(ctx.world.root.CFrame.LookVector)
+	return { root, root + look * 60, root + look * 160 }
+end
+
+-- ===== Marcel assis =====
+
+type Seated = {
+	pose: MarcelPose.Pose,
+	joints: { [string]: Motor6D },
+	sign: number, -- 1, ou -1 si le gabarit est retourné (visage vers +Z de la racine)
+}
+
+local function seated(pose: MarcelPose.Pose): Seated
+	local joints: { [string]: Motor6D } = {}
+	for _, motor in pose.rig.joints do
+		joints[motor.Name] = motor
+	end
+	return { pose = pose, joints = joints, sign = if pose.turn == CFrame.identity then 1 else -1 }
+end
+
+-- Pose assise (degrés) : hanches et genoux à 90°, dos voûté, bras sur les genoux, épaule droite et tête réglables.
+local function applySeat(s: Seated, hunch: number, headPitch: number, headYaw: number, arm: number)
+	local sign = s.sign
+	local function set(name: string, cf: CFrame)
+		local motor = s.joints[name]
+		if motor then
+			motor.Transform = cf
+		end
+	end
+	local rad = math.rad
+	set("LeftHip", CFrame.Angles(sign * rad(90), 0, 0))
+	set("RightHip", CFrame.Angles(sign * rad(90), 0, 0))
+	set("LeftKnee", CFrame.Angles(sign * rad(-90), 0, 0))
+	set("RightKnee", CFrame.Angles(sign * rad(-90), 0, 0))
+	set("Waist", CFrame.Angles(sign * rad(hunch), 0, 0))
+	set("Neck", CFrame.Angles(sign * rad(headPitch), rad(headYaw), 0))
+	set("LeftShoulder", CFrame.Angles(sign * rad(CFG.ArmRest), 0, 0))
+	set("LeftElbow", CFrame.Angles(sign * rad(45), 0, 0))
+	local reach = math.clamp((arm - CFG.ArmRest) / math.max(CFG.ArmOut - CFG.ArmRest, 1), 0, 1.2)
+	set("RightShoulder", CFrame.Angles(sign * rad(arm), 0, 0))
+	set("RightElbow", CFrame.Angles(sign * rad(45 - 33 * math.min(reach, 1)), 0, 0))
+end
+
+-- ===== Construction =====
+
+type Dressing = {
+	bonnet: Part,
+	bonnetSnow: Part,
+	shoulderSnow: Part,
+	lapSnow: Part,
+	beard: Part,
+}
+
+-- Bonnet, barbe et neige de Marcel suivent ses pièces (posées par le moteur depuis ses articulations).
+local function placeDressing(s: Seated, d: Dressing, snow: number, beard: number)
+	local avatar = s.pose.rig.avatar
+	local head = s.pose.rig.head
+	local front = if s.sign == 1 then -1 else 1 -- visage vers -Z de la tête (ou +Z si retourné)
+	local thick = CFG.MarcelSnow * snow
+	if head and head.Parent then
+		local hs = head.Size
+		local bonnetCF = head.CFrame * CFrame.new(0, hs.Y * 0.36, 0)
+		d.bonnet.CFrame = bonnetCF
+		d.bonnetSnow.Size = Vector3.new(1.05, math.max(thick, 0.02), 1.05)
+		d.bonnetSnow.CFrame = bonnetCF * CFrame.new(0, d.bonnet.Size.Y / 2 + thick / 2 - 0.05, 0)
+		d.bonnetSnow.Transparency = if thick > 0.02 then 0 else 1
+		d.beard.CFrame = head.CFrame * CFrame.new(0, -hs.Y * 0.3, front * hs.Z * 0.4)
+		local from, mid, to = CFG.Beard.from, CFG.Beard.mid, CFG.Beard.to
+		d.beard.Color = Color3.new(
+			R.Lerp3(from.R, mid.R, to.R, beard),
+			R.Lerp3(from.G, mid.G, to.G, beard),
+			R.Lerp3(from.B, mid.B, to.B, beard)
+		)
+	end
+	local torso = s.pose.rig.torso
+	if torso and torso.Parent then
+		d.shoulderSnow.Size = Vector3.new(torso.Size.X * 1.05, math.max(thick, 0.02), torso.Size.Z * 1.1)
+		d.shoulderSnow.CFrame = torso.CFrame * CFrame.new(0, torso.Size.Y / 2 + thick / 2 - 0.05, 0)
+		d.shoulderSnow.Transparency = if thick > 0.02 then 0 else 1
+	end
+	local left = avatar:FindFirstChild("LeftUpperLeg")
+	local right = avatar:FindFirstChild("RightUpperLeg")
+	if left and right and left:IsA("BasePart") and right:IsA("BasePart") then
+		local lap = thick * 0.8
+		local middle = (left.Position + right.Position) / 2
+		local along = flat(left.CFrame.UpVector * -s.sign) -- cuisses à l'horizontale
+		local top = math.max(left.Size.Z, left.Size.X) / 2
+		d.lapSnow.Size = Vector3.new(1.9, math.max(lap, 0.02), 1.2)
+		d.lapSnow.CFrame = CFrame.lookAt(middle, middle + along) * CFrame.new(0, top + lap / 2 - 0.05, 0)
+		d.lapSnow.Transparency = if lap > 0.02 then 0 else 1
+	end
+end
+
+-- Clé plate (mêmes pièces et même prise que Controllers/HandsOnRepairController.wrench : raccord exact à la fin).
+type Key = { model: Model, handle: Part, head: Part, shell: Part, light: PointLight }
+
+local function newKey(parent: Instance?): Key
+	local model = Instance.new("Model")
+	model.Name = "Prop_HandsOnKey"
+	local handle = part(model, "Handle", Vector3.new(0.22, 1.9, 0.12), CFrame.identity, STEEL, Enum.Material.Metal)
+	local head = part(model, "Head", Vector3.new(0.55, 0.45, 0.14), CFrame.identity, STEEL, Enum.Material.Metal)
+	local shell = part(model, "Glow", Vector3.new(0.7, 2.5, 0.35), CFrame.identity, CFG.KeyGlow, Enum.Material.Neon)
+	shell.Transparency = 1
+	shell.CastShadow = false
+	local light = Instance.new("PointLight")
+	light.Color = CFG.KeyGlow
+	light.Range = 7
+	light.Brightness = 0
+	light.Parent = handle
+	model.Parent = parent
+	return { model = model, handle = handle, head = head, shell = shell, light = light }
+end
+
+local function grip(hand: BasePart, front: number): CFrame
+	return hand.CFrame * CFrame.new(0, -0.3, front * 0.9) * CFrame.Angles(math.rad(90), 0, 0)
+end
+
+local function placeKey(key: Key, at: CFrame, glow: number)
+	key.handle.CFrame = at
+	key.head.CFrame = at * CFrame.new(0, 1.1, 0)
+	key.shell.CFrame = at * CFrame.new(0, 0.3, 0)
+	key.shell.Transparency = 1 - 0.55 * glow
+	key.light.Brightness = 4 * glow
+end
+
+local function sparkEmitter(parent: Instance): ParticleEmitter
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = SNOW_TEXTURE
+	emitter.Color = ColorSequence.new(CFG.KeyGlow, Color3.fromHex("FF8A3C"))
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Lifetime = NumberRange.new(0.3, 0.6)
+	emitter.Speed = NumberRange.new(4, 10)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Acceleration = Vector3.new(0, -20, 0)
+	emitter.Rate = 0
+	emitter.Parent = parent
+	return emitter
+end
+
+-- Après la scène : Marcel reste assis sur son banc (pose du présent), suit le joueur des yeux, puis s'efface au loin.
+local function startLinger(folder: Folder, s: Seated, d: Dressing, reduced: boolean, character: Model?)
+	local startedAt = os.clock()
+	local fadeFrom: number? = nil
+	local parts = partsOf(folder)
+	local yaw = 0
+	lingerConnection = RunService.RenderStepped:Connect(function(dt: number)
+		if folder.Parent == nil then
+			HandsOnOpeningScene.ClearLinger()
+			return
+		end
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		local head = s.pose.rig.head
+		local distance = math.huge
+		local wantedYaw = 0
+		if root and root:IsA("BasePart") and head then
+			distance = (root.Position - head.Position).Magnitude
+			if not reduced and distance < HEAD_FOLLOW_STUDS then
+				-- Repère « visage devant » (comme MarcelPose.Pose : racine · correction d'orientation).
+				local localTarget = (s.pose.rig.root.CFrame * s.pose.turn):PointToObjectSpace(root.Position)
+				local raw = math.deg(math.atan2(-localTarget.X, -localTarget.Z))
+				wantedYaw = math.clamp(raw, -HEAD_FOLLOW_MAX, HEAD_FOLLOW_MAX)
+			end
+		end
+		yaw += (wantedYaw - yaw) * math.clamp(dt * 4, 0, 1)
+		applySeat(s, -4, CFG.HeadUp, yaw, CFG.ArmRest)
+		placeDressing(s, d, CFG.MarcelSnowLeft, 1)
+		local now = os.clock()
+		if fadeFrom == nil and (distance > CFG.LingerStuds or now - startedAt > CFG.LingerSeconds) then
+			fadeFrom = now
+		end
+		local from = fadeFrom
+		if from then
+			local u = math.clamp((now - from) / math.max(CFG.LingerFade, 0.05), 0, 1)
+			for _, item in parts do
+				if item.Parent then
+					item.LocalTransparencyModifier = u
+				end
+			end
+			if u >= 1 then
+				HandsOnOpeningScene.ClearLinger()
+			end
+		end
+	end)
+end
+
+function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
+	HandsOnOpeningScene.ClearLinger() -- rejouée (MET_Debug) : l'ancien banc part
+	keyLanded = false
+	local world = ctx.world
+	local reduced = ctx.reduced
+	local character = world.character
+	local realCharacter = partsOf(character)
+
+	-- Marcel : gabarit R15 nommé (le serveur le prépare au démarrage ; attendu au plus MarcelWait s).
+	local found = MarcelPose.New()
+	local deadline = os.clock() + CFG.MarcelWait
+	while found == nil and os.clock() < deadline do
+		task.wait(0.25)
+		found = MarcelPose.New()
+	end
+	if found == nil then
+		error("gabarit R15 de Marcel absent (Named_Marcel)", 0)
+	end
+	local pose = found :: MarcelPose.Pose -- non nil (erreur ci-dessus)
+	local marcel = seated(pose)
+	R15Rig.RemoveSkis(pose.rig)
+
+	local folder = Instance.new("Folder")
+	folder.Name = LINGER_NAME
+	local exclude: { Instance } = { character, folder, Props.Folder() }
+	local camera = Workspace.CurrentCamera
+	if camera then
+		table.insert(exclude, camera)
+	end
+	local meet, bench = frames(ctx, exclude)
+	local right = bench.RightVector
+
+	-- Banc (pièces locales) : assise, dossier, deux pieds ; neige sur l'assise (de part et d'autre de Marcel) et sur
+	-- le haut du dossier.
+	local w, d = CFG.BenchWidth, CFG.BenchDepth
+	local seat = part(
+		folder,
+		"Seat",
+		Vector3.new(w, 0.25, d),
+		bench * CFrame.new(0, CFG.SeatTop - 0.125, 0.1),
+		CFG.BenchColor,
+		Enum.Material.Wood
+	)
+	local backHeight = CFG.BackHeight - CFG.SeatTop - 0.2
+	local back = part(
+		folder,
+		"Back",
+		Vector3.new(w, backHeight, 0.2),
+		bench * CFrame.new(0, CFG.SeatTop + 0.2 + backHeight / 2, d / 2 + 0.05) * CFrame.Angles(math.rad(-8), 0, 0),
+		CFG.BenchColor,
+		Enum.Material.Wood
+	)
+	for _, side in { -1, 1 } do
+		part(
+			folder,
+			"Leg",
+			Vector3.new(0.25, CFG.SeatTop - 0.25, d * 0.9),
+			bench * CFrame.new(side * (w / 2 - 0.35), (CFG.SeatTop - 0.25) / 2, 0.1),
+			Color3.fromHex("3A3A40"),
+			Enum.Material.Metal
+		)
+	end
+	if CFG.BenchCollides then
+		seat.CanCollide = true
+		back.CanCollide = true
+	end
+	local sideWidth = w / 2 - 0.95
+	local seatSnow: { Part } = {}
+	for _, side in { -1, 1 } do
+		local snowPart =
+			part(folder, "Snow", Vector3.new(sideWidth, 0.05, d), CFrame.identity, CFG.SnowColor, Enum.Material.Snow)
+		snowPart:SetAttribute("Side", side)
+		table.insert(seatSnow, snowPart)
+	end
+	local backSnow = part(folder, "Snow", Vector3.new(w, 0.05, 0.4), CFrame.identity, CFG.SnowColor, Enum.Material.Snow)
+	local function placeBenchSnow(amount: number)
+		local h = math.max(CFG.BenchSnow * amount, 0.02)
+		for _, snowPart in seatSnow do
+			local side = snowPart:GetAttribute("Side") :: number
+			snowPart.Size = Vector3.new(sideWidth, h, d)
+			snowPart.CFrame = bench * CFrame.new(side * (0.95 + sideWidth / 2), CFG.SeatTop + h / 2, 0.1)
+			snowPart.Transparency = if amount > 0.02 then 0 else 1
+		end
+		backSnow.Size = Vector3.new(w, h * 0.7, 0.4)
+		backSnow.CFrame = back.CFrame * CFrame.new(0, back.Size.Y / 2 + h * 0.35, 0)
+		backSnow.Transparency = if amount > 0.02 then 0 else 1
+	end
+
+	-- Marcel assis, cheveux cachés sous le bonnet.
+	pose.rig.holder.Parent = folder
+	R15Rig.PlaceSeated(pose.rig, bench * CFrame.new(0, CFG.SeatTop, 0.15) * pose.turn)
+	for _, handle in pose.rig.accessories do
+		handle.Transparency = 1
+	end
+	local dressing: Dressing = {
+		bonnet = part(folder, "Bonnet", Vector3.new(1.3, 0.75, 1.3), CFrame.identity, CFG.Bonnet, Enum.Material.Fabric),
+		bonnetSnow = part(folder, "Snow", Vector3.new(1, 0.05, 1), CFrame.identity, CFG.SnowColor, Enum.Material.Snow),
+		shoulderSnow = part(
+			folder,
+			"Snow",
+			Vector3.new(2, 0.05, 1),
+			CFrame.identity,
+			CFG.SnowColor,
+			Enum.Material.Snow
+		),
+		lapSnow = part(folder, "Snow", Vector3.new(2, 0.05, 1), CFrame.identity, CFG.SnowColor, Enum.Material.Snow),
+		beard = part(folder, "Beard", CFG.Beard.size, CFrame.identity, CFG.Beard.from, Enum.Material.Fabric),
+	}
+	dressing.bonnet.Shape = Enum.PartType.Ball
+	applySeat(marcel, -10, CFG.HeadDown, 0, CFG.ArmRest)
+	placeBenchSnow(0)
+	folder.Parent = Workspace
+	lingerFolder = folder
+
+	-- Neige qui tombe sur la scène (émetteur au-dessus du banc) et lumière froide d'appoint la nuit.
+	local sky = part(
+		Props.Folder(),
+		"Prop_HandsOnSnowfall",
+		Vector3.new(40, 1, 40),
+		bench * CFrame.new(0, 22, 4),
+		CFG.SnowColor
+	)
+	sky.Transparency = 1
+	local snowfall = Instance.new("ParticleEmitter")
+	snowfall.Texture = SNOW_TEXTURE
+	snowfall.Color = ColorSequence.new(CFG.SnowColor)
+	snowfall.LightEmission = 0.15
+	snowfall.Size = NumberSequence.new(0.16)
+	snowfall.Lifetime = NumberRange.new(3, 4.5)
+	snowfall.Speed = NumberRange.new(4, 7)
+	snowfall.EmissionDirection = Enum.NormalId.Bottom
+	snowfall.SpreadAngle = Vector2.new(15, 15)
+	snowfall.Rate = 0
+	snowfall.Parent = sky
+	local fill = part(Props.Folder(), "Prop_HandsOnFill", Vector3.one, bench * CFrame.new(1.5, 6, -6), CFG.SnowColor)
+	fill.Transparency = 1
+	local fillLight = Instance.new("PointLight")
+	fillLight.Color = Color3.fromRGB(170, 195, 255)
+	fillLight.Range = 16
+	fillLight.Brightness = 0
+	fillLight.Shadows = false
+	fillLight.Parent = fill
+	local puffHolder, puff = Props.Powder(bench * CFrame.new(0, 4.2, 0), CFG.SnowColor)
+
+	-- Skieurs de la station vivante, derrière Marcel (vrais R15 des visiteurs ; aucun si les gabarits manquent).
+	type Skier = { rig: R15Rig.Rig, lane: number, offset: number, shown: boolean }
+	local skiers: { Skier } = {}
+	local skierFolder = Instance.new("Folder")
+	skierFolder.Name = "HandsOnSkiers"
+	skierFolder.Parent = Props.Folder()
+	local templates = if R15Rig.Ready() then R15Rig.Count() else 0
+	if templates > 0 then
+		for index = 1, CFG.Skiers.count do
+			local rig = R15Rig.New((index - 1) % templates + 1)
+			if rig then
+				local lane = CFG.Skiers.nearZ
+					+ (CFG.Skiers.farZ - CFG.Skiers.nearZ) * ((index - 1) / math.max(CFG.Skiers.count - 1, 1))
+				table.insert(skiers, { rig = rig, lane = lane, offset = (index - 1) * 23.7, shown = false })
+			end
+		end
+	end
+
+	-- Copie de l'avatar (hors du monde jusqu'au plan 4) et sa clé.
+	local meetFolder = Instance.new("Folder")
+	meetFolder.Name = "HandsOnMeet"
+	local walker, rootHeight = Props.AvatarCopy(character)
+	if walker then
+		walker.Parent = meetFolder
+	end
+	local animationIds = Props.AnimationIds(character)
+	local tracks: { [string]: AnimationTrack } = {}
+	local walking = false
+	local function placeWalker(feetCF: CFrame)
+		local copy = walker
+		if copy == nil then
+			return
+		end
+		local copyRoot = copy.PrimaryPart
+		local target = feetCF * CFrame.new(0, rootHeight, 0)
+		if copyRoot then
+			copy:PivotTo(copy:GetPivot() * copyRoot.CFrame:Inverse() * target)
+		else
+			copy:PivotTo(target)
+		end
+	end
+	local function play(name: string, fade: number, speed: number)
+		local track = tracks[name]
+		if track and not track.IsPlaying then
+			track:Play(fade, 1, speed)
+		end
+	end
+	local function stop(name: string, fade: number)
+		local track = tracks[name]
+		if track and track.IsPlaying then
+			track:Stop(fade)
+		end
+	end
+	local walkFrom = meet * CFrame.new(0, 0, CFG.WalkDistance)
+	placeWalker(walkFrom)
+	local key = newKey(Props.Folder())
+	key.model.Parent = nil
+	local spark = sparkEmitter(key.handle)
+
+	-- Lumière et sons.
+	local savedClock = Lighting.ClockTime
+	local night = Instance.new("ColorCorrectionEffect")
+	night.Name = NIGHT_NAME
+	night.Enabled = false
+	night.Parent = Workspace.CurrentCamera
+	local music = newSound(MUSIC_NAME, CFG.Music.id, false)
+	local wind = newSound(WIND_NAME, CFG.Wind.id, true)
+	local musicFactor = audioFactor("music")
+	local ambienceFactor = audioFactor("ambience")
+	local musicPass = 0
+	local fired: { [string]: boolean } = {}
+	local function once(name: string): boolean
+		if fired[name] then
+			return false
+		end
+		fired[name] = true
+		return true
+	end
+
+	local function updateSound(t: number)
+		local volume, speed, pass = R.Music(t)
+		if music.IsLoaded then
+			if pass ~= musicPass then
+				musicPass = pass
+				local length = music.TimeLength
+				if pass == 1 then
+					music.TimePosition = math.max(t, 0)
+				else
+					local from = CFG.Music.secondFrom
+					if length > 0 then
+						from = math.clamp(from, 0, math.max(length - 6, 0))
+					end
+					music.TimePosition = from
+				end
+				if not music.IsPlaying then
+					music:Play()
+				end
+			end
+			music.Volume = CFG.Music.volume * musicFactor * volume
+			music.PlaybackSpeed = speed
+		end
+		if wind.IsLoaded then
+			if not wind.IsPlaying then
+				wind:Play()
+			end
+			wind.Volume = CFG.Wind.volume * ambienceFactor * R.Wind(t)
+		end
+	end
+
+	local function update(t: number)
+		setLocalHidden(realCharacter, true)
+		-- Lumière : horloge accélérée, nuit qui tombe, presque noir, présent.
+		local clock = R.Clock(t, savedClock, reduced)
+		Lighting.ClockTime = clock
+		local dark = R.Dark(t)
+		local grade = CFG.DarkGrade
+		night.Enabled = dark > 0
+		night.Brightness = grade.brightness * dark
+		night.Contrast = grade.contrast * dark
+		night.Saturation = grade.saturation * dark
+		night.TintColor = Color3.new(1, 1, 1):Lerp(grade.tint, dark)
+		local nightTime = if clock < 6.5 or clock > 18.5 then 1 else 0
+		fillLight.Brightness = if t < B.PresentAt then 0.5 * nightTime + 0.6 * dark else 0
+		-- Neige.
+		local rate, gusty = R.Snowfall(t)
+		snowfall.Rate = if reduced then rate * 0.5 else rate
+		snowfall.Acceleration = if gusty then right * 22 + Vector3.new(0, -4, 0) else Vector3.new(0, -2, 0)
+		snowfall.SpreadAngle = if gusty then Vector2.new(35, 35) else Vector2.new(15, 15)
+		placeBenchSnow(R.BenchSnow(t))
+		-- Marcel : il dort (souffle lent), relève la tête, détourne la tête, tend la clé.
+		local pitch, yaw = R.Head(t)
+		local breath = if reduced then 0 else 1.5 * math.sin(t * 2 * math.pi * 0.25)
+		local hunch = if t < B.HeadUpFrom then -10 + breath else -4 + breath * 0.5
+		local arm = R.Arm(t)
+		applySeat(marcel, hunch, pitch, yaw, arm)
+		placeDressing(marcel, dressing, R.MarcelSnow(t), R.Beard(t))
+		if t >= B.HeadUpFrom and once("Shake") then
+			puff:Emit(if reduced then 10 else 28)
+		end
+		-- Skieurs : ils traversent derrière Marcel (plus vite quand le temps défile), puis disparaissent un à un.
+		local visible = R.Crowd(t)
+		local lapsed = t + 3 * math.max(0, math.min(t, B.LapseTo) - B.LapseFrom)
+		local span = 2 * CFG.Skiers.halfWidth
+		for index, skier in skiers do
+			local show = index <= visible
+			if show and not skier.shown then
+				skier.shown = true
+				skier.rig.holder.Parent = skierFolder
+				R15Rig.Play(skier.rig, "Ski", 1)
+			elseif not show and skier.shown then
+				skier.shown = false
+				skier.rig.holder.Parent = nil
+			end
+			if show then
+				local x = ((skier.offset + lapsed * CFG.Skiers.speed) % span) - CFG.Skiers.halfWidth
+				local flatPoint = (bench * CFrame.new(x, 0, skier.lane)).Position
+				local y = world.groundAt(flatPoint.X, flatPoint.Z)
+				local p = Vector3.new(flatPoint.X, if typeof(y) == "number" then y else flatPoint.Y, flatPoint.Z)
+				R15Rig.Place(skier.rig, CFrame.lookAt(p, p + flat(-right)), true)
+			end
+		end
+		-- La copie de l'avatar arrive dans la neige (le vrai personnage reste masqué).
+		if t >= B.WalkFrom then
+			if meetFolder.Parent == nil then
+				meetFolder.Parent = Props.Folder()
+				local copy = walker
+				if copy then
+					tracks = Props.Animate(copy, animationIds)
+				end
+			end
+			local walk = R.Walk(t)
+			placeWalker(walkFrom:Lerp(meet, walk))
+			if walk < 1 then
+				if not walking then
+					walking = true
+					play("walk", 0.1, 0.8)
+				end
+			elseif walking then
+				walking = false
+				stop("walk", 0.25)
+				play("idle", 0.25, 1)
+			end
+		end
+		-- La clé : sortie au geste, brille, saute dans la main droite de la copie.
+		local state, u = R.Key(t)
+		local glow = R.Glow(t)
+		local marcelHand = pose.rig.avatar:FindFirstChild("RightHand")
+		local copyHand = if walker then walker:FindFirstChild("RightHand") else nil
+		local front = if marcel.sign == 1 then -1 else 1
+		if state == "Hidden" then
+			key.model.Parent = nil
+		else
+			key.model.Parent = Props.Folder()
+			local fromCF = if marcelHand and marcelHand:IsA("BasePart") then grip(marcelHand, front) else bench
+			local toCF = if copyHand and copyHand:IsA("BasePart") then grip(copyHand, -1) else meet
+			if state == "Held" then
+				placeKey(key, fromCF, glow)
+			elseif state == "Flying" then
+				local position = R.KeyArc(fromCF.Position, toCF.Position, u, CFG.KeyHop)
+				local spin = if reduced then CFrame.identity else CFrame.Angles(0, u * 2 * math.pi, 0)
+				placeKey(key, CFrame.new(position) * fromCF.Rotation:Lerp(toCF.Rotation, u) * spin, glow)
+			else
+				placeKey(key, toCF, glow)
+				if not keyLanded then
+					keyLanded = true
+					spark:Emit(if reduced then 8 else 22)
+					print("[HandsOn] ouverture : la clé est dans la main")
+				end
+			end
+		end
+		updateSound(t)
+	end
+
+	local cleaned = false
+	local function cleanup()
+		if cleaned then
+			return
+		end
+		cleaned = true
+		Lighting.ClockTime = savedClock
+		night:Destroy()
+		setLocalHidden(realCharacter, false)
+		for _, track in tracks do
+			pcall(function()
+				track:Stop(0)
+			end)
+		end
+		meetFolder:Destroy()
+		key.model:Destroy()
+		skierFolder:Destroy()
+		for _, holder in { sky, fill, puffHolder } do
+			if holder.Parent then
+				holder:Destroy()
+			end
+		end
+		fadeAndDestroy(music)
+		fadeAndDestroy(wind)
+		-- Le banc et Marcel restent (présent : tête levée, peu de neige sur lui, barbe blanche, banc enneigé).
+		if folder.Parent then
+			placeBenchSnow(1)
+			startLinger(folder, marcel, dressing, reduced, character)
+		end
+	end
+
+	return {
+		subjects = { Bench = bench, Meet = meet },
+		update = update,
+		finish = function(_skipped: boolean) end,
+		cleanup = cleanup,
+	}
+end
+
+return HandsOnOpeningScene
