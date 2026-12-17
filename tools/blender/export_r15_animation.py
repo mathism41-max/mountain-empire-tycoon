@@ -4,7 +4,8 @@
 # Usage : blender --background --factory-startup <animation.blend> --python tools/blender/export_r15_animation.py -- <racine>
 #           [--armature R15] [--rate 30] [--out-dir assets/animations/r15]
 # L'armature porte : met_anim_name (nom du KeyframeSequence et des fichiers), met_anim_start / met_anim_end (images),
-# met_anim_loop (bool), met_anim_priority (Idle, Movement, Action, Action2, Action3, Action4, Core).
+# met_anim_loop (bool), met_anim_priority (Idle, Movement, Action, Action2, Action3, Action4, Core), et, facultatif,
+# met_anim_parts (pieces clees, separees par des virgules : animation partielle, voir plus bas).
 # Sorties : <out-dir>/<nom>.model.json (fichier Rojo : KeyframeSequence > Keyframe > Poses imbriquees) puis
 #           `rojo build` -> <out-dir>/<nom>.rbxm (a publier par Open Cloud, type Animation).
 #
@@ -60,6 +61,24 @@ missing = [p for p in ["HumanoidRootPart"] + ORDER if p not in bones]
 if missing:
     raise SystemExit(f"os manquants : {missing}")
 
+# Animation partielle (ajout du 2026-12-17, geste « servir un client ») : propriete facultative met_anim_parts sur
+# l'armature = pieces clees, separees par des virgules (ex. « UpperTorso,RightUpperArm,RightLowerArm,RightHand »).
+# Seules ces pieces recoivent une Pose de poids 1 ; leurs ancetres non cles gardent une Pose de poids 0 (necessaire a
+# l'imbrication, comme HumanoidRootPart : c'est ce que fait l'editeur d'animation de Roblox pour une piece non animee) ;
+# les autres pieces n'ont AUCUNE Pose : l'animation du dessous (marche, attente) continue de les piloter.
+# Sans cette propriete : toutes les pieces sont clees, comme avant.
+_parts_opt = str(arm.get("met_anim_parts", "") or "")
+KEYED = [p for p in ORDER if p in {q.strip() for q in _parts_opt.split(",") if q.strip()}] if _parts_opt.strip() else list(ORDER)
+unknown = [q.strip() for q in _parts_opt.split(",") if q.strip() and q.strip() not in ORDER]
+if unknown:
+    raise SystemExit(f"met_anim_parts : pieces inconnues {unknown}")
+NEEDED = set(KEYED)
+for p in KEYED:
+    q = PARENT[p]
+    while q in PARENT:
+        NEEDED.add(q)
+        q = PARENT[q]
+
 
 def r3(v, d=5):
     x = round(v, d)
@@ -106,11 +125,11 @@ def pose_json(part, T, weight=1):
         t, R = T[part]
         pos = [r3(t.x), r3(t.y), r3(t.z)]
         rows = [[r3(R[i][j], 6) for j in range(3)] for i in range(3)]
-        w = weight
+        w = weight if part in KEYED else 0
     node = {"name": part, "className": "Pose",
             "properties": {"CFrame": {"CFrame": {"position": pos, "orientation": rows}}, "Weight": w,
                            "EasingStyle": {"Enum": EASING_LINEAR}, "EasingDirection": {"Enum": DIRECTION_IN}}}
-    kids = [pose_json(c, T) for c in CHILDREN.get(part, [])]
+    kids = [pose_json(c, T) for c in CHILDREN.get(part, []) if c in NEEDED]
     if kids:
         node["children"] = kids
     return node
@@ -136,13 +155,14 @@ def walk(node, out):
         walk(c, out)
 
 
+IDENT = {"position": [0, 0, 0], "orientation": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}
 err = 0.0
 for (t, _, cen), kf in zip(frames, data["children"]):
     poses = {}
     walk(kf["children"][0], poses)
     W = {"HumanoidRootPart": Matrix.Translation(Vector(RIG.HRP_CENTER))}
     for p in ORDER:
-        cf = poses[p]
+        cf = poses.get(p, IDENT)          # piece sans Pose (animation partielle) : au repos dans Blender aussi (controle)
         M = Matrix([list(cf["orientation"][0]) + [cf["position"][0]], list(cf["orientation"][1]) + [cf["position"][1]],
                     list(cf["orientation"][2]) + [cf["position"][2]], [0, 0, 0, 1]])
         W[p] = W[PARENT[p]] @ Matrix.Translation(A0[p]) @ M @ Matrix.Translation(A1[p]).inverted()
@@ -161,9 +181,16 @@ finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
 n_kf = len(frames)
-print(f"EXPORT_R15 name={name} keyframes={n_kf} poses={n_kf * len(ORDER)} length={frames[-1][0]:.4f}s loop={loop} "
+print(f"EXPORT_R15 name={name} keyframes={n_kf} poses={n_kf * len(KEYED)} length={frames[-1][0]:.4f}s loop={loop} "
       f"priority={priority}({PRIORITY[priority]}) rate={rate:g} model_json={os.path.getsize(mj)}B "
       f"rbxm={os.path.getsize(rbxm) if os.path.exists(rbxm) else 0}B", flush=True)
+if len(KEYED) < len(ORDER):
+    # pieces non clees : elles doivent etre au repos dans Blender (sinon l'apercu montre un mouvement qui n'est pas exporte)
+    stray = max(max(T[p][0].length, max(abs(T[p][1][i][j] - (1.0 if i == j else 0.0)) for i in range(3) for j in range(3)))
+                for _, T, _ in frames for p in ORDER if p not in KEYED)
+    print(f"PARTS keyed={','.join(KEYED)} | weight0={','.join(p for p in ORDER if p in NEEDED and p not in KEYED) or '-'} | "
+          f"sans_pose={','.join(p for p in ORDER if p not in NEEDED) or '-'} | ecart_max_au_repos_des_non_clees={stray:.5f}",
+          flush=True)
 first, last = frames[0][1], frames[-1][1]
 gap = max(max((first[p][0] - last[p][0]).length, max(abs(first[p][1][i][j] - last[p][1][i][j]) for i in range(3) for j in range(3)))
           for p in ORDER)
