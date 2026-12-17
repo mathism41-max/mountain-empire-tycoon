@@ -150,3 +150,12 @@ des séries de pops, pas un pop seul. Hauteur et nombre de coups : estimations g
   fondu d'entrée de 5 ms et de sortie de 30 ms) : `paiement_pop.ogg` (nom prévu sur Roblox : MET_Paiement_Pop, depuis
   `popb_v2.mp3` sans son silence du début) et `paiement_kaching.ogg` (MET_Paiement_Kaching, baissé depuis -0,3 dB).
 - **Pas envoyés sur Roblox** (il faut le oui de Mathis pour ces 2 fichiers), pas branchés dans le jeu.
+
+## Paiement : envoyés sur Roblox (17/12, oui de Mathis pour ces 2 fichiers)
+
+Même méthode et même compte que les 8 autres (Open Cloud par Studio). **Pas branchés dans le jeu.**
+
+| Fichier | Nom sur Roblox | Identifiant | Modération (à l'envoi) |
+|---|---|---|---|
+| `choisis/paiement_pop.ogg` | MET_Paiement_Pop | `rbxassetid://71457701134877` | en cours d'examen (Reviewing) |
+| `choisis/paiement_kaching.ogg` | MET_Paiement_Kaching | `rbxassetid://99971271470114` | en cours d'examen (Reviewing) |
