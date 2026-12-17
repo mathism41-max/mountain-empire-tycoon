@@ -66,6 +66,12 @@
 --   (elle brille à 20, puis elle est retirée). Attributs en plus : Player HandsOnServed, HandsOnLeaCashed,
 --   HandsOnIncomeNew ; chaque client (tag HandsOnCustomer) : HandsOnPhase, HandsOnCarry. Gestes et sons :
 --   Controllers/HandsOnGestureController et Controllers/HandsOnController.
+-- - Storyboard du 17/12 (règles pures : Utilities/HandsOnTrack, tests/unit/HandsOnTrack.spec) : la verte A posée au
+--   PC suit le tracé Config GreenAPath (il suit le téléski raccourci, posé ensuite par PadService : LiftTopShare) ; les
+--   vertes B et C restent hors du couloir du téléski ; le 1er skieur d'une piste achetée (B, C) est le dernier client
+--   servi (gardé en bas de la piste au plus FirstSkierKeepSeconds, attribut SceneSkier du dossier : la
+--   mini-cinématique ne montre pas son propre 1er skieur) ; le PC est sur le bureau de sa planque (UNE pièce en bois
+--   construite ici, Config PcRoom ; vue 1re personne dedans : Controllers/HandsOnCameraController).
 --
 -- API publique (serveur) :
 --   HandsOnService.IsActive(player): boolean
@@ -87,6 +93,7 @@ local HandsOnRules = require(Shared.Utilities.HandsOnRules)
 local HandsOnSave = require(Shared.Utilities.HandsOnSave)
 local HandsOnShapes = require(Shared.Utilities.HandsOnShapes)
 local HandsOnStart = require(Shared.Config.HandsOnStart)
+local HandsOnTrack = require(Shared.Utilities.HandsOnTrack)
 local HeritageConfig = require(Shared.Config.HeritageCinematic)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -122,6 +129,10 @@ local GAIN_TAG = "HandsOnGain" -- BillboardGui « +25 € » (le client l'anime)
 local RACK_TAG = "HandsOnRack" -- pièce d'ancrage du râtelier (le client y lit la place)
 local COUNTER_TAG = "HandsOnCounter" -- pièce d'ancrage du tapis du guichet (idem)
 local PC_TAG = "HandsOnPc" -- pièce d'ancrage devant l'écran du PC (invite et caméra du client)
+local ROOM_TAG = "HandsOnRoom" -- boîte de l'intérieur de la planque du PC (vue 1re personne du client)
+local SCENE_SKIER_ATTR = "SceneSkier" -- dossier : le 1er skieur de la piste achetée est le dernier client servi
+local SKIER_START = 2.2 -- s après l'achat : départ des skieurs de la mini-cinématique (HandsOnPcController)
+local SKIER_GLIDE = 1.2 -- s : descente jusqu'au bas de la piste (même durée que la mini-cinématique)
 local STAND_TAG = "HandsOnStand" -- pièce d'ancrage au milieu du 1er rang des clients (caméra d'essai du client)
 local GIVE_TAG = "HandsOnGive" -- pièce d'ancrage du point de remise des skis
 local TRAY_TAG = "HandsOnTray" -- pièce d'ancrage du plateau du comptoir : le forfait y est posé (LookVector = vers le client)
@@ -240,7 +251,11 @@ type Session = {
 	leaveSideStuds: Vector2, -- plan local, studs : 1er point du départ (bout du comptoir, côté location)
 	slopeEnds: { Vector2 }, -- plan local, studs : les deux bouts du tracé de la piste verte
 	pcScreen: BasePart?,
-	pcLight: SpotLight?,
+	pcLight: Light?,
+	-- Storyboard du 17/12 : dernier client servi (numéro, heure) et son personnage, gardé en bas de la piste après son
+	-- départ ; il sera le 1er skieur de la prochaine piste achetée (HandsOnTrack.FirstSkier).
+	lastServed: HandsOnTrack.Served?,
+	parked: { id: number, figure: Figure }?,
 	pcShown: boolean, -- le PC est montré allumé
 	buySeq: number,
 	leaShown: string, -- dernier état de Léa montré ("" : rien encore)
@@ -268,6 +283,12 @@ local shapesOn: { [Player]: boolean } = {}
 
 local function log(player: Player, text: string)
 	print(`[HandsOn] {player.UserId} : {text}`)
+end
+
+-- Tracé de la verte A de la boucle (storyboard du 17/12 : il suit le téléski raccourci), studs du plan local. Il
+-- remplace ici le tracé conseillé de la plaque (NewStartLayout.GuideSlopeStuds), qui reste celui du jeu sans la boucle.
+local function greenAGuide(): { Vector2 }
+	return HandsOnTrack.GreenAStuds(World.StudsPerMeter)
 end
 
 -- ===== Pièces simples =====
@@ -381,31 +402,146 @@ local function buildRack(folder: Folder, at: Vector3, face: Vector3, colors: { C
 	return hold
 end
 
--- PC provisoire : un bureau, un écran sombre, un projecteur éteint au-dessus. Renvoie l'écran et la lumière.
-local function buildPc(folder: Folder, at: Vector3, face: Vector3): (BasePart, SpotLight)
-	local flat = Vector3.new(face.X, 0, face.Z)
-	local frame = if flat.Magnitude > 0.05 then CFrame.lookAt(at, at + flat) else CFrame.new(at)
+-- Planque du PC (storyboard du 17/12) : UNE pièce en bois construite ici, en pièces simples (aucun modèle importé,
+-- aucune lumière dynamique en plus de UNE PointLight faible dans la lampe, allumée avec le PC). `center` : centre du
+-- sol ; `door` : sens de la porte (vers le tapis). Repère : -Z = porte, +Z = mur du fond (bureau contre lui).
+-- Murs, sol, toit et bureau ont une collision ; les petits objets n'en ont pas. Ancres : PcAnchor sur l'écran (son
+-- LookVector regarde la porte : invite et caméra du client, place du PC lue par le serveur à l'appui) ; RoomAnchor,
+-- boîte de l'intérieur (tag HandsOnRoom : vue 1re personne, Controllers/HandsOnCameraController).
+local function buildRoom(folder: Folder, center: Vector3, door: Vector3): (BasePart, PointLight)
+	local spec = HandsOnStart.PcRoom
+	local flat = Vector3.new(door.X, 0, door.Z)
+	local frame = if flat.Magnitude > 0.05 then CFrame.lookAt(center, center + flat) else CFrame.new(center)
+	local w, h, t, d = spec.InsideStuds, spec.HeightStuds, 0.4, spec.DoorStuds
+	local doorHeight = math.min(7.5, h - 1)
 	local model = Instance.new("Model")
-	model.Name = "Pc"
-	local desk = part(model, "Desk", frame * CFrame.new(0, 1.3, 0), Vector3.new(4.5, 2.6, 2.2), WOOD)
-	desk.CanCollide = true
-	part(model, "Foot", frame * CFrame.new(0, 2.8, 0.2), Vector3.new(0.5, 0.5, 0.5), Color3.fromHex("2B2B2B"))
-	local screen = part(model, "Screen", frame * CFrame.new(0, 4.1, 0.2), Vector3.new(3.4, 2.2, 0.25), PC_OFF)
-	local lamp =
-		part(model, "Lamp", frame * CFrame.new(0, 11, -1), Vector3.new(0.6, 0.3, 0.6), Color3.fromHex("2B2B2B"))
-	local light = Instance.new("SpotLight")
-	light.Face = Enum.NormalId.Bottom
-	light.Angle = 38
-	light.Range = 18
-	light.Brightness = 3
-	light.Color = Color3.fromHex("FFE9B8")
+	model.Name = "PcRoom"
+	local plank = Color3.fromHex("8A5F3C")
+	local function solid(name: string, at: CFrame, size: Vector3, color: Color3, material: Enum.Material): Part
+		local made = part(model, name, frame * at, size, color)
+		made.Material = material
+		made.CanCollide = true
+		made.CastShadow = true
+		return made
+	end
+	-- Pièce : sol, 3 murs pleins, mur de la porte en 2 morceaux et un linteau, toit enneigé (8 pièces).
+	local outer = w + 2 * t
+	solid(
+		"Floor",
+		CFrame.new(0, 0.1, 0),
+		Vector3.new(outer, 0.2, outer),
+		Color3.fromHex("6B4A2E"),
+		Enum.Material.WoodPlanks
+	)
+	solid("WallBack", CFrame.new(0, h / 2, w / 2 + t / 2), Vector3.new(outer, h, t), plank, Enum.Material.WoodPlanks)
+	solid("WallLeft", CFrame.new(-(w / 2 + t / 2), h / 2, 0), Vector3.new(t, h, w), plank, Enum.Material.WoodPlanks)
+	solid("WallRight", CFrame.new(w / 2 + t / 2, h / 2, 0), Vector3.new(t, h, w), plank, Enum.Material.WoodPlanks)
+	local piece = (outer - d) / 2
+	for _, way in { -1, 1 } do
+		solid(
+			if way < 0 then "WallFrontL" else "WallFrontR",
+			CFrame.new(way * (d / 2 + piece / 2), h / 2, -(w / 2 + t / 2)),
+			Vector3.new(piece, h, t),
+			plank,
+			Enum.Material.WoodPlanks
+		)
+	end
+	solid(
+		"Lintel",
+		CFrame.new(0, doorHeight + (h - doorHeight) / 2, -(w / 2 + t / 2)),
+		Vector3.new(d, h - doorHeight, t),
+		plank,
+		Enum.Material.WoodPlanks
+	)
+	solid(
+		"Roof",
+		CFrame.new(0, h + 0.25, 0),
+		Vector3.new(outer + 1, 0.5, outer + 1),
+		Color3.fromHex("F2F5F8"),
+		Enum.Material.Snow
+	)
+	-- Bureau contre le mur du fond : plateau et deux pieds (3 pièces).
+	local deskZ = spec.ScreenBackStuds + 0.4 -- milieu du plateau, un peu derrière l'écran
+	local deskTop = 2.9
+	solid("DeskTop", CFrame.new(0, deskTop, deskZ), Vector3.new(5, 0.3, 2.4), WOOD, Enum.Material.Wood)
+	for _, x in { -2.2, 2.2 } do
+		solid(
+			"DeskLeg",
+			CFrame.new(x, (deskTop - 0.15) / 2, deskZ),
+			Vector3.new(0.3, deskTop - 0.15, 2.2),
+			WOOD,
+			Enum.Material.Wood
+		)
+	end
+	-- Écran à bords bois (2 pièces) : le cadre, puis la dalle (sombre, claire quand le PC s'allume).
+	local screenZ = spec.ScreenBackStuds
+	local screenY = deskTop + 0.15 + 1.3
+	part(model, "ScreenFrame", frame * CFrame.new(0, screenY, screenZ + 0.12), Vector3.new(3.7, 2.5, 0.22), WOOD).Material =
+		Enum.Material.Wood
+	local screen = part(model, "Screen", frame * CFrame.new(0, screenY, screenZ), Vector3.new(3.3, 2.1, 0.06), PC_OFF)
+	-- Lampe de bureau (1 pièce, abat-jour lumineux) : UNE PointLight faible, allumée avec le PC.
+	local shade = part(
+		model,
+		"LampShade",
+		frame * CFrame.new(2, deskTop + 0.55, deskZ + 0.5),
+		Vector3.new(0.8, 0.9, 0.8),
+		Color3.fromHex("FFD58A")
+	)
+	shade.Shape = Enum.PartType.Cylinder
+	shade.CFrame = frame * CFrame.new(2, deskTop + 0.55, deskZ + 0.5) * CFrame.Angles(0, 0, math.rad(90))
+	shade.Material = Enum.Material.Neon
+	local light = Instance.new("PointLight")
+	light.Brightness = spec.LampBrightness
+	light.Range = spec.LampRange
+	light.Color = Color3.fromHex("FFE2A8")
 	light.Shadows = false
 	light.Enabled = false
-	light.Parent = lamp
+	light.Parent = shade
+	-- Petits objets (6 pièces, sans collision) : clavier, tasse, photo, casque (arceau et deux écouteurs).
+	local top = deskTop + 0.15
+	part(
+		model,
+		"Keyboard",
+		frame * CFrame.new(0, top + 0.05, deskZ - 0.85),
+		Vector3.new(2.2, 0.1, 0.6),
+		Color3.fromHex("3A3A3A")
+	)
+	local mug = part(
+		model,
+		"Mug",
+		frame * CFrame.new(-2, top + 0.3, deskZ - 0.8) * CFrame.Angles(0, 0, math.rad(90)),
+		Vector3.new(0.6, 0.5, 0.5),
+		Color3.fromHex("C8372D")
+	)
+	mug.Shape = Enum.PartType.Cylinder
+	part(
+		model,
+		"Photo",
+		frame * CFrame.new(-2.1, top + 0.45, deskZ + 0.6) * CFrame.Angles(math.rad(-12), math.rad(20), 0),
+		Vector3.new(0.8, 0.9, 0.08),
+		Color3.fromHex("E8D9B5")
+	).Material =
+		Enum.Material.Wood
+	local headset = frame * CFrame.new(1.9, top + 0.35, deskZ - 0.8)
+	part(model, "HeadsetBand", headset, Vector3.new(1, 0.12, 0.16), Color3.fromHex("1B2A4E"))
+	for _, x in { -0.5, 0.5 } do
+		local ear = part(
+			model,
+			"HeadsetEar",
+			headset * CFrame.new(x, -0.25, 0),
+			Vector3.new(0.4, 0.4, 0.4),
+			Color3.fromHex("1B2A4E")
+		)
+		ear.Shape = Enum.PartType.Ball
+	end
 	model.Parent = folder
-	local hold = anchor(folder, "PcAnchor", at)
-	hold.CFrame = frame * CFrame.new(0, 4.1, 0)
+	local hold = anchor(folder, "PcAnchor", center)
+	hold.CFrame = frame * CFrame.new(0, screenY, screenZ) -- LookVector du repère : vers la porte (le joueur)
 	hold:AddTag(PC_TAG)
+	local inside = anchor(folder, "RoomAnchor", center)
+	inside.Size = Vector3.new(w, h, w)
+	inside.CFrame = frame * CFrame.new(0, h / 2, 0)
+	inside:AddTag(ROOM_TAG)
 	return screen, light
 end
 
@@ -519,6 +655,143 @@ local function removeFigures(session: Session)
 	for id in table.clone(session.figures) do
 		removeFigure(session, id)
 	end
+end
+
+-- ===== 1er skieur d'une piste achetée = le dernier client servi (storyboard du 17/12) =====
+
+-- Le client garé en bas de la piste s'en va (un seul garé à la fois).
+local function dropParked(session: Session)
+	local parked = session.parked
+	if parked then
+		session.parked = nil
+		stopTween(parked.figure)
+		parked.figure.model:Destroy()
+	end
+end
+
+-- Client servi en entier : il devient le « dernier client servi ». Celui d'avant, s'il attendait en bas, s'en va.
+local function noteServed(session: Session, id: number)
+	dropParked(session)
+	session.lastServed = { id = id, at = os.clock() }
+end
+
+-- Fin du départ du dernier client servi : au lieu de disparaître, il attend en bas de la piste (repos), au plus
+-- FirstSkierKeepSeconds après avoir été servi. Rend vrai s'il est gardé.
+local function parkLastServed(session: Session, id: number): boolean
+	local last = session.lastServed
+	local figure = session.figures[id]
+	if
+		last == nil
+		or figure == nil
+		or HandsOnTrack.FirstSkier(last, os.clock(), HandsOnStart.FirstSkierKeepSeconds) ~= id
+	then
+		return false
+	end
+	session.figures[id] = nil -- hors des figurants : aucun événement de la file ne le touchera plus
+	local waiting = table.find(session.giveOrder, id)
+	if waiting then
+		table.remove(session.giveOrder, waiting)
+	end
+	stopTween(figure)
+	setClip(figure.model, "Idle")
+	figure.model:SetAttribute(PHASE_ATTR, nil)
+	dropParked(session)
+	local parked = { id = id, figure = figure }
+	session.parked = parked
+	task.delay(math.max(HandsOnStart.FirstSkierKeepSeconds - (os.clock() - last.at), 0), function()
+		if session.parked == parked then
+			dropParked(session)
+		end
+	end)
+	return true
+end
+
+-- Prend le dernier client servi pour la piste achetée (garé en bas, ou encore en train de partir) ; nil : aucun
+-- (servi depuis trop longtemps, ou personne). Il n'est plus le « dernier client servi » : jamais pris deux fois.
+local function takeFirstSkier(session: Session): Figure?
+	local id = HandsOnTrack.FirstSkier(session.lastServed, os.clock(), HandsOnStart.FirstSkierKeepSeconds)
+	session.lastServed = nil
+	if id == nil then
+		return nil
+	end
+	local parked = session.parked
+	if parked and parked.id == id then
+		session.parked = nil
+		return parked.figure
+	end
+	local figure = session.figures[id]
+	if figure == nil or figure.model.Parent == nil then
+		return nil
+	end
+	session.figures[id] = nil -- son départ s'arrête là (leave relit session.figures à chaque tronçon)
+	local waiting = table.find(session.giveOrder, id)
+	if waiting then
+		table.remove(session.giveOrder, waiting)
+	end
+	stopTween(figure)
+	figure.model:SetAttribute(PHASE_ATTR, nil)
+	return figure
+end
+
+local function groundAt(at: Vector3): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignored: { Instance } = {}
+	local root = Workspace:FindFirstChild(FOLDER_NAME)
+	if root then
+		table.insert(ignored, root)
+	end
+	local map = Workspace:FindFirstChild("MET_Map")
+	local forest = if map then map:FindFirstChild("Forest") else nil
+	if forest then
+		table.insert(ignored, forest) -- le sol, pas la cime des sapins
+	end
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(ignored, other.Character)
+		end
+	end
+	params.FilterDescendantsInstances = ignored
+	local hit = Workspace:Raycast(at + Vector3.new(0, 150, 0), Vector3.new(0, -400, 0), params)
+	return if hit then hit.Position else at
+end
+
+-- Le 1er skieur s'élance sur la piste achetée (`top`, `bottom` : ses bouts dans le monde), au même moment et au même
+-- endroit que le 1er skieur de la mini-cinématique du client (qui ne montre alors pas le sien : aucun double), puis
+-- s'en va. Visible de tous (posé par le serveur), sans cinématique aussi (« Réduire les mouvements »).
+local function sendFirstSkier(session: Session, figure: Figure, top: Vector3, bottom: Vector3)
+	local flat = (top - bottom) * Vector3.new(1, 0, 1)
+	if flat.Magnitude < 1 then
+		figure.model:Destroy()
+		return
+	end
+	local up = flat.Unit
+	local side = up:Cross(Vector3.yAxis)
+	local from = groundAt(bottom + up * 42 - side * 3)
+	local to = groundAt(bottom + up * 7 - side * 5)
+	task.delay(SKIER_START, function()
+		if session.folder.Parent == nil or figure.model.Parent == nil then
+			return
+		end
+		if figure.skis then
+			figure.skis:Destroy() -- la paire tenue en main : il la chausse
+			figure.skis = nil
+			figure.model:SetAttribute(FIGURE_CARRY_ATTR, nil)
+		end
+		local bubble = figure.bubble
+		local gui = if bubble then bubble.Parent else nil
+		if gui and gui:IsA("BillboardGui") then
+			gui.Enabled = false
+		end
+		figure.model:PivotTo(pivotAt(from, to))
+		setClip(figure.model, "Ski")
+		walk(figure, to, SKIER_GLIDE, function()
+			setClip(figure.model, "Idle")
+			task.delay(2.5, function()
+				figure.model:Destroy()
+			end)
+		end)
+	end)
 end
 
 -- ===== Paires portées =====
@@ -1114,7 +1387,7 @@ local function publish(player: Player, session: Session)
 	-- Forme de la verte A posée : retrouvée une fois par ses points sauvegardés (aucun champ de plus).
 	if open and not session.shapeRead then
 		session.shapeRead = true
-		local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter)
+		local guide = greenAGuide()
 		for _, slope in SlopeService.GetValidSlopes(player) do
 			local found = HandsOnShapes.Identify(guide, slope.points, SHAPE_TOLERANCE)
 			if found then
@@ -1234,6 +1507,8 @@ local function start(player: Player, index: number): Session?
 		rack = places.rack,
 		rack2 = places.rack2,
 		pc = places.pc,
+		room = places.room,
+		roomDoor = places.room + places.roomDoor, -- un mètre devant le centre, vers la porte (sens dans le monde)
 		lea = places.lea,
 		stamp = places.stamp,
 		give = places.give,
@@ -1279,10 +1554,11 @@ local function start(player: Player, index: number): Session?
 	giveAnchor:AddTag(GIVE_TAG)
 	anchor(folder, "StandAnchor", points.stand + Vector3.new(0, 3, 0)):AddTag(STAND_TAG)
 	buildRack(folder, points.rack, points.counter - points.rack)
-	local pcScreen, pcLight = buildPc(folder, points.pc, points.mat - points.pc)
-	-- Tracé conseillé de la piste verte (celui que pose la plaque) : ses deux bouts, pour le départ des clients et
-	-- pour la mise en scène du client (attributs du dossier, positions du monde).
-	local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter)
+	-- Storyboard du 17/12 : le PC est sur le bureau de sa planque (remplace l'ancien bureau près du tapis).
+	local pcScreen, pcLight = buildRoom(folder, points.room, points.roomDoor - points.room)
+	-- Tracé de la verte A de la boucle (celui que pose le PC, HandsOnTrack.GreenA) : ses deux bouts, pour le départ
+	-- des clients et pour la mise en scène du client (attributs du dossier, positions du monde).
+	local guide = greenAGuide()
 	local slopeEnds: { Vector2 } = {}
 	if #guide >= 2 then
 		slopeEnds = { guide[1], guide[#guide] }
@@ -1325,6 +1601,8 @@ local function start(player: Player, index: number): Session?
 		slopeEnds = slopeEnds,
 		pcScreen = pcScreen,
 		pcLight = pcLight,
+		lastServed = nil,
+		parked = nil,
 		pcShown = false,
 		buySeq = 0,
 		leaShown = "",
@@ -1367,7 +1645,11 @@ local function onEvent(session: Session, event: HandsOnRules.Event)
 			setClip(figure.model, "Idle") -- repos normal des visiteurs (demande du 17/12)
 		end
 	elseif event.kind == "Gone" then
-		removeFigure(session, event.id)
+		-- Le dernier client servi attend en bas de la piste (1er skieur de la prochaine piste achetée) ; les autres
+		-- disparaissent comme avant.
+		if not parkLastServed(session, event.id) then
+			removeFigure(session, event.id)
+		end
 	end
 end
 
@@ -1574,6 +1856,19 @@ local function showPurchase(player: Player, session: Session, item: string, quie
 			-- Bouts de la piste achetée, pour la mini-cinématique du client (posés avant le compteur d'achats).
 			folder:SetAttribute("SceneTop", top)
 			folder:SetAttribute("SceneBottom", bottom)
+			-- Storyboard du 17/12 : le 1er skieur est le dernier client servi (s'il est encore là). Attribut posé
+			-- AVANT le compteur d'achats : la mini-cinématique ne montre alors pas son 1er skieur (aucun double).
+			local skier = takeFirstSkier(session)
+			if skier and top and bottom then
+				folder:SetAttribute(SCENE_SKIER_ATTR, true)
+				sendFirstSkier(session, skier, top, bottom)
+				log(player, `1er skieur de {item} : le dernier client servi`)
+			else
+				folder:SetAttribute(SCENE_SKIER_ATTR, nil)
+				if skier then
+					skier.model:Destroy()
+				end
+			end
 		end
 	elseif item == "Rack2" then
 		local at = session.points.rack2
@@ -1695,20 +1990,38 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 		-- Achat du PC : même chemin serveur que la plaque (inscription avant l'argent, débit par le code existant).
 		local price = outcome.price or HandsOnStart.SlopePriceCents
 		-- Forme choisie (interrupteur « HandsOnShapes ») : points reconstruits ICI depuis la Config, jamais reçus du
-		-- client ; SlopeService les contrôle comme tout tracé. Refusée : la piste est posée au tracé actuel.
+		-- client ; SlopeService les contrôle comme tout tracé.
 		local shape: HandsOnShapes.Id = if shapesOn[player] then session.shape else HandsOnShapes.Default
-		local shaped: { number }? = nil
-		if shape ~= HandsOnShapes.Default then
-			local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter)
-			shaped = SlopeRules.ToFlat(HandsOnShapes.Points(guide, shape))
-		end
-		local okCall, bought, refusal = pcall(PadService.BuyForPc, player, HandsOnStart.SlopePad, price, shaped)
-		if shaped ~= nil and not (okCall and bought == true) then
+		-- Storyboard du 17/12 : la verte A de la boucle (HandsOnTrack.GreenA, elle suit le téléski raccourci) est TOUJOURS
+		-- envoyée, forme comprise. Refusée : la forme par défaut du même tracé, puis, en dernier recours, le tracé
+		-- conseillé de la plaque (le téléski posé ensuite reprend alors la ligne entière : HandsOnTrack.LiftTop).
+		local guide = greenAGuide()
+		local okCall, bought, refusal = pcall(
+			PadService.BuyForPc,
+			player,
+			HandsOnStart.SlopePad,
+			price,
+			SlopeRules.ToFlat(HandsOnShapes.Points(guide, shape))
+		)
+		if shape ~= HandsOnShapes.Default and not (okCall and bought == true) then
 			log(
 				player,
-				`forme {shape} refusée ({if okCall then tostring(refusal) else tostring(bought)}) : tracé actuel`
+				`forme {shape} refusée ({if okCall then tostring(refusal) else tostring(bought)}) : forme par défaut`
 			)
 			shape = HandsOnShapes.Default
+			okCall, bought, refusal = pcall(
+				PadService.BuyForPc,
+				player,
+				HandsOnStart.SlopePad,
+				price,
+				SlopeRules.ToFlat(HandsOnShapes.Points(guide, shape))
+			)
+		end
+		if not (okCall and bought == true) then
+			log(
+				player,
+				`verte A de la boucle refusée ({if okCall then tostring(refusal) else tostring(bought)}) : tracé conseillé de la plaque`
+			)
 			okCall, bought, refusal = pcall(PadService.BuyForPc, player, HandsOnStart.SlopePad, price)
 		end
 		if okCall and bought == true then
@@ -1736,6 +2049,7 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 				current.state = opened
 				current.folder:SetAttribute("SceneTop", nil) -- la mini-cinématique reprend les bouts de la verte A
 				current.folder:SetAttribute("SceneBottom", nil)
+				current.folder:SetAttribute(SCENE_SKIER_ATTR, nil) -- verte A : aucun client servi avant elle
 				player:SetAttribute(ATTR.BuyItem, "GreenSlope")
 				publish(player, current)
 				current.buySeq += 1
@@ -1797,6 +2111,7 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 			leave(session, id, open, giverSpot)
 			-- Client servi en entier par le joueur : compteur existant (il débloque Léa), écrit par son propriétaire.
 			PadService.CountServedByHand(player)
+			noteServed(session, id) -- le dernier de l'appui sera le 1er skieur de la prochaine piste achetée
 		end
 	end
 	publish(player, session)
@@ -2076,7 +2391,7 @@ local function prove(player: Player): Reply
 		expect("pose de la piste verte offerte", PC, "Buy", 1, nil, -price)
 		wanted -= price
 		if shaping then
-			local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter)
+			local guide = greenAGuide()
 			local posed: string? = nil
 			for _, slope in SlopeService.GetValidSlopes(player) do
 				posed = posed or HandsOnShapes.Identify(guide, slope.points, SHAPE_TOLERANCE)
@@ -2601,7 +2916,7 @@ HandsOnService.Help = table.freeze({
 	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, pour ce joueur et cette session)",
 	"HandsOnShapes [true|false] [cible]  (Studio + store de test, session : étape « Forme » de la 1re piste verte au PC, 2 formes ; éteint par défaut)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
-	'HandsOnView true|false | "Reset" | "<réglage>", nombre | (rien) [cible]  (Studio : fige la vue du tampon pour la régler à l\'œil ; réglages : EyeHeightStuds, BackStuds, SideStuds, PitchDegrees, Fov, PassFrontStuds, PassSlideStuds, PassWidthStuds, LiftStuds, ToolScale, ToolOutStuds, ToolFrontStuds, SlateInStuds, SlateFrontStuds, SlateScale, FaceTurns (0 à 3 : quarts de tour de la face du forfait), MarkScale (taille de la marque) ; sans argument : imprime les valeurs à recopier dans la Config)',
+	'HandsOnView true|false | "Reset" | "<réglage>", nombre | (rien) [cible]  (Studio : fige la vue du tampon pour la régler à l\'œil ; réglages : EyeHeightStuds, BackStuds, SideStuds, PitchDegrees, Fov, PassFrontStuds, PassSlideStuds, PassWidthStuds, LiftStuds, ToolScale, ToolOutStuds, ToolFrontStuds, SlateInStuds, SlateFrontStuds, SlateScale, FaceTurns (0 à 3 : quarts de tour de la face du forfait), MarkScale (taille de la marque), PcBackStuds, PcUpStuds, PcFov (caméra de l\'écran du PC : recul, hauteur, champ ; relus à l\'ouverture du PC) ; sans argument : imprime les valeurs à recopier dans la Config)',
 	'HandsOnCamera "Vue"|"Off"|"Fov"|"Plongee"|"C"|"A" [cible]  (Studio : caméra du tampon ; Vue = par défaut, vue fixe du comptoir ; Off = caméra libre, rien ne bouge ; essais : Fov = champ resserré un instant, Plongee = au-dessus du plateau, C = par-dessus l\'épaule, A = ancienne première personne)',
 	"HandsOnProof [cible]  (Studio, environ 3 min : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients, les 4 achats du PC dans l'ordre, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
 	"HandsOnServed <nombre> [cible]  (Studio : règle le compteur de clients servis à la main du profil d'essai, par exemple 19 pour débloquer Léa au client suivant)",
