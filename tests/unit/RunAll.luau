@@ -286,6 +286,8 @@ local EXPECTED_SPECS = {
 	"PS5Lot1412.spec", -- 2026-12-14 : €/s affichés sans Fête, trouvaille de Steve, Fête offerte, catalogue Bâtir
 	"MeasureKeys.spec", -- 2026-12-14 : liste d'achats de MET_Debug « MeasureBase » (clés, inventaire du simulateur, CSV collé)
 	"ObjectiveGate.spec", -- 2026-12-15 : une quête ne demande jamais un achat caché (objectif en attente)
+	"ObjectivesBook.spec", -- 2026-12-17 : menu Objectifs en chapitres (réclamation, repères, argent en direct, Ma station)
+	"ObjectivesBookUi.spec", -- 2026-12-17 (ui-ux) : carnet Objectifs | Ma station, ligne « Objectif : » du HUD
 }
 
 return function(): boolean

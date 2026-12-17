@@ -61,6 +61,12 @@ local PlayerAttributes = table.freeze({
 	-- string : identifiants des objectifs de la Config réussis, ordre de la Config, « a,b » ; "" si aucun
 	-- (ObjectiveService ; lecture : EconomyRules.ParseCompletedList). Journal de l'histoire exact dans l'ordre libre.
 	ObjectivesDone = "ObjectivesDone",
+	-- Menu Objectifs en chapitres (2026-12-17, Features.ObjectivesBook ; ObjectiveService) : boolean, vrai quand le menu
+	-- est allumé pour ce joueur (drapeau ou dérogation Studio) ; absent sinon. Affichage seulement.
+	ObjectivesBook = "ObjectivesBook",
+	-- string : numéros des chapitres dont la récompense a été réclamée, « 1,2 » ; "" si aucun (ObjectiveService ;
+	-- lecture : Utilities/ObjectivesBookRules.ParseClaimed). Posé seulement quand le menu est allumé.
+	ChaptersClaimed = "ChaptersClaimed",
 	ValleyIndex = "ValleyIndex", -- number : 1..6, vallée du joueur, 0 si aucune (ValleyService)
 	StationOpen = "StationOpen", -- boolean : station ouverte (StationService ; ouverture forcée Studio comprise)
 	-- Jalon 5 (VisitorService, au plus 1 fois par seconde, seulement si la valeur change) :
@@ -761,6 +767,7 @@ export type ActionKind =
 	| "ShopBuy"
 	| "AlbumCollect"
 	| "QuestCollect"
+	| "ChapterClaim" -- 2026-12-17 : chapter, cents, chest, chests (ObjectiveService)
 	| "RaceCancel"
 	-- Motoneige du joueur (SnowmobileService ; refusées "Unavailable" tant que Config/Features.Snowmobile est éteint) :
 	| "SnowmobileStart"
@@ -850,6 +857,7 @@ export type ActionResult = {
 	item: string?, -- identifiant du catalogue de collection obtenu
 	page: number?, -- indice de page d'album
 	quest: string?, -- identifiant de quête (Config/Quests)
+	chapter: number?, -- ChapterClaim : numéro du chapitre réclamé (Config/ObjectivesBook.Chapters)
 	cents: number?, -- CENTIMES versés (prime d'une quête de la semaine)
 	chests: number?, -- coffres ajoutés au stock (genre : `chest`)
 	shards: number?, -- éclats donnés (page d'album, quête du jour)

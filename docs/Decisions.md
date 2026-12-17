@@ -1758,3 +1758,17 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    fin 1 h 21 (moyen), 17 min 53 k €/s.
 3. **Affichage** : les cartes et plaques montrent seulement « +X €/s » (qui ne baisse jamais), plus le %.
 4. **Économie gelée** jusqu'à la refonte de la vallée : seulement les vrais bugs, plus de réglages.
+
+## DEC-192 — Menus Objectifs (chapitres + quêtes du jour) et Ma station : 4 « oui » (2026-12-17, 20 h 25, créateur)
+Maquettes « carnet cartoon » : https://claude.ai/artifact/4iQwGpEL9u4aPYzqMyXXL5 ; planche de style validée le même soir
+(cadre bois, boutons brillants, police Fredoka One).
+1. **3e quête du jour = coffre** (Mathis : « Épique »). ⚠ Contradiction avec DEC-188 / DEC-189 (un seul coffre, la rareté
+   sort du coffre) : codé avec le coffre de la station (`EconomyShop.SingleChest.Kind`, déjà donné par la quête Difficile).
+   Un « coffre Épique garanti » demanderait une nouvelle mécanique : à trancher par Mathis.
+2. **Petit texte « Objectif : … » sous l'argent** dans le HUD, caché dès qu'un menu est ouvert.
+3. **Ma station : chiffres un par un avec « Nouveau ! »** (€/s, puis skieurs/min, puis total depuis le début).
+4. **Récompense de chapitre = argent + coffre** ; XP seulement sur les quêtes du jour. Les quêtes du jour donnent de
+   l'argent **dans ce menu** (remplace DEC-090 quand `Features.ObjectivesBook` est allumé).
+Code : branche `claude/project-thread-3y72x7`, drapeau `Features.ObjectivesBook` ÉTEINT. Valeurs (`Config/ObjectivesBook` :
+découpage des chapitres 2 à 5, minutes de recette, seuils) **provisoires** : économie gelée (DEC-191), simulateur à passer
+avant d'allumer.

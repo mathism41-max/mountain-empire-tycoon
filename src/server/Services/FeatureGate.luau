@@ -37,6 +37,7 @@ export type Feature =
 	| "Evenings"
 	| "RobuxShop"
 	| "HandsOnStart"
+	| "ObjectivesBook"
 
 local FeatureGate = {}
 
@@ -52,6 +53,7 @@ local overrides: { [string]: { [Player]: boolean } } = {
 	Evenings = {},
 	RobuxShop = {},
 	HandsOnStart = {},
+	ObjectivesBook = {},
 }
 local cleanup: RBXScriptConnection? = nil
 
@@ -72,6 +74,8 @@ local function configFlag(feature: Feature): boolean
 		return Features.RobuxShop
 	elseif feature == "HandsOnStart" then
 		return Features.HandsOnStart
+	elseif feature == "ObjectivesBook" then
+		return Features.ObjectivesBook
 	end
 	return RenownRules.Enabled
 end

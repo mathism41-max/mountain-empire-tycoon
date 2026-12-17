@@ -155,6 +155,27 @@ local function call(target: any, name: string, ...: any): any
 	return Components.call(target, name, ...)
 end
 
+-- Menu Objectifs en chapitres (2026-12-17, Controllers/ObjectivesBookController) : quand l'attribut Player
+-- ObjectivesBook est vrai, le raccourci Quêtes ouvre le nouveau carnet à la place de ce journal. Contrôleur retrouvé
+-- tard (aucun require croisé) ; nil quand il est éteint : ce journal reste exactement comme avant.
+local objectivesBookModule: any = nil
+local function objectivesBook(): any?
+	if objectivesBookModule == nil then
+		local client = script.Parent.Parent
+		local folder = if client then client:FindFirstChild("Controllers") else nil
+		local module = if folder then folder:FindFirstChild("ObjectivesBookController") else nil
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module)
+			objectivesBookModule = if ok then result else false
+		end
+	end
+	local book = objectivesBookModule
+	if book and Components.call(book, "IsActive") == true then
+		return book
+	end
+	return nil
+end
+
 local function device(): string
 	local value = call(deps and deps.input, "GetDevice")
 	return if typeof(value) == "string" then value else "KeyboardMouse"
@@ -1838,13 +1859,28 @@ function StoryJournal.Init(dependencies: Deps)
 	player:GetAttributeChangedSignal(ATTR.ThirdSlopeGoal):Connect(StoryJournal.Refresh)
 	player:GetAttributeChangedSignal(ATTR.BestFlakes):Connect(StoryJournal.Refresh) -- lot V1-G : ligne du Guide
 	player:GetAttributeChangedSignal(ATTR.ObjectivesDone):Connect(StoryJournal.Refresh)
+	-- Menu Objectifs en chapitres : ses ouvertures et fermetures passent pour celles du journal (gel de UiController).
+	objectivesBook()
+	if objectivesBookModule then
+		Components.connect(objectivesBookModule, "Opened", function()
+			StoryJournal.Opened:Fire()
+		end)
+		Components.connect(objectivesBookModule, "Closed", function()
+			StoryJournal.Closed:Fire()
+		end)
+	end
 end
 
 function StoryJournal.IsOpen(): boolean
-	return isOpen
+	return isOpen or Components.call(objectivesBook(), "IsOpen") == true
 end
 
 function StoryJournal.Open()
+	local book = objectivesBook()
+	if book then
+		book.Open("Objectives")
+		return
+	end
 	local scaled = screen
 	if scaled == nil then
 		warn("[StoryJournal] Open avant Init : ignoré")
@@ -1871,6 +1907,11 @@ end
 -- Ouvre le carnet directement sur la page « Du jour » (message « Quête réussie », pastille du médaillon). Proposé au
 -- Lead : même garde que ToggleJournal (exploration, hors gel) avant l'appel.
 function StoryJournal.OpenDaily()
+	local book = objectivesBook()
+	if book then
+		book.Open("Objectives") -- les quêtes du jour sont sur la page de droite
+		return
+	end
 	if not DailyQuestsBook.Enabled() then
 		StoryJournal.Open()
 		return
@@ -1885,6 +1926,11 @@ function StoryJournal.OpenDaily()
 end
 
 function StoryJournal.Close()
+	local book = objectivesBook()
+	if book and book.IsOpen() then
+		book.RequestClose()
+		return
+	end
 	local scaled = screen
 	if not isOpen or scaled == nil then
 		return
@@ -1902,7 +1948,7 @@ function StoryJournal.Close()
 end
 
 function StoryJournal.Toggle()
-	if isOpen then
+	if StoryJournal.IsOpen() then
 		StoryJournal.Close()
 	else
 		StoryJournal.Open()

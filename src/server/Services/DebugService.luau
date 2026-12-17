@@ -366,6 +366,7 @@ local SignatureService = require(script.Parent.SignatureService)
 local SkillVisualService = require(script.Parent.SkillVisualService)
 local CounterService = require(script.Parent.CounterService)
 local HandsOnService = require(script.Parent.HandsOnService)
+local ObjectivesBookService = require(script.Parent.ObjectivesBookService)
 local NewStartService = require(script.Parent.NewStartService)
 local NewStartLayout = require(ReplicatedStorage.Shared.Utilities.NewStartLayout)
 local TrialProfileRules = require(ReplicatedStorage.Shared.Utilities.TrialProfileRules)
@@ -3642,12 +3643,17 @@ ExperimentService.Register(COMMANDS, resolvePlayer, noPlayer)
 MeasureDebug.Register(COMMANDS, resolvePlayer, noPlayer)
 -- 2026-12-17 : nouvelle boucle du début, lot 1 (HandsOnStart, HandsOnPress ; Studio et store de test).
 HandsOnService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- 2026-12-17 : menu Objectifs en chapitres (ObjectivesBook ; Studio et store de test).
+ObjectivesBookService.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
 		local reply = help(...)
 		if typeof(reply.commands) == "table" then
 			for _, line in HandsOnService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in ObjectivesBookService.Help do
 				table.insert(reply.commands, line)
 			end
 			for _, line in CollectionDebug.Help do

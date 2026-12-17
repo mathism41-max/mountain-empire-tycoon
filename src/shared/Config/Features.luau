@@ -156,6 +156,7 @@ export type FeaturesConfig = {
 	MultiplicativeBuys: boolean,
 	FinalLooks: boolean,
 	HandsOnStart: boolean,
+	ObjectivesBook: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -220,6 +221,10 @@ local Features: FeaturesConfig = table.freeze({
 	FinalLooks = true,
 	-- 2026-12-17 : nouvelle boucle du début, lot 1 (un client seul). ÉTEINT ; Studio : MET_Debug « HandsOnStart true ».
 	HandsOnStart = false,
+	-- 2026-12-17 : menus Objectifs (chapitres + quêtes du jour) et Ma station (chiffres un par un), maquettes validées
+	-- par le créateur (4 « oui »). ÉTEINT (valeurs de Config/ObjectivesBook PROVISOIRES) ; Studio : MET_Debug
+	-- « ObjectivesBook true ». Éteint : récompenses de chapitre refusées, quêtes du jour comme avant (sans argent).
+	ObjectivesBook = false,
 })
 
 return Features

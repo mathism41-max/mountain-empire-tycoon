@@ -99,6 +99,7 @@ export type RemoteName =
 	| "ShopBuy"
 	| "AlbumCollect"
 	| "QuestCollect"
+	| "ChapterClaim"
 	| "RaceCancel"
 	| "ShopFunnel"
 	| "ShopShowcase"
@@ -821,6 +822,16 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 3, refillPerSecond = 1 }),
 		description = "Client -> serveur : récupérer une quête finie (indice)",
 	},
+	-- Menu Objectifs en chapitres (maquettes validées par le créateur le 2026-12-17 ; Features.ObjectivesBook, ÉTEINT) :
+	-- client -> serveur, UN argument : le numéro du chapitre (entier 1..ObjectivesBookRules.MaxChapters) dont le joueur
+	-- réclame la récompense. Services/ObjectiveService revérifie tout (drapeau, chapitre en cours, objectifs réussis, pas
+	-- déjà réclamé) ; argent et coffre décidés par le serveur. Réponse : ActionResult "ChapterClaim".
+	ChapterClaim = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
+		description = "Client -> serveur : réclamer la récompense d'un chapitre fini (numéro)",
+	},
 	-- Client -> serveur : () abandonner la descente chronométrée en cours (RaceService, G7). Le départ, les portes et
 	-- l'arrivée sont détectés par le serveur : aucune autre Remote de course.
 	RaceCancel = {
@@ -1248,6 +1259,7 @@ local NAMES = table.freeze({
 	ShopBuy = "ShopBuy" :: RemoteName,
 	AlbumCollect = "AlbumCollect" :: RemoteName,
 	QuestCollect = "QuestCollect" :: RemoteName,
+	ChapterClaim = "ChapterClaim" :: RemoteName,
 	RaceCancel = "RaceCancel" :: RemoteName,
 	ShopFunnel = "ShopFunnel" :: RemoteName,
 	ShopShowcase = "ShopShowcase" :: RemoteName,

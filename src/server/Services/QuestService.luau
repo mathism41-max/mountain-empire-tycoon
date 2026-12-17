@@ -17,7 +17,7 @@
 -- - Récupération : quête marquée « récupérée » AVANT tout versement ; argent par le payeur RÉSERVÉ
 --   (EconomyService.IssueQuestPayer, raison "Quest", prime), rogné par le plafond des primes (QA M2, QuestRules.QuestCents) ;
 --   crédit refusé (solde au plafond) -> marque défaite, refus "Cap", rien d'autre n'est donné. Quêtes du jour : jamais
---   d'argent (DEC-090). XP toujours (ProgressService.AwardShare) ; éclats et coffre par ChestService.GrantEarned si les
+--   d'argent (DEC-090), sauf menu Objectifs allumé (Features.ObjectivesBook : Config/ObjectivesBook.DailyRewardMinutes). XP toujours (ProgressService.AwardShare) ; éclats et coffre par ChestService.GrantEarned si les
 --   coffres sont allumés pour le joueur, sinon le boost de repli (BoostService.Grant, Config ChestFallback).
 -- - Changement de période (à la connexion, chaque seconde en jeu, et avant chaque événement ou récupération) : les quêtes
 --   finies non récupérées sont versées automatiquement (Notice "QuestsCollected"), puis le nouveau tirage est écrit.
@@ -46,6 +46,8 @@ local LiveChecks = require(Shared.Utilities.LiveChecks)
 local LiveRequests = require(Shared.Utilities.LiveRequests)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
+local ObjectivesBook = require(Shared.Config.ObjectivesBook)
+local ObjectivesBookRules = require(Shared.Utilities.ObjectivesBookRules)
 local Quest = require(Shared.Types.Quest)
 local QuestRules = require(Shared.Utilities.QuestRules)
 local RenownRules = require(Shared.Utilities.RenownRules)
@@ -206,7 +208,13 @@ local function store(player: Player, data: any, quests: QuestData)
 	publish(player, quests)
 end
 
-local function isOpen(data: any): boolean
+local function isOpen(data: any, player: Player): boolean
+	-- Menu Objectifs en chapitres (Features.ObjectivesBook, 2026-12-17) : tableau ouvert après
+	-- Config/ObjectivesBook.DailyOpenAfterSeconds de station ouverte, sans attendre le chapitre 2 de l'histoire.
+	if FeatureGate.IsOn("ObjectivesBook", player) then
+		local seconds = data.stats.openSeconds or 0
+		return typeof(seconds) == "number" and seconds >= ObjectivesBook.DailyOpenAfterSeconds
+	end
 	local pads = if typeof(data.onboarding) == "table" then data.onboarding.pads else nil
 	return QuestRules.IsOpen(StoryRules.ChapterOf(pads, nil, nil), data.stats.openSeconds or 0)
 end
@@ -237,15 +245,37 @@ local function grant(
 		count("ChestFull")
 		return false, granted, "Full"
 	end
+	-- Menu Objectifs en chapitres (Features.ObjectivesBook, créateur 2026-12-17 : « argent + XP » sur les quêtes du jour,
+	-- remplace DEC-090 pour ce menu) : minutes de recette EN DIRECT de Config/ObjectivesBook.DailyRewardMinutes, même
+	-- arrondi et même plafond des primes. Éteint : DEC-090 (jamais d'argent au jour).
+	local bookDaily = cadence == "Daily" and FeatureGate.IsOn("ObjectivesBook", player)
+	if bookDaily then
+		reward.refMinutes = ObjectivesBookRules.DailyMinutes(difficulty)
+	end
 	if reward.refMinutes > 0 then
 		local pay = payQuest
-		local level = ProgressService.GetLevel(player) or 1
-		local cents, capped = QuestRules.QuestCents(
-			reward.refMinutes,
-			QuestRules.RefCents(data.daily.refCentsPerMin, level),
-			RenownRules.EarnedCents(data, "customerEarned"),
-			RenownRules.EarnedCents(data, "bonusEarned")
-		)
+		local cents, capped
+		if bookDaily then
+			local away = if typeof(data.away) == "table" then data.away.refCents else nil
+			cents, capped = ObjectivesBookRules.LiveCents(
+				reward.refMinutes,
+				ObjectivesBookRules.LiveIncome(
+					player:GetAttribute(PATTR.IncomePerMinute),
+					player:GetAttribute(PATTR.MultFactor)
+				),
+				away,
+				RenownRules.EarnedCents(data, "customerEarned"),
+				RenownRules.EarnedCents(data, "bonusEarned")
+			)
+		else
+			local level = ProgressService.GetLevel(player) or 1
+			cents, capped = QuestRules.QuestCents(
+				reward.refMinutes,
+				QuestRules.RefCents(data.daily.refCentsPerMin, level),
+				RenownRules.EarnedCents(data, "customerEarned"),
+				RenownRules.EarnedCents(data, "bonusEarned")
+			)
+		end
 		granted.capped = capped
 		if capped then
 			count("BonusCap")
@@ -313,7 +343,7 @@ local function refresh(player: Player): QuestData?
 		return nil
 	end
 	local data = profile.Data :: any
-	if not isOpen(data) then
+	if not isOpen(data, player) then
 		if openPlayers[player] then
 			openPlayers[player] = nil
 			publish(player, nil)
@@ -488,7 +518,7 @@ function QuestService.GetDebugState(player: Player): { [string]: any }
 		enabled = QuestService.IsEnabled(),
 		enabledByConfig = enabledByConfig,
 		problems = LiveChecks.Problems("Quests"),
-		open = if data then isOpen(data) else false,
+		open = if data then isOpen(data, player) else false,
 		quests = if data then QuestRules.Attribute(data.quests) else nil,
 		day = if data then data.quests.day else nil,
 		week = if data then data.quests.week else nil,
