@@ -187,8 +187,17 @@ return function(test: TestKit.TestFn)
 			Equal(look.bodyType, 0, `{key} : proportions classiques (rig Blender)`)
 			Equal(look.proportion, 0, `{key} : proportions classiques`)
 			Equal(look.height, 1, `{key} : échelle 1`)
-			Equal(#look.accessories, 1, `{key} : l'écharpe rouge`)
-			Equal(look.accessories[1].kind, "Neck", `{key} : écharpe (Neck), ni bonnet ni masque`)
+			-- Une écharpe rouge exactement ; depuis le 17/12 une coiffure est permise en plus (cheveux pour tous les
+			-- PNJ), toujours ni bonnet ni masque.
+			local scarves = 0
+			for _, item in look.accessories do
+				True(item.kind == "Neck" or item.kind == "Hair", `{key} : ni bonnet ni masque`)
+				if item.kind == "Neck" then
+					scarves += 1
+					Equal(item.id, 99860652, `{key} : l'écharpe rouge`)
+				end
+			end
+			Equal(scarves, 1, `{key} : une écharpe rouge`)
 		end
 	end)
 end
