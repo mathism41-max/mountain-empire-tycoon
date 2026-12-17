@@ -520,8 +520,10 @@ local function newPair(fresh: boolean, tint: number): (Model, BasePart)
 	local hold: BasePart? = nil
 	if asset and asset:IsA("Model") then
 		model = asset:Clone()
+		-- Tout ce qui n'est pas la paire s'en va (par nom, sans rien exiger : une pièce absente ne gêne pas) : tas de
+		-- neige, boîte de repère, pièce de collision grise, repères.
 		for _, item in model:GetDescendants() do
-			local drop = item.Name == "Markers" or item.Name == "Colliders"
+			local drop = table.find(HandsOnStart.Models.SkisDropNames, item.Name) ~= nil
 			for _, suffix in HandsOnStart.Models.SkisDrop do
 				drop = drop or endsWith(item.Name, suffix)
 			end
@@ -530,25 +532,23 @@ local function newPair(fresh: boolean, tint: number): (Model, BasePart)
 			end
 		end
 		for _, item in model:GetDescendants() do
-			if item:IsA("BasePart") then
-				if endsWith(item.Name, "_Anchor") then
-					hold = item
-				elseif fresh and endsWith(item.Name, "_Red") then
-					item.Color = NEW_SKI_COLORS[1] -- skis neufs (achat du PC) : la paire change de couleur
-				end
+			if item:IsA("BasePart") and fresh and endsWith(item.Name, "_Red") then
+				item.Color = NEW_SKI_COLORS[1] -- skis neufs (achat du PC) : la paire change de couleur
 			end
 		end
+		model:ScaleTo(model:GetScale() * HandsOnStart.Models.SkisHeldScale)
 	else
 		warnMissing(path)
 		model = Instance.new("Model")
 		local colors = if fresh then NEW_SKI_COLORS else SKI_COLORS
 		local color = colors[(tint - 1) % #colors + 1]
-		for _, dx in { -0.22, 0.22 } do
-			part(model, "Ski", CFrame.new(dx, 2.5, 0), Vector3.new(0.3, 5, 0.1), color)
+		for _, dz in { -0.22, 0.22 } do -- plat sur le côté, comme le modèle de l'Art
+			part(model, "Ski", CFrame.new(0, 2.5, dz), Vector3.new(0.1, 5, 0.3), color)
 		end
 	end
 	model.Name = "Pair"
-	local grip = hold or part(model, "Hold", CFrame.new(0, 2.5, 0), Vector3.new(0.9, 5, 0.4), WOOD)
+	local scale = HandsOnStart.Models.SkisHeldScale
+	local grip = hold or part(model, "Hold", CFrame.new(0, 2.5 * scale, 0), Vector3.new(0.4, 1, 0.4), WOOD)
 	if hold == nil then
 		grip.Transparency = 1
 	end
@@ -580,13 +580,18 @@ end
 -- levées, serrées par deux. R6 (pas de main) : le long du bras droit.
 local function gripFrame(look: HandsOnRules.CarryLook, index: number, r15: boolean): CFrame
 	local column, row = (index - 1) % 2, (index - 1) // 2
+	local scale = HandsOnStart.Models.SkisHeldScale
+	-- Quart de tour autour de la longueur de la paire : le plat des skis vers la caméra de dos (Config).
+	local yaw = CFrame.Angles(0, math.rad(HandsOnStart.Models.SkisHeldYawDegrees), 0)
 	if not r15 then
-		return CFrame.new(0.2 + column * 0.34, -2.7, -0.6 - row * 0.3)
+		return CFrame.new(0.2 + column * 0.34, -2.7, -0.6 - row * 0.3) * yaw
 	end
 	if look == "Pair" then
-		return SKIS_IN_HAND * CFrame.new(0, -PAIR_GRIP_UP, 0)
+		return SKIS_IN_HAND * CFrame.new(0, -PAIR_GRIP_UP * scale, 0) * yaw
 	end
-	return CFrame.Angles(math.rad(-136), 0, 0) * CFrame.new(-0.25 - column * 0.34, -BUNDLE_GRIP_UP, -0.1 + row * 0.3)
+	return CFrame.Angles(math.rad(-136), 0, 0)
+		* CFrame.new(-0.25 - column * 0.34, -BUNDLE_GRIP_UP * scale, -0.1 + row * 0.3)
+		* yaw
 end
 
 -- `count` paires dans la main droite de `character` (modèle « HandsOnSkis » rangé dans le personnage). nil : pas de main.

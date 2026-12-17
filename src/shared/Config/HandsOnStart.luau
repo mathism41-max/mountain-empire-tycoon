@@ -106,7 +106,10 @@ export type HandsOnStartConfig = {
 	Models: {
 		Rack: string, -- râtelier garni
 		Skis: string, -- paire de skis de location (tenue en main, remise au client)
-		SkisDrop: { string }, -- pièces de ce modèle retirées de la copie (fin du nom) : tas de neige
+		SkisDrop: { string }, -- pièces de ce modèle retirées de la copie (fin du nom) : tas de neige, boîte de repère
+		SkisDropNames: { string }, -- idem, par nom exact : pièce de collision, repères, dossier des collisions
+		SkisHeldScale: number, -- taille de la paire tenue en main (1 = celle du modèle)
+		SkisHeldYawDegrees: number, -- la paire tourne d'autant autour de sa longueur : le PLAT des skis vers la caméra de dos
 		Pass: string, -- forfait tenu pendant le coup de tampon
 	},
 	-- Animations (identifiants publiés ; 0 = pas encore publiée : le geste est joué par le code, jamais rien).
@@ -201,7 +204,11 @@ local Config: HandsOnStartConfig = table.freeze({
 		-- Catalog/MET_Skis_Retro_Kit (lanières et laiton SANS les planches), ni Skis/MET_Skis_Steve_Aurora (surcouche
 		-- de rareté Divine, sans planches non plus).
 		Skis = "KitSki/MET_KitSki_SkisPlanted_B",
-		SkisDrop = table.freeze({ "_Snow" }),
+		SkisDrop = table.freeze({ "_Snow", "_Anchor" }),
+		SkisDropNames = table.freeze({ "Skis", "Markers", "Colliders" }),
+		SkisHeldScale = 1,
+		-- Dans le modèle, le plat des skis regarde sur le côté (axe X) : vus de dos, deux traits. Un quart de tour.
+		SkisHeldYawDegrees = 90,
 		Pass = "Characters/MET_Prop_SkiPass_A",
 	}),
 	Animations = table.freeze({
@@ -276,6 +283,7 @@ assert(Config.AfterSlopeArrivalSeconds >= 0, "[Config.HandsOnStart] AfterSlopeAr
 assert(Config.PcReachStuds > 0 and Config.LeaveSlopeMaxMeters > 0, "[Config.HandsOnStart] PC invalide")
 assert(Config.PressMinSeconds > 0, "[Config.HandsOnStart] PressMinSeconds invalide")
 assert(Config.CounterReachStuds > 0 and Config.RackReachStuds > 0, "[Config.HandsOnStart] portées invalides")
+assert(Config.Models.SkisHeldScale > 0, "[Config.HandsOnStart] SkisHeldScale invalide")
 assert(Config.GiveReachStuds > 0 and Config.GiveSlotMeters > 0, "[Config.HandsOnStart] remise des skis invalide")
 assert(Config.StampPoint.backMeters > 0, "[Config.HandsOnStart] StampPoint : derrière le comptoir")
 assert(Config.GivePoint.backMeters < 0, "[Config.HandsOnStart] GivePoint : devant le comptoir, côté clients")
