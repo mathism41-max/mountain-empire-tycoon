@@ -34,6 +34,8 @@ VARIANTS = 3
 SOUNDS: dict[str, tuple[str, float, float]] = {
     "stamp": ("Single rubber stamp thumping firmly on a paper ticket on a wooden counter, warm satisfying thunk, dry, close", 0.5, 0.6),
     "coins": ("Small handful of coins dropped gently into a wooden tray, warm soft jingle, short, satisfying, not harsh", 0.8, 0.6),
+    # Choix de Mathis du 17/12 : pas de pieces, un bruit de BILLETS pour le paiement.
+    "bills": ("A few paper banknotes counted and flicked quickly then slapped on a wooden counter, crisp paper rustle, warm, satisfying, short, no coins", 0.8, 0.6),
     "skis_take": ("Pair of skis lifted off a wooden ski rack, soft wooden clack and light slide, warm, close, short", 0.7, 0.6),
     "skis_give": ("Pair of skis handed over, light metallic tink of ski bindings followed by a tiny cheerful two note chime, warm, short", 1.2, 0.6),
     "pc_on": ("Old computer monitor powering on, soft gentle electric bzzt and tiny warm hum, cozy, short, not harsh", 0.8, 0.6),

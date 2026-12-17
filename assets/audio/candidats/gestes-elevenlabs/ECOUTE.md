@@ -31,6 +31,35 @@ Chaque son : `<son>_v1.mp3`, `<son>_v2.mp3`, `<son>_v3.mp3` (MP3 44,1 kHz).
 
 Serrage du boulon, arrivée de Léa, la clé qui saute dans la main.
 
-## Choix de Mathis
+## Choix de Mathis (17/12, 15 h 22 UTC)
 
-À remplir après l'écoute.
+| # | Son | Variante | Fichier préparé (`choisis/`) | Nom prévu sur Roblox |
+|---|---|---|---|---|
+| 1 | stamp | v1 | `geste_tampon.ogg` | MET_Geste_Tampon |
+| 2 | coins | **abandonné** : pas de pièces, un bruit de billets à la place (voir plus bas) | | |
+| 3 | skis_take | v2 | `geste_skis_prise.ogg` | MET_Geste_Skis_Prise |
+| 4 | skis_give | v2 | `geste_skis_remise.ogg` | MET_Geste_Skis_Remise |
+| 5 | pc_on | v2 | `pc_allumage.ogg` | MET_PC_Allumage |
+| 6 | map_pick | v3 | `carte_choix.ogg` | MET_Carte_Choix |
+| 7 | pc_buy | v2 | `pc_achat.ogg` | MET_PC_Achat |
+| 8 | tree_fall | v3 | `piste_sapin_tombe.ogg` | MET_Piste_Sapin |
+| 9 | ribbon_cut | v1 | `piste_ciseaux.ogg` | MET_Piste_Ciseaux |
+
+## Fichiers préparés pour le branchement (`choisis/`, 17/12)
+
+OGG Vorbis, mono, 48 kHz, crête ramenée à environ −3 dB (mesurée après encodage : −2,5 à −3,2 dB), fondu d'entrée
+de 5 ms et de sortie de 30 ms contre les clics. Rien n'est coupé. Les deux prises qui touchaient 0 dB (prise et
+remise des skis) ont été baissées de 5 à 7 dB.
+
+## Billets (paiement), candidats à écouter
+
+`billets_ECOUTE.mp3` : les 3 variantes à la suite (`bills_v1.mp3`, `bills_v2.mp3`, `bills_v3.mp3`, 0,8 s chacune).
+Consigne : « A few paper banknotes counted and flicked quickly then slapped on a wooden counter, crisp paper rustle,
+warm, satisfying, short, no coins ». Pas encore choisi : le paiement garde son son actuel en attendant.
+
+## Envoi sur Roblox
+
+Oui de Mathis le 17/12 (15 h 23 UTC) pour les 8 fichiers de `choisis/` seulement. Même méthode que les coffres : Open
+Cloud par Studio, sur le compte du créateur (comme `MET_Chest_Drop`), type Audio.
+**Pas encore envoyés** : Studio refuse le dossier tant qu'il n'est pas dans les dossiers d'envoi approuvés
+(Assistant Settings -> MCP Permissions). Identifiants à noter ici après l'envoi.
