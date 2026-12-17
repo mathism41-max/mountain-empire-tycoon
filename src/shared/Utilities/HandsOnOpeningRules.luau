@@ -191,7 +191,8 @@ function HandsOnOpeningRules.Music(t: number): (number, number, number)
 		return fadeIn * (1 - u), lerp(1, music.slowSpeed, u), 1
 	end
 	local up = smooth(progress(t, B.MusicBackAt, B.MusicBackAt + music.backRamp)) -- monte doucement
-	local down = if music.fadeOut > 0 then clamp01((B.End - t) / music.fadeOut) else 1
+	-- Fondu de fin dès que la clé touche la main ; il continue après la scène (HandsOnOpeningScene.cleanup).
+	local down = if music.fadeOut > 0 then 1 - clamp01((t - B.KeyJumpTo) / music.fadeOut) else 1
 	return music.brightBoost * up * down, 1, 2
 end
 

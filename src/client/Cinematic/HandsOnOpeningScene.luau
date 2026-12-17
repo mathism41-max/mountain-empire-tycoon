@@ -38,6 +38,7 @@ local HandsOnOpeningRules = require(Shared:WaitForChild("Utilities"):WaitForChil
 local Client = script.Parent.Parent
 local GoldenKey = require(Client:WaitForChild("HandsOn"):WaitForChild("GoldenKey"))
 local R15Rig = require(Client:WaitForChild("Characters"):WaitForChild("R15Rig"))
+local MusicController = require(Client:WaitForChild("Controllers"):WaitForChild("MusicController"))
 local SettingsController = require(Client:WaitForChild("Controllers"):WaitForChild("SettingsController"))
 
 local MarcelPose = require(script.Parent:WaitForChild("MarcelPose"))
@@ -66,6 +67,8 @@ local HandsOnOpeningScene = {}
 local keyLanded = false
 local lingerFolder: Folder? = nil
 local lingerConnection: RBXScriptConnection? = nil
+local armConnection: RBXScriptConnection? = nil
+local MUSIC_HOLD = "HandsOnOpening" -- pause de la musique du jeu (MusicController.Hold / Release)
 
 function HandsOnOpeningScene.KeyLanded(): boolean
 	return keyLanded
@@ -76,6 +79,11 @@ function HandsOnOpeningScene.ClearLinger()
 	if connection then
 		connection:Disconnect()
 		lingerConnection = nil
+	end
+	local arm = armConnection
+	if arm then
+		arm:Disconnect()
+		armConnection = nil
 	end
 	local folder = lingerFolder
 	if folder then
@@ -242,47 +250,95 @@ type Drive = {
 	armTarget: Vector3?,
 }
 
-local function aimArm(shoulder: Motor6D, elbow: Motor6D?, target: Vector3, alpha: number)
-	local part0 = shoulder.Part0
-	if part0 == nil then
+-- Bras droit tendu (3e passe du 18/12 : le Transform écrit en PreSimulation ne prenait pas, le clip « Sit » gardait les
+-- bras croisés). Pendant le geste, les trois articulations du bras (épaule, coude, poignet) sont DÉSACTIVÉES et leurs
+-- pièces ancrées, posées à chaque image en PreRender (après l'animation et la physique, juste avant l'image) : rien ne
+-- peut plus les écraser. Pose visée : bras de repos tourné vers `target` (la main du joueur), coude et poignet droits ;
+-- mélange depuis la pose du clip (alpha 0..1). Alpha revenu à 0 : articulations rendues, pièces libérées.
+type ArmChain = { motors: { Motor6D }, parts: { BasePart }, overridden: boolean }
+
+local function armChain(s: Seated): ArmChain?
+	local shoulder, elbow, wrist = s.joints.RightShoulder, s.joints.RightElbow, s.joints.RightWrist
+	if shoulder == nil or elbow == nil or wrist == nil then
+		return nil
+	end
+	local upper, lower, hand = shoulder.Part1, elbow.Part1, wrist.Part1
+	if shoulder.Part0 == nil or upper == nil or lower == nil or hand == nil then
+		return nil
+	end
+	return { motors = { shoulder, elbow, wrist }, parts = { upper, lower, hand }, overridden = false }
+end
+
+local function releaseArm(chain: ArmChain)
+	if not chain.overridden then
 		return
 	end
-	local joint = part0.CFrame * shoulder.C0
-	local rest = shoulder.C1:Inverse():VectorToWorldSpace(Vector3.new(0, -1, 0)) -- bras de repos (repère du joint)
+	chain.overridden = false
+	for _, motor in chain.motors do
+		motor.Enabled = true
+	end
+	for _, item in chain.parts do
+		item.Anchored = false
+	end
+end
+
+local function poseArm(chain: ArmChain, target: Vector3?, alpha: number)
+	if alpha <= 0.001 or target == nil then
+		releaseArm(chain)
+		return
+	end
+	local shoulder, elbow, wrist = chain.motors[1], chain.motors[2], chain.motors[3]
+	local torso = shoulder.Part0
+	if torso == nil then
+		return
+	end
+	local joint = torso.CFrame * shoulder.C0
+	-- Pose du clip (ce que l'Animator écrit) : départ du mélange.
+	local clipUpper = joint * shoulder.Transform * shoulder.C1:Inverse()
+	local clipLower = clipUpper * elbow.C0 * elbow.Transform * elbow.C1:Inverse()
+	local clipHand = clipLower * wrist.C0 * wrist.Transform * wrist.C1:Inverse()
+	-- Pose visée : le bras de repos (vers le bas de la pièce) tourné vers la cible.
+	local rest = shoulder.C1:Inverse():VectorToWorldSpace(Vector3.new(0, -1, 0))
 	local toward = joint:VectorToObjectSpace(target - joint.Position)
 	if toward.Magnitude < 1e-3 or rest.Magnitude < 1e-3 then
 		return
 	end
-	local want = toward.Unit
-	local restUnit = rest.Unit
+	local want, restUnit = toward.Unit, rest.Unit
 	local axis = restUnit:Cross(want)
 	local angle = math.acos(math.clamp(restUnit:Dot(want), -1, 1))
 	local aimed = if axis.Magnitude > 1e-4 then CFrame.fromAxisAngle(axis.Unit, angle) else CFrame.identity
-	shoulder.Transform = shoulder.Transform:Lerp(aimed, alpha)
-	if elbow then
-		elbow.Transform = elbow.Transform:Lerp(CFrame.identity, alpha)
+	local upper = joint * aimed * shoulder.C1:Inverse()
+	local lower = upper * elbow.C0 * elbow.C1:Inverse()
+	local hand = lower * wrist.C0 * wrist.C1:Inverse()
+	if not chain.overridden then
+		chain.overridden = true
+		for _, item in chain.parts do
+			item.Anchored = true -- ancrées AVANT de couper les articulations : rien ne tombe
+		end
+		for _, motor in chain.motors do
+			motor.Enabled = false
+		end
 	end
+	chain.parts[1].CFrame = clipUpper:Lerp(upper, alpha)
+	chain.parts[2].CFrame = clipLower:Lerp(lower, alpha)
+	chain.parts[3].CFrame = clipHand:Lerp(hand, alpha)
 end
 
 local function applyOverride(s: Seated, drive: Drive)
-	local sign = s.sign
-	local rad = math.rad
 	local neck = s.joints.Neck
 	if neck then
-		neck.Transform = CFrame.Angles(sign * rad(drive.pitch), rad(drive.yaw), 0)
+		neck.Transform = CFrame.Angles(s.sign * math.rad(drive.pitch), math.rad(drive.yaw), 0)
 	end
-	local blend = math.clamp((drive.arm - CFG.ArmRest) / math.max(CFG.ArmOut - CFG.ArmRest, 1), 0, 1)
-	local shoulder = s.joints.RightShoulder
-	local target = drive.armTarget
-	if blend > 0.001 and shoulder and target then
-		aimArm(shoulder, s.joints.RightElbow, target, blend)
-	end
+end
+
+local function armBlend(drive: Drive): number
+	return math.clamp((drive.arm - CFG.ArmRest) / math.max(CFG.ArmOut - CFG.ArmRest, 1), 0, 1)
 end
 
 -- ===== Construction =====
 
 type Dressing = {
-	shoulderSnow: Part,
+	shoulderSnow: { Part },
 	lapSnow: Part,
 	beard: Part,
 	moustache: Part,
@@ -324,9 +380,17 @@ local function placeDressing(s: Seated, d: Dressing, snow: number, beard: number
 	end
 	local torso = s.pose.rig.torso
 	if torso and torso.Parent then
-		d.shoulderSnow.Size = Vector3.new(torso.Size.X * 1.05, math.max(thick, 0.02), torso.Size.Z * 1.1)
-		d.shoulderSnow.CFrame = torso.CFrame * CFrame.new(0, torso.Size.Y / 2 + thick / 2 - 0.05, 0)
-		d.shoulderSnow.Transparency = if thick > 0.02 then 0 else 1
+		-- 3e passe (18/12) : deux plaques fines sur le dessus des épaules seulement, en retrait vers le dos, à l'écart
+		-- du cou : rien devant la bouche ni la barbe.
+		local width = CFG.ShoulderSnowWidth
+		local x = torso.Size.X / 2 - width / 2
+		local back = -front * CFG.ShoulderSnowBack -- vers le dos
+		for index, side in { -1, 1 } do
+			local pad = d.shoulderSnow[index]
+			pad.Size = Vector3.new(width, math.max(thick, 0.02), torso.Size.Z * 0.9)
+			pad.CFrame = torso.CFrame * CFrame.new(side * x, torso.Size.Y / 2 + thick / 2 - 0.05, back)
+			pad.Transparency = if thick > 0.02 then 0 else 1
+		end
 	end
 	local left = avatar:FindFirstChild("LeftUpperLeg")
 	local right = avatar:FindFirstChild("RightUpperLeg")
@@ -353,6 +417,28 @@ local function startDriver(folder: Folder, s: Seated, d: Dressing, reduced: bool
 	}
 	local fadeFrom: number? = nil
 	local parts: { BasePart }? = nil
+	local chain = armChain(s)
+	if chain == nil then
+		warn("[HandsOn] ouverture : bras droit de Marcel introuvable (épaule, coude, poignet)")
+	end
+	local armLogged = false
+	armConnection = RunService.PreRender:Connect(function()
+		local arm = chain
+		if arm == nil or folder.Parent == nil then
+			return
+		end
+		local alpha = armBlend(driver.drive)
+		poseArm(arm, driver.drive.armTarget, alpha)
+		if alpha >= 1 and not armLogged then
+			armLogged = true
+			local torso = s.pose.rig.torso
+			local hand = arm.parts[3]
+			if torso then
+				local ahead = (s.pose.rig.root.CFrame * s.pose.turn):VectorToObjectSpace(hand.Position - torso.Position)
+				print(string.format("[HandsOn] ouverture : bras tendu, main à %.2f stud devant le torse", -ahead.Z))
+			end
+		end
+	end)
 	lingerConnection = RunService.PreSimulation:Connect(function(dt: number)
 		if folder.Parent == nil then
 			HandsOnOpeningScene.ClearLinger()
@@ -500,14 +586,10 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	beardMesh.MeshType = Enum.MeshType.Sphere
 	beardMesh.Parent = beardPart
 	local dressing: Dressing = {
-		shoulderSnow = part(
-			folder,
-			"Snow",
-			Vector3.new(2, 0.05, 1),
-			CFrame.identity,
-			CFG.SnowColor,
-			Enum.Material.Snow
-		),
+		shoulderSnow = {
+			part(folder, "Snow", Vector3.new(0.5, 0.05, 1), CFrame.identity, CFG.SnowColor, Enum.Material.Snow),
+			part(folder, "Snow", Vector3.new(0.5, 0.05, 1), CFrame.identity, CFG.SnowColor, Enum.Material.Snow),
+		},
 		lapSnow = part(folder, "Snow", Vector3.new(2, 0.05, 1), CFrame.identity, CFG.SnowColor, Enum.Material.Snow),
 		beard = beardPart,
 		moustache = part(folder, "Moustache", CFG.Face.moustache, CFrame.identity, CFG.Beard.from),
@@ -561,6 +643,7 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	snowfall.Texture = SNOW_TEXTURE
 	snowfall.Color = ColorSequence.new(CFG.SnowColor)
 	snowfall.LightEmission = 0.15
+	snowfall.LightInfluence = 0 -- 3e passe : la nuit, des flocons éclairés virent au gris sombre et noircissaient l'image
 	snowfall.Size = NumberSequence.new(0.16)
 	snowfall.Lifetime = NumberRange.new(3, 4.5)
 	snowfall.Speed = NumberRange.new(4, 7)
@@ -645,6 +728,8 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	night.Enabled = false
 	night.Parent = Workspace.CurrentCamera
 	local music = newSound(MUSIC_NAME, CFG.Music.id, false)
+	MusicController.Hold(MUSIC_HOLD) -- la musique du jeu se tait pendant toute la scène (locale)
+	print("[HandsOn] ouverture : musique du jeu en pause")
 	local wind = newSound(WIND_NAME, CFG.Wind.id, true)
 	local musicFactor = audioFactor("music")
 	local ambienceFactor = audioFactor("ambience")
@@ -703,7 +788,7 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 			musicEvent("MusicOff", B.MusicOffAt, "éteinte (volume 0)")
 			musicEvent("MusicBack", B.MusicBackAt, "fondu d'entrée du 2e passage")
 			musicEvent("MusicFull", B.MusicBackAt + CFG.Music.backRamp, "2e passage au plein volume")
-			musicEvent("MusicEnd", B.End - CFG.Music.fadeOut, "fondu de fin")
+			musicEvent("MusicEnd", B.KeyJumpTo, "fondu de fin (clé dans la main)")
 		end
 		if wind.IsLoaded then
 			if not wind.IsPlaying then
@@ -731,6 +816,7 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	-- Journal : nom du plan en cours (captures du Play) et dernier instant joué.
 	local shotSeen: { [string]: boolean } = {}
 	local lastT = 0
+	local wasSkipped = false
 	local function shotAt(t: number): string
 		local name = ctx.sequence.shots[1].name
 		for _, shot in ctx.sequence.shots do
@@ -872,8 +958,41 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 				holder:Destroy()
 			end
 		end
-		fadeAndDestroy(music)
-		fadeAndDestroy(wind)
+		-- Sortie du son (3e passe, 18/12) : Sad To Hopeful finit son fondu (commencé quand la clé touche la main ; 1,5 s
+		-- si la scène est passée avant), puis le vent seul quelques secondes, puis la musique du jeu revient en douceur.
+		-- Jamais deux musiques ensemble, jamais de coupure.
+		local exit = CFG.Exit
+		local musicLeft = if wasSkipped and lastT < B.KeyJumpTo
+			then exit.skipMusicFade
+			else math.max(CFG.Music.fadeOut - math.max(lastT - B.KeyJumpTo, 0), 0.3)
+		local gameMusicAt = musicLeft + exit.windAlone
+		print(
+			string.format(
+				"[HandsOn] ouverture : musique Sad To Hopeful finit son fondu en %.1f s (TimePosition %.2f s), vent seul %.1f s, musique du jeu dans %.1f s",
+				musicLeft,
+				music.TimePosition,
+				exit.windAlone,
+				gameMusicAt
+			)
+		)
+		local musicOut = TweenService:Create(music, TweenInfo.new(musicLeft, Enum.EasingStyle.Sine), { Volume = 0 })
+		musicOut:Play()
+		task.delay(musicLeft + 0.05, function()
+			music:Destroy()
+		end)
+		local windOut = TweenService:Create(
+			wind,
+			TweenInfo.new(gameMusicAt + exit.gameMusicFade, Enum.EasingStyle.Sine),
+			{ Volume = 0 }
+		)
+		windOut:Play()
+		task.delay(gameMusicAt + exit.gameMusicFade + 0.05, function()
+			wind:Destroy()
+		end)
+		task.delay(gameMusicAt, function()
+			print(string.format("[HandsOn] ouverture : musique du jeu reprend (fondu de %.1f s)", exit.gameMusicFade))
+			MusicController.Release(MUSIC_HOLD, exit.gameMusicFade)
+		end)
 		-- Le banc et Marcel restent (présent : tête levée, peu de neige sur lui, barbe blanche, banc enneigé).
 		if folder.Parent then
 			placeBenchSnow(1)
@@ -886,6 +1005,7 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		subjects = { Bench = bench, Meet = meet },
 		update = update,
 		finish = function(skipped: boolean)
+			wasSkipped = skipped
 			print(
 				string.format(
 					"[HandsOn] ouverture : fin à %.2f s (%s)",

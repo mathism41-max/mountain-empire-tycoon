@@ -17,7 +17,14 @@
 --   puis fondu enchaîné retour. Mode « Swell » (« réduire les mouvements », piste absente ou pas chargée à temps) :
 --   l'ambiance monte doucement. Réglage « Musique » à 0 : rien. Une cinématique qui commence la fait taire aussi.
 --
+-- - Pause demandée par une scène (2026-12-18, ouverture du nouveau début : Sad To Hopeful ne doit jamais se mêler à
+--   la musique du jeu) : Hold(clé) la fait descendre en HOLD_FADE, Release(clé, fondu) la fait revenir en `fondu` s quand
+--   plus aucune pause n'est posée. Une pause oubliée s'efface seule après HOLD_MAX s (jamais de jeu muet pour toujours).
+--   Une ligne `[Music]` dans la sortie à chaque pause et à chaque reprise.
+--
 -- API : MusicController.PlayRush(reduced: boolean) -- une fois à la fois ; ignoré si une navette joue déjà
+--       MusicController.Hold(key: string)                 -- pause locale (fondu court)
+--       MusicController.Release(key: string, fade: number) -- reprise en fondu quand plus rien ne la retient
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -40,6 +47,8 @@ local LEVEL_SECONDS = 2 -- suivi d'un changement de volume (réglage, cinématiq
 local TICK = 0.25
 local CINEMATIC_MUSIC = "MET_CinematicMusic"
 local ARENA_FADE_IN = 0.4 -- la musique s'efface vite quand le coffre tombe
+local HOLD_FADE = 0.8 -- pause demandée par une scène : la musique du jeu s'efface vite
+local HOLD_MAX = 120 -- s : une pause jamais relâchée s'efface seule
 
 -- Chargé à la demande (évite tout ordre de chargement entre contrôleurs) ; nil si indisponible.
 local arenaModule: any = nil
@@ -74,6 +83,8 @@ local level = -1
 local rush: Rush? = nil
 local rushPending = false -- piste de la navette en chargement
 local fadeNext: number? = nil -- durée du prochain suivi de volume de l'ambiance (entrée / sortie de la navette)
+local holds: { [string]: number } = {} -- pauses posées par des scènes : clé -> instant (os.clock)
+local releaseFade: number? = nil -- fondu de la reprise après la dernière pause relâchée
 
 local function settingFactor(): number
 	local ok, settings = pcall(SettingsController.Get)
@@ -97,7 +108,7 @@ local function release(old: Voice)
 	end)
 end
 
-local function start(track: string, volume: number)
+local function start(track: string, volume: number, fadeIn: number?)
 	local sound = Instance.new("Sound")
 	sound.Name = `MET_Music_{track}`
 	sound.SoundId = (TRACKS :: any)[track]
@@ -105,7 +116,7 @@ local function start(track: string, volume: number)
 	sound.Volume = 0
 	sound.Parent = SoundService
 	sound:Play()
-	tween(sound, volume, CROSS_SECONDS)
+	tween(sound, volume, fadeIn or CROSS_SECONDS)
 	local old = voice
 	voice = { track = track, sound = sound, leaving = false }
 	if old then
@@ -157,14 +168,27 @@ local function update()
 		fadeNext = ARENA_FADE_IN
 	end
 	wasArena = arena
-	local silent = arena or SoundService:FindFirstChild(CINEMATIC_MUSIC) ~= nil
+	local now = os.clock()
+	for key, since in holds do
+		if now - since > HOLD_MAX then
+			holds[key] = nil
+			releaseFade = LEVEL_SECONDS
+			print(`[Music] musique du jeu : pause « {key} » oubliée, reprise en fondu`)
+		end
+	end
+	local held = next(holds) ~= nil
+	if not held and releaseFade then
+		fadeNext = releaseFade
+		releaseFade = nil
+	end
+	local silent = arena or held or SoundService:FindFirstChild(CINEMATIC_MUSIC) ~= nil
 	local target = ambientTarget(silent)
 	local fade = fadeNext or LEVEL_SECONDS
 	fadeNext = nil
 	local current = voice
 	if current == nil then
 		if target > 0 then
-			start(wanted, target)
+			start(wanted, target, fade)
 			level = target
 		end
 		return
@@ -235,6 +259,29 @@ function MusicController.PlayRush(reduced: boolean)
 			warn(`[Music] navette : {err}`)
 		end
 	end)
+end
+
+function MusicController.Hold(key: string)
+	if holds[key] == nil then
+		print(`[Music] musique du jeu en pause (« {key} », fondu de {HOLD_FADE} s)`)
+	end
+	holds[key] = os.clock()
+	releaseFade = nil
+	fadeNext = HOLD_FADE
+	pcall(update)
+end
+
+function MusicController.Release(key: string, fade: number)
+	if holds[key] == nil then
+		return
+	end
+	holds[key] = nil
+	local seconds = if fade == fade and fade > 0 then fade else LEVEL_SECONDS
+	if next(holds) == nil then
+		releaseFade = seconds
+		print(`[Music] musique du jeu reprend (« {key} », fondu de {seconds} s)`)
+	end
+	pcall(update)
 end
 
 function MusicController.Init() end

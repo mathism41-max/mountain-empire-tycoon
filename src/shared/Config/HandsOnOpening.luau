@@ -149,6 +149,10 @@ export type HandsOnOpeningConfig = {
 		moustacheDown: number,
 	},
 	MoonLight: number, -- éclat de la lumière froide sur Marcel au plus noir (plan 3)
+	ShoulderSnowWidth: number, -- plaque de neige sur chaque épaule (studs), au bord extérieur du torse
+	ShoulderSnowBack: number, -- décalage vers le dos (studs) : rien devant le visage
+	-- Sortie du son : fondu de Sad To Hopeful si la scène est passée avant la clé, vent seul, retour de la musique du jeu.
+	Exit: { skipMusicFade: number, windAlone: number, gameMusicFade: number },
 	-- Horloge : heures défilées pendant le plan 1 (48 = jour, nuit, jour, nuit, jour), accélération progressive ;
 	-- « réduire les mouvements » : ReducedLapseHours (un seul tour, plus doux).
 	LapseHours: number,
@@ -384,7 +388,7 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	LingerSeconds = 600,
 	LingerFade = 0.8,
 	BenchSnow = 0.85,
-	MarcelSnow = 0.9,
+	MarcelSnow = 0.3, -- 3e passe : plaques fines (épaules, genoux), plus de bloc jusqu'à la bouche
 	MarcelSnowLeft = 0.15,
 	SnowColor = Color3.fromHex("F4F8FF"),
 	SnowfallRate = 70,
@@ -411,6 +415,9 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 		moustacheDown = 0.14,
 	},
 	MoonLight = 2.4,
+	ShoulderSnowWidth = 0.45,
+	ShoulderSnowBack = 0.1,
+	Exit = { skipMusicFade = 1.5, windAlone = 6, gameMusicFade = 4.5 },
 	LapseHours = 48,
 	ReducedLapseHours = 24,
 	SkyClock = { from = 19, to = 23 },
@@ -440,7 +447,7 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 		secondFrom = 52, -- À RÉGLER À L'OREILLE : morceau de 81 s, du triste à l'espoir ; entrée du 2e passage
 		brightBoost = 1.3,
 		backRamp = 2.0, -- fondu d'entrée du 2e passage, dès que Marcel relève la tête
-		fadeOut = 1.5,
+		fadeOut = 3.5, -- fondu de fin, commencé quand la clé touche la main (continue après la scène)
 	},
 	Wind = { id = "rbxassetid://9113286969", volume = 0.4 },
 	Beats = BEATS,
