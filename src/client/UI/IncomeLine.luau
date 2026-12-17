@@ -273,6 +273,12 @@ local function refreshBoost()
 	if chip == nil or chipScale == nil then
 		return
 	end
+	-- Boucle du début : le « €/s » est ce que Léa encaisse seule, crédité sans multiplicateur. Pas de badge « ×2 »
+	-- à côté d'un revenu qui n'est pas doublé.
+	if player:GetAttribute("HandsOn") == true then
+		chip.Visible = false
+		return
+	end
 	-- Test PS5 du 14/12 : la Fête (×2 comptée dans les €/s, VisitorRules.TicketPrice) passe avant le coup de pouce ; sa
 	-- fin fait baisser les €/s, le badge le dit avant.
 	local text = IncomeLineRules.PartyText(
@@ -478,6 +484,7 @@ function IncomeLine.Mount(plate: GuiObject)
 	for _, name in { HANDS_ON_INCOME, "HandsOn" } do
 		table.insert(handsOnConnections, player:GetAttributeChangedSignal(name):Connect(refresh))
 	end
+	table.insert(handsOnConnections, player:GetAttributeChangedSignal("HandsOn"):Connect(refreshBoost))
 	refreshShown()
 	if BOOST_ATTR then
 		boostConnection = player:GetAttributeChangedSignal(BOOST_ATTR):Connect(refreshBoost)

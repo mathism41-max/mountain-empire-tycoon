@@ -1065,7 +1065,12 @@ local function publishIncome(player: Player, session: Session, now: number)
 	while #samples > 0 and now - samples[1].at > HandsOnStart.LeaIncomeWindowSeconds do
 		table.remove(samples, 1)
 	end
-	player:SetAttribute(ATTR.Income, HandsOnRules.LeaIncome(samples, session.leaSince, now))
+	-- Une fois apparue, la ligne ne retombe jamais à « 0 €/s » : elle garde la dernière valeur au-dessus de zéro
+	-- (Léa est en poste ; un creux sans encaisse n'est pas un revenu nul).
+	local income = HandsOnRules.LeaIncome(samples, session.leaSince, now)
+	if income > 0 then
+		player:SetAttribute(ATTR.Income, income)
+	end
 end
 
 local function publish(player: Player, session: Session)
