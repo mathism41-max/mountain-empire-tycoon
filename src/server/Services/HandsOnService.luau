@@ -12,6 +12,8 @@
 --   (signal HandsOnPress) vers `press`. L'invite est celle du jeu (UI/Refonte, offre de Controllers/HandsOnController ;
 --   le jeu n'a aucun ProximityPrompt). Anti-répétition (HandsOnRules.Press, PressMinSeconds) : un appui en double ne
 --   paie jamais deux fois. La place est celle que le SERVEUR voit, sans ligne de vue : la distance au tapis suffit.
+-- - Essai de caméra du geste (lot 2 D) : MET_Debug « HandsOnCamera » pose un attribut de session lu par
+--   Controllers/HandsOnCameraController (affichage seulement).
 -- - Journal : une ligne « [HandsOn] » à chaque étape (session, arrivée, client prêt, parti) et à chaque appui
 --   (action, ou refus avec sa raison). Preuve sans joueur humain : MET_Debug « HandsOnProof » (Studio + store de test).
 -- - « État avant argent » : la phase avance AVANT le crédit, sans yield entre les deux ; crédit par
@@ -62,6 +64,8 @@ local FOLDER_NAME = "MET_HandsOn"
 local GAIN_TAG = "HandsOnGain" -- BillboardGui « +25 € » (le client l'anime)
 local RACK_TAG = "HandsOnRack" -- pièce d'ancrage du râtelier (le client y lit la place)
 local COUNTER_TAG = "HandsOnCounter" -- pièce d'ancrage du tapis du guichet (idem)
+local STAND_TAG = "HandsOnStand" -- pièce d'ancrage au milieu du 1er rang des clients (caméra d'essai du client)
+local CAMERA_ATTR = "HandsOnCamera" -- essai de caméra du geste, réglage de session : "A" | "C" | absent
 local PROOF_WAIT = 45 -- s : attente la plus longue d'un client prêt, pour la preuve
 
 -- Attributs Player lus par Controllers/HandsOnController (session seulement, jamais sauvegardés).
@@ -74,6 +78,7 @@ local ATTR = table.freeze({
 	PaidSeq = "HandsOnPaidSeq", -- number : +1 à chaque paiement
 	PaidCents = "HandsOnPaidCents", -- number : montant du dernier paiement
 	PaidCount = "HandsOnPaidCount", -- number : clients payés par ce paiement (effet plus fort)
+	PaidKind = "HandsOnPaidKind", -- string : "Stamp" | "Give" (caméra d'essai du tampon)
 })
 
 local WOOD = Color3.fromHex("7A5433")
@@ -455,6 +460,7 @@ local function start(player: Player, index: number): Session?
 	end
 	local folder = getFolder(player)
 	anchor(folder, "CounterAnchor", points.mat + Vector3.new(0, 3.5, 0)):AddTag(COUNTER_TAG)
+	anchor(folder, "StandAnchor", points.stand + Vector3.new(0, 3, 0)):AddTag(STAND_TAG)
 	buildRack(folder, points.rack, points.counter - points.rack)
 	local session: Session = {
 		state = HandsOnRules.New(os.clock()),
@@ -552,6 +558,7 @@ local function press(player: Player, forced: HandsOnRules.Where?): HandsOnRules.
 			session.paidSeq += 1
 			player:SetAttribute(ATTR.PaidCents, outcome.cents)
 			player:SetAttribute(ATTR.PaidCount, outcome.count)
+			player:SetAttribute(ATTR.PaidKind, outcome.kind)
 			player:SetAttribute(ATTR.PaidSeq, session.paidSeq)
 			showGain(session, outcome.cents, outcome.count)
 		elseif not session.creditRefused then
@@ -792,6 +799,7 @@ end
 HandsOnService.Help = table.freeze({
 	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, pour ce joueur et cette session)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
+	'HandsOnCamera "A"|"C"|"Off" [cible]  (Studio : essai de caméra au coup de tampon ; A = première personne, C = par-dessus l\'épaule)',
 	"HandsOnProof [cible]  (Studio : joue la boucle sans joueur, 2 puis 3 clients, ≈ 25 s ; lignes [HandsOn][Proof], rend { ok, steps })",
 })
 
@@ -823,6 +831,21 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 		end
 		local outcome = press(player)
 		return { ok = true, outcome = outcome, session = HandsOnService.GetDebug(player) }
+	end
+	commands.HandsOnCamera = function(mode: unknown, target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		if not FeatureGate.OverridesAllowed() then
+			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
+		end
+		if mode ~= "A" and mode ~= "C" and mode ~= "Off" then
+			return { ok = false, error = 'Mode attendu : "A", "C" ou "Off"', mode = player:GetAttribute(CAMERA_ATTR) }
+		end
+		player:SetAttribute(CAMERA_ATTR, if mode == "Off" then nil else mode)
+		log(player, `caméra du geste : {mode}`)
+		return { ok = true, mode = mode }
 	end
 	commands.HandsOnProof = function(target: unknown): Reply
 		local player = resolvePlayer(target)
