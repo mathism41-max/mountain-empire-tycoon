@@ -27,6 +27,13 @@ Mathis a refusé « 1 petit objet posé à côté de chaque bâtiment » (bric-�
 - **Hôtel en ruine** : 3 achats sur le PC, chacun visible : le toit, la façade, puis l'enseigne qui s'allume.
 - Pas d'emplacements de détail éparpillés : les « emplacements déco » de l'image `place-emplacements-deco.png` sont **abandonnés**.
 
+## Éviter l'effet « blocs posés côte à côte » (3 règles de Mathis, 17/12 soir)
+Image de contrôle : `plan-vallee/place-finale-3-batiments.png` (place entière, guichet + location + buvette reliés).
+1. **Le décor de liaison vit dans les allées**, entre les bâtiments : lampadaires, guirlandes qui traversent, sapins de bordure. L'allée qui relie deux voisins s'embellit quand ils s'améliorent.
+2. **La place a son propre niveau** : une jauge commune qui monte avec tous les bâtiments. À chaque seuil, toute la place change (pavés à la place de la neige tassée, fontaine gelée au centre, guirlandes qui relient tout).
+3. **Règles de dessin communes** : un sol continu, mêmes matériaux et mêmes couleurs partout, lisières faites de tas de neige et de sapins.
+À vérifier plus tard en maquette dans Studio (à la manette). Points à surveiller : nombre de lumières (budget 4 vraies lumières), seuils de la jauge (à chiffrer avec l'économie), cohérence avec les styles (un style change tout d'un coup).
+
 ## Début de partie (ordre)
 Clé → réparer le téléski → le PC s'allume → la verte A est offerte → arrive le 1er client. (Remplace l'ordre « guichet puis PC » du déroulé de 5 minutes ; à reporter dans le storyboard du début.)
 
