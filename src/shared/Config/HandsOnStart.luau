@@ -1,5 +1,5 @@
 --!strict
--- HandsOnStart (Config) : valeurs de la « nouvelle boucle du début », lot 1 (un client seul : tampon, skis, argent ; accord du créateur du 2026-12-17). Propriétaire : lead-luau-developer (valeurs d'argent : game-economy-designer).
+-- HandsOnStart (Config) : valeurs de la « nouvelle boucle du début », lots 1 et 2 (clients au guichet : tampon, skis, argent ; file et traitement groupé ; accords du créateur du 2026-12-17). Propriétaire : lead-luau-developer (valeurs d'argent : game-economy-designer).
 --
 -- PROVISOIRE : toutes ces valeurs (25 €, 35 €, 20 s, distances) seront recalées sur l'économie validée du 15/12
 -- (DEC-191 : économie gelée). Rien ici n'est lu tant que Features.HandsOnStart est éteint (et aucune dérogation Studio).
@@ -10,8 +10,18 @@ export type HandsOnStartConfig = {
 	-- Argent, en unités entières du jeu (Config/MoneyDisplay.UnitsPerEuro = 1 : 25 = « 25 € »).
 	StampCents: number, -- payé au coup de tampon (forfait)
 	SkisCents: number, -- payé quand le joueur donne la paire de skis
-	-- Cadence : un client toutes les ArrivalSeconds, un seul à la fois (le suivant attend que la place soit libre).
+	-- Cadence : une arrivée toutes les ArrivalSeconds ; 1 client, puis GroupSize à la fois après GroupAfterSeconds.
 	ArrivalSeconds: number,
+	GroupAfterSeconds: number, -- durée de boucle à partir de laquelle les clients arrivent par groupes
+	GroupSize: number, -- clients par arrivée, une fois ce délai passé
+	-- File devant le guichet : QueueMax places, par rangs de QueueColumns ; pleine, les arrivées attendent.
+	QueueMax: number,
+	QueueColumns: number,
+	QueueSideMeters: number, -- écart entre deux voisins d'un rang
+	QueueBackMeters: number, -- écart entre deux rangs
+	-- Portée : paires de skis que le joueur porte à la fois (un achat au PC l'augmentera plus tard, CarryPairsMax).
+	CarryPairs: number,
+	CarryPairsMax: number,
 	FirstArrivalSeconds: number, -- délai du tout premier client après l'allumage
 	WalkInSeconds: number, -- marche d'arrivée jusqu'au guichet
 	WalkOutSeconds: number, -- départ vers la piste
@@ -34,6 +44,14 @@ local Config: HandsOnStartConfig = table.freeze({
 	StampCents = 25,
 	SkisCents = 35,
 	ArrivalSeconds = 20,
+	GroupAfterSeconds = 240,
+	GroupSize = 2,
+	QueueMax = 6,
+	QueueColumns = 2,
+	QueueSideMeters = 2.4,
+	QueueBackMeters = 2.2,
+	CarryPairs = 2,
+	CarryPairsMax = 4,
 	FirstArrivalSeconds = 3,
 	WalkInSeconds = 4,
 	WalkOutSeconds = 5,
@@ -56,6 +74,14 @@ assert(positiveInteger(Config.StampCents), "[Config.HandsOnStart] StampCents inv
 assert(positiveInteger(Config.SkisCents), "[Config.HandsOnStart] SkisCents invalide")
 assert(Config.ArrivalSeconds > 0 and Config.FirstArrivalSeconds >= 0, "[Config.HandsOnStart] cadence invalide")
 assert(Config.WalkInSeconds > 0 and Config.WalkOutSeconds > 0, "[Config.HandsOnStart] marches invalides")
+assert(positiveInteger(Config.GroupSize) and Config.GroupAfterSeconds >= 0, "[Config.HandsOnStart] groupes invalides")
+assert(positiveInteger(Config.QueueMax) and positiveInteger(Config.QueueColumns), "[Config.HandsOnStart] file invalide")
+assert(Config.GroupSize <= Config.QueueMax, "[Config.HandsOnStart] groupe plus grand que la file")
+assert(Config.QueueSideMeters > 0 and Config.QueueBackMeters > 0, "[Config.HandsOnStart] écarts de file invalides")
+assert(
+	positiveInteger(Config.CarryPairs) and Config.CarryPairsMax >= Config.CarryPairs,
+	"[Config.HandsOnStart] portée invalide"
+)
 assert(Config.PressMinSeconds > 0, "[Config.HandsOnStart] PressMinSeconds invalide")
 assert(Config.CounterReachStuds > 0 and Config.RackReachStuds > 0, "[Config.HandsOnStart] portées invalides")
 

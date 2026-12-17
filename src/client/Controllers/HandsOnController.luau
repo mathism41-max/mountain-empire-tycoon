@@ -1,5 +1,5 @@
 --!strict
--- HandsOnController : effets simples de la « nouvelle boucle du début », lot 1 (Features.HandsOnStart, éteint par défaut) : son de caisse et vibration à chaque paiement, petit son quand la paire est prise, « +25 € » qui monte et s'efface au-dessus du client. Affichage seulement. Propriétaire : lead-luau-developer.
+-- HandsOnController : effets simples de la « nouvelle boucle du début », lots 1 et 2 (Features.HandsOnStart, éteint par défaut) : son de caisse et vibration à chaque paiement (en rafale, un par client, quand plusieurs paient d'un coup), petit son quand des paires sont prises, « +50 € » qui monte et s'efface au-dessus de la file. Affichage seulement. Propriétaire : lead-luau-developer.
 --
 -- - Rien n'est décidé ici : phase du client, paire portée, montants et places viennent du SERVEUR
 --   (Services/HandsOnService, attributs Player HandsOn*). Éteint : aucun attribut, ce contrôleur ne fait rien.
@@ -34,9 +34,12 @@ local player = Players.LocalPlayer
 
 -- Mêmes noms que Services/HandsOnService.
 local ATTR_ON = "HandsOn"
-local ATTR_PHASE = "HandsOnPhase"
+local ATTR_STAMP = "HandsOnStamp"
+local ATTR_SKIS = "HandsOnSkis"
 local ATTR_CARRY = "HandsOnCarry"
+local ATTR_CARRY_MAX = "HandsOnCarryMax"
 local ATTR_PAID_SEQ = "HandsOnPaidSeq"
+local ATTR_PAID_COUNT = "HandsOnPaidCount"
 local GAIN_TAG = "HandsOnGain"
 local RACK_TAG = "HandsOnRack"
 local COUNTER_TAG = "HandsOnCounter"
@@ -61,7 +64,18 @@ export type Offer = {
 local GAIN_SECONDS = 1.2
 local GAIN_RISE_STUDS = 3
 
+-- Rafale (lot 2) : un « tchac » par client payé, rapprochés, un peu plus aigu à chaque fois.
+local BURST_GAP = 0.09 -- s entre deux sons
+local BURST_MAX = 6
+local BURST_PITCH_STEP = 0.06
+
 local lastSeq = 0
+local lastCarry = 0
+
+local function number(name: string): number
+	local value = player:GetAttribute(name)
+	return if typeof(value) == "number" and value == value then value else 0
+end
 
 local function isOn(): boolean
 	return player:GetAttribute(ATTR_ON) == true
@@ -74,15 +88,21 @@ local function onPaid()
 		return
 	end
 	if seq > lastSeq then
-		Feedback.Play("Serve") -- son de caisse et vibration légère (réglages du joueur)
+		-- Son de caisse et vibration légère (réglages du joueur), répétés : l'effet grandit avec le nombre de clients.
+		local count = math.clamp(math.floor(number(ATTR_PAID_COUNT)), 1, BURST_MAX)
+		for i = 1, count do
+			task.delay((i - 1) * BURST_GAP, Feedback.Play, "Serve", { pitch = 1 + (i - 1) * BURST_PITCH_STEP })
+		end
 	end
 	lastSeq = seq
 end
 
 local function onCarry()
-	if isOn() and player:GetAttribute(ATTR_CARRY) == true then
-		Feedback.Play("UiConfirm")
+	local carry = number(ATTR_CARRY)
+	if isOn() and carry > lastCarry then
+		Feedback.Play("UiConfirm") -- des paires viennent d'être prises
 	end
+	lastCarry = carry
 end
 
 -- « +25 € » posé par le serveur : monte et s'efface (le serveur le retire ensuite).
@@ -140,8 +160,12 @@ function HandsOnController.GetOffer(): Offer?
 		Vector2.new(counter.Position.X, counter.Position.Z),
 		Vector2.new(rack.Position.X, rack.Position.Z)
 	)
-	local phase = player:GetAttribute(ATTR_PHASE)
-	local offer = HandsOnRules.Prompt(phase, player:GetAttribute(ATTR_CARRY) == true, where)
+	local offer = HandsOnRules.Prompt({
+		stamp = number(ATTR_STAMP),
+		skis = number(ATTR_SKIS),
+		carry = number(ATTR_CARRY),
+		carryMax = number(ATTR_CARRY_MAX),
+	}, where)
 	if offer == nil then
 		return nil
 	end

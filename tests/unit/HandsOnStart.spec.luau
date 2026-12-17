@@ -1,5 +1,5 @@
 --!strict
--- HandsOnStart.spec : « nouvelle boucle du début », lot 1 (un client seul : arrivée toutes les 20 s, coup de tampon 25 €, paire de skis 35 €, départ) : interrupteur éteint par défaut, valeurs provisoires, phases, cadence, anti-répétition, places (Utilities/HandsOnRules, Config/HandsOnStart ; appliquées par Services/HandsOnService). Propriétaire : lead-luau-developer.
+-- HandsOnStart.spec : « nouvelle boucle du début », lots 1 et 2 (clients au guichet : arrivée toutes les 20 s, puis par 2 après 4 min ; file ; UN appui tamponne tous ceux qui attendent, 25 € chacun ; paires prises au râtelier dans la limite de la portée ; UN appui en donne une à chacun, 35 € chacun ; départ) : interrupteur éteint par défaut, valeurs provisoires, phases, cadence, traitement groupé, anti-répétition, places (Utilities/HandsOnRules, Config/HandsOnStart ; appliquées par Services/HandsOnService). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,96 +20,186 @@ local NOWHERE: HandsOnRules.Where = { atCounter = false, atRack = false }
 
 -- Fait avancer l'état jusqu'à `now` par pas de 0,1 s (comme la boucle du serveur) ; renvoie les événements vus.
 local function run(state: HandsOnRules.State, from: number, now: number): (HandsOnRules.State, { string })
-	local events: { string } = {}
+	local seen: { string } = {}
 	local t = from
 	while t <= now + 1e-9 do
-		local after, event = R.Tick(state, t)
+		local after, events = R.Tick(state, t)
 		state = after
-		if event then
-			table.insert(events, event)
+		for _, event in events or {} do
+			table.insert(seen, event.kind)
 		end
 		t += 0.1
 	end
-	return state, events
+	return state, seen
 end
 
--- État « le client attend son tampon », à l'heure renvoyée (heures exactes : arrivée à FirstArrivalSeconds).
-local function waiting(): (HandsOnRules.State, number)
-	local arriving = R.Tick(R.New(0), C.FirstArrivalSeconds)
-	local now = C.FirstArrivalSeconds + C.WalkInSeconds
-	local state = R.Tick(arriving, now)
+-- État « `count` clients attendent leur tampon », à l'heure renvoyée ; aucune arrivée naturelle avant longtemps.
+local function waiting(count: number, carryMax: number?): (HandsOnRules.State, number)
+	local state = R.New(0, carryMax)
+	state.nextArrivalAt = 1e6
+	state = R.Spawn(state, 0, count)
+	local now = C.WalkInSeconds
+	state = R.Tick(state, now)
 	return state, now
 end
 
+local function phases(state: HandsOnRules.State): string
+	local list: { string } = {}
+	for _, customer in state.customers do
+		table.insert(list, customer.phase)
+	end
+	return table.concat(list, ",")
+end
+
 return function(test: TestKit.TestFn)
-	test("interrupteur éteint par défaut, valeurs provisoires du lot 1", function()
+	test("interrupteur éteint par défaut, valeurs provisoires", function()
 		Equal((Features :: any).HandsOnStart, false, "Features.HandsOnStart éteint")
 		Equal(C.Provisional, true, "valeurs à recaler sur l'économie du 15/12")
 		Equal(C.StampCents, 25)
 		Equal(C.SkisCents, 35)
 		Equal(C.ArrivalSeconds, 20)
+		Equal(C.GroupAfterSeconds, 240, "par 2 à partir de 4 min")
+		Equal(C.GroupSize, 2)
+		Equal(C.CarryPairs, 2, "portée du début")
+		Equal(C.CarryPairsMax, 4, "portée après l'achat (plus tard)")
 		True(C.StampCents == math.floor(C.StampCents) and C.SkisCents == math.floor(C.SkisCents), "unités entières")
 		True(C.PressMinSeconds > 0 and C.PressMinSeconds < 1, "anti-répétition courte")
 	end)
 
 	test("arrivée : personne, puis un client qui marche, puis qui attend son tampon", function()
 		local state = R.New(0)
-		Equal(state.phase, "Empty")
-		Equal(state.customer, 0)
-		local same, event = R.Tick(state, C.FirstArrivalSeconds - 0.01)
+		Equal(#state.customers, 0)
+		Equal(state.carryMax, C.CarryPairs)
+		local same, none = R.Tick(state, C.FirstArrivalSeconds - 0.01)
 		True(same == state, "rien ne change : même table")
-		Nil(event)
+		Nil(none)
 		local arriving, arrive = R.Tick(state, C.FirstArrivalSeconds)
-		Equal(arrive, "Arrive")
-		Equal(arriving.phase, "Arriving")
-		Equal(arriving.customer, 1)
-		Equal(state.phase, "Empty", "l'état d'entrée n'est jamais modifié")
+		True(arrive ~= nil and #arrive == 1 and arrive[1].kind == "Arrive", "une arrivée")
+		Equal(phases(arriving), "Arriving")
+		Equal(arriving.customers[1].id, 1)
+		Equal(arriving.customers[1].slot, 1)
+		Equal(#state.customers, 0, "l'état d'entrée n'est jamais modifié")
 		local _, early = R.Tick(arriving, C.FirstArrivalSeconds + C.WalkInSeconds - 0.01)
 		Nil(early)
-		local ready, readyEvent = R.Tick(arriving, C.FirstArrivalSeconds + C.WalkInSeconds)
-		Equal(readyEvent, "Ready")
-		Equal(ready.phase, "WaitStamp")
+		local ready, readyEvents = R.Tick(arriving, C.FirstArrivalSeconds + C.WalkInSeconds)
+		True(readyEvents ~= nil and readyEvents[1].kind == "Ready")
+		Equal(phases(ready), "WaitStamp")
+		Equal(arriving.customers[1].phase, "Arriving", "le client d'entrée n'est pas modifié")
 	end)
 
-	test("le client attend sans limite (tampon puis skis)", function()
-		local state, now = waiting()
-		local later, event = R.Tick(state, now + 100000)
+	test("les clients attendent sans limite (tampon puis skis)", function()
+		local state, now = waiting(1)
+		local later, events = R.Tick(state, now + 100000)
 		True(later == state, "WaitStamp : aucune sortie par le temps")
-		Nil(event)
+		Nil(events)
 		local stamped = R.Press(state, now, AT_COUNTER)
-		local stillThere, event2 = R.Tick(stamped, now + 100000)
+		local stillThere, events2 = R.Tick(stamped, now + 100000)
 		True(stillThere == stamped, "WaitSkis : aucune sortie par le temps")
-		Nil(event2)
+		Nil(events2)
 	end)
 
-	test("boucle complète : tampon 25, prendre, donner 35, départ, total 60", function()
-		local state, now = waiting()
+	test("un client : tampon 25, prendre, donner 35, départ, total 60", function()
+		local state, now = waiting(1)
 		local s1, stamp = R.Press(state, now, AT_COUNTER)
 		Equal(stamp.kind, "Stamp")
 		Equal(stamp.cents, 25)
-		Equal(stamp.customer, 1)
-		Equal(s1.phase, "WaitSkis")
+		Equal(stamp.count, 1)
+		Equal(stamp.ids[1], 1)
+		Equal(phases(s1), "WaitSkis")
 		local s2, take = R.Press(s1, now + 5, AT_RACK)
 		Equal(take.kind, "Take")
 		Equal(take.cents, 0, "prendre une paire ne paie rien")
-		Equal(s2.carrying, true)
+		Equal(take.count, 1, "une paire par client qui attend, pas plus")
+		Equal(s2.carrying, 1)
 		local s3, give = R.Press(s2, now + 10, AT_COUNTER)
 		Equal(give.kind, "Give")
 		Equal(give.cents, 35)
-		Equal(s3.phase, "Leaving")
-		Equal(s3.carrying, false)
+		Equal(phases(s3), "Leaving")
+		Equal(s3.carrying, 0)
 		Equal(s3.paidCents, 60)
 		local _, tooEarly = R.Tick(s3, now + 10 + C.WalkOutSeconds - 0.01)
 		Nil(tooEarly)
-		local gone, goneEvent = R.Tick(s3, now + 10 + C.WalkOutSeconds)
-		Equal(goneEvent, "Gone")
-		Equal(gone.phase, "Empty")
+		local gone, goneEvents = R.Tick(s3, now + 10 + C.WalkOutSeconds)
+		True(goneEvents ~= nil and goneEvents[1].kind == "Gone" and goneEvents[1].id == 1)
+		Equal(#gone.customers, 0)
+	end)
+
+	test("groupé : 2 clients, portée 2 : un appui chacun (50, 2 paires, 70)", function()
+		local state, now = waiting(2)
+		Equal(phases(state), "WaitStamp,WaitStamp")
+		local s1, stamp = R.Press(state, now, AT_COUNTER)
+		Equal(stamp.kind, "Stamp")
+		Equal(stamp.count, 2, "UN appui tamponne tous ceux qui attendent")
+		Equal(stamp.cents, 50)
+		Equal(phases(s1), "WaitSkis,WaitSkis")
+		local s2, take = R.Press(s1, now + 1, AT_RACK)
+		Equal(take.count, 2, "UN passage : autant de paires que de clients")
+		Equal(s2.carrying, 2)
+		local _, again = R.Press(s2, now + 2, AT_RACK)
+		Equal(again.reason, "Carrying", "pas de paire en trop")
+		local s3, give = R.Press(s2, now + 2, AT_COUNTER)
+		Equal(give.kind, "Give")
+		Equal(give.count, 2, "UN appui donne une paire à chacun")
+		Equal(give.cents, 70)
+		Equal(s3.carrying, 0)
+		Equal(phases(s3), "Leaving,Leaving")
+		Equal(s3.paidCents, 120)
+	end)
+
+	test("groupé : 3 clients, portée 2 : il en reste un à servir", function()
+		local state, now = waiting(3)
+		local s1, stamp = R.Press(state, now, AT_COUNTER)
+		Equal(stamp.count, 3)
+		Equal(stamp.cents, 75)
+		local s2, take = R.Press(s1, now + 1, AT_RACK)
+		Equal(take.count, 2, "limite de la portée")
+		local s3, give = R.Press(s2, now + 2, AT_COUNTER)
+		Equal(give.count, 2)
+		Equal(give.cents, 70)
+		Equal(give.ids[1], 1, "les plus anciens d'abord")
+		Equal(give.ids[2], 2)
+		Equal(phases(s3), "Leaving,Leaving,WaitSkis")
+		local _, need = R.Press(s3, now + 3, AT_COUNTER)
+		Equal(need.reason, "NeedSkis", "le 3e attend encore sa paire")
+		local s4, take2 = R.Press(s3, now + 3, AT_RACK)
+		Equal(take2.count, 1)
+		local s5, give2 = R.Press(s4, now + 4, AT_COUNTER)
+		Equal(give2.count, 1)
+		Equal(give2.ids[1], 3)
+		Equal(s5.paidCents, 75 + 105)
+		-- Portée 4 (achat futur) : les 3 d'un coup.
+		local wide, wideNow = waiting(3, C.CarryPairsMax)
+		wide = R.Press(wide, wideNow, AT_COUNTER)
+		local _, takeAll = R.Press(wide, wideNow + 1, AT_RACK)
+		Equal(takeAll.count, 3)
+	end)
+
+	test("groupé : donner d'abord, puis tamponner les nouveaux (un appui = une seule chose)", function()
+		local state, now = waiting(1)
+		state = R.Press(state, now, AT_COUNTER)
+		state = R.Press(state, now + 1, AT_RACK)
+		-- Un 2e client arrive et attend son tampon pendant que le joueur revient avec la paire.
+		state = R.Spawn(state, now + 1, 1)
+		state = R.Tick(state, now + 1 + C.WalkInSeconds)
+		Equal(phases(state), "WaitSkis,WaitStamp")
+		local s1, give = R.Press(state, now + 6, AT_COUNTER)
+		Equal(give.kind, "Give")
+		Equal(give.cents, 35)
+		Equal(phases(s1), "Leaving,WaitStamp")
+		local s2, stamp = R.Press(s1, now + 7, AT_COUNTER)
+		Equal(stamp.kind, "Stamp")
+		Equal(stamp.cents, 25)
+		Equal(stamp.ids[1], 2)
+		Equal(phases(s2), "Leaving,WaitSkis")
+		-- Le râtelier ne compte que les clients qui attendent DÉJÀ leurs skis.
+		local _, notYet = R.Press(s1, now + 7, AT_RACK)
+		Equal(notYet.reason, "NotAsked")
 	end)
 
 	test("anti-répétition : un appui en double ne paie jamais deux fois", function()
-		local state, now = waiting()
+		local state, now = waiting(2)
 		local s1, first = R.Press(state, now, AT_COUNTER)
-		Equal(first.kind, "Stamp")
+		Equal(first.cents, 50)
 		-- Même instant, puis juste avant la fin du délai : refusés, rien ne bouge.
 		local s2, double = R.Press(s1, now, AT_COUNTER)
 		Equal(double.kind, "None")
@@ -118,36 +208,38 @@ return function(test: TestKit.TestFn)
 		True(s2 == s1, "état inchangé")
 		local _, almost = R.Press(s1, now + C.PressMinSeconds - 0.01, AT_COUNTER)
 		Equal(almost.reason, "TooSoon")
-		-- Après le délai, sans paire : toujours rien à payer (le tampon de CE client est déjà pris).
+		-- Après le délai, sans paire : toujours rien à payer (les tampons sont déjà pris).
 		local s3, again = R.Press(s1, now + C.PressMinSeconds + 0.01, AT_COUNTER)
 		Equal(again.kind, "None")
 		Equal(again.reason, "NeedSkis")
-		Equal(s3.paidCents, 25)
+		Equal(s3.paidCents, 50)
 		-- Donner : une seule fois aussi.
 		local s4 = R.Press(s3, now + 2, AT_RACK)
 		local s5, give = R.Press(s4, now + 4, AT_COUNTER)
-		Equal(give.kind, "Give")
+		Equal(give.cents, 70)
 		local s6, giveAgain = R.Press(s5, now + 6, AT_COUNTER)
 		Equal(giveAgain.kind, "None")
-		Equal(giveAgain.reason, "NoCustomer", "le client part déjà")
-		Equal(s6.paidCents, 60)
+		Equal(giveAgain.reason, "NoCustomer", "les clients partent déjà")
+		Equal(s6.paidCents, 120)
 	end)
 
-	test("1000 appuis rapprochés sur un client : 60 au plus", function()
-		local state, now = waiting()
+	test("1000 appuis rapprochés sur 3 clients : 180 au plus, jamais plus de paires que la portée", function()
+		local state, now = waiting(3)
 		local total = 0
 		for i = 1, 1000 do
 			local where = if i % 2 == 0 then AT_RACK else AT_COUNTER
 			local after, outcome = R.Press(state, now + i * 0.11, where)
 			state = after
 			total += outcome.cents
-			True(outcome.cents == 0 or outcome.cents == 25 or outcome.cents == 35, "montants de la Config seulement")
+			True(outcome.cents % 25 == 0 or outcome.cents % 35 == 0, "multiples des montants de la Config")
+			True(state.carrying >= 0 and state.carrying <= state.carryMax, "portée respectée")
 		end
-		Equal(total, 60)
-		Equal(state.paidCents, 60)
+		Equal(total, 180)
+		Equal(state.paidCents, 180)
+		Equal(state.carrying, 0, "aucune paire en trop")
 	end)
 
-	test("refus : trop loin, personne, en marche, pas demandé, déjà une paire", function()
+	test("refus : trop loin, personne, en marche, pas demandé, heure invalide", function()
 		local empty = R.New(0)
 		local _, far = R.Press(empty, 1, NOWHERE)
 		Equal(far.reason, "TooFar")
@@ -158,50 +250,49 @@ return function(test: TestKit.TestFn)
 		local arriving = R.Tick(empty, C.FirstArrivalSeconds)
 		local _, walking = R.Press(arriving, C.FirstArrivalSeconds + 1, AT_COUNTER)
 		Equal(walking.reason, "NoCustomer", "pas de tampon pendant la marche")
-		local state, now = waiting()
+		local state, now = waiting(1)
 		local _, beforeStamp = R.Press(state, now, AT_RACK)
 		Equal(beforeStamp.reason, "NotAsked", "le tampon d'abord")
-		local stamped = R.Press(state, now, AT_COUNTER)
-		local carrying = R.Press(stamped, now + 1, AT_RACK)
-		local _, twice = R.Press(carrying, now + 2, AT_RACK)
-		Equal(twice.reason, "Carrying")
 		local _, nan = R.Press(state, 0 / 0, AT_COUNTER)
 		Equal(nan.kind, "None", "heure invalide")
 	end)
 
-	test("cadence : une arrivée toutes les 20 s, un seul client à la fois", function()
-		local first = C.FirstArrivalSeconds
-		-- Le joueur ne fait rien pendant 200 s : toujours le client n° 1.
-		local idle, events = run(R.New(0), 0, 200)
-		Equal(idle.customer, 1, "jamais deux clients")
-		Equal(idle.phase, "WaitStamp")
-		Equal(#events, 2, "Arrive puis Ready")
-		-- Client servi vite : le suivant arrive 20 s après l'arrivée du premier.
-		local state, now = waiting()
-		state = R.Press(state, now, AT_COUNTER)
-		state = R.Press(state, now + 1, AT_RACK)
-		state = R.Press(state, now + 2, AT_COUNTER)
-		local gone = R.Tick(state, now + 2 + C.WalkOutSeconds)
-		Equal(gone.phase, "Empty")
-		Near(gone.nextArrivalAt, first + C.ArrivalSeconds, 1e-6, "d'arrivée en arrivée")
-		local waitMore, none = R.Tick(gone, first + C.ArrivalSeconds - 0.01)
-		True(waitMore == gone)
-		Nil(none)
-		local second, arrive = R.Tick(gone, first + C.ArrivalSeconds)
-		Equal(arrive, "Arrive")
-		Equal(second.customer, 2)
-		-- Client servi tard (après 100 s) : le suivant arrive dès que la place est libre, pas avant.
-		local late, lateNow = waiting()
-		late = R.Press(late, lateNow + 100, AT_COUNTER)
-		late = R.Press(late, lateNow + 101, AT_RACK)
-		late = R.Press(late, lateNow + 102, AT_COUNTER)
-		local stillLeaving, noEvent = R.Tick(late, lateNow + 103)
-		Equal(stillLeaving.phase, "Leaving", "le suivant n'arrive pas pendant le départ")
-		Nil(noEvent)
-		local free = R.Tick(late, lateNow + 102 + C.WalkOutSeconds)
-		local third, arriveNow = R.Tick(free, lateNow + 102 + C.WalkOutSeconds)
-		Equal(arriveNow, "Arrive")
-		Equal(third.customer, 2)
+	test("cadence : une arrivée toutes les 20 s, par 2 après 4 min, file de 6 au plus", function()
+		Equal(R.GroupSize(0), 1)
+		Equal(R.GroupSize(C.GroupAfterSeconds - 0.01), 1)
+		Equal(R.GroupSize(C.GroupAfterSeconds), C.GroupSize)
+		-- Le joueur ne fait rien : un client de plus toutes les 20 s, puis la file se remplit et s'arrête à QueueMax.
+		local idle = run(R.New(0), 0, C.FirstArrivalSeconds + C.ArrivalSeconds * 2 + 5)
+		Equal(#idle.customers, 3, "arrivées à 3 s, 23 s, 43 s")
+		Equal(phases(idle), "WaitStamp,WaitStamp,WaitStamp")
+		local full = run(R.New(0), 0, 1000)
+		Equal(#full.customers, C.QueueMax, "file pleine : les arrivées attendent")
+		local slots: { [number]: boolean } = {}
+		for _, customer in full.customers do
+			True(not slots[customer.slot], "chacun sa place")
+			slots[customer.slot] = true
+			True(customer.slot >= 1 and customer.slot <= C.QueueMax)
+		end
+		-- D'arrivée en arrivée.
+		local first = R.Tick(R.New(0), C.FirstArrivalSeconds)
+		Near(first.nextArrivalAt, C.FirstArrivalSeconds + C.ArrivalSeconds, 1e-6)
+		-- Après 4 min de boucle : 2 à la fois.
+		local late = R.New(0)
+		late.nextArrivalAt = C.GroupAfterSeconds + 1
+		local grouped, events = R.Tick(late, C.GroupAfterSeconds + 1)
+		Equal(#grouped.customers, C.GroupSize)
+		True(events ~= nil and #events == C.GroupSize, "deux arrivées en même temps")
+		True(grouped.customers[1].slot ~= grouped.customers[2].slot, "deux places différentes")
+		-- Une place se libère : l'arrivée en retard part tout de suite, dans la place libérée.
+		local state = full
+		local now = 1000
+		state = R.Press(state, now + 1, AT_COUNTER)
+		state = R.Press(state, now + 2, AT_RACK)
+		state = R.Press(state, now + 3, AT_COUNTER)
+		Equal(R.Count(state).leaving, 2)
+		local freed, freedEvents = R.Tick(state, now + 3 + C.WalkOutSeconds)
+		True(freedEvents ~= nil, "départs puis arrivée")
+		Equal(#freed.customers, C.QueueMax - 2 + C.GroupSize, "le groupe suivant prend les places libres")
 	end)
 
 	test("places du joueur : portées du serveur, une seule place à la fois", function()
@@ -223,37 +314,54 @@ return function(test: TestKit.TestFn)
 		True(both2.atRack and not both2.atCounter)
 	end)
 
-	test("invite : même choix que l'appui du serveur, grisée quand rien n'est possible", function()
-		local stamp = R.Prompt("WaitStamp", false, AT_COUNTER)
+	test("invite : active seulement quand l'appui a un effet, même choix que le serveur", function()
+		local function view(stamp: number, skis: number, carry: number): HandsOnRules.PromptView
+			return { stamp = stamp, skis = skis, carry = carry, carryMax = C.CarryPairs }
+		end
+		local stamp = R.Prompt(view(2, 0, 0), AT_COUNTER)
 		True(stamp ~= nil and stamp.action == "Stamp" and stamp.ready, "tamponner")
-		local nobody = R.Prompt("Empty", false, AT_COUNTER)
+		local nobody = R.Prompt(view(0, 0, 0), AT_COUNTER)
 		True(nobody ~= nil and nobody.action == "Stamp" and not nobody.ready, "personne : grisée")
-		local walking = R.Prompt("Arriving", false, AT_COUNTER)
-		True(walking ~= nil and not walking.ready, "client en marche : grisée")
-		local needSkis = R.Prompt("WaitSkis", false, AT_COUNTER)
+		local needSkis = R.Prompt(view(0, 1, 0), AT_COUNTER)
 		True(needSkis ~= nil and needSkis.action == "Give" and not needSkis.ready, "sans paire : grisée")
-		local give = R.Prompt("WaitSkis", true, AT_COUNTER)
-		True(give ~= nil and give.action == "Give" and give.ready, "donner")
-		local take = R.Prompt("WaitSkis", false, AT_RACK)
+		local give = R.Prompt(view(1, 1, 1), AT_COUNTER)
+		True(give ~= nil and give.action == "Give" and give.ready, "donner d'abord")
+		local leftover = R.Prompt(view(1, 0, 1), AT_COUNTER)
+		True(leftover ~= nil and leftover.action == "Stamp" and leftover.ready, "paire en main, personne à servir")
+		local take = R.Prompt(view(0, 2, 0), AT_RACK)
 		True(take ~= nil and take.action == "Take" and take.ready, "prendre")
-		Nil(R.Prompt("WaitSkis", true, AT_RACK), "déjà une paire : rien au râtelier")
-		Nil(R.Prompt("WaitStamp", false, AT_RACK), "pas demandé : rien au râtelier")
-		Nil(R.Prompt("WaitStamp", false, NOWHERE), "loin : aucune invite")
-		Nil(R.Prompt(nil, false, NOWHERE), "attribut absent")
-		-- Une invite prête mène toujours à une action payée ou à une prise ; une invite grisée à un refus.
-		local state, now = waiting()
+		local more = R.Prompt(view(0, 2, 1), AT_RACK)
+		True(more ~= nil and more.ready, "il manque une paire")
+		Nil(R.Prompt(view(0, 3, 2), AT_RACK), "portée pleine : rien au râtelier")
+		Nil(R.Prompt(view(0, 1, 1), AT_RACK), "assez de paires : rien au râtelier")
+		Nil(R.Prompt(view(2, 0, 0), AT_RACK), "pas demandé : rien au râtelier")
+		Nil(R.Prompt(view(2, 2, 2), NOWHERE), "loin : aucune invite")
+		-- Même choix que le serveur sur un état réel.
+		local state, now = waiting(2)
+		local counts = R.Count(state)
+		local offer = R.Prompt(view(counts.stamp, counts.skis, state.carrying), AT_COUNTER)
 		local _, outcome = R.Press(state, now, AT_COUNTER)
-		Equal(outcome.kind, "Stamp")
+		True(offer ~= nil and offer.ready and offer.action == outcome.kind, "invite prête = action faite")
 	end)
 
-	test("points du client et du râtelier (place du nouveau début)", function()
+	test("points des clients et du râtelier (place du nouveau début)", function()
 		-- Guichet (20 ; -38), tapis (20 ; -34), location (36 ; -36) : Config/NewStart.
 		local counter, mat, rental = Vector2.new(20, -38), Vector2.new(20, -34), Vector2.new(36, -36)
 		local p = R.Places(counter, mat, rental)
 		Near(p.stand.X, 20, 1e-6)
 		Near(p.stand.Y, -38 - C.CustomerFrontMeters, 1e-6, "devant le guichet, côté clients")
-		Near(p.arrive.Y, p.stand.Y - C.ArrivalBackMeters, 1e-6)
-		True(p.leaveSide.X < 20, "il contourne du côté opposé à la location")
+		Equal(#p.slots, C.QueueMax)
+		Equal(#p.arrivals, C.QueueMax)
+		-- File : personne ne se chevauche (au moins 2 m entre deux places), 1er rang centré sur l'axe.
+		for i = 1, #p.slots do
+			for j = i + 1, #p.slots do
+				True((p.slots[i] - p.slots[j]).Magnitude >= 2, `places {i} et {j} trop proches`)
+			end
+			True(p.slots[i].Y <= p.stand.Y + 1e-6, "toute la file du côté des clients")
+			Near(p.arrivals[i].Y, p.slots[i].Y - C.ArrivalBackMeters, 1e-6)
+		end
+		Near((p.slots[1].X + p.slots[2].X) / 2, 20, 1e-6, "1er rang centré")
+		True(p.leaveSide.X < 20, "ils contournent du côté opposé à la location")
 		Near(p.leaveEnd.Y, -34 + C.LeavePastMeters, 1e-6, "vers la piste, au-delà du tapis")
 		Near((p.rack - rental).Magnitude, C.RackFrontMeters, 1e-6)
 		True((p.rack - counter).Magnitude < (rental - counter).Magnitude, "râtelier entre la location et le guichet")
@@ -261,7 +369,7 @@ return function(test: TestKit.TestFn)
 		True((p.rack - mat).Magnitude * 2.5 > C.CounterReachStuds + C.RackReachStuds, "deux places distinctes")
 		-- Ancien début : guichet (20 ; -60), tapis (20 ; -56), location (-5 ; -45).
 		local old = R.Places(Vector2.new(20, -60), Vector2.new(20, -56), Vector2.new(-5, -45))
-		True(old.leaveSide.X > 20, "location à gauche : il contourne à droite")
+		True(old.leaveSide.X > 20, "location à gauche : ils contournent à droite")
 		True((old.rack - Vector2.new(20, -56)).Magnitude * 2.5 > C.CounterReachStuds + C.RackReachStuds)
 		-- Guichet et tapis confondus : aucun NaN.
 		local flat = R.Places(counter, counter, counter)

@@ -1,5 +1,5 @@
 --!strict
--- HandsOnService : « nouvelle boucle du début », lot 1 (accord du créateur du 2026-12-17) : UN client seul arrive au guichet, le joueur lui donne un coup de tampon (25 €), va chercher une paire de skis au râtelier et la lui donne (35 €), le client part vers la piste. Derrière Features.HandsOnStart, ÉTEINT par défaut. Propriétaire : lead-luau-developer.
+-- HandsOnService : « nouvelle boucle du début », lots 1 et 2 (accords du créateur du 2026-12-17) : des clients arrivent au guichet et font la file ; UN appui du joueur tamponne tous ceux qui attendent (25 € chacun) ; il va chercher des paires de skis au râtelier (2 à la fois au début) et UN appui en donne une à chacun (35 € chacun) ; ils partent vers la piste. Derrière Features.HandsOnStart, ÉTEINT par défaut. Propriétaire : lead-luau-developer.
 --
 -- Garanties (skill roblox-security-review) :
 -- - Éteint (drapeau à false et aucune dérogation Studio) : ce service ne crée rien, n'écoute rien d'utile, ne crédite
@@ -20,9 +20,10 @@
 --   inactifs pour lui (gardes dans CounterService et PadService ; rien n'est supprimé).
 -- - AUCUNE sauvegarde : état de session seulement (table `sessions`), effacé au départ du joueur. Seul le solde change,
 --   par EconomyService.
--- - Affichage du lot 1 (provisoire, pièces simples) : client = figurant R15 du serveur (CharacterRigService.NewFigure,
---   repli en pièce simple), mot au-dessus de sa tête (« Forfait », « Skis »), râtelier en pièces simples, paire
---   soudée dans le dos du joueur, « +25 € » flottant. Dossier Workspace.MET_HandsOn/<UserId>, créé à l'allumage.
+-- - Affichage (provisoire, pièces simples) : clients = figurants R15 du serveur (CharacterRigService.NewFigure,
+--   repli en pièce simple), mot au-dessus de chaque tête (« Forfait », « Skis »), râtelier en pièces simples, paires
+--   empilées dans le dos du joueur, « +50 € » flottant, plus gros quand plusieurs clients paient d'un coup. Aucun
+--   chiffre ni compteur à l'écran. Dossier Workspace.MET_HandsOn/<UserId>, créé à l'allumage.
 --   Sons, vibration et mouvement du « +€ » : Controllers/HandsOnController (attributs Player HandsOn*).
 --
 -- API publique (serveur) :
@@ -66,10 +67,13 @@ local PROOF_WAIT = 45 -- s : attente la plus longue d'un client prêt, pour la p
 -- Attributs Player lus par Controllers/HandsOnController (session seulement, jamais sauvegardés).
 local ATTR = table.freeze({
 	On = "HandsOn", -- boolean : boucle active pour ce joueur
-	Phase = "HandsOnPhase", -- string : HandsOnRules.Phase
-	Carry = "HandsOnCarry", -- boolean : une paire sur le dos
+	Stamp = "HandsOnStamp", -- number : clients qui attendent leur tampon
+	Skis = "HandsOnSkis", -- number : clients qui attendent leurs skis
+	Carry = "HandsOnCarry", -- number : paires sur le dos
+	CarryMax = "HandsOnCarryMax", -- number : portée (paires)
 	PaidSeq = "HandsOnPaidSeq", -- number : +1 à chaque paiement
 	PaidCents = "HandsOnPaidCents", -- number : montant du dernier paiement
+	PaidCount = "HandsOnPaidCount", -- number : clients payés par ce paiement (effet plus fort)
 })
 
 local WOOD = Color3.fromHex("7A5433")
@@ -80,6 +84,8 @@ local CUSTOMER_LOOK = table.freeze({
 	pants = Color3.fromHex("2B3A55"),
 })
 
+type Figure = { model: Model, bubble: TextLabel?, tween: Tween? }
+
 type Session = {
 	state: HandsOnRules.State,
 	index: number,
@@ -87,11 +93,12 @@ type Session = {
 	folder: Folder,
 	matStuds: Vector2, -- plan local, studs
 	rackStuds: Vector2,
-	points: { [string]: Vector3 }, -- monde : stand, arrive, leaveSide, leaveEnd, counter
-	customer: Model?,
-	bubble: TextLabel?,
-	tween: Tween?,
+	points: { [string]: Vector3 }, -- monde : stand, leaveSide, leaveEnd, rack, mat, counter
+	slots: { Vector3 }, -- monde : place de chaque rang de la file
+	arrivals: { Vector3 }, -- monde : où apparaît le client de chaque place
+	figures: { [number]: Figure }, -- par numéro de client
 	carry: Model?,
+	carryCount: number, -- paires montrées sur le dos
 	paidSeq: number,
 	creditRefused: boolean,
 }
@@ -159,7 +166,7 @@ local function buildRack(folder: Folder, at: Vector3, face: Vector3): Part
 	return hold
 end
 
--- ===== Client (figurant) =====
+-- ===== Clients (figurants) =====
 
 local function setClip(model: Model?, clip: string)
 	if model then
@@ -167,7 +174,7 @@ local function setClip(model: Model?, clip: string)
 	end
 end
 
-local function newCustomer(session: Session): Model
+local function newFigure(): Figure
 	local model = CharacterRigService.NewFigure(HandsOnStart.CustomerRig, { paint = CUSTOMER_LOOK, clip = "Walk" })
 	if model == nil then
 		-- Gabarit pas prêt : pièce simple, pour que la boucle reste jouable.
@@ -202,8 +209,7 @@ local function newCustomer(session: Session): Model
 	corner.Parent = label
 	label.Parent = gui
 	gui.Parent = root
-	session.bubble = label
-	return figure
+	return { model = figure, bubble = label, tween = nil }
 end
 
 local function pivotAt(at: Vector3, toward: Vector3): CFrame
@@ -214,31 +220,31 @@ local function pivotAt(at: Vector3, toward: Vector3): CFrame
 	return CFrame.lookAt(at, at + flat)
 end
 
-local function stopTween(session: Session)
-	local tween = session.tween
+local function stopTween(figure: Figure)
+	local tween = figure.tween
 	if tween then
 		tween:Cancel()
 		tween:Destroy()
-		session.tween = nil
+		figure.tween = nil
 	end
 end
 
 -- Marche en ligne droite de la place actuelle vers `to`, en `seconds` (racine ancrée : une seule écriture répliquée).
-local function walk(session: Session, to: Vector3, seconds: number, after: (() -> ())?)
-	local model = session.customer
-	local root = if model then model.PrimaryPart else nil
-	if model == nil or root == nil then
+local function walk(figure: Figure, to: Vector3, seconds: number, after: (() -> ())?)
+	local model = figure.model
+	local root = model.PrimaryPart
+	if root == nil or model.Parent == nil then
 		return
 	end
-	stopTween(session)
+	stopTween(figure)
 	local from = model:GetPivot().Position
 	model:PivotTo(pivotAt(from, to))
 	local goal = pivotAt(to, to + (to - from)) * root.PivotOffset:Inverse()
 	local tween = TweenService:Create(root, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { CFrame = goal })
-	session.tween = tween
+	figure.tween = tween
 	if after then
 		tween.Completed:Once(function(state: Enum.PlaybackState)
-			if state == Enum.PlaybackState.Completed and session.tween == tween then
+			if state == Enum.PlaybackState.Completed and figure.tween == tween then
 				after()
 			end
 		end)
@@ -246,25 +252,34 @@ local function walk(session: Session, to: Vector3, seconds: number, after: (() -
 	tween:Play()
 end
 
-local function removeCustomer(session: Session)
-	stopTween(session)
-	if session.customer then
-		session.customer:Destroy()
-		session.customer = nil
+local function removeFigure(session: Session, id: number)
+	local figure = session.figures[id]
+	if figure then
+		session.figures[id] = nil
+		stopTween(figure)
+		figure.model:Destroy()
 	end
-	session.bubble = nil
 end
 
--- ===== Paire portée =====
+local function removeFigures(session: Session)
+	for id in table.clone(session.figures) do
+		removeFigure(session, id)
+	end
+end
+
+-- ===== Paires portées =====
 
 local function removeCarry(session: Session)
 	if session.carry then
 		session.carry:Destroy()
 		session.carry = nil
 	end
+	session.carryCount = 0
 end
 
-local function attachCarry(player: Player, session: Session)
+-- `count` paires empilées dans le dos du joueur (chaque paire un peu plus loin et d'une autre couleur).
+local function attachCarry(player: Player, session: Session, count: number)
+	removeCarry(session)
 	local character = player.Character
 	local torso = if character
 		then (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))
@@ -272,37 +287,42 @@ local function attachCarry(player: Player, session: Session)
 	if character == nil or torso == nil or not torso:IsA("BasePart") then
 		return
 	end
-	removeCarry(session)
 	local model = Instance.new("Model")
 	model.Name = "HandsOnSkis"
-	for _, dx in { -0.22, 0.22 } do
-		local ski = part(
-			model,
-			"Ski",
-			torso.CFrame * CFrame.new(dx, 0.6, 0.75) * CFrame.Angles(0, 0, math.rad(12)),
-			Vector3.new(0.3, 4.6, 0.1),
-			SKI_COLORS[1]
-		)
-		ski.Anchored = false
-		ski.Massless = true
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = torso
-		weld.Part1 = ski
-		weld.Parent = ski
+	for pair = 1, count do
+		local lean = math.rad(if pair % 2 == 1 then 12 else -12)
+		for _, dx in { -0.22, 0.22 } do
+			local ski = part(
+				model,
+				"Ski",
+				torso.CFrame * CFrame.new(dx, 0.6, 0.75 + (pair - 1) * 0.24) * CFrame.Angles(0, 0, lean),
+				Vector3.new(0.3, 4.6, 0.1),
+				SKI_COLORS[(pair - 1) % #SKI_COLORS + 1]
+			)
+			ski.Anchored = false
+			ski.Massless = true
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = torso
+			weld.Part1 = ski
+			weld.Parent = ski
+		end
 	end
 	model.Parent = character
 	session.carry = model
+	session.carryCount = count
 end
 
 -- ===== Affichage de l'état =====
 
-local function showGain(session: Session, cents: number)
+-- « +50 € » au-dessus de la file ; plus gros quand plusieurs clients paient d'un coup (aucun compteur).
+local function showGain(session: Session, cents: number, count: number)
 	local at = session.points.stand + Vector3.new(0, 6, 0)
 	local hold = anchor(session.folder, "Gain", at)
+	local scale = math.min(1 + 0.3 * (count - 1), 2.2)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Gain"
 	gui.Adornee = hold
-	gui.Size = UDim2.fromScale(6, 2)
+	gui.Size = UDim2.fromScale(6 * scale, 2 * scale)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 200
 	local label = Instance.new("TextLabel")
@@ -323,25 +343,31 @@ end
 
 local function publish(player: Player, session: Session)
 	local state = session.state
+	local counts = HandsOnRules.Count(state)
 	player:SetAttribute(ATTR.On, true)
-	player:SetAttribute(ATTR.Phase, state.phase)
+	player:SetAttribute(ATTR.Stamp, counts.stamp)
+	player:SetAttribute(ATTR.Skis, counts.skis)
 	player:SetAttribute(ATTR.Carry, state.carrying)
-	local bubble = session.bubble
-	local gui = if bubble then bubble.Parent else nil
-	if bubble and gui and gui:IsA("BillboardGui") then
-		if state.phase == "WaitStamp" then
-			bubble.Text = "Forfait"
-			gui.Enabled = true
-		elseif state.phase == "WaitSkis" then
-			bubble.Text = "Skis"
-			gui.Enabled = true
-		else
-			gui.Enabled = false
+	player:SetAttribute(ATTR.CarryMax, state.carryMax)
+	for _, customer in state.customers do
+		local figure = session.figures[customer.id]
+		local bubble = if figure then figure.bubble else nil
+		local gui = if bubble then bubble.Parent else nil
+		if bubble and gui and gui:IsA("BillboardGui") then
+			if customer.phase == "WaitStamp" then
+				bubble.Text = "Forfait"
+				gui.Enabled = true
+			elseif customer.phase == "WaitSkis" then
+				bubble.Text = "Skis"
+				gui.Enabled = true
+			else
+				gui.Enabled = false
+			end
 		end
 	end
-	if state.carrying then
-		if session.carry == nil or session.carry.Parent == nil then
-			attachCarry(player, session) -- aussi après une réapparition du personnage
+	if state.carrying > 0 then
+		if session.carry == nil or session.carry.Parent == nil or session.carryCount ~= state.carrying then
+			attachCarry(player, session, state.carrying) -- aussi après une réapparition du personnage
 		end
 	else
 		removeCarry(session)
@@ -378,7 +404,7 @@ local function stop(player: Player)
 		return
 	end
 	sessions[player] = nil
-	removeCustomer(session)
+	removeFigures(session)
 	removeCarry(session)
 	session.folder:Destroy()
 	log(player, "session arrêtée")
@@ -398,10 +424,12 @@ local function start(player: Player, index: number): Session?
 	end
 	local counter, mat = meters(spots.Counter), meters(spots.CounterMat)
 	local places = HandsOnRules.Places(counter, mat, meters(rental))
+	local function world(local2: Vector2): Vector3?
+		return ValleyService.ToWorld(index, metersToStuds(local2))
+	end
 	local points: { [string]: Vector3 } = {}
 	local wanted: { [string]: Vector2 } = {
 		stand = places.stand,
-		arrive = places.arrive,
 		leaveSide = places.leaveSide,
 		leaveEnd = places.leaveEnd,
 		rack = places.rack,
@@ -409,11 +437,21 @@ local function start(player: Player, index: number): Session?
 		counter = counter,
 	}
 	for name, local2 in wanted do
-		local world = ValleyService.ToWorld(index, metersToStuds(local2))
-		if world == nil then
+		local at = world(local2)
+		if at == nil then
 			return nil -- terrain pas encore là : nouvel essai au pas suivant
 		end
-		points[name] = world
+		points[name] = at
+	end
+	local slots: { Vector3 } = {}
+	local arrivals: { Vector3 } = {}
+	for slot, place in places.slots do
+		local at, from = world(place), world(places.arrivals[slot])
+		if at == nil or from == nil then
+			return nil
+		end
+		slots[slot] = at
+		arrivals[slot] = from
 	end
 	local folder = getFolder(player)
 	anchor(folder, "CounterAnchor", points.mat + Vector3.new(0, 3.5, 0)):AddTag(COUNTER_TAG)
@@ -426,10 +464,11 @@ local function start(player: Player, index: number): Session?
 		matStuds = metersToStuds(mat),
 		rackStuds = metersToStuds(places.rack),
 		points = points,
-		customer = nil,
-		bubble = nil,
-		tween = nil,
+		slots = slots,
+		arrivals = arrivals,
+		figures = {},
 		carry = nil,
+		carryCount = 0,
 		paidSeq = 0,
 		creditRefused = false,
 	}
@@ -441,33 +480,43 @@ end
 
 local function onEvent(session: Session, event: HandsOnRules.Event)
 	local points = session.points
-	if event == "Arrive" then
-		removeCustomer(session)
-		local model = newCustomer(session)
-		model:PivotTo(pivotAt(points.arrive, points.stand))
-		model.Parent = session.folder
-		session.customer = model
-		setClip(model, "Walk")
-		walk(session, points.stand, HandsOnStart.WalkInSeconds, nil)
-	elseif event == "Ready" then
-		stopTween(session)
-		local model = session.customer
-		if model then
-			model:PivotTo(pivotAt(points.stand, points.counter))
-			setClip(model, "Queue")
+	local place = session.slots[event.slot] or points.stand
+	if event.kind == "Arrive" then
+		removeFigure(session, event.id)
+		local figure = newFigure()
+		figure.model:PivotTo(pivotAt(session.arrivals[event.slot] or points.stand, place))
+		figure.model.Parent = session.folder
+		session.figures[event.id] = figure
+		setClip(figure.model, "Walk")
+		walk(figure, place, HandsOnStart.WalkInSeconds, nil)
+	elseif event.kind == "Ready" then
+		local figure = session.figures[event.id]
+		if figure then
+			stopTween(figure)
+			figure.model:PivotTo(pivotAt(place, place + (points.counter - points.stand)))
+			setClip(figure.model, "Queue")
 		end
-	elseif event == "Gone" then
-		removeCustomer(session)
+	elseif event.kind == "Gone" then
+		removeFigure(session, event.id)
 	end
 end
 
-local function leave(session: Session)
+local function leave(session: Session, id: number)
+	local figure = session.figures[id]
+	if figure == nil then
+		return
+	end
 	local points = session.points
-	setClip(session.customer, "Walk")
+	setClip(figure.model, "Walk")
 	local first = HandsOnStart.WalkOutSeconds * 0.45
-	walk(session, points.leaveSide, first, function()
-		walk(session, points.leaveEnd, HandsOnStart.WalkOutSeconds - first, nil)
+	walk(figure, points.leaveSide, first, function()
+		walk(figure, points.leaveEnd, HandsOnStart.WalkOutSeconds - first, nil)
 	end)
+end
+
+local function describe(state: HandsOnRules.State): string
+	local counts = HandsOnRules.Count(state)
+	return `file : {counts.arriving} en marche, {counts.stamp} tampon, {counts.skis} skis, {counts.leaving} en départ ; {state.carrying} paire(s)`
 end
 
 function HandsOnService.IsActive(player: Player): boolean
@@ -490,34 +539,48 @@ local function press(player: Player, forced: HandsOnRules.Where?): HandsOnRules.
 	end
 	local feet = if MovementService.IsPositionTrusted(player) then ValleyService.GetCharacterLocal(player) else nil
 	local where: HandsOnRules.Where = forced or HandsOnRules.Where(feet, session.matStuds, session.rackStuds)
-	local before = session.state.phase
 	local after, outcome = HandsOnRules.Press(session.state, os.clock(), where)
 	session.state = after -- état AVANT argent ; aucun yield jusqu'au crédit
 	if outcome.kind == "None" then
-		log(player, `appui refusé ({outcome.reason or "?"}) ; phase {before}, place {placeName(where)}`)
+		log(player, `appui refusé ({outcome.reason or "?"}) ; place {placeName(where)} ; {describe(after)}`)
 		return outcome
 	end
-	log(player, `appui {outcome.kind} ; client {outcome.customer}, +{outcome.cents}, phase {before} -> {after.phase}`)
+	log(player, `appui {outcome.kind} x{outcome.count}, +{outcome.cents} ; {describe(after)}`)
 	if outcome.cents > 0 then
+		-- UN seul crédit pour tout le groupe : tout ou rien, jamais un client payé deux fois.
 		if EconomyService.Credit(player, outcome.cents, "Customer") then
 			session.paidSeq += 1
 			player:SetAttribute(ATTR.PaidCents, outcome.cents)
+			player:SetAttribute(ATTR.PaidCount, outcome.count)
 			player:SetAttribute(ATTR.PaidSeq, session.paidSeq)
-			showGain(session, outcome.cents)
+			showGain(session, outcome.cents, outcome.count)
 		elseif not session.creditRefused then
 			session.creditRefused = true
 			warn(`[HandsOn] {player.UserId} : crédit de {outcome.cents} refusé (profil ou plafond)`)
 		end
 	end
 	if outcome.kind == "Give" then
-		leave(session)
+		for _, id in outcome.ids do
+			leave(session, id)
+		end
 	end
 	publish(player, session)
 	return outcome
 end
 
--- Preuve de la boucle entière sans joueur humain : mêmes règles, même `press`, même crédit ; seule la place est
--- imposée. Rend { ok, steps } et écrit une ligne « [HandsOn][Proof] » par étape.
+local function apply(player: Player, session: Session, after: HandsOnRules.State, events: { HandsOnRules.Event })
+	session.state = after
+	for _, event in events do
+		log(player, `{event.kind} client {event.id} (place {event.slot})`)
+		onEvent(session, event)
+	end
+	publish(player, session)
+end
+
+-- Preuve de la boucle entière sans joueur humain : mêmes règles, même `press`, même crédit ; seules la place du
+-- joueur et les arrivées sont imposées (la file est vidée d'abord, les arrivées normales reprennent à la fin).
+-- Deux cas : 2 clients avec une portée de 2, puis 3 clients avec une portée de 2 (il en reste un à servir).
+-- Rend { ok, steps } et écrit une ligne « [HandsOn][Proof] » par étape.
 local function prove(player: Player): Reply
 	if sessions[player] == nil then
 		return { ok = false, error = "Aucune session : HandsOnStart true d'abord" }
@@ -537,49 +600,128 @@ local function prove(player: Player): Reply
 	local COUNTER: HandsOnRules.Where = { atCounter = true, atRack = false }
 	local RACK: HandsOnRules.Where = { atCounter = false, atRack = true }
 	local FAR: HandsOnRules.Where = { atCounter = false, atRack = false }
+	local gap = HandsOnStart.PressMinSeconds + 0.1
 	local function balance(): number
 		return EconomyService.GetBalance(player) or 0
 	end
-	-- Un appui, puis la comparaison : action, raison du refus, argent gagné.
-	local function name(kind: string, reason: string?): string
-		return if reason then `{kind} ({reason})` else kind
+	local function name(kind: string, count: number, reason: string?): string
+		return if reason then `{kind} ({reason})` else `{kind} x{count}`
 	end
-	local function expect(label: string, where: HandsOnRules.Where, kind: string, reason: string?, cents: number)
+	-- Un appui, puis la comparaison : action, nombre, raison du refus, argent gagné.
+	local function expect(
+		label: string,
+		where: HandsOnRules.Where,
+		kind: string,
+		count: number,
+		reason: string?,
+		cents: number
+	)
 		local had = balance()
 		local outcome = press(player, where)
 		local gained = balance() - had
-		local ok = outcome ~= nil and outcome.kind == kind and outcome.reason == reason and gained == cents
-		local got = if outcome then name(outcome.kind, outcome.reason) else "rien"
-		note(ok, `{label} -> {got}, +{gained} (attendu {name(kind, reason)}, +{cents})`)
+		local ok = outcome ~= nil
+			and outcome.kind == kind
+			and outcome.count == count
+			and outcome.reason == reason
+			and gained == cents
+		local got = if outcome then name(outcome.kind, outcome.count, outcome.reason) else "rien"
+		note(ok, `{label} -> {got}, +{gained} (attendu {name(kind, count, reason)}, +{cents})`)
 	end
-	local gap = HandsOnStart.PressMinSeconds + 0.1
-	local deadline = os.clock() + PROOF_WAIT
-	while sessions[player] ~= nil and sessions[player].state.phase ~= "WaitStamp" and os.clock() < deadline do
-		task.wait(0.2)
+	-- Attend que `test` soit vrai sur l'état de la session (qui avance dans la boucle du serveur).
+	local function waitFor(seconds: number, test: (HandsOnRules.State) -> boolean): boolean
+		local deadline = os.clock() + seconds
+		while os.clock() < deadline do
+			local session = sessions[player]
+			if session == nil then
+				return false
+			end
+			if test(session.state) then
+				return true
+			end
+			task.wait(0.1)
+		end
+		return false
 	end
-	local session = sessions[player]
-	if session == nil or session.state.phase ~= "WaitStamp" then
-		note(false, `aucun client prêt après {PROOF_WAIT} s`)
+	-- Fait arriver `count` clients et attend qu'ils soient tous prêts pour le tampon.
+	local function arrive(count: number): boolean
+		local session = sessions[player]
+		if session == nil then
+			return false
+		end
+		local after, events = HandsOnRules.Spawn(session.state, os.clock(), count)
+		if events == nil or #events ~= count then
+			return false
+		end
+		apply(player, session, after, events)
+		return waitFor(HandsOnStart.WalkInSeconds + 3, function(state: HandsOnRules.State): boolean
+			return HandsOnRules.Count(state).stamp == count
+		end)
+	end
+	local function empty(): boolean
+		return waitFor(HandsOnStart.WalkOutSeconds + 3, function(state: HandsOnRules.State): boolean
+			return #state.customers == 0
+		end)
+	end
+
+	local session = sessions[player] :: Session
+	-- File vidée, aucune arrivée normale pendant la preuve.
+	removeFigures(session)
+	local fresh = HandsOnRules.New(os.clock())
+	fresh.nextArrivalAt = os.clock() + 3600
+	session.state = fresh
+	publish(player, session)
+	local stamp, skis = HandsOnStart.StampCents, HandsOnStart.SkisCents
+	local start = balance()
+
+	if not arrive(2) then
+		note(false, "cas 1 : les 2 clients ne sont pas arrivés devant le guichet")
 	else
-		local start = balance()
-		note(session.customer ~= nil, "client arrivé devant le guichet, il attend son tampon")
-		expect("appui de loin", FAR, "None", "TooFar", 0)
+		note(true, "cas 1 : 2 clients devant le guichet, chacun sa place, ils attendent leur tampon")
+		expect("appui de loin", FAR, "None", 0, "TooFar", 0)
 		task.wait(gap)
-		expect("tampon au guichet", COUNTER, "Stamp", nil, HandsOnStart.StampCents)
-		expect("double appui tout de suite", COUNTER, "None", "TooSoon", 0)
+		expect("UN tampon pour les 2", COUNTER, "Stamp", 2, nil, 2 * stamp)
+		expect("double appui tout de suite", COUNTER, "None", 0, "TooSoon", 0)
 		task.wait(gap)
-		expect("guichet sans les skis", COUNTER, "None", "NeedSkis", 0)
+		expect("guichet sans les skis", COUNTER, "None", 0, "NeedSkis", 0)
 		task.wait(gap)
-		expect("prise au râtelier", RACK, "Take", nil, 0)
+		expect("UN passage au râtelier", RACK, "Take", 2, nil, 0)
 		task.wait(gap)
-		expect("2e prise au râtelier", RACK, "None", "Carrying", 0)
+		expect("2e passage au râtelier", RACK, "None", 0, "Carrying", 0)
 		task.wait(gap)
-		expect("remise des skis", COUNTER, "Give", nil, HandsOnStart.SkisCents)
+		expect("UN appui donne les 2 paires", COUNTER, "Give", 2, nil, 2 * skis)
 		task.wait(gap)
-		expect("guichet, client parti", COUNTER, "None", "NoCustomer", 0)
-		local total = balance() - start
-		local wanted = HandsOnStart.StampCents + HandsOnStart.SkisCents
-		note(total == wanted, `total gagné +{total} (attendu +{wanted})`)
+		expect("guichet, clients partis", COUNTER, "None", 0, "NoCustomer", 0)
+		note(empty(), "cas 1 : les 2 clients sont partis vers la piste")
+	end
+
+	if not arrive(3) then
+		note(false, "cas 2 : les 3 clients ne sont pas arrivés devant le guichet")
+	else
+		note(true, "cas 2 : 3 clients devant le guichet")
+		expect("UN tampon pour les 3", COUNTER, "Stamp", 3, nil, 3 * stamp)
+		task.wait(gap)
+		expect("râtelier, portée de 2", RACK, "Take", 2, nil, 0)
+		task.wait(gap)
+		expect("UN appui donne 2 paires", COUNTER, "Give", 2, nil, 2 * skis)
+		task.wait(gap)
+		expect("il en reste un, sans paire", COUNTER, "None", 0, "NeedSkis", 0)
+		task.wait(gap)
+		expect("râtelier pour le dernier", RACK, "Take", 1, nil, 0)
+		task.wait(gap)
+		expect("la dernière paire", COUNTER, "Give", 1, nil, skis)
+		note(empty(), "cas 2 : les 3 clients sont partis vers la piste")
+	end
+
+	local total = balance() - start
+	local wanted = 5 * (stamp + skis)
+	note(total == wanted, `total gagné +{total} (attendu +{wanted} pour 5 clients)`)
+
+	-- Les arrivées normales reprennent.
+	local last = sessions[player]
+	if last then
+		local resumed = table.clone(last.state)
+		resumed.nextArrivalAt = os.clock() + HandsOnStart.FirstArrivalSeconds
+		last.state = resumed
 	end
 	proving[player] = nil
 	print(`[HandsOn][Proof] {if allOk then "RÉUSSIE" else "ÉCHOUÉE"} ({#steps} étapes)`)
@@ -611,14 +753,11 @@ local function step(player: Player, now: number)
 			return
 		end
 	end
-	local after, event = HandsOnRules.Tick(session.state, now)
-	if event then
-		session.state = after
-		log(player, `{event} ; client {after.customer}, phase {after.phase}`)
-		onEvent(session, event)
-		publish(player, session)
-	elseif session.state.carrying and (session.carry == nil or session.carry.Parent == nil) then
-		publish(player, session) -- personnage réapparu : la paire revient sur son dos
+	local after, events = HandsOnRules.Tick(session.state, now)
+	if events then
+		apply(player, session, after, events)
+	elseif session.state.carrying > 0 and (session.carry == nil or session.carry.Parent == nil) then
+		publish(player, session) -- personnage réapparu : les paires reviennent sur son dos
 	end
 end
 
@@ -628,22 +767,32 @@ function HandsOnService.GetDebug(player: Player): { [string]: any }?
 		return nil
 	end
 	local state = session.state
+	local counts = HandsOnRules.Count(state)
+	local figures = 0
+	for _ in session.figures do
+		figures += 1
+	end
 	return {
-		phase = state.phase,
-		customer = state.customer,
+		customers = #state.customers,
+		arriving = counts.arriving,
+		stamp = counts.stamp,
+		skis = counts.skis,
+		leaving = counts.leaving,
 		carrying = state.carrying,
+		carryMax = state.carryMax,
 		paidCents = state.paidCents,
+		groupSize = HandsOnRules.GroupSize(os.clock() - state.startedAt),
 		nextArrivalIn = math.max(0, state.nextArrivalAt - os.clock()),
-		hasFigure = session.customer ~= nil,
+		figures = figures,
 	}
 end
 
 -- ===== MET_Debug =====
 
 HandsOnService.Help = table.freeze({
-	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, lot 1, pour ce joueur et cette session)",
+	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, pour ce joueur et cette session)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
-	"HandsOnProof [cible]  (Studio : joue la boucle entière sans joueur, ≈ 5 à 30 s ; lignes [HandsOn][Proof], rend { ok, steps })",
+	"HandsOnProof [cible]  (Studio : joue la boucle sans joueur, 2 puis 3 clients, ≈ 25 s ; lignes [HandsOn][Proof], rend { ok, steps })",
 })
 
 function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) -> Player?, noPlayer: (unknown) -> Reply)
@@ -683,7 +832,13 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 		if not FeatureGate.OverridesAllowed() then
 			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
 		end
-		return prove(player)
+		local ok, reply = pcall(prove, player)
+		if not ok then
+			proving[player] = nil
+			warn(`[HandsOn][Proof] erreur : {reply}`)
+			return { ok = false, error = tostring(reply) }
+		end
+		return reply
 	end
 end
 
