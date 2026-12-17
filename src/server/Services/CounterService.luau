@@ -619,12 +619,7 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 		else
 			-- Pivot à mi-hauteur du bureau, comme le PrimaryPart du greybox (bulle, aide « Servir », tapis côté client).
 			art.WorldPivot = placed + Vector3.new(0, DESK_HEIGHT * s / 2, 0)
-			-- Boucle du début (Features.HandsOnStart) : le joueur ne se tient plus sur le tapis (il va au point du
-			-- tampon) : pas de tapis (Play du créateur du 17/12). L'encaissement lit le POINT CounterMat, jamais la
-			-- pièce : rien d'autre ne change. Interrupteur éteint : inchangé.
-			if FeatureGate.IsOn("HandsOnStart", player) then
-				-- rien
-			elseif not addArtMat(art, index, origin) then
+			if not addArtMat(art, index, origin) then
 				addGreyboxMat(art, index)
 			end
 			addCounterLamp(art)
@@ -811,6 +806,36 @@ local function destroy(player: Player)
 	end
 end
 
+-- Boucle du début (Features.HandsOnStart) : le joueur ne se tient plus sur le tapis (il va au point du tampon) : le
+-- tapis « Mat » est CACHÉ (gardé dans le modèle, rien n'est détruit) tant que l'interrupteur est allumé pour ce joueur,
+-- et remontré dès qu'il s'éteint, sans reconstruire le guichet (Play du créateur du 17/12 : l'interrupteur est allumé
+-- par MET_Debug APRÈS la construction). L'encaissement lit le POINT CounterMat, jamais la pièce.
+local MAT_SHOWN = "ShownTransparency"
+local function syncMat(player: Player)
+	local state = built[player]
+	local mat = if state then state.counter:FindFirstChild("Mat", true) else nil
+	if mat == nil then
+		return
+	end
+	local hide = FeatureGate.IsOn("HandsOnStart", player)
+	local items: { Instance } = mat:GetDescendants()
+	table.insert(items, mat)
+	for _, item in items do
+		if item:IsA("BasePart") or item:IsA("Decal") then -- Decal : les Texture aussi
+			local kept = item:GetAttribute(MAT_SHOWN)
+			if hide then
+				if kept == nil then
+					item:SetAttribute(MAT_SHOWN, item.Transparency)
+				end
+				item.Transparency = 1
+			elseif typeof(kept) == "number" then
+				item.Transparency = kept
+				item:SetAttribute(MAT_SHOWN, nil)
+			end
+		end
+	end
+end
+
 local function build(player: Player, index: number)
 	destroy(player)
 	local ids = UpgradeRules.FixtureIds
@@ -820,6 +845,7 @@ local function build(player: Player, index: number)
 		counter.Name = "Counter_Tickets"
 		local state: Built = { index = index, counter = counter, sign = sign, lea = nil, leaPath = nil }
 		built[player] = state
+		syncMat(player)
 		updateLea(player, state)
 	else
 		warn(`[Counter] Terrain introuvable sous le guichet (joueur {player.UserId}, vallée {index})`)
@@ -1096,6 +1122,11 @@ function CounterService.Start()
 		destroy(player)
 	end)
 	Players.PlayerRemoving:Connect(destroy)
+	FeatureGate.Changed:Connect(function(feature: string, player: Player)
+		if feature == "HandsOnStart" then
+			syncMat(player)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastServeAt[player] = nil
 		heldServe[player] = nil
