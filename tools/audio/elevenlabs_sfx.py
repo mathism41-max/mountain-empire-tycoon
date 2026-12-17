@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+elevenlabs_sfx.py : bruitages des coffres generes par l'API ElevenLabs (DEC-177, choix de Mathis du 2026-12-17).
+Proprietaire : lead-luau-developer (outil) ; les sons retenus sont choisis par Mathis a l'ecoute.
+
+- La cle est lue dans la variable d'environnement ELEVENLABS_API_KEY (PC de Mathis). Elle n'est jamais ecrite,
+  affichee ni journalisee (DEC-177).
+- 3 variantes par moment, fichiers MP3 dans assets/audio/candidats/coffres-elevenlabs/<moment>_v<n>.mp3,
+  plus un fichier d'ecoute par moment (<moment>_ECOUTE.mp3 : les 3 variantes separees par 1 s de silence, ffmpeg).
+- Un fichier deja present n'est pas regenere (credits) ; --force pour refaire.
+
+Usage (racine du depot) :
+    py -3 -I tools/audio/elevenlabs_sfx.py --list
+    py -3 -I tools/audio/elevenlabs_sfx.py                    # tous les moments
+    py -3 -I tools/audio/elevenlabs_sfx.py --only drop palier
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+API = "https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128"
+MODEL = "eleven_text_to_sound_v2"
+VARIANTS = 3
+
+# Moment -> (texte envoye, duree en s ou None, boucle, influence du texte). Hiver, glace, montagne : rien de cartoon.
+MOMENTS: dict[str, tuple[str, float | None, bool, float]] = {
+    "drop": ("Heavy wooden treasure chest dropping fast through the air, short low whoosh, no impact", 0.8, False, 0.5),
+    "impact": ("Heavy wooden chest slams onto an ice floor in a frozen cave, deep thud with icy crack and short reverb", 1.2, False, 0.5),
+    "pulse": ("Deep slow heartbeat-like sub bass pulse, tense, cinematic, seamless loop", 4.0, True, 0.4),
+    "palier": ("Bright crystalline ice chime, single magical hit, rising tension, clean, game reward", 1.5, False, 0.5),
+    "tick": ("Very short crisp tick of a mechanical counter, clean, dry, ui", 0.5, False, 0.6),
+    "false_end": ("Power down, energy drains away, low falling whoosh into silence, tension", 1.5, False, 0.5),
+    "restart": ("Sudden energy surge restarts, rising magical whoosh with ice shimmer, powerful", 1.5, False, 0.5),
+    "lid": ("Old wooden treasure chest lid bursts open, creak then magical burst of light, sparkle", 1.5, False, 0.5),
+    "cracks": ("Ice cave walls cracking under pressure, deep creaking fractures spreading", 2.0, False, 0.5),
+    "shatter": ("Huge ice cave shatters into pieces, glass-like explosion, debris, epic", 2.0, False, 0.5),
+    "summit_wind": ("Calm high altitude mountain wind above the clouds, soft and airy, seamless loop", 6.0, True, 0.4),
+    "doors": ("Three heavy ice doors rise from snow, deep rumble and icy shimmer", 2.0, False, 0.5),
+    "door_pick": ("Magical ice door swings open, bright chime and gust of light", 1.5, False, 0.5),
+    "cave_ambience": ("Quiet frozen ice cave ambience, faint dripping, low wind hum, seamless loop", 6.0, True, 0.4),
+}
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "assets" / "audio" / "candidats" / "coffres-elevenlabs"
+
+
+def ffmpeg() -> str | None:
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    local = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Links" / "ffmpeg.exe"
+    return str(local) if local.exists() else None
+
+
+def generate(key: str, text: str, seconds: float | None, loop: bool, influence: float) -> bytes:
+    body: dict[str, object] = {"text": text, "model_id": MODEL, "prompt_influence": influence}
+    if seconds is not None:
+        body["duration_seconds"] = seconds
+    if loop:
+        body["loop"] = True
+    req = urllib.request.Request(
+        API,
+        data=json.dumps(body).encode("utf-8"),
+        headers={"xi-api-key": key, "Content-Type": "application/json", "Accept": "audio/mpeg"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return resp.read()
+
+
+def listening_file(name: str, files: list[Path]) -> None:
+    exe = ffmpeg()
+    if exe is None or len(files) < 2:
+        return
+    args = [exe, "-y", "-loglevel", "error"]
+    for f in files:
+        args += ["-i", str(f)]
+    parts = []
+    for i in range(len(files)):
+        parts.append(f"[{i}:a]aresample=44100,apad=pad_dur=1[a{i}]")
+    joined = "".join(f"[a{i}]" for i in range(len(files)))
+    flt = ";".join(parts) + f";{joined}concat=n={len(files)}:v=0:a=1[out]"
+    args += ["-filter_complex", flt, "-map", "[out]", str(OUT / f"{name}_ECOUTE.mp3")]
+    subprocess.run(args, check=False)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--only", nargs="*")
+    parser.add_argument("--force", action="store_true")
+    args = parser.parse_args()
+    if args.list:
+        for name, (text, sec, loop, _) in MOMENTS.items():
+            print(f"{name:14} {sec or 'auto'} s {'boucle' if loop else ''}  {text}")
+        return 0
+    key = os.environ.get("ELEVENLABS_API_KEY", "").strip()
+    if not key:
+        print("ELEVENLABS_API_KEY absente : rien genere.")
+        return 1
+    OUT.mkdir(parents=True, exist_ok=True)
+    names = args.only or list(MOMENTS)
+    failures = 0
+    for name in names:
+        if name not in MOMENTS:
+            print(f"moment inconnu : {name}")
+            failures += 1
+            continue
+        text, sec, loop, influence = MOMENTS[name]
+        made: list[Path] = []
+        for n in range(1, VARIANTS + 1):
+            path = OUT / f"{name}_v{n}.mp3"
+            if path.exists() and not args.force:
+                made.append(path)
+                continue
+            try:
+                path.write_bytes(generate(key, text, sec, loop, influence))
+                made.append(path)
+                print(f"ok   {path.name}")
+            except urllib.error.HTTPError as err:
+                # Message de l'API sans la cle (la requete n'est jamais affichee).
+                detail = err.read().decode("utf-8", "replace")[:300]
+                print(f"ECHEC {path.name} : HTTP {err.code} {detail}")
+                failures += 1
+                if err.code in (401, 402, 429):
+                    return 2
+            except Exception as err:  # noqa: BLE001
+                print(f"ECHEC {path.name} : {type(err).__name__}")
+                failures += 1
+        listening_file(name, made)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

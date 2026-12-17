@@ -1,0 +1,25 @@
+# Bruitages des coffres, ElevenLabs (17/12/2026, DEC-177)
+
+Générés par `tools/audio/elevenlabs_sfx.py` (modèle eleven_text_to_sound_v2). Pas encore écoutés : Mathis choisit.
+
+`ECOUTE_TOUS.mp3` : les 14 moments dans l'ordre ci-dessous ; pour chaque moment, les variantes 1, 2, 3 séparées
+par 1 s de silence, puis 2 s avant le moment suivant. Chaque moment a aussi son fichier `<moment>_ECOUTE.mp3`.
+
+| # | Moment | Quand dans l'ouverture |
+|---|---|---|
+| 1 | drop | le coffre tombe |
+| 2 | impact | il touche le sol de glace |
+| 3 | cave_ambience | fond de la grotte (boucle) |
+| 4 | pulse | battement de la montée (boucle) |
+| 5 | tick | le compteur grimpe |
+| 6 | palier | chaque nouvelle couleur (joué un ton plus haut à chaque palier) |
+| 7 | false_end | la fausse fin, tout retombe |
+| 8 | restart | ça repart d'un cran |
+| 9 | lid | le couvercle s'ouvre |
+| 10 | cracks | Divin : la grotte se fissure |
+| 11 | shatter | Divin : la grotte vole en éclats |
+| 12 | summit_wind | Divin : vent au sommet (boucle) |
+| 13 | doors | Divin : les 3 portes sortent de la neige |
+| 14 | door_pick | Divin : la porte choisie s'ouvre |
+
+Le son de l'objet (révélation par rareté) reste celui choisi le 12/12 (`assets/audio/choisis/`).
