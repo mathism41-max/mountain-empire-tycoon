@@ -1103,19 +1103,27 @@ return function(test: TestKit.TestFn)
 		Equal(K.Value("BackStuds", 2.5), 2.5)
 		Equal(K.Value("Fov", 500), 110)
 		Equal(K.Value("PassWidthStuds", 0), 0.2, "jamais de taille nulle")
-		True(C.StampProps.PassWidthStuds <= 1, "forfait à taille réaliste : il tient sur le plateau")
+		True(C.StampProps.PassWidthStuds <= 2, "forfait lisible, sans remplir le plateau (réglé à l'œil : 1,8)")
+		-- Valeurs réglées à l'œil par le studio (17/12) : toute retouche se voit ici.
+		Equal(v.EyeHeightStuds, 5.2)
+		Equal(v.BackStuds, 2.2)
+		Equal(v.Fov, 56)
+		Equal(C.StampProps.PassFrontStuds, 0.8)
+		Equal(C.StampProps.ToolOutStuds, 1.15)
+		-- Jamais le plateau lui-même dans les pièces cachées (il est dans la pièce « BlockLight » du guichet).
+		for _, ending in v.HideParts do
+			True(ending ~= "Counter_L1_BlockLight" and ending ~= "BlockLight", "le plateau reste visible")
+		end
 		Equal(K.Value("EyeHeightStuds", 1e9), 20)
 		Nil(K.Default("MaxSeconds"), "seuls les réglages de cadre se règlent")
 		Equal(K.Value("Inconnu", 3), 0)
 		Equal(K.TuneAttribute("Fov"), "HandsOnTune_Fov")
-		-- Les objets tiennent sur le plateau (profond de 1,5 stud, ancre à TrayInsetStuds du bord côté employé), du
-		-- côté employé de la vitre (à 0,6 stud de l'ancre) ; tampon levé sous la fente (0,75) + sa hauteur réaliste.
-		True(C.StampProps.PassFrontStuds > -C.TrayInsetStuds and C.StampProps.PassFrontStuds < 0.5)
+		-- Le forfait est frappé SUR le plateau (profond de 1,5 stud, ancre à TrayInsetStuds du bord côté employé) ; il
+		-- arrive de la main du client, au plus 0,6 stud au-delà du bord ; tampon levé de 0,75 au plus.
+		local edge = 1.5 - C.TrayInsetStuds
+		True(C.StampProps.PassFrontStuds > -C.TrayInsetStuds and C.StampProps.PassFrontStuds < edge)
 		True(C.StampProps.LiftStuds <= 0.75)
-		True(
-			C.StampProps.PassFrontStuds + C.StampProps.PassSlideStuds <= 1.5 - C.TrayInsetStuds + 1e-6,
-			"arrive du plateau"
-		)
+		True(C.StampProps.PassFrontStuds + C.StampProps.PassSlideStuds <= edge + 0.6 + 1e-6, "arrive du client")
 
 		-- Instants : jamais de vue pendant le déplacement du joueur ; attente bornée.
 		local plan = K.Plan(100, 100.25, true)

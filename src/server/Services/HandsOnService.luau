@@ -1040,7 +1040,11 @@ local function placeTray(player: Player, session: Session)
 		for _, item in (model :: Instance):GetDescendants() do
 			if item:IsA("BasePart") and not item:HasTag(VIEW_HIDE_TAG) then
 				for _, ending in HandsOnStart.StampView.HideParts do
-					if string.sub(item.Name, -#ending) == ending then
+					-- Par le nom de la pièce, ou celui de son parent (lanterne : un modèle à plusieurs pièces).
+					local owner = item.Parent
+					local named = string.sub(item.Name, -#ending) == ending
+						or (owner ~= nil and owner ~= model and string.sub(owner.Name, -#ending) == ending)
+					if named then
 						item:AddTag(VIEW_HIDE_TAG)
 						break
 					end
@@ -1360,7 +1364,7 @@ local function onEvent(session: Session, event: HandsOnRules.Event)
 		if figure then
 			stopTween(figure)
 			figure.model:PivotTo(pivotAt(place, place + (points.counter - points.stand)))
-			setClip(figure.model, "Queue")
+			setClip(figure.model, "Idle") -- repos normal des visiteurs (demande du 17/12)
 		end
 	elseif event.kind == "Gone" then
 		removeFigure(session, event.id)
@@ -1401,7 +1405,7 @@ local function lineUp(session: Session)
 						-- son voisin).
 						local toCounter = (session.points.mat - session.points.counter) * Vector3.new(1, 0, 1)
 						figure.model:PivotTo(pivotAt(spot, spot + toCounter))
-						setClip(figure.model, "Queue")
+						setClip(figure.model, "Idle") -- repos normal des visiteurs (demande du 17/12)
 					end
 				end)
 			end

@@ -40,6 +40,7 @@ local HandsOnStart = require(Shared:WaitForChild("Config"):WaitForChild("HandsOn
 local SkiFeelRules = require(Utilities:WaitForChild("SkiFeelRules"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
+local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Strings"))
 local HandsOnCameraController = require(script.Parent.HandsOnCameraController)
 local HandsOnCameraRules = require(
 	game:GetService("ReplicatedStorage")
@@ -77,6 +78,10 @@ local FAN_TURN = math.rad(16)
 local INK_TURN = math.rad(-12) -- la marque est un peu de travers, comme un vrai coup de tampon
 local SHAKE_STUDS = 0.05
 local INK = Color3.fromHex("C0392B")
+local FACE_PAPER = Color3.fromHex("F3E9D2") -- papier crème du carnet
+local FACE_INK = Color3.fromHex("3B2F2A")
+local FACE_PEAK = Color3.fromHex("5B7FA6")
+local FACE_FILL = 0.9 -- part du dessus de la carte couverte par la face imprimée
 
 local JOINT_NAMES = { "RightShoulder", "RightElbow", "LeftShoulder", "LeftElbow", "Waist", "Root", "RightAnkle" }
 local ARM_JOINTS = { RightShoulder = true, RightElbow = true, LeftShoulder = true, LeftElbow = true }
@@ -122,9 +127,10 @@ type Props = {
 	holder: Model, -- forfaits et encre (rangés sous la caméra : locaux)
 	passes: { Model },
 	rests: { CFrame }, -- place de chaque forfait au milieu du plateau
-	ink: BasePart?,
-	inkSize: Vector3,
+	ink: BasePart?, -- repère invisible au milieu du cadre du tampon (étoiles de la frappe)
 	inkRest: CFrame,
+	mark: GuiObject?, -- la marque « VALIDÉ » imprimée dans le cadre du forfait du dessus
+	markScale: UIScale?,
 	facing: Vector3, -- de l'employé vers le client
 	tool: Model?, -- le tampon posé sur le comptoir (Services/HandsOnService, tag HandsOnStampTool)
 	toolRest: CFrame,
@@ -346,6 +352,132 @@ local function layPass(holder: Model, base: CFrame): (Model?, number, number)
 	return pass, thin, wide
 end
 
+local function faceText(parent: Instance, text: string, at: UDim2, size: UDim2, color: Color3, bold: boolean): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Position = at
+	label.Size = size
+	label.Font = if bold then Enum.Font.GothamBold else Enum.Font.PatrickHand
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Text = text
+	label.Parent = parent
+	return label
+end
+
+-- Face imprimée d'un forfait posé (papier crème du carnet) : titre, petite montagne, durée, et un cadre vide où la
+-- marque du tampon vient se poser. Collée sur le dessus de la CARTE (la plus grosse pièce du modèle de l'Art), sur une
+-- pièce invisible orientée comme `base` (haut du texte vers le client : le joueur le lit à l'endroit). Rend le milieu
+-- du cadre (monde), la marque et son échelle ; nil sans carte.
+local function printFace(pass: Model, base: CFrame): (Vector3?, GuiObject?, UIScale?)
+	local card: BasePart? = nil
+	local volume = 0
+	for _, item in pass:GetDescendants() do
+		if item:IsA("BasePart") then
+			local v = item.Size.X * item.Size.Y * item.Size.Z
+			if v > volume then
+				card, volume = item, v
+			end
+		end
+	end
+	if card == nil then
+		return nil, nil, nil
+	end
+	local frame, cardSize, cardAt = card.CFrame, card.Size, card.Position
+	local function extent(axis: Vector3): number
+		return math.abs(axis:Dot(frame.RightVector)) * cardSize.X
+			+ math.abs(axis:Dot(frame.UpVector)) * cardSize.Y
+			+ math.abs(axis:Dot(frame.LookVector)) * cardSize.Z
+	end
+	local width, depth = extent(base.RightVector) * FACE_FILL, extent(base.LookVector) * FACE_FILL
+	if width < 0.05 or depth < 0.05 then
+		return nil, nil, nil
+	end
+	local center = Vector3.new(cardAt.X, cardAt.Y + extent(Vector3.yAxis) / 2 + 0.006, cardAt.Z)
+	local face = Instance.new("Part")
+	face.Name = "Face"
+	face.Transparency = 1
+	face.Size = Vector3.new(width, 0.01, depth)
+	face.CFrame = base.Rotation + center
+	placed(face)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Print"
+	gui.Face = Enum.NormalId.Top
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 220
+	gui.LightInfluence = 0.6
+	local paper = Instance.new("Frame")
+	paper.Size = UDim2.fromScale(1, 1)
+	paper.BackgroundColor3 = FACE_PAPER
+	paper.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.1, 0)
+	corner.Parent = paper
+	local edge = Instance.new("UIStroke")
+	edge.Color = FACE_INK
+	edge.Thickness = 3
+	edge.Transparency = 0.35
+	edge.Parent = paper
+	paper.Parent = gui
+	-- Carte en long (cas attendu) : texte à gauche, cadre à droite ; en hauteur : texte en haut, cadre en bas.
+	local long = width >= depth
+	local S = Strings.StampPass
+	if long then
+		faceText(paper, S.Title, UDim2.fromScale(0.07, 0.1), UDim2.fromScale(0.5, 0.3), FACE_INK, true)
+		faceText(paper, "▲", UDim2.fromScale(0.07, 0.46), UDim2.fromScale(0.16, 0.42), FACE_PEAK, true)
+		faceText(paper, S.Day, UDim2.fromScale(0.25, 0.52), UDim2.fromScale(0.3, 0.3), FACE_INK, false)
+	else
+		faceText(paper, S.Title, UDim2.fromScale(0.1, 0.05), UDim2.fromScale(0.8, 0.16), FACE_INK, true)
+		faceText(paper, "▲", UDim2.fromScale(0.1, 0.23), UDim2.fromScale(0.25, 0.18), FACE_PEAK, true)
+		faceText(paper, S.Day, UDim2.fromScale(0.4, 0.26), UDim2.fromScale(0.5, 0.13), FACE_INK, false)
+	end
+	local boxAt = if long then Vector2.new(0.77, 0.5) else Vector2.new(0.5, 0.72)
+	local box = Instance.new("Frame")
+	box.Name = "StampBox"
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(boxAt.X, boxAt.Y)
+	box.Size = if long then UDim2.fromScale(0.36, 0.76) else UDim2.fromScale(0.72, 0.46)
+	box.BackgroundTransparency = 1
+	local boxEdge = Instance.new("UIStroke")
+	boxEdge.Color = FACE_INK
+	boxEdge.Thickness = 2
+	boxEdge.Transparency = 0.6
+	boxEdge.Parent = box
+	local boxCorner = Instance.new("UICorner")
+	boxCorner.CornerRadius = UDim.new(0.12, 0)
+	boxCorner.Parent = box
+	box.Parent = paper
+	-- La marque : cercle rouge « VALIDÉ », un peu de travers ; cachée jusqu'à la frappe.
+	local mark = Instance.new("Frame")
+	mark.Name = "Mark"
+	mark.AnchorPoint = Vector2.new(0.5, 0.5)
+	mark.Position = UDim2.fromScale(0.5, 0.5)
+	mark.Size = UDim2.fromScale(0.88, 0.88)
+	mark.BackgroundTransparency = 1
+	mark.Rotation = math.deg(INK_TURN)
+	mark.Visible = false
+	local square = Instance.new("UIAspectRatioConstraint")
+	square.Parent = mark
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = mark
+	local ring = Instance.new("UIStroke")
+	ring.Color = INK
+	ring.Thickness = 4
+	ring.Parent = mark
+	local word = faceText(mark, S.Stamp, UDim2.fromScale(0.12, 0.32), UDim2.fromScale(0.76, 0.36), INK, true)
+	word.TextXAlignment = Enum.TextXAlignment.Center
+	local scale = Instance.new("UIScale")
+	scale.Parent = mark
+	mark.Parent = box
+	gui.Parent = face
+	face.Parent = pass
+	-- Milieu du cadre dans le monde (haut de la face = vers le client, droite = droite du joueur).
+	local at = center + base.RightVector * ((boxAt.X - 0.5) * width) - base.LookVector * ((boxAt.Y - 0.5) * depth)
+	return at, mark, scale
+end
+
 -- Monte la scène : `count` forfaits (3 au plus à l'écran) en éventail au milieu du plateau, la trace d'encre sur
 -- celui du dessus, le tampon du comptoir prêt à frapper. Sans plateau connu : rien.
 local function buildProps(count: number)
@@ -363,8 +495,9 @@ local function buildProps(count: number)
 		passes = {},
 		rests = {},
 		ink = nil,
-		inkSize = Vector3.one,
 		inkRest = CFrame.identity,
+		mark = nil,
+		markScale = nil,
 		facing = facing,
 		tool = nil,
 		toolRest = CFrame.identity,
@@ -378,28 +511,33 @@ local function buildProps(count: number)
 	local top = center
 	local wide = 0.9
 	local shown = math.clamp(count, 1, FAN_MAX)
+	local boxAt: Vector3? = nil
 	for index = 1, shown do
 		local turn = (index - (shown + 1) / 2) * FAN_TURN
 		local base = CFrame.lookAt(top, top + facing) * CFrame.Angles(0, turn, 0)
 		local pass, thin, width = layPass(holder, base)
 		if pass then
+			-- Chaque forfait a sa face imprimée ; la marque du tampon va sur celui du dessus.
+			local at, mark, scale = printFace(pass, base)
+			if at then
+				boxAt, built.mark, built.markScale = at, mark, scale
+			end
 			table.insert(built.passes, pass)
 			table.insert(built.rests, pass:GetPivot())
 		end
 		top += Vector3.new(0, thin, 0)
 		wide = width
 	end
-	local mark = wide * 0.36
+	-- Le tampon frappe DANS le cadre du forfait du dessus (sans face imprimée : au milieu du forfait).
+	local hitAt = boxAt or top
 	local ink = Instance.new("Part")
 	ink.Name = "Ink"
-	ink.Material = Enum.Material.SmoothPlastic
-	ink.Color = INK
-	ink.Size = Vector3.new(mark, 0.02, mark)
-	ink.CFrame = CFrame.lookAt(top, top + facing) * CFrame.Angles(0, INK_TURN, 0) + Vector3.new(0, 0.012, 0)
+	ink.Size = Vector3.new(wide * 0.2, 0.02, wide * 0.2)
+	ink.CFrame = CFrame.lookAt(hitAt, hitAt + facing) + Vector3.new(0, 0.012, 0)
 	ink.Transparency = 1
 	placed(ink)
 	ink.Parent = holder
-	built.ink, built.inkSize, built.inkRest = ink, ink.Size, ink.CFrame
+	built.ink, built.inkRest = ink, ink.CFrame
 	-- Petit choc à la frappe : quelques étoiles (aucune en « Réduire les mouvements »).
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Enabled = false
@@ -421,7 +559,7 @@ local function buildProps(count: number)
 		local bottom = tool:GetAttribute("Bottom")
 		built.tool, built.toolRest = tool, tool:GetPivot()
 		built.base, built.baseSize = base, base.Size
-		built.toolHit = top + Vector3.new(0, if typeof(bottom) == "number" then bottom else base.Size.Y / 2, 0)
+		built.toolHit = hitAt + Vector3.new(0, if typeof(bottom) == "number" then bottom else base.Size.Y / 2, 0)
 	end
 	holder.Parent = Workspace.CurrentCamera or Workspace
 	props = built
@@ -445,19 +583,22 @@ local function stepProps(t: number, reduced: boolean)
 			for _, item in pass:GetDescendants() do
 				if item:IsA("BasePart") then
 					item.LocalTransparencyModifier = if hidden then 1 else 0
+				elseif item:IsA("SurfaceGui") then
+					item.Enabled = not hidden
 				end
 			end
 		end
 	end
 	local ink = current.ink
 	if ink then
-		-- Rebond léger (Back Out) : la tache dépasse sa taille puis s'y pose.
-		local a = scene.ink
-		local pop = if reduced then 1 else 1 + 2.2 * (1 - a) * a
-		local size = math.max(pop * math.min(1, a * 2.5), 0.05)
-		ink.Transparency = 1 - a
-		ink.Size = Vector3.new(current.inkSize.X * size, current.inkSize.Y, current.inkSize.Z * size)
 		ink.CFrame = current.inkRest + away + shake
+	end
+	local mark, markScale = current.mark, current.markScale
+	if mark and markScale then
+		-- Rebond léger (Back Out) : la marque dépasse sa taille puis s'y pose.
+		local a = scene.ink
+		mark.Visible = a > 0.02
+		markScale.Scale = if reduced then 1 else math.max((1 + 2.2 * (1 - a) * a) * math.min(1, a * 2.5), 0.05)
 	end
 	local tool, base = current.tool, current.base
 	if tool and base and tool.Parent ~= nil then
@@ -654,8 +795,9 @@ local function stepCustomer(model: Model, customer: Customer, now: number, reduc
 		else
 			stopTrack(rig, "CustomerTapFoot")
 		end
-		-- Il attend ses skis : bras le long du corps (écartés, des voisins semblaient se toucher).
-		if customer.phase == "WaitSkis" then
+		-- Il attend (son tampon ou ses skis) : bras le long du corps, par-dessus l'animation de repos qui garde le
+		-- reste du corps vivant (bras écartés « comme des poupées », captures du studio du 17/12).
+		if customer.phase == "WaitSkis" or customer.phase == "WaitStamp" then
 			busy = true
 			local still = HandsOnPoses.Transforms(HandsOnPoses.Rest)
 			for name in ARM_JOINTS do

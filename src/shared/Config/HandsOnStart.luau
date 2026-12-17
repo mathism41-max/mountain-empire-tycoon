@@ -285,32 +285,42 @@ local Config: HandsOnStartConfig = table.freeze({
 	-- Guichet MET_Building_Counter_L1 (mesures du studio, 17/12) : une cabane. Plateau profond de 1,5 stud à 2,85 du
 	-- sol ; au-dessus, une fente de 0,75 puis une vitre teintée avec un montant au milieu. L'œil est DANS la cabane,
 	-- à hauteur d'yeux, à l'aplomb du joueur ; la vitre et les montants sont cachés pour lui le temps de la vue.
-	-- Plongée de 25° (champ 70) : le plateau est dans le bas du cadre, le client en face, la traverse haute hors champ.
+	-- Valeurs RÉGLÉES À L'ŒIL par le studio le 17/12 (MET_Debug HandsOnView, capture docs/reports/
+	-- tampon-vue-reglee-2026-12-17.jpg) : plateau en bas du cadre, clients en face, aucun mur.
 	StampView = table.freeze({
-		EyeHeightStuds = 4.9,
-		BackStuds = 1.3,
-		SideStuds = 0,
-		PitchDegrees = 25,
-		Fov = 70,
+		EyeHeightStuds = 5.2,
+		BackStuds = 2.2,
+		SideStuds = 0.1,
+		PitchDegrees = 24,
+		Fov = 56,
 		InSeconds = 0.2,
 		OutSeconds = 0.25,
 		SettleMaxSeconds = 0.7,
 		MaxSeconds = 3,
 		HideRadiusStuds = 14,
 		-- Vitre ; montants, traverses et poteaux ; parois (le mur de côté prenait le tiers de l'image).
-		HideParts = table.freeze({ "Counter_L1_Pane", "Counter_L1_BlockTimber", "Counter_L1_BlockDark" }),
+		-- Bord du toit (neige), enseigne et lanterne : ils entrent dans le champ si l'œil monte au-dessus de 5,4.
+		-- PAS « Counter_L1_BlockLight » : cette pièce contient aussi le PLATEAU (une pièce par matière).
+		HideParts = table.freeze({
+			"Counter_L1_Pane",
+			"Counter_L1_BlockTimber",
+			"Counter_L1_BlockDark",
+			"Counter_L1_Snow",
+			"Counter_L1_Sign_BlockLight",
+			"CounterLamp",
+		}),
 	}),
 	-- Tout tient sur le plateau, côté employé de la vitre (à 0,6 stud de l'ancre) ; tampon de 0,6 stud de haut.
 	StampProps = table.freeze({
-		PassFrontStuds = 0.25,
+		PassFrontStuds = 0.8,
 		PassSlideStuds = 0.9,
-		PassWidthStuds = 0.7,
+		PassWidthStuds = 1.8,
 		LiftStuds = 0.6,
 		ToolScale = 1,
-		ToolOutStuds = 0.8,
+		ToolOutStuds = 1.15,
 		ToolFrontStuds = 0.05,
 		-- Ardoise : petite, sur le côté, derrière la zone du forfait (vers les clients).
-		SlateInStuds = 1.7,
+		SlateInStuds = 2.5,
 		SlateFrontStuds = 0.85,
 		SlateScale = 0.75,
 	}),

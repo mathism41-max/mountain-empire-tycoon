@@ -6558,6 +6558,19 @@ Strings.Objectives = deepFreeze({
 
 -- Nouveau début, lot 3 (ui-ux, 2026-12-11, docs/ui/NOUVEAU_DEBUT_FLECHE.md) : flèche verte au-dessus des objets
 -- (UI/UpgradeArrows). `Open` : nom lu par le lecteur d'écran sur la flèche (jamais la couleur seule).
+-- Face imprimée du forfait posé sur le comptoir pendant le tampon (boucle du début, Controllers/
+-- HandsOnGestureController). Très court : c'est un petit objet. Aucune marque réelle (DEC-050).
+Strings.StampPass = deepFreeze({
+	Title = "FORFAIT",
+	Day = "1 jour",
+	Stamp = "VALIDÉ",
+	English = {
+		Title = "LIFT PASS",
+		Day = "1 day",
+		Stamp = "VALID",
+	},
+})
+
 Strings.NewStartUi = deepFreeze({
 	Arrow = {
 		Open = "Améliorer",
