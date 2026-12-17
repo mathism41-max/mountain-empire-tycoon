@@ -75,6 +75,7 @@ local TEXT = table.freeze({
 	Confirm = "Valider",
 	Leave = "Sortir",
 	Soon = "Bientôt",
+	Gift = "Cadeau de Marcel", -- prix 0 : la 1re piste est offerte
 })
 
 local C = CarnetTheme.Colors
@@ -94,6 +95,7 @@ type Screen = {
 	slopeButton: TextButton,
 	soon: TextLabel,
 	slopeAt: Vector2, -- où poser le nom et le prix de la piste (carré de la Carte)
+	places: { [string]: Vector2 }, -- repères nommés (Counter, Rental)
 	confirm: TextButton,
 	leave: TextButton,
 }
@@ -317,10 +319,20 @@ local function refresh()
 	view.map.Label(
 		"GreenSlopePrice",
 		view.slopeAt + Vector2.new(0, 0.065),
-		if selling and typeof(price) == "number" then Format.MoneyExact(price) else nil,
+		if not selling or typeof(price) ~= "number"
+			then nil
+			elseif price <= 0 then TEXT.Gift
+			else Format.MoneyExact(price),
 		"Right",
 		if afford then C.ForestInk else C.LockedInk
 	)
+	-- 8 mots au plus : les deux noms de repère s'effacent pendant la validation.
+	local named = not (selling and step == "Confirm")
+	for key, at in view.places do
+		local counter = key == "Counter"
+		local name = if counter then TEXT.Counter else TEXT.Rental
+		view.map.Label(key, at, if named then name else nil, if counter then "Left" else "Right", nil)
+	end
 	view.slopeButton.Visible = selling
 	view.slopeButton.Selectable = selling and step == "Choose"
 	view.confirm.Visible = selling and step == "Confirm"
@@ -404,20 +416,23 @@ local function build(): Screen?
 	slopeButton.ZIndex = 6
 	local low, size = map.Bounds("GreenSlope")
 	if low and size then
+		-- Le bouton (donc le cadre de sélection de la manette) entoure le tracé ET ses deux textes, à droite : le
+		-- cadre ne passe jamais sur un mot (mêmes mesures que les noms de HandsOn/MapSketch : écart 0,03, largeur 0,34).
 		local grow = Vector2.new(0.05, 0.03)
+		local right = math.min(low.X + size.X + 0.03 + 0.34 + 0.02, 0.99)
+		local bottom = math.max(low.Y + size.Y + grow.Y, low.Y + size.Y * 0.45 + 0.065 + 0.05)
 		slopeButton.Position = UDim2.fromScale(low.X - grow.X, low.Y - grow.Y)
-		slopeButton.Size = UDim2.fromScale(size.X + 2 * grow.X, size.Y + 2 * grow.Y)
+		slopeButton.Size = UDim2.fromScale(right - (low.X - grow.X), bottom - (low.Y - grow.Y))
 	end
 	slopeButton.Parent = canvas
 
 	-- Repères : trois noms courts, et « toi » (un point, sans mot).
 	local slopeAt = if low and size then Vector2.new(low.X + size.X, low.Y + size.Y * 0.45) else Vector2.new(0.5, 0.5)
 	map.Label("GreenSlope", slopeAt, TEXT.Slope, "Right", nil)
+	local places: { [string]: Vector2 } = {}
 	for _, shape in list do
-		if shape.id == "Counter" then
-			map.Label("Counter", shape.points[1], TEXT.Counter, "Left", nil)
-		elseif shape.id == "Rental" then
-			map.Label("Rental", shape.points[1], TEXT.Rental, "Right", nil)
+		if shape.id == "Counter" or shape.id == "Rental" then
+			places[shape.id] = shape.points[1]
 		end
 	end
 	map.Marker(mePoint(project))
@@ -442,6 +457,7 @@ local function build(): Screen?
 		slopeButton = slopeButton,
 		soon = soon,
 		slopeAt = slopeAt,
+		places = places,
 		confirm = confirm,
 		leave = leave,
 	}
