@@ -275,11 +275,11 @@ local Config: HandsOnStartConfig = table.freeze({
 		-- Staff_TicketHandover (déjà publiée, 81708244646528) tend le forfait de la main DROITE : or le tampon est dans la
 		-- main droite (version de l'Art, Player_StampPass). 0 : pas jouée ; le geste par code reste.
 		PlayerHandover = 0,
-		PlayerStamp = 0, -- Player_StampPass (Art, aperçu seulement) : remplace PlayerHandover une fois publiée
-		PlayerCarry = 0, -- Player_CarrySkis
-		PlayerGive = 0, -- Player_GiveSkis
-		CustomerHappy = 0, -- Customer_HappyThumb
-		CustomerTapFoot = 0, -- Customer_TapFoot
+		PlayerStamp = 126185202917453, -- Player_StampPass (MET_Anim_Player_StampPass, publiée le 17/12) : remplace PlayerHandover
+		PlayerCarry = 127109769065328, -- Player_CarrySkis (boucle)
+		PlayerGive = 128030395029313, -- Player_GiveSkis
+		CustomerHappy = 71793251811309, -- Customer_HappyThumb
+		CustomerTapFoot = 134811880697621, -- Customer_TapFoot (boucle)
 	}),
 	PlayerHandoverSpeed = 1.8,
 	StampSceneSeconds = 1.2,

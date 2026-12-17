@@ -176,3 +176,17 @@ Nouveau contrôle `ground_check` dans `anim_r15_basics.py` : plus bas coin de to
 | Run_R15 v2 (pied à plat, remplace 139197620090947) | 130293876439351 | Approved |
 
 Statut : publiés sur Roblox ; pas encore branchés dans le code ni vus en jeu.
+
+## Lot 3 : gestes de la boucle du début (Studio Director, 2026-12-17 ~21h35 Paris, oui du créateur pour ce lot)
+
+Open Cloud, POST /assets/v1/assets, type Animation, créateur userId 12118595570. Les 5 envois sont « Approved » et actifs.
+
+| Clip | Nom Roblox | Asset ID | Boucle |
+|---|---|---|---|
+| Player_StampPass | MET_Anim_Player_StampPass | 126185202917453 | non |
+| Player_CarrySkis | MET_Anim_Player_CarrySkis | 127109769065328 | oui |
+| Player_GiveSkis | MET_Anim_Player_GiveSkis | 128030395029313 | non |
+| Customer_HappyThumb | MET_Anim_Customer_HappyThumb | 71793251811309 | non |
+| Customer_TapFoot | MET_Anim_Customer_TapFoot | 134811880697621 | oui |
+
+Branchés dans `src/shared/Config/HandsOnStart.luau` (`Animations`). Vu en jeu (Play Studio, profil d'essai) : les 5 pistes jouent (priorité Action posée par le code). La première fois, le tampon et la remise jouent encore le geste par code (piste pas encore chargée), puis la piste publiée.
