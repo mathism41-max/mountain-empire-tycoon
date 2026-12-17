@@ -6586,7 +6586,7 @@ Strings.ObjectivesBook = deepFreeze({
 	Chapters = {
 		C1 = { Name = "L'héritage", Title = "Rouvre la station de Steve", Done = "Bravo, la station est ouverte !" },
 		C2 = { Name = "Le bouche-à-neige", Title = "Fais revenir les skieurs", Done = "Bravo, ils reviennent tous !" },
-		C3 = { Name = "La neige parfaite", Title = "Une piste parfaite", Done = "Bravo, quelle belle neige !" },
+		C3 = { Name = "La neige parfaite", Title = "Lisse comme du velours", Done = "Bravo, quelle belle neige !" },
 		C4 = { Name = "Vue d'en haut", Title = "Agrandis ton domaine", Done = "Bravo, ton domaine grandit !" },
 		C5 = { Name = "Cinq étoiles", Title = "La plus belle station", Done = "Bravo, quelle station !" },
 	},
