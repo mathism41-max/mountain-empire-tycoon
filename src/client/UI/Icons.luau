@@ -14,7 +14,7 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 -- en petit rectangle : la pièce encaissée était invisible, vu en Play le 2026-12-07).
 -- `image` + `drawn` (billet vert) : l'image de l'Art passe devant, le dessin reste DESSOUS en repli tant que l'image
 -- n'est pas chargée (ImageLabel.IsLoaded), puis se cache ; si l'image ne charge jamais, le dessin reste visible.
-export type IconSpec = { image: string, glyph: string, drawn: string? }
+export type IconSpec = { image: string, glyph: string, drawn: string?, fill: number? }
 
 local function icon(glyph: string): IconSpec
 	return { image = "", glyph = glyph }
@@ -37,6 +37,14 @@ end
 -- occupe ~80 % du cadre : jamais plus gros que l'ancien pictogramme (demande du créateur : « logos pas énormes »).
 local IMAGE_FILL = 0.86
 
+-- 24 icônes du début (badges ronds au cadre de bois, planches de Mathis, 17/12) : PNG 512 x 512 envoyés sur Roblox
+-- (type Image, tous approuvés ; ids : docs/reports/icones-debut-24-ids-2026-12-17.txt). Le badge remplit tout son carré
+-- (cadre de bois compris) : taille propre BADGE_FILL au lieu d'IMAGE_FILL. Les anciens ids du carnet sont dans git.
+local BADGE_FILL = 0.92
+local function badge(id: number, glyph: string): IconSpec
+	return { image = `rbxassetid://{id}`, glyph = glyph, fill = BADGE_FILL }
+end
+
 -- Clés : boutons du HUD, boosts, monnaies, genres d'objets (attribut Icon des boutons au sol), demandes des clients,
 -- branches de l'arbre, qualités des employés.
 local ICONS: { [string]: IconSpec } = {
@@ -44,12 +52,12 @@ local ICONS: { [string]: IconSpec } = {
 	-- Play du 2026-12-09 : le cadeau s'affichait comme un « T » (emoji non rendu) : paquet dessiné en cadres.
 	Gift = drawn("Gift"),
 	-- 2026-12-10 (soirée de test) : médaillon « Coffres » du HUD ; coffre de bois dessiné en attendant l'icône de l'Art.
-	Chest = drawn("Chest"),
-	Journal = icon("📖"),
-	Station = carnet(83905236357326, "🌲"),
+	Chest = badge(109480636340245, ""),
+	Journal = badge(72300430821316, "📖"),
+	Station = badge(90763792154153, "🌲"),
 	Settings = icon("⚙\u{FE0F}"),
 	Build = icon("🔨"), -- B6, partie 4 : tuile « Construire » (bas droite)
-	Party = icon("🎉"),
+	Party = badge(99137188361860, "🎉"),
 	Speed = icon("👟"),
 	Coin = drawn("Coin"), -- pièce d'or « € » (l'emoji 🪙 n'est pas rendu par Roblox)
 	-- HUD « Carnet d'Émile » (DEC-076, STYLE_CARNET_EMILE §6) : images à l'encre de l'Art attendues ; repli ci-dessous.
@@ -59,9 +67,9 @@ local ICONS: { [string]: IconSpec } = {
 	MoneyCoin = { image = "rbxassetid://108817597489004", glyph = "", drawn = "Banknote" },
 	-- 2026-12-10 (créateur) : le médaillon « Cadeaux » devient « Boutique » : échoppe dessinée dans le style du carnet
 	-- (l'emoji 🛒 jurait avec les autres médaillons) en attendant une icône de l'Art.
-	Boutique = drawn("Shop"),
-	Map = drawn("Map"), -- Play du 2026-12-09 : 🗺 peu lisible : carte pliée dessinée en cadres
-	Skier = carnet(74228449134967, "⛷\u{FE0F}"),
+	Boutique = badge(118675973605403, ""),
+	Map = badge(99184420118399, ""), -- Play du 2026-12-09 : 🗺 peu lisible : carte pliée dessinée en cadres
+	Skier = badge(89674802084991, "⛷\u{FE0F}"),
 	Star = icon("⭐"),
 	Lock = icon("🔒"),
 	Flake = icon("❄\u{FE0F}"),
@@ -76,14 +84,14 @@ local ICONS: { [string]: IconSpec } = {
 	Moon = icon("🌙"), -- nocturne (Ski de nuit, PIS_SB)
 	-- Familles de messages (UI/MessageCard, PRISE_EN_MAIN_ULTRA §2.3) : refus et réplique de Marcel (emoji anciens).
 	Warning = icon("❗"),
-	Marcel = carnet(78708643905771, "👴"),
+	Marcel = badge(135762984856745, "👴"),
 	-- Genres d'objets (boutons au sol, sous-améliorations)
-	Slope = carnet(120481844562636, "⛷\u{FE0F}"),
-	TBar = carnet(114893546438658, "🎿"),
-	Chair = carnet(83329941728605, "🚠"),
-	Rental = carnet(125868297235128, "🏠"),
-	Cafe = icon("☕"),
-	Counter = carnet(136129148953376, "🎫"),
+	Slope = badge(85404450996587, "⛷\u{FE0F}"),
+	TBar = badge(86117343816847, "🎿"),
+	Chair = badge(91797548006883, "🚠"),
+	Rental = badge(73209349069314, "🏠"),
+	Cafe = badge(137467078559673, "☕"),
+	Counter = badge(137694548398160, "🎫"),
 	WelcomeSign = carnet(132460704184392, "📣"),
 	SmallSpots = carnet(115495699071170, "📸"),
 	-- B6 : petits commerces, luge des enfants et familles d'emplacements (pictogramme du plan d'Émile, UI/SpotPads).
@@ -91,12 +99,12 @@ local ICONS: { [string]: IconSpec } = {
 	SkiLockers = carnet(80165862583244, "🔐"),
 	MulledWineStand = carnet(81457155023461, "🍷"),
 	KidsSledRun = carnet(70584186123633, "🛷"),
-	Shop = icon("🏪"),
-	Sled = carnet(86067876591905, "🛷"),
+	Shop = badge(118675973605403, "🏪"),
+	Sled = badge(136965372808758, "🛷"),
 	Groomer = carnet(102960943017207, "🚜"),
-	GroomerMachine = carnet(107227562162576, "🚜"),
-	FirSmall = carnet(117371770884217, "🌲"),
-	Bench = carnet(123143528770270, "💺"), -- 🪑 (emoji 12.0) absent de la police Roblox (relecture ui-ux constat 4)
+	GroomerMachine = badge(139744541453750, "🚜"),
+	FirSmall = badge(101970309202417, "🌲"),
+	Bench = badge(73704603913890, "💺"), -- 🪑 (emoji 12.0) absent de la police Roblox (relecture ui-ux constat 4)
 	Bunting = carnet(137745208154480, "🎏"),
 	Lamp = carnet(134050949642547, "🏮"),
 	SledWood = carnet(110927315935921, "🛷"),
@@ -113,17 +121,18 @@ local ICONS: { [string]: IconSpec } = {
 	FirLarge = carnet(111688091061717, "🌲"),
 	FirSnow = carnet(75473116231310, "🎄"), -- sapin enneigé (même glyphe que VillageTree)
 	Parasol = icon("⛱\u{FE0F}"),
-	SkiRack = carnet(76820102922892, "🎿"),
+	SkiRack = badge(126652810091352, "🎿"),
 	BollardLight = icon("💡"),
 	Snowman = carnet(102073542892964, "❄\u{FE0F}"), -- ⛄ jamais contrôlé sur console : flocon en attendant l'image
 	Woodpile = carnet(94080724491630, "🔥"),
 	WelcomeArch = carnet(84841332860645, "🚪"),
 	-- Plaques d'embauche (attribut Icon = poste « Tickets » : HireTickets, SecondCounter) et pupitres d'emplacement
 	-- (famille School de l'alpha, famille Summit) : étoile avant ce lot.
-	Tickets = carnet(132620996513520, "🎫"),
-	School = carnet(124970645273767, "⛷\u{FE0F}"), -- école de ski (V1Look, plaques SchoolL2_1/2, famille School)
+	Tickets = badge(80238851114900, "🎫"),
+	School = badge(86758515806775, "⛷\u{FE0F}"), -- école de ski (V1Look, plaques SchoolL2_1/2, famille School)
 	Summit = carnet(121753181184081, "🏡"), -- emplacement du grand chalet (même glyphe que Chalet)
 	Hire = carnet(129058093593293, "🙋"),
+	Lea = badge(92443356486826, "🙋"), -- portrait de Léa (badge du début, 17/12)
 	-- Grand chalet du sommet (DEC-059) : plaques, onglet Chalet, ligne d'objectif, invites.
 	Chalet = carnet(113486218886947, "🏡"),
 	Spyglass = icon("🔭"),
@@ -149,7 +158,7 @@ local ICONS: { [string]: IconSpec } = {
 	VillageLights = icon("💡"),
 	VillageIgloo = carnet(88046644494285, "❄\u{FE0F}"),
 	-- Demandes au comptoir
-	Pass = carnet(89312359837436, "🎫"),
+	Pass = badge(84084449847403, "🎫"),
 	Pack = carnet(138095559234859, "⛑\u{FE0F}"),
 	Snack = carnet(104077958875658, "🍩"), -- 🥞 absent de la police Roblox (constat 4)
 	-- Branches de l'arbre
@@ -157,7 +166,7 @@ local ICONS: { [string]: IconSpec } = {
 	REM = carnet(105396472920327, "🚡"),
 	SER = icon("☕"),
 	PIS = carnet(122922345737102, "🚜"),
-	EQU = carnet(121728856293359, "👥"),
+	EQU = badge(104376923967944, "👥"),
 	EVE = carnet(101352688528581, "🎏"),
 	REP = icon("⭐"),
 	VIL = carnet(100754972574182, "🏡"), -- 🏘 absent de la police Roblox (constat 4)
@@ -618,7 +627,8 @@ function Icons.Set(frame: Frame, key: string?)
 		-- Centrée et réduite (IMAGE_FILL) : jamais plus grosse que l'ancien pictogramme, jamais hors du cadre (Fit).
 		art.AnchorPoint = Vector2.new(0.5, 0.5)
 		art.Position = UDim2.fromScale(0.5, 0.5)
-		art.Size = UDim2.fromScale(IMAGE_FILL, IMAGE_FILL)
+		local fill = spec.fill or IMAGE_FILL
+		art.Size = UDim2.fromScale(fill, fill)
 		art.ZIndex = frame.ZIndex
 		art.Image = spec.image
 		art.Visible = true
