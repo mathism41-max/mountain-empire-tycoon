@@ -5,6 +5,10 @@
 -- (DEC-191 : économie gelée). Rien ici n'est lu tant que Features.HandsOnStart est éteint (et aucune dérogation Studio).
 -- Lu par Utilities/HandsOnRules (règles pures), Services/HandsOnService et Controllers/HandsOnController.
 
+-- Point de service : décalage par rapport au tapis du guichet (mètres ; `side` > 0 = du côté OPPOSÉ à la location,
+-- `back` > 0 = vers le joueur, en s'éloignant du comptoir).
+export type ServicePoint = { sideMeters: number, backMeters: number }
+
 export type HandsOnStartConfig = {
 	Provisional: boolean,
 	-- Argent, en unités entières du jeu (Config/MoneyDisplay.UnitsPerEuro = 1 : 25 = « 25 € »).
@@ -85,6 +89,32 @@ export type HandsOnStartConfig = {
 	-- Personnage du client (gabarit nommé de Config/CharacterRigs.Named) ; absent : pas de corps, le jeu continue.
 	CustomerRig: string,
 	LeaRig: string,
+	-- ===== Passe de finition « servir un client » (2026-12-17) : RENDU seulement, aucune règle d'argent. =====
+	-- Les DEUX points du service, nommés et lus à UN seul endroit (HandsOnRules.Places : `stamp` et `give`). Aujourd'hui
+	-- ils sont au même endroit (le tapis) ; le futur guichet à deux côtés (demande du créateur) les écartera ICI.
+	StampPoint: ServicePoint, -- où le joueur tamponne les forfaits
+	GivePoint: ServicePoint, -- où il remet les skis
+	-- Vrais modèles déjà dans le jeu (chemins sous ReplicatedStorage.MET_Assets), copiés à l'exécution ; absent :
+	-- ancien objet provisoire + un avertissement dans le journal.
+	Models: {
+		Rack: string, -- râtelier garni
+		Skis: string, -- paire de skis de location (tenue en main, remise au client)
+		SkisDrop: { string }, -- pièces de ce modèle retirées de la copie (fin du nom) : tas de neige
+		Pass: string, -- forfait tenu pendant le coup de tampon
+	},
+	-- Animations (identifiants publiés ; 0 = pas encore publiée : le geste est joué par le code, jamais rien).
+	Animations: { [string]: number },
+	PlayerHandoverSpeed: number, -- vitesse de lecture de Staff_TicketHandover sur le joueur (clip de 2,5 s)
+	-- Sons du paiement : un « pop » par client, en rafale décalée, un peu plus aigu à chaque fois.
+	PopGapSeconds: number,
+	PopMax: number, -- pops au plus par paiement
+	PopPitchStep: number,
+	KachingMinCents: number, -- « ka-ching » : achats du PC à partir de ce prix (embauche de Léa comprise)
+	ImpatientSeconds: number, -- un client qui attend plus longtemps tape du pied
+	StampSeconds: number, -- durée du geste « coup de tampon » joué par le code
+	GiveSeconds: number, -- durée du geste « remise des skis » joué par le code
+	HappySeconds: number, -- durée de la joie du client
+	PassScale: number, -- taille du forfait tenu (× la taille du gabarit importé)
 }
 
 local Config: HandsOnStartConfig = table.freeze({
@@ -150,6 +180,35 @@ local Config: HandsOnStartConfig = table.freeze({
 	}),
 	CustomerRig = "Staff",
 	LeaRig = "Lea", -- gabarit nommé de Léa (Config/CharacterRigs.Named), celui du guichet
+	StampPoint = table.freeze({ sideMeters = 0, backMeters = 0 }),
+	GivePoint = table.freeze({ sideMeters = 0, backMeters = 0 }),
+	Models = table.freeze({
+		Rack = "Decor/MET_Decor_SkiRack_A",
+		-- Paire rouge assortie avec ses bâtons (kit ski de l'Art) : sobre, lisible, 5 studs de haut. Pas
+		-- Catalog/MET_Skis_Retro_Kit (lanières et laiton SANS les planches), ni Skis/MET_Skis_Steve_Aurora (surcouche
+		-- de rareté Divine, sans planches non plus).
+		Skis = "KitSki/MET_KitSki_SkisPlanted_B",
+		SkisDrop = table.freeze({ "_Snow" }),
+		Pass = "Characters/MET_Prop_SkiPass_A",
+	}),
+	Animations = table.freeze({
+		PlayerHandover = 81708244646528, -- Staff_TicketHandover (déjà publiée) : essai sur le joueur, au tampon
+		PlayerStamp = 0, -- Player_StampPass (Art, aperçu seulement) : remplace PlayerHandover une fois publiée
+		PlayerCarry = 0, -- Player_CarrySkis
+		PlayerGive = 0, -- Player_GiveSkis
+		CustomerHappy = 0, -- Customer_HappyThumb
+		CustomerTapFoot = 0, -- Customer_TapFoot
+	}),
+	PlayerHandoverSpeed = 1.8,
+	PopGapSeconds = 0.08,
+	PopMax = 6,
+	PopPitchStep = 0.05,
+	KachingMinCents = 2_200, -- = LeaHireCents (contrôlé plus bas)
+	ImpatientSeconds = 8,
+	StampSeconds = 0.9,
+	GiveSeconds = 0.8,
+	HappySeconds = 1.2,
+	PassScale = 2.2,
 })
 
 local function positiveInteger(value: number): boolean
@@ -202,5 +261,19 @@ assert(Config.AfterSlopeArrivalSeconds >= 0, "[Config.HandsOnStart] AfterSlopeAr
 assert(Config.PcReachStuds > 0 and Config.LeaveSlopeMaxMeters > 0, "[Config.HandsOnStart] PC invalide")
 assert(Config.PressMinSeconds > 0, "[Config.HandsOnStart] PressMinSeconds invalide")
 assert(Config.CounterReachStuds > 0 and Config.RackReachStuds > 0, "[Config.HandsOnStart] portées invalides")
+assert(Config.KachingMinCents == Config.LeaHireCents, "[Config.HandsOnStart] ka-ching : à partir du prix de Léa")
+assert(
+	Config.PopGapSeconds > 0 and positiveInteger(Config.PopMax) and Config.PopPitchStep >= 0,
+	"[Config.HandsOnStart] rafale de pops invalide"
+)
+assert(Config.ImpatientSeconds > 0, "[Config.HandsOnStart] ImpatientSeconds invalide")
+assert(
+	Config.StampSeconds > 0 and Config.GiveSeconds > 0 and Config.HappySeconds > 0,
+	"[Config.HandsOnStart] durées des gestes invalides"
+)
+assert(Config.PlayerHandoverSpeed > 0 and Config.PassScale > 0, "[Config.HandsOnStart] réglages du tampon invalides")
+for name, id in Config.Animations do
+	assert(id >= 0 and id == math.floor(id), `[Config.HandsOnStart] animation {name} : identifiant invalide`)
+end
 
 return Config

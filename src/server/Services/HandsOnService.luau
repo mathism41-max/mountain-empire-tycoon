@@ -57,6 +57,15 @@
 --   empilées dans le dos du joueur, « +50 € » flottant, plus gros quand plusieurs clients paient d'un coup. Aucun
 --   chiffre ni compteur à l'écran. Dossier Workspace.MET_HandsOn/<UserId>, créé à l'allumage.
 --   Sons, vibration et mouvement du « +€ » : Controllers/HandsOnController (attributs Player HandsOn*).
+-- - Passe de finition « servir un client » (2026-12-17, RENDU seulement : aucune règle, aucun montant, aucune
+--   sauvegarde ne change) : les deux points du service (tampon, remise des skis) viennent de HandsOnRules.Places
+--   (Config StampPoint / GivePoint) ; le râtelier est le modèle de l'Art (Config Models.Rack), les paires sont de vrais
+--   skis (Models.Skis) TENUS DANS LA MAIN droite (soudés à RightHand ; R6 : Right Arm) : une paire debout contre
+--   l'épaule, 2 à 4 en fagot sous le bras ; chaque client servi repart avec sa paire. Modèle absent : ancien objet
+--   provisoire et UN avertissement. Ardoise « Clients servis : n / 20 » près du guichet jusqu'à l'embauche de Léa
+--   (elle brille à 20, puis elle est retirée). Attributs en plus : Player HandsOnServed, HandsOnLeaCashed,
+--   HandsOnIncomeNew ; chaque client (tag HandsOnCustomer) : HandsOnPhase, HandsOnCarry. Gestes et sons :
+--   Controllers/HandsOnGestureController et Controllers/HandsOnController.
 --
 -- API publique (serveur) :
 --   HandsOnService.IsActive(player): boolean
@@ -71,7 +80,9 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Format = require(Shared.Utilities.Format)
+local HandsOnPoses = require(Shared.Utilities.HandsOnPoses)
 local HandsOnRules = require(Shared.Utilities.HandsOnRules)
 local HandsOnSave = require(Shared.Utilities.HandsOnSave)
 local HandsOnShapes = require(Shared.Utilities.HandsOnShapes)
@@ -112,7 +123,13 @@ local RACK_TAG = "HandsOnRack" -- pièce d'ancrage du râtelier (le client y lit
 local COUNTER_TAG = "HandsOnCounter" -- pièce d'ancrage du tapis du guichet (idem)
 local PC_TAG = "HandsOnPc" -- pièce d'ancrage devant l'écran du PC (invite et caméra du client)
 local STAND_TAG = "HandsOnStand" -- pièce d'ancrage au milieu du 1er rang des clients (caméra d'essai du client)
-local CAMERA_ATTR = "HandsOnCamera" -- essai de caméra du geste, réglage de session : "A" | "C" | absent
+local GIVE_TAG = "HandsOnGive" -- pièce d'ancrage du point de remise des skis
+local CUSTOMER_TAG = "HandsOnCustomer" -- chaque client (gestes joués par le client du jeu)
+local SLATE_TAG = "HandsOnSlate" -- ardoise « Clients servis : n / 20 »
+local PHASE_ATTR = "HandsOnPhase" -- sur le modèle d'un client : sa phase (HandsOnRules.Phase)
+local FIGURE_CARRY_ATTR = "HandsOnCarry" -- sur le modèle d'un client : "Pair" quand il tient sa paire
+local HAPPY_PAUSE = 0.9 -- s : le client reste sur place (joie) avant de partir ; pris sur son temps de départ
+local CAMERA_ATTR = "HandsOnCamera" -- caméra du geste, réglage de session : "A" | "C" | "Off" ; absent = "C"
 local SHAPE_TOLERANCE = 1 -- studs : écart admis pour reconnaître la forme d'une piste posée (points sauvegardés)
 local PROOF_WAIT = 45 -- s : attente la plus longue d'un client prêt, pour la preuve
 
@@ -144,6 +161,9 @@ local ATTR = table.freeze({
 	BuyItem = "HandsOnBuyItem", -- string : dernier achat réussi au PC (posé AVANT BuySeq)
 	Advised = "HandsOnAdvised", -- string? : où est l'achat « conseillé » ("Map" | "Team"), absent = aucun
 	TeamSeq = "HandsOnTeamSeq", -- number : +1 à chaque embauche ou amélioration réussie
+	Served = "HandsOnServed", -- number : clients servis en entier (0..LeaUnlockServed), pour « n / 20 »
+	LeaCashed = "HandsOnLeaCashed", -- boolean : Léa a encaissé seule au moins une fois dans la session (« €/s »)
+	IncomeNew = "HandsOnIncomeNew", -- boolean : elle a été embauchée dans CETTE session (« Nouveau ! » du « €/s »)
 })
 
 local WOOD = Color3.fromHex("7A5433")
@@ -167,14 +187,20 @@ local CUSTOMER_LOOK = table.freeze({
 	pants = Color3.fromHex("2B3A55"),
 })
 
-type Figure = { model: Model, bubble: TextLabel?, tween: Tween? }
+type Figure = { model: Model, bubble: TextLabel?, tween: Tween?, skis: Model? }
 
 type Session = {
 	state: HandsOnRules.State,
 	index: number,
 	layoutOn: boolean,
 	folder: Folder,
-	matStuds: Vector2, -- plan local, studs
+	stampStuds: Vector2, -- plan local, studs : point « tampon »
+	giveStuds: Vector2, -- plan local, studs : point « remise des skis »
+	slate: BasePart?, -- ardoise « n / 20 » (retirée à l'embauche de Léa)
+	slateLabel: TextLabel?,
+	slateShown: string, -- dernier texte écrit sur l'ardoise
+	leaCashed: boolean, -- Léa a encaissé seule dans cette session
+	incomeNew: boolean, -- Léa embauchée dans cette session
 	rackStuds: Vector2,
 	points: { [string]: Vector3 }, -- monde : stand, leaveSide, leaveEnd, rack, mat, counter
 	slots: { Vector3 }, -- monde : place de chaque rang de la file
@@ -196,7 +222,8 @@ type Session = {
 	arrivals: { Vector3 }, -- monde : où apparaît le client de chaque place
 	figures: { [number]: Figure }, -- par numéro de client
 	carry: Model?,
-	carryCount: number, -- paires montrées sur le dos
+	carryCount: number, -- paires montrées dans la main
+	carryFresh: boolean, -- paires montrées aux couleurs des skis neufs
 	paidSeq: number,
 	creditRefused: boolean,
 	shape: HandsOnShapes.Id, -- forme choisie pour la pose de la verte A (session ; "S" = tracé actuel)
@@ -240,10 +267,65 @@ local function anchor(parent: Instance, name: string, at: Vector3): Part
 	return p
 end
 
--- Râtelier provisoire : deux poteaux, une barre, trois paires de skis posées debout.
+-- Modèle de l'Art absent : UN avertissement par chemin, puis l'appelant garde son objet provisoire.
+local missing: { [string]: boolean } = {}
+
+local function warnMissing(path: string)
+	if not missing[path] then
+		missing[path] = true
+		warn(`[HandsOn] modèle {path} absent de MET_Assets : objet provisoire gardé`)
+	end
+end
+
+local function endsWith(name: string, suffix: string): boolean
+	return string.sub(name, -#suffix) == suffix
+end
+
+-- Pièces colorées du râtelier de l'Art (une pièce par couleur de skis), dans un ordre fixe : « skis neufs » les
+-- repeint (attribut Pair, comme les skis provisoires).
+local RACK_SKI_PIECES = { "_Red", "_PisteBlue", "_Yellow", "_Orange", "_PisteGreen", "_PisteBlack" }
+
+-- Râtelier de l'Art (Config Models.Rack) : pivot au sol au centre, façade (-Z) tournée vers `face`. Seul le bois
+-- garde sa collision (comme les poteaux de l'ancien) ; aucune pièce ne répond aux rayons ni aux contacts. nil : absent.
+local function artRack(frame: CFrame, colors: { Color3 }?): Model?
+	local path = HandsOnStart.Models.Rack
+	local ok, made = pcall(BuildingModels.CreateFromAsset, "Rack", { path })
+	if not ok or made == nil then
+		warnMissing(path)
+		return nil
+	end
+	local model = made :: Model
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Anchored = true
+			item.CanCollide = item.CanCollide and endsWith(item.Name, "_WoodDark")
+			item.CanQuery = false
+			item.CanTouch = false
+			for index, suffix in RACK_SKI_PIECES do
+				if endsWith(item.Name, suffix) then
+					item:SetAttribute("Pair", index)
+					if colors then
+						item.Color = colors[(index - 1) % #colors + 1]
+					end
+				end
+			end
+		end
+	end
+	model:PivotTo(frame)
+	return model
+end
+
+-- Râtelier : le modèle de l'Art ; absent, l'ancien provisoire (deux poteaux, une barre, trois paires debout).
 local function buildRack(folder: Folder, at: Vector3, face: Vector3, colors: { Color3 }?): Part
 	local flat = Vector3.new(face.X, 0, face.Z)
 	local frame = if flat.Magnitude > 0.05 then CFrame.lookAt(at, at + flat) else CFrame.new(at)
+	local art = artRack(frame, colors)
+	if art then
+		art.Parent = folder
+		local artHold = anchor(folder, "RackAnchor", at + Vector3.new(0, 3, 0))
+		artHold:AddTag(RACK_TAG)
+		return artHold
+	end
 	local model = Instance.new("Model")
 	model.Name = "Rack"
 	for _, x in { -3, 3 } do
@@ -324,6 +406,7 @@ local function newFigure(): Figure
 	end
 	local figure = model :: Model
 	figure.Name = "Customer"
+	figure:AddTag(CUSTOMER_TAG)
 	local root = figure.PrimaryPart :: BasePart
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Ask"
@@ -347,7 +430,7 @@ local function newFigure(): Figure
 	corner.Parent = label
 	label.Parent = gui
 	gui.Parent = root
-	return { model = figure, bubble = label, tween = nil }
+	return { model = figure, bubble = label, tween = nil, skis = nil }
 end
 
 local function pivotAt(at: Vector3, toward: Vector3): CFrame
@@ -415,39 +498,261 @@ local function removeCarry(session: Session)
 	session.carryCount = 0
 end
 
--- `count` paires empilées dans le dos du joueur (chaque paire un peu plus loin et d'une autre couleur).
-local function attachCarry(player: Player, session: Session, count: number)
-	removeCarry(session)
-	local character = player.Character
-	local torso = if character
-		then (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso"))
-		else nil
-	if character == nil or torso == nil or not torso:IsA("BasePart") then
-		return
+-- Une paire de skis à tenir : copie du modèle de l'Art (Config Models.Skis) sans son tas de neige ni ses repères,
+-- pièces libres, sans masse ni collision, soudées entre elles. Absent : deux planches simples (ancien provisoire).
+-- Renvoie le modèle (pivot au pied de la paire, debout, à l'origine) et sa pièce de prise.
+local function newPair(fresh: boolean, tint: number): (Model, BasePart)
+	local path = HandsOnStart.Models.Skis
+	local asset = BuildingModels.FindAsset(path)
+	local model: Model
+	local hold: BasePart? = nil
+	if asset and asset:IsA("Model") then
+		model = asset:Clone()
+		for _, item in model:GetDescendants() do
+			local drop = item.Name == "Markers" or item.Name == "Colliders"
+			for _, suffix in HandsOnStart.Models.SkisDrop do
+				drop = drop or endsWith(item.Name, suffix)
+			end
+			if drop then
+				item:Destroy()
+			end
+		end
+		for _, item in model:GetDescendants() do
+			if item:IsA("BasePart") then
+				if endsWith(item.Name, "_Anchor") then
+					hold = item
+				elseif fresh and endsWith(item.Name, "_Red") then
+					item.Color = NEW_SKI_COLORS[1] -- skis neufs (achat du PC) : la paire change de couleur
+				end
+			end
+		end
+	else
+		warnMissing(path)
+		model = Instance.new("Model")
+		local colors = if fresh then NEW_SKI_COLORS else SKI_COLORS
+		local color = colors[(tint - 1) % #colors + 1]
+		for _, dx in { -0.22, 0.22 } do
+			part(model, "Ski", CFrame.new(dx, 2.5, 0), Vector3.new(0.3, 5, 0.1), color)
+		end
+	end
+	model.Name = "Pair"
+	local grip = hold or part(model, "Hold", CFrame.new(0, 2.5, 0), Vector3.new(0.9, 5, 0.4), WOOD)
+	if hold == nil then
+		grip.Transparency = 1
+	end
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Anchored = false
+			item.Massless = true
+			item.CanCollide = false
+			item.CanQuery = false
+			item.CanTouch = false
+			if item ~= grip then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = grip
+				weld.Part1 = item
+				weld.Parent = item
+			end
+		end
+	end
+	return model, grip
+end
+
+local function findPart(model: Model, name: string): BasePart?
+	local found = model:FindFirstChild(name, true)
+	return if found and found:IsA("BasePart") then found else nil
+end
+
+local function findMotor(model: Model, partName: string, jointName: string): Motor6D?
+	local limb = model:FindFirstChild(partName, true)
+	local joint = if limb then limb:FindFirstChild(jointName) else nil
+	return if joint and joint:IsA("Motor6D") then joint else nil
+end
+
+-- Main droite (R6 : bras droit), buste, et place de la main dans le repère du buste quand le bras tient `look`
+-- (HandsOnPoses.Carry : la pose que les clients du jeu donnent au bras). Sans les joints Motor6D attendus (R6, joints
+-- d'un autre genre) : la place de la main à cet instant.
+local function handFrame(character: Model, look: HandsOnRules.CarryLook): (BasePart?, CFrame?)
+	local torso, hand = findPart(character, "UpperTorso"), findPart(character, "RightHand")
+	if torso and hand then
+		local shoulder = findMotor(character, "RightUpperArm", "RightShoulder")
+		local elbow = findMotor(character, "RightLowerArm", "RightElbow")
+		local wrist = findMotor(character, "RightHand", "RightWrist")
+		if shoulder and elbow and wrist then
+			local pose = HandsOnPoses.Transforms(HandsOnPoses.Carry(look))
+			return hand,
+				shoulder.C0
+					* pose.RightShoulder
+					* shoulder.C1:Inverse()
+					* elbow.C0
+					* pose.RightElbow
+					* elbow.C1:Inverse()
+					* wrist.C0
+					* wrist.C1:Inverse()
+		end
+		return hand, torso.CFrame:ToObjectSpace(hand.CFrame)
+	end
+	local torso6, arm = findPart(character, "Torso"), findPart(character, "Right Arm")
+	if torso6 and arm then
+		return arm, torso6.CFrame:ToObjectSpace(arm.CFrame)
+	end
+	return nil, nil
+end
+
+-- Place du pied de la paire n° `index` dans le repère du buste. Une paire : debout, juste à l'intérieur de la main,
+-- penchée de quelques degrés contre l'épaule. Fagot : couchées sous le bras, spatules vers l'avant et un peu levées,
+-- serrées par deux.
+local function pairFrame(look: HandsOnRules.CarryLook, index: number, hand: CFrame): CFrame
+	local p = hand.Position
+	if look == "Pair" then
+		return CFrame.new(p.X - 0.3, p.Y - 1.7, p.Z + 0.1) * CFrame.Angles(math.rad(7), 0, 0)
+	end
+	local column, row = (index - 1) % 2, (index - 1) // 2
+	return CFrame.new(1.15 + column * 0.34, -0.75 + row * 0.3, 2.1) * CFrame.Angles(math.rad(-78), 0, 0)
+end
+
+-- `count` paires dans la main droite de `character` (modèle « HandsOnSkis » rangé dans le personnage). nil : pas de main.
+local function holdPairs(character: Model, count: number, fresh: boolean, shadows: boolean): Model?
+	local look = HandsOnRules.CarryLook(count)
+	local hand, handInTorso = handFrame(character, look)
+	if hand == nil or handInTorso == nil or look == "None" then
+		return nil
 	end
 	local model = Instance.new("Model")
 	model.Name = "HandsOnSkis"
-	for pair = 1, count do
-		local lean = math.rad(if pair % 2 == 1 then 12 else -12)
-		for _, dx in { -0.22, 0.22 } do
-			local ski = part(
-				model,
-				"Ski",
-				torso.CFrame * CFrame.new(dx, 0.6, 0.75 + (pair - 1) * 0.24) * CFrame.Angles(0, 0, lean),
-				Vector3.new(0.3, 4.6, 0.1),
-				SKI_COLORS[(pair - 1) % #SKI_COLORS + 1]
-			)
-			ski.Anchored = false
-			ski.Massless = true
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = torso
-			weld.Part1 = ski
-			weld.Parent = ski
+	for index = 1, count do
+		local pair, grip = newPair(fresh, index)
+		local weld = Instance.new("Weld")
+		weld.Name = "HandGrip"
+		weld.Part0 = hand
+		weld.Part1 = grip
+		-- main -> pied de la paire -> pièce de prise (la copie est encore à l'origine : CFrame de la pièce = son écart).
+		weld.C0 = handInTorso:Inverse() * pairFrame(look, index, handInTorso) * grip.CFrame
+		weld.Parent = grip
+		if not shadows then
+			for _, item in pair:GetDescendants() do
+				if item:IsA("BasePart") then
+					item.CastShadow = false
+				end
+			end
 		end
+		pair.Parent = model
 	end
 	model.Parent = character
+	return model
+end
+
+-- `count` paires dans la main droite du joueur : une paire debout contre l'épaule, 2 à 4 en fagot sous le bras
+-- (visible de tous : posées par le serveur).
+local function attachCarry(player: Player, session: Session, count: number)
+	removeCarry(session)
+	local character = player.Character
+	if character == nil then
+		return
+	end
+	local fresh = session.state.bought.NewSkis == true
+	local model = holdPairs(character, count, fresh, true)
+	if model == nil then
+		return
+	end
 	session.carry = model
 	session.carryCount = count
+	session.carryFresh = fresh
+end
+
+-- Le client servi repart avec sa paire dans la main (une fois).
+local function giveFigureSkis(session: Session, figure: Figure)
+	if figure.skis ~= nil then
+		return
+	end
+	figure.skis = holdPairs(figure.model, 1, session.state.bought.NewSkis == true, false)
+	if figure.skis then
+		figure.model:SetAttribute(FIGURE_CARRY_ATTR, "Pair")
+	end
+end
+
+-- ===== Ardoise « Clients servis : n / 20 » =====
+
+-- Petite ardoise sur un piquet, à côté du guichet, tournée vers le joueur. Le chiffre est écrit par le serveur ; le
+-- client du jeu le fait sauter (tag HandsOnSlate, attribut Served).
+local function buildSlate(session: Session)
+	local points = session.points
+	local toPlayer = (points.mat - points.counter) * Vector3.new(1, 0, 1)
+	local toLea = (points.lea - points.mat) * Vector3.new(1, 0, 1)
+	if toPlayer.Magnitude < 0.05 or toLea.Magnitude < 0.05 then
+		return
+	end
+	local at = points.counter + toPlayer.Unit * 3.5 + toLea.Unit * 5.5
+	local frame = CFrame.lookAt(at, at + toPlayer.Unit)
+	local model = Instance.new("Model")
+	model.Name = "Slate"
+	part(model, "Post", frame * CFrame.new(0, 1.6, 0), Vector3.new(0.35, 3.2, 0.35), WOOD).Material =
+		Enum.Material.WoodPlanks
+	part(model, "Frame", frame * CFrame.new(0, 3.9, 0), Vector3.new(3.6, 2.2, 0.3), WOOD).Material =
+		Enum.Material.WoodPlanks
+	local board =
+		part(model, "Board", frame * CFrame.new(0, 3.9, -0.12), Vector3.new(3.2, 1.8, 0.14), Color3.fromHex("2B2F33"))
+	board.Material = Enum.Material.Slate
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Face"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 60
+	gui.LightInfluence = 0.4
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.Size = UDim2.fromScale(1, 0.34)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.PatrickHand
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromHex("E9E4D6")
+	title.Text = "Clients servis"
+	title.Parent = gui
+	local count = Instance.new("TextLabel")
+	count.Name = "Count"
+	count.Position = UDim2.fromScale(0, 0.32)
+	count.Size = UDim2.fromScale(1, 0.66)
+	count.BackgroundTransparency = 1
+	count.Font = Enum.Font.PatrickHand
+	count.TextScaled = true
+	count.TextColor3 = Color3.fromHex("FFFFFF")
+	count.Text = ""
+	count.Parent = gui
+	gui.Parent = board
+	board:AddTag(SLATE_TAG)
+	model.Parent = session.folder
+	session.slate = board
+	session.slateLabel = count
+end
+
+-- Ardoise à jour : chiffre, éclat doré à 20, retirée à l'embauche de Léa.
+local function showSlate(session: Session, served: number, lea: HandsOnRules.LeaState)
+	local slate = HandsOnRules.Slate(served, lea)
+	if not slate.shown then
+		local board = session.slate
+		if board then
+			local model = board.Parent
+			session.slate = nil
+			session.slateLabel = nil
+			if model then
+				model:Destroy()
+			end
+		end
+		return
+	end
+	if session.slate == nil then
+		buildSlate(session)
+	end
+	local board, label = session.slate, session.slateLabel
+	local text = `{slate.served} / {slate.goal}`
+	if board == nil or label == nil or session.slateShown == text then
+		return
+	end
+	session.slateShown = text
+	label.Text = text
+	label.TextColor3 = if slate.glow then Color3.fromHex("FFD66B") else Color3.fromHex("FFFFFF")
+	board:SetAttribute("Glow", slate.glow)
+	board:SetAttribute("Served", slate.served) -- en dernier : le client du jeu anime à ce signal
 end
 
 -- ===== Affichage de l'état =====
@@ -512,10 +817,11 @@ local function whereOf(player: Player, session: Session): HandsOnRules.Where
 	local feet = if MovementService.IsPositionTrusted(player) then ValleyService.GetCharacterLocal(player) else nil
 	return HandsOnRules.Where(
 		feet,
-		session.matStuds,
+		session.stampStuds,
 		session.rackStuds,
 		session.pcStuds,
-		if session.state.bought.Rack2 then session.rack2Studs else nil
+		if session.state.bought.Rack2 then session.rack2Studs else nil,
+		session.giveStuds
 	)
 end
 
@@ -584,6 +890,13 @@ local function publish(player: Player, session: Session)
 	player:SetAttribute(ATTR.LeaLevel, leaLevel)
 	player:SetAttribute(ATTR.LeaPrice, teamPrice)
 	player:SetAttribute(ATTR.LeaAfford, teamPrice ~= nil and (EconomyService.GetBalance(player) or 0) >= teamPrice)
+	-- Finition : « n / 20 » (carte de Léa au PC, ardoise du guichet) et « €/s » du HUD (caché jusqu'à ce que Léa
+	-- encaisse seule). Affichage seulement : le compteur reste celui de PadService.
+	local served = PadService.GetServedByHand(player)
+	player:SetAttribute(ATTR.Served, HandsOnRules.Slate(served, lea).served)
+	player:SetAttribute(ATTR.LeaCashed, session.leaCashed)
+	player:SetAttribute(ATTR.IncomeNew, session.incomeNew)
+	showSlate(session, served, lea)
 	local lit = HandsOnRules.PcLit(repaired(player), open)
 	if lit ~= session.pcShown then
 		session.pcShown = lit
@@ -626,6 +939,9 @@ local function publish(player: Player, session: Session)
 	player:SetAttribute(ATTR.CarryMax, state.carryMax)
 	for _, customer in state.customers do
 		local figure = session.figures[customer.id]
+		if figure then
+			figure.model:SetAttribute(PHASE_ATTR, customer.phase) -- gestes du client (pointe, joie, pied qui tape)
+		end
 		local bubble = if figure then figure.bubble else nil
 		local gui = if bubble then bubble.Parent else nil
 		if bubble and gui and gui:IsA("BillboardGui") then
@@ -641,7 +957,12 @@ local function publish(player: Player, session: Session)
 		end
 	end
 	if state.carrying > 0 then
-		if session.carry == nil or session.carry.Parent == nil or session.carryCount ~= state.carrying then
+		if
+			session.carry == nil
+			or session.carry.Parent == nil
+			or session.carryCount ~= state.carrying
+			or session.carryFresh ~= (state.bought.NewSkis == true)
+		then
 			attachCarry(player, session, state.carrying) -- aussi après une réapparition du personnage
 		end
 	else
@@ -711,6 +1032,8 @@ local function start(player: Player, index: number): Session?
 		rack2 = places.rack2,
 		pc = places.pc,
 		lea = places.lea,
+		stamp = places.stamp,
+		give = places.give,
 		mat = mat,
 		counter = counter,
 	}
@@ -732,7 +1055,9 @@ local function start(player: Player, index: number): Session?
 		arrivals[slot] = from
 	end
 	local folder = getFolder(player)
-	anchor(folder, "CounterAnchor", points.mat + Vector3.new(0, 3.5, 0)):AddTag(COUNTER_TAG)
+	-- Les deux points du service (Config StampPoint / GivePoint, par HandsOnRules.Places) : ancres lues par le client.
+	anchor(folder, "CounterAnchor", points.stamp + Vector3.new(0, 3.5, 0)):AddTag(COUNTER_TAG)
+	anchor(folder, "GiveAnchor", points.give + Vector3.new(0, 3.5, 0)):AddTag(GIVE_TAG)
 	anchor(folder, "StandAnchor", points.stand + Vector3.new(0, 3, 0)):AddTag(STAND_TAG)
 	buildRack(folder, points.rack, points.counter - points.rack)
 	local pcScreen, pcLight = buildPc(folder, points.pc, points.mat - points.pc)
@@ -754,7 +1079,13 @@ local function start(player: Player, index: number): Session?
 		index = index,
 		layoutOn = NewStartLayout.IsOn(),
 		folder = folder,
-		matStuds = metersToStuds(mat),
+		stampStuds = metersToStuds(places.stamp),
+		giveStuds = metersToStuds(places.give),
+		slate = nil,
+		slateLabel = nil,
+		slateShown = "",
+		leaCashed = false,
+		incomeNew = false,
 		rackStuds = metersToStuds(places.rack),
 		points = points,
 		slots = slots,
@@ -777,6 +1108,7 @@ local function start(player: Player, index: number): Session?
 		figures = {},
 		carry = nil,
 		carryCount = 0,
+		carryFresh = false,
 		paidSeq = 0,
 		creditRefused = false,
 		shape = HandsOnShapes.Default,
@@ -835,11 +1167,22 @@ local function leave(session: Session, id: number, toSlope: boolean)
 		return
 	end
 	local points = session.points
-	setClip(figure.model, "Walk")
-	local first = HandsOnStart.WalkOutSeconds * 0.45
+	-- Finition : il reçoit sa paire (dans la main), reste un instant sur place (joie, jouée par le client du jeu), puis
+	-- part. La pause est prise sur son temps de départ : la durée totale (règles) ne change pas.
+	giveFigureSkis(session, figure)
+	figure.model:SetAttribute(PHASE_ATTR, "Leaving")
+	local pause = math.min(HAPPY_PAUSE, HandsOnStart.WalkOutSeconds * 0.3)
+	local walking = HandsOnStart.WalkOutSeconds - pause
+	local first = walking * 0.45
 	local last = leaveTarget(session, toSlope)
-	walk(figure, points.leaveSide, first, function()
-		walk(figure, last, HandsOnStart.WalkOutSeconds - first, nil)
+	task.delay(pause, function()
+		if session.figures[id] ~= figure or figure.model.Parent == nil then
+			return
+		end
+		setClip(figure.model, "Walk")
+		walk(figure, points.leaveSide, first, function()
+			walk(figure, last, walking - first, nil)
+		end)
 	end)
 end
 
@@ -910,9 +1253,11 @@ local function showPurchase(player: Player, session: Session, item: string, quie
 	elseif item == "NewSkis" then
 		for _, instance in folder:GetDescendants() do
 			local pair = instance:GetAttribute("Pair")
-			if instance:IsA("BasePart") and instance.Name == "Ski" and typeof(pair) == "number" then
+			if instance:IsA("BasePart") and typeof(pair) == "number" then
 				instance.Color = NEW_SKI_COLORS[(pair - 1) % #NEW_SKI_COLORS + 1]
-				instance.Material = Enum.Material.Neon
+				if not instance:IsA("MeshPart") then
+					instance.Material = Enum.Material.Neon -- ancien râtelier provisoire seulement
+				end
 			end
 		end
 	end
@@ -1167,6 +1512,9 @@ local function team(
 	log(player, `équipe : {action} fait, -{price}`)
 	local current = sessions[player]
 	if current then
+		if action == "Hire" then
+			current.incomeNew = true -- embauchée dans cette session : « Nouveau ! » quand le « €/s » apparaît
+		end
 		-- L'état de Léa est publié AVANT le compteur d'achats : le client le lit quand le compteur change.
 		publish(player, current)
 		current.teamSeq += 1
@@ -1768,6 +2116,7 @@ local function step(player: Player, now: number)
 		if cents > 0 then
 			session.state = stamped
 			log(player, `Léa tamponne x{#ids}, +{cents}`)
+			session.leaCashed = true -- le « €/s » du HUD apparaît (publié juste après)
 			pay(player, session, cents, #ids, "Lea")
 			publish(player, session)
 		end
@@ -1823,7 +2172,7 @@ HandsOnService.Help = table.freeze({
 	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, pour ce joueur et cette session)",
 	"HandsOnShapes [true|false] [cible]  (Studio + store de test, session : étape « Forme » de la 1re piste verte au PC, 2 formes ; éteint par défaut)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
-	'HandsOnCamera "A"|"C"|"Off" [cible]  (Studio : essai de caméra au coup de tampon ; A = première personne, C = par-dessus l\'épaule)',
+	'HandsOnCamera "A"|"C"|"Off" [cible]  (Studio : caméra du coup de tampon ; C = par-dessus l\'épaule, par défaut ; A = première personne ; Off = aucune)',
 	"HandsOnProof [cible]  (Studio, environ 3 min : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients, les 4 achats du PC dans l'ordre, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
 	"HandsOnServed <nombre> [cible]  (Studio : règle le compteur de clients servis à la main du profil d'essai, par exemple 19 pour débloquer Léa au client suivant)",
 })
@@ -1893,7 +2242,7 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 		if mode ~= "A" and mode ~= "C" and mode ~= "Off" then
 			return { ok = false, error = 'Mode attendu : "A", "C" ou "Off"', mode = player:GetAttribute(CAMERA_ATTR) }
 		end
-		player:SetAttribute(CAMERA_ATTR, if mode == "Off" then nil else mode)
+		player:SetAttribute(CAMERA_ATTR, mode) -- absent = "C" (par défaut) ; "Off" coupe
 		log(player, `caméra du geste : {mode}`)
 		return { ok = true, mode = mode }
 	end

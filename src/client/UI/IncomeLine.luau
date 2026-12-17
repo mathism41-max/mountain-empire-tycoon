@@ -24,6 +24,10 @@
 --   décroît, absente à ×1. Valeur : attribut joueur ClientContract.PlayerAttributes.WelcomeBoost, lu SEULEMENT si le
 --   contrat déclare cette clé (le client n'a pas le profil : NewStartRules.WelcomeBoostOf est incalculable ici). Sans
 --   la clé ou sans valeur : pas de badge. Apparition : petit « pop » (rien en mouvements réduits).
+-- - Nouvelle boucle du début (2026-12-17, décision du créateur ; ajout du Lead Luau, À RELIRE par ui-ux) : tant que la
+--   boucle est active (attribut joueur HandsOn) et que Léa n'a pas encore encaissé seule (HandsOnLeaCashed), la ligne
+--   est CACHÉE (règle pure Utilities/HandsOnRules.IncomeShown) ; elle apparaît à sa 1re encaisse, avec une étiquette
+--   « Nouveau ! » pendant NEW_SECONDS si Léa vient d'être embauchée (HandsOnIncomeNew). Boucle éteinte : rien ne change.
 --
 -- API :
 --   IncomeLine.Mount(plate: GuiObject)   -- pose la ligne sous `plate` (cadre de la plaque d'argent) et la branche
@@ -41,6 +45,8 @@ local EconomyProgression =
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
+local HandsOnRules =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("HandsOnRules"))
 local IncomeLineRules = require(script.Parent:WaitForChild("IncomeLineRules"))
 local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -61,9 +67,18 @@ local FLOAT_TEXT = 24
 local GAIN_TINT = Color3.fromHex("DCEFC6") -- papier teinté de vert (retour à K.Paper en fondu)
 local GAIN_INK = K.LevelFill -- vert plus vif pendant la hausse (gros texte : 3,9:1 sur le papier), retour à ForestInk
 
+-- Nouvelle boucle du début : attributs de session posés par Services/HandsOnService.
+local HANDS_ON_ATTRS = { "HandsOn", "HandsOnLeaCashed" }
+local HANDS_ON_NEW = "HandsOnIncomeNew"
+local NEW_TEXT = "Nouveau !" -- provisoire (boucle du début), comme les textes de Controllers/HandsOnPcController
+local NEW_SECONDS = 8
+
 local player = Players.LocalPlayer
 
 local IncomeLine = {}
+
+local handsOnConnections: { RBXScriptConnection } = {}
+local shownOnce: boolean? = nil -- dernière visibilité posée (nil : pas encore)
 
 local holder: Frame? = nil
 local face: Frame? = nil
@@ -274,7 +289,69 @@ local function refreshBoost()
 	end
 end
 
+-- Étiquette « Nouveau ! » au-dessus à gauche de la ligne : petit « pop », reste NEW_SECONDS, s'efface.
+local function showNew(frame: Frame)
+	local chip = make("TextLabel", {
+		Name = "New",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 6, 0, 2),
+		Size = UDim2.fromOffset(0, BADGE_HEIGHT),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Rotation = -6,
+		BackgroundColor3 = K.LevelFill,
+		BorderSizePixel = 0,
+		FontFace = CarnetTheme.Fonts.Numbers,
+		TextSize = BADGE_TEXT,
+		TextColor3 = Color3.new(1, 1, 1),
+		Text = NEW_TEXT,
+		ZIndex = 6,
+	}, frame) :: TextLabel
+	make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, chip)
+	Components.corner(chip, 0.3)
+	local chipScale = make("UIScale", { Scale = 1 }, chip) :: UIScale
+	if not Motion.IsCalm() then
+		chipScale.Scale = 0.5
+		TweenService:Create(chipScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1,
+		}):Play()
+	end
+	task.delay(NEW_SECONDS, function()
+		if chip.Parent == nil then
+			return
+		end
+		local fade = TweenService:Create(
+			chip,
+			TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ TextTransparency = 1, BackgroundTransparency = 1 }
+		)
+		fade.Completed:Once(function()
+			chip:Destroy()
+		end)
+		fade:Play()
+	end)
+end
+
+-- Visibilité de la ligne selon la boucle du début (voir l'en-tête).
+local function refreshShown()
+	local frame = holder
+	if frame == nil then
+		return
+	end
+	local shown = HandsOnRules.IncomeShown(player:GetAttribute("HandsOn"), player:GetAttribute("HandsOnLeaCashed"))
+	local appearing = shown and shownOnce == false
+	shownOnce = shown
+	frame.Visible = shown
+	if appearing and player:GetAttribute(HANDS_ON_NEW) == true then
+		showNew(frame)
+	end
+end
+
 function IncomeLine.Mount(plate: GuiObject)
+	for _, link in handsOnConnections do
+		link:Disconnect()
+	end
+	table.clear(handsOnConnections)
+	shownOnce = nil
 	if connection then
 		connection:Disconnect()
 		connection = nil
@@ -368,6 +445,10 @@ function IncomeLine.Mount(plate: GuiObject)
 	connection = player:GetAttributeChangedSignal(ATTR.IncomePerMinute):Connect(refresh)
 	multConnection = player:GetAttributeChangedSignal(ATTR.MultFactor):Connect(refresh) -- lot 5 : un achat fait monter
 	refresh() -- valeur initiale (un signal ne rejoue pas l'état) : « 0 €/s » si l'attribut n'est pas encore posé
+	for _, name in HANDS_ON_ATTRS do
+		table.insert(handsOnConnections, player:GetAttributeChangedSignal(name):Connect(refreshShown))
+	end
+	refreshShown()
 	if BOOST_ATTR then
 		boostConnection = player:GetAttributeChangedSignal(BOOST_ATTR):Connect(refreshBoost)
 	end

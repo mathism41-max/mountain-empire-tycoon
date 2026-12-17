@@ -11,6 +11,11 @@
 --   et ignore un appui en double). Interrupteur allumé, l'ancienne invite du guichet n'est plus proposée (UI/Refonte).
 -- - Textes provisoires du lot 1 (8 mots au plus), ici et non dans UI/Strings tant que la boucle n'est pas validée.
 -- - « Réduire les mouvements » (Feedback.VisualOptions) : le « +€ » reste en place et s'efface seulement.
+-- - Finition du 17/12 (rendu seulement) : à chaque paiement, des billets verts partent des clients vers le compteur
+--   d'argent du HUD (UI/RefonteHud.CoinBurst, SANS son : option `silent`) et UN « pop » par client payé, en rafale
+--   (HandsOnRules.PopPlan ; son HandsPayPop, repli sur l'ancien son de caisse tant qu'il n'est pas chargé). Plus de
+--   son de caisse en double, plus l'ancien son de remise des skis (refusé au Play). Ardoise « n / 20 » : le chiffre
+--   saute à chaque client (tag HandsOnSlate). Gestes des mains : Controllers/HandsOnGestureController.
 --
 -- API publique :
 --   HandsOnController.IsOn(): boolean        -- boucle active pour le joueur local (attribut du serveur)
@@ -21,6 +26,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HandsOnRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnRules"))
@@ -42,7 +48,11 @@ local ATTR_CARRY = "HandsOnCarry"
 local ATTR_CARRY_MAX = "HandsOnCarryMax"
 local ATTR_PAID_SEQ = "HandsOnPaidSeq"
 local ATTR_PAID_COUNT = "HandsOnPaidCount"
-local ATTR_PAID_KIND = "HandsOnPaidKind" -- "Stamp" | "Give"
+local ATTR_PAID_KIND = "HandsOnPaidKind" -- "Stamp" | "Give" | "Lea"
+local ATTR_PAID_CENTS = "HandsOnPaidCents"
+local STAND_TAG = "HandsOnStand"
+local GIVE_TAG = "HandsOnGive"
+local SLATE_TAG = "HandsOnSlate"
 local GAIN_TAG = "HandsOnGain"
 local RACK_TAG = "HandsOnRack"
 local COUNTER_TAG = "HandsOnCounter"
@@ -70,10 +80,7 @@ export type Offer = {
 local GAIN_SECONDS = 1.2
 local GAIN_RISE_STUDS = 3
 
--- Rafale (lot 2) : un « tchac » par client payé, rapprochés, un peu plus aigu à chaque fois.
-local BURST_GAP = 0.09 -- s entre deux sons
-local BURST_MAX = 6
-local BURST_PITCH_STEP = 0.06
+local SLATE_POP = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 local lastSeq = 0
 local lastCarry = 0
@@ -89,7 +96,17 @@ end
 
 -- Sons des gestes (choisis par le créateur le 17/12, UI/FeedbackSounds) : demandés dès l'allumage pour être chargés
 -- au premier geste ; pas chargés (modération) : les anciens sons restent.
-local GESTURES = { "HandsStamp", "HandsSkisTake", "HandsSkisGive" }
+local GESTURES = { "HandsStamp", "HandsSkisTake", "HandsPayPop" }
+
+-- UI/RefonteHud chargé à la demande (module d'interface d'ui-ux, déjà requis par l'orchestrateur Refonte).
+local function hud(): any
+	local module = script.Parent.Parent:WaitForChild("UI"):FindFirstChild("RefonteHud")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, loaded = pcall(require, module)
+	return if ok then loaded else nil
+end
 
 local function warmGestures()
 	if player:GetAttribute(ATTR_ON) == true then
@@ -99,6 +116,44 @@ local function warmGestures()
 	end
 end
 
+-- Pièce d'ancrage de CE joueur (dossier Workspace.MET_HandsOn/<UserId> posé par le serveur).
+-- `near` : s'il y en a plusieurs (2e râtelier, lot 5), celle qui est la plus proche de ce point du monde.
+local function ownAnchor(tag: string, near: Vector3?): BasePart?
+	local best: BasePart? = nil
+	local bestGap = math.huge
+	for _, instance in CollectionService:GetTagged(tag) do
+		local owner = instance.Parent
+		if instance:IsA("BasePart") and owner and owner.Name == tostring(player.UserId) then
+			if near == nil then
+				return instance
+			end
+			local gap = (instance.Position - near).Magnitude
+			if gap < bestGap then
+				best, bestGap = instance, gap
+			end
+		end
+	end
+	return best
+end
+
+-- Billets verts : des clients (1er rang de la file) vers le compteur d'argent du HUD, avec « +x € » et rebond du
+-- compteur. Sans son : le pop par client le fait déjà. Le montant vient du serveur (attribut), affichage seulement.
+local function flyBills(cents: number)
+	local loaded = hud()
+	if loaded == nil or cents < 1 then
+		return
+	end
+	local from: Vector2? = nil
+	local stand, camera = ownAnchor(STAND_TAG), Workspace.CurrentCamera
+	if stand and camera then
+		local point, visible = camera:WorldToViewportPoint(stand.Position + Vector3.new(0, 4, 0))
+		if visible then
+			from = Vector2.new(point.X, point.Y)
+		end
+	end
+	pcall(loaded.CoinBurst, from, cents, { silent = true })
+end
+
 local function onPaid()
 	local seq = player:GetAttribute(ATTR_PAID_SEQ)
 	if typeof(seq) ~= "number" then
@@ -106,16 +161,16 @@ local function onPaid()
 		return
 	end
 	if seq > lastSeq then
-		-- Le geste d'abord (coup de tampon, ou skis remis), une fois ; puis le paiement.
-		local gesture = if player:GetAttribute(ATTR_PAID_KIND) == "Give" then "HandsSkisGive" else "HandsStamp"
-		if Feedback.ToneReady(gesture) then
-			Feedback.PlayTone(gesture)
+		-- Le geste d'abord : le coup de tampon (la remise des skis n'a plus de son à elle tant que le nouveau n'est pas
+		-- choisi : seulement le pop). Léa qui tamponne seule : pas de son de tampon du joueur.
+		if player:GetAttribute(ATTR_PAID_KIND) == "Stamp" and Feedback.ToneReady("HandsStamp") then
+			Feedback.PlayTone("HandsStamp")
 		end
-		-- Son de caisse et vibration légère (réglages du joueur), répétés : l'effet grandit avec le nombre de clients.
-		local count = math.clamp(math.floor(number(ATTR_PAID_COUNT)), 1, BURST_MAX)
-		for i = 1, count do
-			task.delay((i - 1) * BURST_GAP, Feedback.Play, "Serve", { pitch = 1 + (i - 1) * BURST_PITCH_STEP })
+		-- Un pop par client payé, en rafale, de plus en plus aigu ; vibration légère (réglages du joueur).
+		for _, pop in HandsOnRules.PopPlan(number(ATTR_PAID_COUNT)) do
+			task.delay(pop.delay, Feedback.Play, "Serve", { pitch = pop.pitch, sound = "HandsPayPop" })
 		end
+		flyBills(number(ATTR_PAID_CENTS))
 	end
 	lastSeq = seq
 end
@@ -151,26 +206,6 @@ local function animateGain(instance: Instance)
 	end
 end
 
--- Pièce d'ancrage de CE joueur (dossier Workspace.MET_HandsOn/<UserId> posé par le serveur).
--- `near` : s'il y en a plusieurs (2e râtelier, lot 5), celle qui est la plus proche de ce point du monde.
-local function ownAnchor(tag: string, near: Vector3?): BasePart?
-	local best: BasePart? = nil
-	local bestGap = math.huge
-	for _, instance in CollectionService:GetTagged(tag) do
-		local owner = instance.Parent
-		if instance:IsA("BasePart") and owner and owner.Name == tostring(player.UserId) then
-			if near == nil then
-				return instance
-			end
-			local gap = (instance.Position - near).Magnitude
-			if gap < bestGap then
-				best, bestGap = instance, gap
-			end
-		end
-	end
-	return best
-end
-
 function HandsOnController.IsOn(): boolean
 	return isOn()
 end
@@ -186,6 +221,7 @@ function HandsOnController.GetOffer(): Offer?
 		return nil
 	end
 	local counter, rack, pc = ownAnchor(COUNTER_TAG), ownAnchor(RACK_TAG, root.Position), ownAnchor(PC_TAG)
+	local give = ownAnchor(GIVE_TAG)
 	if counter == nil or rack == nil then
 		return nil
 	end
@@ -194,7 +230,9 @@ function HandsOnController.GetOffer(): Offer?
 		feet,
 		Vector2.new(counter.Position.X, counter.Position.Z),
 		Vector2.new(rack.Position.X, rack.Position.Z),
-		if pc then Vector2.new(pc.Position.X, pc.Position.Z) else nil
+		if pc then Vector2.new(pc.Position.X, pc.Position.Z) else nil,
+		nil, -- 2e râtelier : `rack` est déjà le plus proche des deux
+		if give then Vector2.new(give.Position.X, give.Position.Z) else nil
 	)
 	local offer = HandsOnRules.Prompt({
 		stamp = number(ATTR_STAMP),
@@ -218,6 +256,7 @@ function HandsOnController.GetOffer(): Offer?
 		anchor = (if offer.action == "Take"
 			then rack.Position
 			elseif offer.action == "Pc" and pc then pc.Position
+			elseif offer.action == "Give" and give then give.Position
 			else counter.Position) + Vector3.new(0, 2.5, 0),
 	}
 end
@@ -234,6 +273,24 @@ function HandsOnController.Activate()
 	end
 end
 
+-- Ardoise « n / 20 » : le chiffre saute à chaque client servi (le texte est écrit par le serveur).
+local function watchSlate(instance: Instance)
+	local gui = instance:WaitForChild("Face", 5)
+	local label = if gui then gui:WaitForChild("Count", 5) else nil
+	if label == nil or not label:IsA("TextLabel") then
+		return
+	end
+	local scale = Instance.new("UIScale")
+	scale.Parent = label
+	instance:GetAttributeChangedSignal("Served"):Connect(function()
+		if Feedback.VisualOptions().reducedMotion then
+			return
+		end
+		scale.Scale = if instance:GetAttribute("Glow") == true then 1.6 else 1.35
+		TweenService:Create(scale, SLATE_POP, { Scale = 1 }):Play()
+	end)
+end
+
 function HandsOnController.Init() end
 
 function HandsOnController.Start()
@@ -242,6 +299,12 @@ function HandsOnController.Start()
 	warmGestures()
 	player:GetAttributeChangedSignal(ATTR_CARRY):Connect(onCarry)
 	CollectionService:GetInstanceAddedSignal(GAIN_TAG):Connect(animateGain)
+	CollectionService:GetInstanceAddedSignal(SLATE_TAG):Connect(function(slate)
+		task.spawn(watchSlate, slate)
+	end)
+	for _, slate in CollectionService:GetTagged(SLATE_TAG) do
+		task.spawn(watchSlate, slate)
+	end
 end
 
 return HandsOnController

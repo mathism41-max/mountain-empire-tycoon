@@ -1,0 +1,231 @@
+--!strict
+-- HandsOnPoses : gestes joués PAR LE CODE dans la « nouvelle boucle du début » tant que leur animation n'est pas publiée (Config/HandsOnStart.Animations à 0) : coup de tampon, skis tenus, remise des skis, client qui montre le râtelier, joie pouce levé, pied qui tape. Règles pures. Propriétaire : lead-luau-developer.
+--
+-- - Angles en radians, pour un personnage R15. Convention des gestes déjà dans le jeu (Utilities/KidPassRules,
+--   Utilities/AutoServeRules) : épaule ou coude, rotation autour de X > 0 = le bras monte vers l'avant ; `out` > 0 = le
+--   bras s'écarte du corps (le signe est retourné pour le bras gauche par Transforms) ; cheville, X > 0 = la pointe du
+--   pied se lève ; `waist` > 0 = le buste tourne vers la gauche du personnage ; `hop` en studs (petit saut).
+-- - Skill motion-design : montée en Cubic Out, coup du tampon accéléré (anticipation puis frappe), retour en douceur ;
+--   jamais linéaire. `reduced` (« Réduire les mouvements ») : gestes deux fois plus petits, aucun saut.
+-- - Rien n'est décidé ici : le serveur dit ce qui se passe, ces poses le montrent. Tests : tests/unit/HandsOnStart.spec.
+--
+-- API :
+--   HandsOnPoses.Stamp(t, reduced?): Pose      -- 0..StampSeconds ; StampImpact : instant de la frappe
+--   HandsOnPoses.Squash(t): number             -- hauteur du tampon (1 = repos, < 1 = écrasé à la frappe)
+--   HandsOnPoses.Carry(look): Pose             -- skis tenus : "Pair" (contre l'épaule) | "Bundle" (sous le bras)
+--   HandsOnPoses.Give(t, reduced?): Pose       -- 0..GiveSeconds
+--   HandsOnPoses.Point(t, turn): Pose          -- client : il montre le râtelier (`turn` : angle vers lui, rad)
+--   HandsOnPoses.Happy(t, reduced?): Pose      -- client : pouce levé et petit saut, 0..HappySeconds
+--   HandsOnPoses.TapFoot(t): Pose              -- client impatient : boucle de TapSeconds
+--   HandsOnPoses.Transforms(pose): { [string]: CFrame }  -- par nom de joint R15 (RightShoulder, LeftElbow, Root…)
+--   HandsOnPoses.Rest: Pose
+
+local HandsOnStart = require(script.Parent.Parent.Config.HandsOnStart)
+
+export type Pose = {
+	rShoulder: number,
+	rOut: number,
+	rElbow: number,
+	lShoulder: number,
+	lOut: number,
+	lElbow: number,
+	waist: number,
+	hop: number,
+	foot: number, -- cheville droite
+}
+
+local HandsOnPoses = {}
+
+HandsOnPoses.StampSeconds = HandsOnStart.StampSeconds
+HandsOnPoses.StampImpact = HandsOnStart.StampSeconds * 0.42 -- la frappe : le son et la trace d'encre partent ici
+HandsOnPoses.GiveSeconds = HandsOnStart.GiveSeconds
+HandsOnPoses.GiveRelease = HandsOnStart.GiveSeconds * 0.35 -- les bras sont tendus : la paire change de mains
+HandsOnPoses.HappySeconds = HandsOnStart.HappySeconds
+HandsOnPoses.PointSeconds = 1.3
+HandsOnPoses.TapSeconds = 1.5 -- une boucle : deux petits coups de pied
+HandsOnPoses.ReducedScale = 0.5
+
+local function finite(value: unknown): boolean
+	return typeof(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+local function rest(): Pose
+	return { rShoulder = 0, rOut = 0, rElbow = 0, lShoulder = 0, lOut = 0, lElbow = 0, waist = 0, hop = 0, foot = 0 }
+end
+
+HandsOnPoses.Rest = table.freeze(rest())
+
+local function outCubic(a: number): number
+	local x = 1 - math.clamp(a, 0, 1)
+	return 1 - x * x * x
+end
+
+local function inQuad(a: number): number
+	local x = math.clamp(a, 0, 1)
+	return x * x
+end
+
+local function smooth(a: number): number
+	local x = math.clamp(a, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- Part du geste entre `from` et `to` (0 avant, 1 après).
+local function span(u: number, from: number, to: number): number
+	return math.clamp((u - from) / (to - from), 0, 1)
+end
+
+local function scaled(pose: Pose, reduced: boolean?): Pose
+	if reduced then
+		for key, value in pose :: any do
+			(pose :: any)[key] = value * HandsOnPoses.ReducedScale
+		end
+		pose.hop = 0
+	end
+	return pose
+end
+
+local function progress(t: unknown, total: number): number?
+	if not finite(t) or (t :: number) <= 0 or (t :: number) >= total then
+		return nil
+	end
+	return (t :: number) / total
+end
+
+-- Coup de tampon : la main droite présente le forfait devant soi ; la main gauche lève le tampon (anticipation),
+-- frappe (accélérée), reste une fraction de seconde, puis tout revient.
+function HandsOnPoses.Stamp(t: unknown, reduced: boolean?): Pose
+	local u = progress(t, HandsOnPoses.StampSeconds)
+	local pose = rest()
+	if u == nil then
+		return pose
+	end
+	-- Main droite : le forfait monte vite, reste, redescend à la fin.
+	local hold = outCubic(span(u, 0, 0.18)) * (1 - smooth(span(u, 0.78, 1)))
+	pose.rShoulder = math.rad(58) * hold
+	pose.rElbow = math.rad(42) * hold
+	pose.rOut = math.rad(-14) * hold
+	-- Main gauche : levée (0 à 0,30), frappe (0,30 à 0,42), arrêt (jusqu'à 0,56), retour.
+	local lift = outCubic(span(u, 0.04, 0.3))
+	local strike = inQuad(span(u, 0.3, 0.42))
+	local back = smooth(span(u, 0.56, 0.95))
+	local high, low = math.rad(118), math.rad(62)
+	pose.lShoulder = (high * lift + (low - high) * strike) * (1 - back)
+	pose.lElbow = (math.rad(28) * lift + math.rad(30) * strike) * (1 - back)
+	pose.lOut = math.rad(-16) * lift * (1 - back)
+	return scaled(pose, reduced)
+end
+
+-- Hauteur du tampon (écrasement « cartoon ») : 1 au repos, 0,55 à la frappe, petit dépassement à 1,08, puis 1.
+function HandsOnPoses.Squash(t: unknown): number
+	local u = progress(t, HandsOnPoses.StampSeconds)
+	if u == nil or u < 0.42 then
+		return 1
+	elseif u < 0.47 then
+		return 1 - 0.45 * span(u, 0.42, 0.47)
+	elseif u < 0.56 then
+		return 0.55 + 0.53 * outCubic(span(u, 0.47, 0.56))
+	end
+	return 1.08 - 0.08 * smooth(span(u, 0.56, 0.66))
+end
+
+-- Skis tenus. Une paire : le bras le long du corps, l'avant-bras plié, la paire debout contre l'épaule. Fagot : le
+-- bras un peu écarté, les paires serrées sous le bras.
+function HandsOnPoses.Carry(look: unknown): Pose
+	local pose = rest()
+	if look == "Pair" then
+		pose.rShoulder = math.rad(6)
+		pose.rElbow = math.rad(84)
+		pose.rOut = math.rad(4)
+	elseif look == "Bundle" then
+		pose.rShoulder = math.rad(-6)
+		pose.rElbow = math.rad(64)
+		pose.rOut = math.rad(20)
+	end
+	return pose
+end
+
+-- Remise des skis : les deux bras se tendent vers le client, un court arrêt, retour.
+function HandsOnPoses.Give(t: unknown, reduced: boolean?): Pose
+	local u = progress(t, HandsOnPoses.GiveSeconds)
+	local pose = rest()
+	if u == nil then
+		return pose
+	end
+	local reach = outCubic(span(u, 0, 0.35)) * (1 - smooth(span(u, 0.55, 1)))
+	pose.rShoulder = math.rad(78) * reach
+	pose.lShoulder = math.rad(70) * reach
+	pose.rElbow = math.rad(16) * reach
+	pose.lElbow = math.rad(22) * reach
+	pose.rOut = math.rad(-6) * reach
+	pose.lOut = math.rad(-6) * reach
+	return scaled(pose, reduced)
+end
+
+-- Le client montre le râtelier : le buste tourne vers lui (60° au plus), le bras droit se tend, puis revient.
+function HandsOnPoses.Point(t: unknown, turn: unknown): Pose
+	local u = progress(t, HandsOnPoses.PointSeconds)
+	local pose = rest()
+	if u == nil then
+		return pose
+	end
+	local angle = if finite(turn) then math.clamp(turn :: number, -math.rad(60), math.rad(60)) else 0
+	local reach = outCubic(span(u, 0, 0.25)) * (1 - smooth(span(u, 0.7, 1)))
+	pose.waist = angle * reach
+	pose.rShoulder = math.rad(84) * reach
+	pose.rElbow = math.rad(8) * reach
+	return pose
+end
+
+-- Joie : pouce levé bien haut et deux petits sauts.
+function HandsOnPoses.Happy(t: unknown, reduced: boolean?): Pose
+	local u = progress(t, HandsOnPoses.HappySeconds)
+	local pose = rest()
+	if u == nil then
+		return pose
+	end
+	local up = outCubic(span(u, 0, 0.2)) * (1 - smooth(span(u, 0.75, 1)))
+	pose.rShoulder = math.rad(150) * up
+	pose.rElbow = math.rad(24) * up
+	pose.rOut = math.rad(12) * up
+	pose.lShoulder = math.rad(18) * up
+	-- Deux sauts (0,05 à 0,40 et 0,40 à 0,75) : un demi-sinus chacun, le 2e plus petit.
+	if u > 0.05 and u < 0.4 then
+		pose.hop = 0.55 * math.sin(math.pi * span(u, 0.05, 0.4))
+	elseif u >= 0.4 and u < 0.75 then
+		pose.hop = 0.3 * math.sin(math.pi * span(u, 0.4, 0.75))
+	end
+	return scaled(pose, reduced)
+end
+
+-- Impatience : la pointe du pied droit se lève et retombe deux fois par boucle, le buste se balance à peine.
+function HandsOnPoses.TapFoot(t: unknown): Pose
+	local pose = rest()
+	if not finite(t) then
+		return pose
+	end
+	local u = ((t :: number) % HandsOnPoses.TapSeconds) / HandsOnPoses.TapSeconds
+	local beat = (u * 2) % 1 -- deux coups par boucle
+	local raised = if beat < 0.55 then math.sin(math.pi * beat / 0.55) else 0
+	pose.foot = math.rad(24) * raised
+	pose.waist = math.rad(3) * math.sin(u * 2 * math.pi)
+	pose.lShoulder = math.rad(10)
+	pose.lElbow = math.rad(70) -- main sur la hanche
+	pose.lOut = math.rad(18)
+	return pose
+end
+
+-- Transform de chaque joint R15 pour cette pose (le bras gauche est le miroir du droit).
+function HandsOnPoses.Transforms(pose: Pose): { [string]: CFrame }
+	return {
+		RightShoulder = CFrame.Angles(pose.rShoulder, 0, 0) * CFrame.Angles(0, 0, pose.rOut),
+		RightElbow = CFrame.Angles(pose.rElbow, 0, 0),
+		LeftShoulder = CFrame.Angles(pose.lShoulder, 0, 0) * CFrame.Angles(0, 0, -pose.lOut),
+		LeftElbow = CFrame.Angles(pose.lElbow, 0, 0),
+		Waist = CFrame.Angles(0, pose.waist, 0),
+		Root = CFrame.new(0, pose.hop, 0),
+		RightAnkle = CFrame.Angles(pose.foot, 0, 0),
+	}
+end
+
+return table.freeze(HandsOnPoses)

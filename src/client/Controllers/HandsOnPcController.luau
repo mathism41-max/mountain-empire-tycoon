@@ -109,6 +109,9 @@ local TEXT = table.freeze({
 	Advised = "Conseillé",
 	Top = "Au maximum",
 	Unlocked = "Léa veut travailler ici !",
+	Served = "clients servis", -- « 12 / 20 clients servis »
+	ServeFirst = "Sers 20 clients",
+	MapFirst = "Finis d'abord la Carte",
 	ShapeS = "En S",
 	ShapeSoft = "Droite douce",
 	ShapeOther = "Autre forme",
@@ -142,6 +145,7 @@ local ATTR_LEA_PRICE = "HandsOnLeaPrice"
 local ATTR_LEA_AFFORD = "HandsOnLeaAfford"
 local ATTR_LEA_SEQ = "HandsOnLeaSeq"
 local ATTR_TEAM_SEQ = "HandsOnTeamSeq"
+local ATTR_SERVED = "HandsOnServed" -- number : clients servis en entier (0..20), pour « n / 20 »
 local COUNTER_TAG = "HandsOnCounter"
 local STAND_TAG = "HandsOnStand"
 local LEA_POST = "Tickets" -- même poste et même trait que Config/HandsOnStart (le serveur revérifie tout)
@@ -233,6 +237,7 @@ type Screen = {
 	teamButton: TextButton,
 	teamPrice: TextLabel,
 	teamHint: TextLabel,
+	teamCount: TextLabel,
 }
 
 local open = false
@@ -467,18 +472,37 @@ local function refreshTeam(view: Screen, lea: unknown)
 	local level = attr(ATTR_LEA_LEVEL)
 	local afford = attr(ATTR_LEA_AFFORD) == true
 	local selling = typeof(price) == "number"
+	-- Carte visible dès le début (décision du créateur du 17/12) : « n / 20 clients servis » et bouton grisé tant
+	-- qu'elle n'est pas achetable (HandsOnRules.LeaCard ; le serveur seul décide de l'embauche).
+	local card = HandsOnRules.LeaCard(attr(ATTR_SERVED), lea, selling)
+	local locked = card.button == "Locked"
+	view.teamCount.Visible = card.counter
+	view.teamCount.Text = `{card.served} / {card.goal} {TEXT.Served}`
+	view.teamCount.TextColor3 = if card.served >= card.goal then C.ForestInk else C.Ink
 	view.mood.Text = moodText
 	for index, dot in view.dots do
 		local on = hired and typeof(level) == "number" and index <= level
 		dot.BackgroundColor3 = if on then C.LevelFill else C.Paper
 		dot.Visible = hired
 	end
-	view.teamButton.Text = if not selling then TEXT.Top elseif hired then TEXT.Train else TEXT.Hire
+	view.teamButton.Text = if locked
+		then TEXT.Hire
+		elseif not selling then TEXT.Top
+		elseif hired then TEXT.Train
+		else TEXT.Hire
 	view.teamButton.BackgroundColor3 = if selling and afford then C.LevelFill else C.LockedInk
 	view.teamButton.Selectable = selling
-	view.teamPrice.Text = if selling then Format.MoneyExact(price) else ""
-	view.teamPrice.TextColor3 = if afford then C.ForestInk else C.LockedInk
-	view.teamHint.Text = if not selling then "" elseif hired then TEXT.TrainHint else TEXT.HireHint
+	-- Grisée : son prix se voit déjà (celui de la Config, affichage seulement).
+	view.teamPrice.Text = if selling
+		then Format.MoneyExact(price)
+		elseif locked then Format.MoneyExact(HandsOnStart.LeaHireCents)
+		else ""
+	view.teamPrice.TextColor3 = if selling and afford then C.ForestInk else C.LockedInk
+	view.teamHint.Text = if locked
+		then (if card.blocked then TEXT.MapFirst else TEXT.ServeFirst)
+		elseif not selling then ""
+		elseif hired then TEXT.TrainHint
+		else TEXT.HireHint
 	if not scene then
 		local wanted: GuiObject = if selling then view.teamButton else view.leave
 		if GuiService.SelectedObject ~= wanted then
@@ -518,14 +542,12 @@ local function refresh()
 	if view == nil or zooming then
 		return
 	end
-	-- Onglets : « Équipe » n'existe qu'avec Léa (débloquée ou embauchée).
+	-- Onglets : « Équipe » est là DÈS LE DÉBUT (décision du créateur du 17/12), avec la carte de Léa « n / 20 ».
+	-- `teamOn` : elle est achetable ou embauchée (pastille « Nouveau ! », raccourci depuis la Carte).
 	local lea = attr(ATTR_LEA)
 	local teamOn = lea == "Ready" or lea == "Hired"
-	if not teamOn then
-		tab = "Map"
-	end
 	view.gui.Enabled = not scene
-	view.tabs.Visible = teamOn
+	view.tabs.Visible = true
 	view.tabMap.BackgroundColor3 = if tab == "Map" then C.Leather else C.LockedInk
 	view.tabTeam.BackgroundColor3 = if tab == "Team" then C.Leather else C.LockedInk
 	local badgeOn = teamOn and not teamSeen and lea == "Ready"
@@ -877,6 +899,11 @@ local function build(): Screen?
 		dotEdge.Parent = dot
 		dots[index] = dot
 	end
+	-- Avant l'embauche, à la place des points : « n / 20 clients servis » (finition du 17/12).
+	local teamCount = label(team, "Served", "", F.BodyBold, C.Ink)
+	teamCount.Position = UDim2.fromScale(0.42, 0.37)
+	teamCount.Size = UDim2.fromScale(0.54, 0.12)
+	teamCount.TextXAlignment = Enum.TextXAlignment.Left
 	local mood = label(team, "Mood", "", F.Hand, C.InkSoft)
 	mood.Position = UDim2.fromScale(0.06, 0.62)
 	mood.Size = UDim2.fromScale(0.88, 0.3)
@@ -908,6 +935,7 @@ local function build(): Screen?
 		teamButton = teamButton,
 		teamPrice = teamPrice,
 		teamHint = teamHint,
+		teamCount = teamCount,
 		gui = gui,
 		map = map,
 		slopeButton = slopeButton,
@@ -971,7 +999,7 @@ end
 -- chargés au premier usage ; pas chargés (modération) : les anciens sons restent.
 local function warmSounds()
 	if player:GetAttribute(ATTR_ON) == true then
-		for _, key in { "HandsPcOn", "HandsMapPick", "HandsPcBuy", "HandsTreeFall", "HandsRibbonCut" } do
+		for _, key in { "HandsPcOn", "HandsMapPick", "HandsPcBuy", "HandsKaching", "HandsTreeFall", "HandsRibbonCut" } do
 			Feedback.ToneReady(key, if key == "HandsMapPick" then "Interface" else "Effects")
 		end
 	end
@@ -1323,6 +1351,14 @@ local function playZoom(view: Screen)
 	end
 end
 
+-- Son d'un achat du PC : « ka-ching » pour les gros (à partir du prix de Léa, HandsOnRules.Kaching), sinon le son
+-- d'achat habituel. Un seul son par achat ; ka-ching pas encore chargé (modération) : le son habituel.
+local function buySound(price: unknown): string
+	return if HandsOnRules.Kaching(price) and Feedback.ToneReady("HandsKaching") then "HandsKaching" else "HandsPcBuy"
+end
+
+local pendingTeamPrice: number? = nil -- prix affiché au moment de l'appui sur le bouton de Léa
+
 -- Achat réussi (compteur du serveur) : son, vibration, puis ce qui le montre : la mini-cinématique pour une piste,
 -- le zoom de la Carte pour un achat de la Location (si les mouvements sont permis).
 local function onBought()
@@ -1338,7 +1374,7 @@ local function onBought()
 	end
 	busy = false
 	step = "Choose"
-	Feedback.Play("Purchase", { sound = "HandsPcBuy" })
+	Feedback.Play("Purchase", { sound = buySound(HandsOnRules.ShopPrice(attr(ATTR_BUY_ITEM))) })
 	local view = screen
 	if HandsOnRules.ShopKind(attr(ATTR_BUY_ITEM)) == "Building" then
 		if open and view and not zooming and not reduced() then
@@ -1385,8 +1421,7 @@ end
 
 -- Change d'onglet (L1 / R1, Q, ou un appui sur l'onglet).
 local function setTab(wanted: ("Map" | "Team")?)
-	local lea = attr(ATTR_LEA)
-	if not open or scene or busy or zooming or (lea ~= "Ready" and lea ~= "Hired") then
+	if not open or scene or busy or zooming then
 		return
 	end
 	local after: "Map" | "Team" = wanted or (if tab == "Map" then "Team" else "Map")
@@ -1407,6 +1442,9 @@ end
 local function teamAct()
 	local price = attr(ATTR_LEA_PRICE)
 	if typeof(price) ~= "number" then
+		if attr(ATTR_LEA) == "Locked" then
+			Feedback.Play("Refuse") -- pas encore achetable : bouton grisé
+		end
 		return
 	end
 	if attr(ATTR_LEA_AFFORD) ~= true then
@@ -1414,6 +1452,7 @@ local function teamAct()
 		return
 	end
 	busy = true
+	pendingTeamPrice = price
 	local seqBefore = lastTeamSeq
 	if attr(ATTR_LEA) == "Hired" then
 		Net.FireServer(Network.Names.PostTrain, LEA_POST, LEA_TRAIT)
@@ -1670,9 +1709,10 @@ local function onTeam()
 		return
 	end
 	busy = false
-	Feedback.Play("Purchase", { sound = "HandsPcBuy" })
-	pickMood()
 	local hiredNow = attr(ATTR_LEA) == "Hired" and attr(ATTR_LEA_LEVEL) == 0
+	Feedback.Play("Purchase", { sound = buySound(if hiredNow then HandsOnStart.LeaHireCents else pendingTeamPrice) })
+	pendingTeamPrice = nil
+	pickMood()
 	local counter, stand = CollectionService:GetTagged(COUNTER_TAG)[1], CollectionService:GetTagged(STAND_TAG)[1]
 	local view = screenView
 	if
@@ -1772,6 +1812,7 @@ function HandsOnPcController.Start()
 			ATTR_PRICE,
 			ATTR_AFFORD,
 			ATTR_LEA,
+			ATTR_SERVED,
 			ATTR_LEA_LEVEL,
 			ATTR_LEA_PRICE,
 			ATTR_LEA_AFFORD,

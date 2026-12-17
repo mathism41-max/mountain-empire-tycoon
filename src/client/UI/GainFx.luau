@@ -45,6 +45,9 @@ export type BurstOptions = {
 	register: boolean?, -- vrai : son de caisse à l'arrivée ; faux : son de pièce (le geste a déjà joué la caisse)
 	counted: boolean?, -- faux : argent déjà dans le solde AVANT (hors ligne) : rien n'est retiré du cumul
 	text: boolean?, -- faux : pas de « +x € » au solde (montant déjà écrit ailleurs)
+	-- vrai : AUCUN son à l'arrivée (2026-12-17, boucle du début, ajout du Lead Luau à relire par ui-ux : le geste
+	-- joue déjà son « pop » par client, Controllers/HandsOnController) ; le « +x € » et le rebond restent.
+	silent: boolean?,
 }
 
 local TEXT_SECONDS = 3 -- « +x € » cumulé des gains sans pièce, au plus toutes les 3 s (relecture ui-ux constat 9)
@@ -227,6 +230,10 @@ local function landBig(amount: number, options: BurstOptions?)
 	end
 	local register = options ~= nil and options.register == true
 	local text = if options and options.text == false then nil else `+{Format.Money(math.floor(amount + 0.5))}`
+	if options ~= nil and options.silent == true then
+		Feedback.Play("CoinLandAuto", { gui = balanceGui(), text = text })
+		return
+	end
 	Feedback.Play(if register then "CoinRegister" else "CoinLand", { gui = balanceGui(), text = text })
 end
 

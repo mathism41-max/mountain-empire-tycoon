@@ -4,6 +4,8 @@
 -- - A : vue à la première personne ≈ 1,5 s : la caméra vient aux yeux du joueur, tournée vers les clients ; un forfait
 --   (carte claire) et un tampon (bloc de bois) en pièces simples : le tampon descend, remonte, le forfait est tendu.
 -- - C : la caméra se rapproche par-dessus l'épaule vers la fenêtre du guichet ≈ 1,3 s, puis revient.
+-- - Finition du 17/12 : C est le mode PAR DÉFAUT (attribut absent) dès que la boucle est active ; MET_Debug
+--   « HandsOnCamera » garde "A" pour l'essayer et "Off" pour couper.
 -- - Déclenché par un paiement de tampon (attributs HandsOnPaidSeq / HandsOnPaidKind du serveur). Rien n'est décidé ici.
 -- - Skill motion-design : aller en Cubic Out (0,3 s), retour en Sine InOut (0,35 s), jamais Linear ; la manette n'est
 --   jamais bloquée (le personnage reste jouable) ; « Réduire les mouvements » (Feedback.VisualOptions) : aucun
@@ -186,7 +188,10 @@ local function onPaid()
 	local fresh = seq > lastSeq
 	lastSeq = seq
 	local mode = player:GetAttribute(ATTR_MODE)
-	if not fresh or playing or (mode ~= "A" and mode ~= "C") then
+	if mode ~= "A" and mode ~= "Off" then
+		mode = "C" -- par défaut
+	end
+	if not fresh or playing or mode == "Off" then
 		return
 	end
 	if player:GetAttribute(ATTR_PAID_KIND) ~= "Stamp" then

@@ -48,6 +48,10 @@
 --   HandsOnRules.Where(feet?, counterMat, rack): Where       -- places du joueur (studs, plan local de la vallée)
 --   HandsOnRules.Places(counter, mat, rental): Places        -- points des clients et du râtelier (mètres)
 --   HandsOnRules.Prompt(view, where): PromptOffer?           -- invite à montrer (client, affichage seulement)
+--   Passe de finition « servir un client » (RENDU seulement, aucune règle d'argent) : Places rend aussi `stamp` et
+--   `give` (les deux points du service, Config StampPoint / GivePoint) ; Where accepte le point `give` ;
+--   PopPlan(count), Kaching(price), LeaCard(served, lea, selling), Slate(served, lea), IncomeShown(handsOn, leaCashed),
+--   Impatient(phase, waited), CarryLook(count).
 
 local HandsOnSave = require(script.Parent.HandsOnSave)
 local HandsOnStart = require(script.Parent.Parent.Config.HandsOnStart)
@@ -97,7 +101,9 @@ export type Stage = "Repair" | "Pc" | "Customers"
 
 export type Counts = { arriving: number, stamp: number, skis: number, leaving: number }
 
-export type Where = { atCounter: boolean, atRack: boolean, atPc: boolean? }
+-- `atGive` : le joueur est au point de remise des skis (il compte comme le guichet tant que les deux points du service
+-- sont au même endroit ; absent = inconnu).
+export type Where = { atCounter: boolean, atRack: boolean, atPc: boolean?, atGive: boolean? }
 
 export type OutcomeKind = "Stamp" | "Take" | "Give" | "Buy" | "None"
 -- `count` : clients tamponnés, paires prises ou paires données par CET appui ; `ids` : clients concernés.
@@ -124,6 +130,8 @@ export type Places = {
 	rack2: Vector2, -- 2e râtelier (achat du PC), à quelques pas du tapis
 	pc: Vector2, -- ordinateur, près du tapis, côté location
 	lea: Vector2, -- où Léa attend une fois débloquée (de l'autre côté du tapis)
+	stamp: Vector2, -- point « tampon » du service (Config StampPoint, à partir du tapis)
+	give: Vector2, -- point « remise des skis » du service (Config GivePoint, à partir du tapis)
 }
 
 local function finite(value: unknown): boolean
@@ -636,9 +644,18 @@ end
 
 -- Places du joueur : `feet` = personnage dans le plan local (studs), nil = position inconnue ou pas fiable.
 -- `rack2` : 2e râtelier s'il est acheté (même place « râtelier », le plus proche compte).
-function HandsOnRules.Where(feet: Vector2?, counterMat: Vector2, rack: Vector2, pc: Vector2?, rack2: Vector2?): Where
+-- `give` : point de remise des skis s'il est ailleurs que le tapis (même place « guichet » : un appui y fait la même
+-- chose ; `atGive` dit seulement lequel des deux points est le plus proche, pour le rendu).
+function HandsOnRules.Where(
+	feet: Vector2?,
+	counterMat: Vector2,
+	rack: Vector2,
+	pc: Vector2?,
+	rack2: Vector2?,
+	give: Vector2?
+): Where
 	if feet == nil or not valid(feet) then
-		return { atCounter = false, atRack = false, atPc = false }
+		return { atCounter = false, atRack = false, atPc = false, atGive = false }
 	end
 	-- Une seule place par appui : parmi celles à portée, la plus proche gagne.
 	local best: string? = nil
@@ -652,10 +669,16 @@ function HandsOnRules.Where(feet: Vector2?, counterMat: Vector2, rack: Vector2, 
 		end
 	end
 	try("Counter", counterMat, HandsOnStart.CounterReachStuds)
+	try("Give", give, HandsOnStart.CounterReachStuds)
 	try("Rack", rack, HandsOnStart.RackReachStuds)
 	try("Rack", rack2, HandsOnStart.RackReachStuds)
 	try("Pc", pc, HandsOnStart.PcReachStuds)
-	return { atCounter = best == "Counter", atRack = best == "Rack", atPc = best == "Pc" }
+	return {
+		atCounter = best == "Counter" or best == "Give",
+		atRack = best == "Rack",
+		atPc = best == "Pc",
+		atGive = best == "Give",
+	}
 end
 
 -- Points de la boucle, en mètres du repère de la vallée, à partir des places DU MOMENT (ancien ou nouveau début) :
@@ -687,7 +710,12 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 	local rackDir = if toCounter.Magnitude > 0.01 then toCounter.Unit else -axis
 	-- PC : près du tapis, du côté de la location (à l'opposé du départ des clients), un peu en arrière.
 	local pc = mat - side * HandsOnStart.PcSideMeters + axis * HandsOnStart.PcBackMeters
+	local function service(point: HandsOnStart.ServicePoint): Vector2
+		return mat + side * point.sideMeters + axis * point.backMeters
+	end
 	return {
+		stamp = service(HandsOnStart.StampPoint),
+		give = service(HandsOnStart.GivePoint),
 		pc = pc,
 		lea = mat + side * HandsOnStart.LeaWaitSideMeters,
 		stand = stand,
@@ -730,6 +758,101 @@ function HandsOnRules.Prompt(view: PromptView, where: Where): PromptOffer?
 		return { action = "Give", ready = false }
 	end
 	return { action = "Stamp", ready = false }
+end
+
+-- ===== Passe de finition « servir un client » (2026-12-17) : règles de RENDU, aucun argent =====
+
+-- Rafale de « pops » d'un paiement : un par client payé (PopMax au plus), décalés de PopGapSeconds, chacun un peu plus
+-- aigu que le précédent. Toujours au moins un pop.
+export type Pop = { delay: number, pitch: number }
+
+function HandsOnRules.PopPlan(count: unknown): { Pop }
+	local wanted = if finite(count) then math.floor(count :: number) else 1
+	local plan: { Pop } = {}
+	for index = 1, math.clamp(wanted, 1, HandsOnStart.PopMax) do
+		plan[index] = {
+			delay = (index - 1) * HandsOnStart.PopGapSeconds,
+			pitch = 1 + (index - 1) * HandsOnStart.PopPitchStep,
+		}
+	end
+	return plan
+end
+
+-- « Ka-ching » : seulement pour un achat du PC au moins aussi cher que l'embauche de Léa (elle comprise).
+function HandsOnRules.Kaching(price: unknown): boolean
+	return finite(price) and (price :: number) >= HandsOnStart.KachingMinCents
+end
+
+-- Carte de Léa dans l'onglet Équipe, visible DÈS LE DÉBUT (décision du créateur du 17/12) : « n / 20 clients servis »
+-- et bouton « Embaucher » grisé tant qu'elle n'est pas achetable ; achetable ("Ready") : bouton actif et « Nouveau ! » ;
+-- embauchée : son trait ("Train"), puis plus rien ("Top"). `selling` : le serveur publie un prix pour le bouton.
+-- `blocked` : les 20 clients sont servis mais elle n'est pas encore achetable (la liste de la Carte passe avant elle,
+-- règle du lot 5 inchangée).
+export type LeaButton = "Locked" | "Hire" | "Train" | "Top"
+export type LeaCard = {
+	served: number, -- 0..goal
+	goal: number,
+	counter: boolean, -- « n / goal » montré (plus après l'embauche)
+	button: LeaButton,
+	fresh: boolean, -- « Nouveau ! » sur la carte
+	blocked: boolean,
+}
+
+local function servedOf(served: unknown): number
+	local goal = HandsOnStart.LeaUnlockServed
+	return if finite(served) then math.clamp(math.floor(served :: number), 0, goal) else 0
+end
+
+function HandsOnRules.LeaCard(served: unknown, lea: unknown, selling: boolean): LeaCard
+	local goal = HandsOnStart.LeaUnlockServed
+	local count = servedOf(served)
+	local button: LeaButton = "Locked"
+	if lea == "Hired" then
+		button = if selling then "Train" else "Top"
+	elseif lea == "Ready" then
+		button = "Hire"
+	end
+	return {
+		served = count,
+		goal = goal,
+		counter = lea ~= "Hired",
+		button = button,
+		fresh = lea == "Ready",
+		blocked = button == "Locked" and count >= goal,
+	}
+end
+
+-- Ardoise du guichet « Clients servis : n / 20 » : montrée jusqu'à l'embauche de Léa, elle brille à 20.
+export type Slate = { shown: boolean, served: number, goal: number, glow: boolean }
+
+function HandsOnRules.Slate(served: unknown, lea: unknown): Slate
+	local goal = HandsOnStart.LeaUnlockServed
+	local count = servedOf(served)
+	return { shown = lea ~= "Hired", served = count, goal = goal, glow = count >= goal }
+end
+
+-- Compteur « €/s » du HUD : caché tant que la boucle est active ET que Léa n'a pas encore encaissé seule. Boucle
+-- éteinte : toujours montré (HUD inchangé).
+function HandsOnRules.IncomeShown(handsOn: unknown, leaCashed: unknown): boolean
+	return handsOn ~= true or leaCashed == true
+end
+
+-- Un client qui attend (tampon ou skis) depuis plus de ImpatientSeconds tape du pied.
+function HandsOnRules.Impatient(phase: unknown, waited: unknown): boolean
+	if phase ~= "WaitStamp" and phase ~= "WaitSkis" then
+		return false
+	end
+	return finite(waited) and (waited :: number) > HandsOnStart.ImpatientSeconds
+end
+
+-- Paires tenues : une seule = verticale contre l'épaule ; 2 et plus = fagot sous le bras.
+export type CarryLook = "None" | "Pair" | "Bundle"
+
+function HandsOnRules.CarryLook(count: unknown): CarryLook
+	if not finite(count) or (count :: number) < 1 then
+		return "None"
+	end
+	return if (count :: number) < 2 then "Pair" else "Bundle"
 end
 
 return table.freeze(HandsOnRules)
