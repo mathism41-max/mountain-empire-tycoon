@@ -6,6 +6,7 @@
 -- - Invite : celle du jeu (UI/Refonte, genre « HandsOn »), qui lit ICI son offre (GetOffer) et son appui (Activate).
 --   L'offre suit la même règle pure que le serveur (HandsOnRules.Where puis HandsOnRules.Prompt) : la distance au
 --   tapis ou au râtelier suffit, aucune ligne de vue. Active seulement quand un appui a un effet ; grisée sinon.
+--   Devant le PC allumé (lot 3) : « Ouvrir », qui ouvre son écran (Controllers/HandsOnPcController) sans rien envoyer.
 --   Activate renvoie l'intention CounterServe déjà existante (aucune donnée ; le serveur relit la place et la phase,
 --   et ignore un appui en double). Interrupteur allumé, l'ancienne invite du guichet n'est plus proposée (UI/Refonte).
 -- - Textes provisoires du lot 1 (8 mots au plus), ici et non dans UI/Strings tant que la boucle n'est pas validée.
@@ -27,6 +28,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
+local HandsOnPcController = require(script.Parent.HandsOnPcController)
 
 local HandsOnController = {}
 
@@ -43,12 +45,15 @@ local ATTR_PAID_COUNT = "HandsOnPaidCount"
 local GAIN_TAG = "HandsOnGain"
 local RACK_TAG = "HandsOnRack"
 local COUNTER_TAG = "HandsOnCounter"
+local PC_TAG = "HandsOnPc"
+local ATTR_PC = "HandsOnPc"
 
 -- Textes provisoires (lot 1).
 local TEXT = table.freeze({
 	Stamp = "Tamponner",
 	Take = "Prendre des skis",
 	Give = "Donner les skis",
+	Pc = "Ouvrir",
 	NoCustomer = "Personne au comptoir",
 	NeedSkis = "Va chercher les skis",
 })
@@ -145,12 +150,12 @@ end
 
 -- Invite à montrer (place affichée seulement : le serveur relit la sienne à l'appui).
 function HandsOnController.GetOffer(): Offer?
-	if not isOn() then
-		return nil
+	if not isOn() or HandsOnPcController.IsOpen() then
+		return nil -- écran du PC ouvert : il a ses propres appuis
 	end
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	local counter, rack = ownAnchor(COUNTER_TAG), ownAnchor(RACK_TAG)
+	local counter, rack, pc = ownAnchor(COUNTER_TAG), ownAnchor(RACK_TAG), ownAnchor(PC_TAG)
 	if root == nil or not root:IsA("BasePart") or counter == nil or rack == nil then
 		return nil
 	end
@@ -158,13 +163,15 @@ function HandsOnController.GetOffer(): Offer?
 	local where = HandsOnRules.Where(
 		feet,
 		Vector2.new(counter.Position.X, counter.Position.Z),
-		Vector2.new(rack.Position.X, rack.Position.Z)
+		Vector2.new(rack.Position.X, rack.Position.Z),
+		if pc then Vector2.new(pc.Position.X, pc.Position.Z) else nil
 	)
 	local offer = HandsOnRules.Prompt({
 		stamp = number(ATTR_STAMP),
 		skis = number(ATTR_SKIS),
 		carry = number(ATTR_CARRY),
 		carryMax = number(ATTR_CARRY_MAX),
+		pc = player:GetAttribute(ATTR_PC) == true,
 	}, where)
 	if offer == nil then
 		return nil
@@ -178,13 +185,21 @@ function HandsOnController.GetOffer(): Offer?
 		verb = TEXT[offer.action],
 		ready = offer.ready,
 		detail = detail,
-		anchor = (if offer.action == "Take" then rack.Position else counter.Position) + Vector3.new(0, 2.5, 0),
+		anchor = (if offer.action == "Take"
+			then rack.Position
+			elseif offer.action == "Pc" and pc then pc.Position
+			else counter.Position) + Vector3.new(0, 2.5, 0),
 	}
 end
 
 function HandsOnController.Activate()
 	local offer = HandsOnController.GetOffer()
-	if offer and offer.ready then
+	if offer == nil or not offer.ready then
+		return
+	end
+	if offer.id == "HandsOn:Pc" then
+		HandsOnPcController.Open() -- le PC : son écran s'ouvre ici, l'achat part de l'écran
+	else
 		Net.FireServer(Network.Names.CounterServe, "Tickets")
 	end
 end

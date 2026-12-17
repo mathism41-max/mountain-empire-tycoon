@@ -1,0 +1,110 @@
+--!strict
+-- MapSketchRules : plan schématique de la vallée vu de dessus (nouvelle boucle du début, lot 3, 2026-12-17) : règles pures du dessin de la Carte, partagées par la Carte de l'ordinateur (agir) et, plus tard, la carte de poche (se repérer). Propriétaire : lead-luau-developer.
+--
+-- - Entrée : des éléments en mètres du plan de la vallée (place, bâtiments, tracé d'une piste), chacun avec le palier
+--   à partir duquel il est « en couleur ». Sortie : les mêmes, ramenés dans un carré [0 ; 1] (même échelle sur les
+--   deux axes, centré, marge), le haut de la montagne en HAUT (y de l'écran vers le bas).
+-- - Brouillard : un élément est en couleur si son palier est atteint (Lit), sinon dans un léger brouillard.
+-- - Sélection : un seul élément sélectionnable à la fois (Selectable) ; les étapes d'un achat sur la Carte sont une
+--   liste (Steps) pour qu'une étape « Forme » s'ajoute plus tard entre « Choisir » et « Valider ».
+-- - Aucune instance, aucun argent, aucune décision de jeu : le serveur reste seul juge de l'achat.
+--
+-- API publique :
+--   MapSketchRules.Fit(items, margin?): { Shape }
+--   MapSketchRules.StartItems(counter, mat, rental, slope): { Item }
+--   MapSketchRules.Lit(shape, stage): boolean
+--   MapSketchRules.Selectable(shapes, offer): Shape?
+--   MapSketchRules.Steps / MapSketchRules.NextStep(step): Step?
+
+local MapSketchRules = {}
+
+export type Kind = "Place" | "Building" | "Slope"
+
+-- `points` : 1 point = un lieu (carré, rond) ; 2 points et plus = un tracé. Mètres du plan de la vallée.
+export type Item = { id: string, kind: Kind, points: { Vector2 }, stage: number }
+-- Mêmes éléments, points dans [0 ; 1] (x vers la droite, y vers le bas).
+export type Shape = { id: string, kind: Kind, points: { Vector2 }, stage: number }
+
+export type Step = "Choose" | "Confirm"
+
+-- Étapes d'un achat sur la Carte, dans l'ordre. Une étape « Shape » (forme de la piste) s'insérera ici.
+MapSketchRules.Steps = table.freeze({ "Choose", "Confirm" } :: { Step })
+
+local DEFAULT_MARGIN = 0.08
+
+local function finite(p: Vector2): boolean
+	return p.X == p.X and p.Y == p.Y and math.abs(p.X) < math.huge and math.abs(p.Y) < math.huge
+end
+
+function MapSketchRules.Fit(items: { Item }, margin: number?): { Shape }
+	local pad = math.clamp(margin or DEFAULT_MARGIN, 0, 0.4)
+	local minX, maxX, minY, maxY = math.huge, -math.huge, math.huge, -math.huge
+	for _, item in items do
+		for _, p in item.points do
+			if finite(p) then
+				minX, maxX = math.min(minX, p.X), math.max(maxX, p.X)
+				minY, maxY = math.min(minY, p.Y), math.max(maxY, p.Y)
+			end
+		end
+	end
+	local shapes: { Shape } = {}
+	if minX > maxX then
+		return shapes
+	end
+	local span = math.max(maxX - minX, maxY - minY, 1)
+	local scale = (1 - 2 * pad) / span
+	local offX = (1 - (maxX - minX) * scale) / 2
+	local offY = (1 - (maxY - minY) * scale) / 2
+	for _, item in items do
+		local points: { Vector2 } = {}
+		for _, p in item.points do
+			if finite(p) then
+				-- Le haut de la montagne (grand y) en haut de l'écran.
+				table.insert(points, Vector2.new(offX + (p.X - minX) * scale, offY + (maxY - p.Y) * scale))
+			end
+		end
+		if #points > 0 then
+			table.insert(shapes, { id = item.id, kind = item.kind, points = points, stage = item.stage })
+		end
+	end
+	return shapes
+end
+
+-- Éléments du tout début : la place (tapis), le guichet, la location, et le tracé de la piste verte A.
+-- Palier 0 : la place et ses bâtiments ; la piste est l'achat du palier 0 (en couleur dès qu'elle est proposée).
+function MapSketchRules.StartItems(counter: Vector2, mat: Vector2, rental: Vector2, slope: { Vector2 }): { Item }
+	local items: { Item } = {
+		{ id = "Plaza", kind = "Place", points = { mat }, stage = 0 },
+		{ id = "Counter", kind = "Building", points = { counter }, stage = 0 },
+		{ id = "Rental", kind = "Building", points = { rental }, stage = 0 },
+	}
+	if #slope >= 2 then
+		table.insert(items, { id = "GreenSlope", kind = "Slope", points = table.clone(slope), stage = 0 })
+	end
+	return items
+end
+
+function MapSketchRules.Lit(shape: Shape, stage: number): boolean
+	return shape.stage <= stage
+end
+
+-- Le seul élément sélectionnable : celui que le serveur propose à l'achat (nil = rien à choisir).
+function MapSketchRules.Selectable(shapes: { Shape }, offer: string?): Shape?
+	if offer == nil then
+		return nil
+	end
+	for _, shape in shapes do
+		if shape.id == offer then
+			return shape
+		end
+	end
+	return nil
+end
+
+-- Étape suivante ; nil après la dernière (l'achat part au serveur).
+function MapSketchRules.NextStep(step: Step): Step?
+	local index = table.find(MapSketchRules.Steps, step)
+	return if index then MapSketchRules.Steps[index + 1] else nil
+end
+
+return MapSketchRules

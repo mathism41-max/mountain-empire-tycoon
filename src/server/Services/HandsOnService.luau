@@ -92,6 +92,7 @@ local ATTR = table.freeze({
 	PcOffer = "HandsOnPcOffer", -- string? : seul achat proposé ("GreenSlope"), absent = rien à vendre
 	PcPrice = "HandsOnPcPrice", -- number : prix de cet achat
 	BuySeq = "HandsOnBuySeq", -- number : +1 à chaque achat réussi au PC (mise en scène du client)
+	PcAfford = "HandsOnPcAfford", -- boolean : le solde couvre le prix (affichage : prix grisé sinon)
 })
 
 local WOOD = Color3.fromHex("7A5433")
@@ -942,6 +943,8 @@ local function step(player: Player, now: number)
 			return
 		end
 	end
+	-- Affichage seulement (prix grisé au PC) : l'achat relit le solde. Sans effet si la valeur ne change pas.
+	player:SetAttribute(ATTR.PcAfford, (EconomyService.GetBalance(player) or 0) >= HandsOnStart.SlopePriceCents)
 	local after, events = HandsOnRules.Tick(session.state, now)
 	if events then
 		apply(player, session, after, events)
