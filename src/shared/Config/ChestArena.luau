@@ -346,6 +346,9 @@ export type ArenaTexts = {
 	OneIn: string, -- « 1 sur {n} »
 	OneInUnknown: string,
 	OneInTeaser: string, -- « {rarity} : {oneIn} ? » pendant la montée
+	VariantOneIn: string, -- « {variant} : {oneIn} » : version tirée (givré, diamant givré)
+	VariantFrost: string,
+	VariantDiamond: string,
 	ChooseDoor: string,
 	DoorHintPad: string,
 	DoorHintKeys: string,
@@ -1199,7 +1202,9 @@ local ChestArena: ChestArenaConfig = {
 	FloatPeriod = 3.2,
 	HaloTurnSeconds = 40,
 	-- Sons par moment. `id` VIDE : son pas encore envoyé (emplacement `slot` repris s'il est rempli, sinon silence).
-	-- Bruitages ElevenLabs choisis par Mathis à l'écoute le 17/12 (assets/audio/candidats/coffres-elevenlabs/ECOUTE.md).
+	-- Bruitages ElevenLabs choisis par Mathis à l'écoute le 17/12 (assets/audio/candidats/coffres-elevenlabs/ECOUTE.md),
+	-- joués à leur vitesse d'origine (pitch 1, comme à l'écoute) ; la montée voulue passe par l'argument de Play (palier,
+	-- tic, déplacement entre les portes).
 	Sounds = table.freeze({
 		WhooshIn = cue("", "", 0.6, 1, false, "Whoosh"), -- aspiration à l'appui
 		IceCrack = cue("", "", 0.5, 1, false, "Ice"), -- la ligne de glace se fend
@@ -1210,16 +1215,16 @@ local ChestArena: ChestArenaConfig = {
 		Pulse = cue("rbxassetid://107867791855080", "", 0.4, 1, true), -- battement grave pendant la montée
 		Palier = cue("rbxassetid://113148460903768", "", 0.6, 1, false, "Ding"), -- un ton plus haut à chaque palier
 		Hold = cue("", "", 0.5, 0.7, false, "Ice"), -- souffle retenu avant un palier
-		FalseEnd = cue("rbxassetid://130298462174669", "", 0.5, 0.6, false, "Whoosh"), -- tout retombe
-		Restart = cue("rbxassetid://139337107009472", "", 0.9, 0.8, false, "Lid"), -- ça repart d'un cran
+		FalseEnd = cue("rbxassetid://130298462174669", "", 0.5, 1, false, "Whoosh"), -- tout retombe
+		Restart = cue("rbxassetid://139337107009472", "", 0.9, 1, false, "Lid"), -- ça repart d'un cran
 		CounterTick = cue("rbxassetid://104032534726424", "", 0.25, 1, false, "Tick"), -- le compteur grimpe
-		Cracks = cue("rbxassetid://120094980062719", "", 0.6, 0.7, false, "Ice"), -- C : les fissures traversent la grotte
-		Shatter = cue("rbxassetid://124910922808914", "", 0.9, 0.9, false, "Ice"), -- C : la grotte vole en éclats
+		Cracks = cue("rbxassetid://120094980062719", "", 0.6, 1, false, "Ice"), -- C : les fissures traversent la grotte
+		Shatter = cue("rbxassetid://124910922808914", "", 0.9, 1, false, "Ice"), -- C : la grotte vole en éclats
 		SummitWind = cue("rbxassetid://103784344852571", "", 0.4, 1, true), -- C : vent au-dessus des nuages
-		DoorsIn = cue("rbxassetid://109942462191306", "", 0.5, 0.9, false, "Whoosh"),
-		DoorMove = cue("", "", 0.3, 1.2, false, "Tick"),
+		DoorsIn = cue("rbxassetid://109942462191306", "", 0.5, 1, false, "Whoosh"),
+		DoorMove = cue("rbxassetid://104032534726424", "", 0.15, 1), -- tic v3 du compteur, plus doux (plus l'ancien coup de bois)
 		DoorPick = cue("rbxassetid://104373591694528", "", 0.7, 1, false, "Ding"),
-		LidBurst = cue("rbxassetid://110390534666491", "", 0.9, 1, false, "Lid"), -- le couvercle (ou la porte) s'ouvre
+		LidBurst = cue("rbxassetid://110390534666491", "", 0.7, 1, false, "Lid"), -- le couvercle (ou la porte) s'ouvre
 		ItemRise = cue("", "", 0.5, 1.2, false, "Whoosh"),
 		RevealSting = cue("", "", 1.0, 1),
 		ItemLoop = cue("", "", 0.3, 1, true),
@@ -1422,6 +1427,10 @@ local ChestArena: ChestArenaConfig = {
 		OneIn = "1 sur {n}",
 		OneInUnknown = "1 sur ???",
 		OneInTeaser = "{rarity} : {oneIn} ?",
+		-- Décision du 17/12 : palier de la version (chiffre de l'objet EXACT).
+		VariantOneIn = "{variant} : {oneIn}",
+		VariantFrost = "Givré",
+		VariantDiamond = "Diamant givré",
 		ChooseDoor = "Choisis une porte",
 		DoorHintPad = "Gauche / droite, puis Croix",
 		DoorHintKeys = "Gauche / droite ou 1, 2, 3, puis E",

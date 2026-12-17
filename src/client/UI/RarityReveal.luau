@@ -766,7 +766,8 @@ local function doBurst(p: RarityRevealRules.Plan)
 	shockwaves(p)
 	rainLeft = p.sparkleRain
 	-- Dans l'arène (DEC-160) : le son de la rareté (et la cloche) est joué par l'arène, calé sur l'explosion ; le rejouer
-	-- ici le faisait passer deux fois. Le son du givre (variantSound) reste : l'arène ne le connaît pas.
+	-- ici le faisait passer deux fois. Écoute du 17/12 : l'ancien ding du givre (variantSound) passait par-dessus les sons
+	-- choisis ; dans l'arène il se tait aussi (son neuf du givré et du diamant à choisir).
 	if not arenaMode then
 		Feedback.PlayTone(p.sound, p.soundVolume, p.soundPitch)
 		local extra = p.extraSound
@@ -779,7 +780,7 @@ local function doBurst(p: RarityRevealRules.Plan)
 		end
 	end
 	local variantSound = p.variantSound
-	if variantSound then
+	if variantSound and not arenaMode then
 		task.delay(0.15, function()
 			if plan == p then
 				Feedback.PlayTone(variantSound, p.soundVolume, 1)
@@ -860,7 +861,9 @@ local function showCard()
 	continueButton.Text = if choice.secondary == "Later" then R.Later else R.Continue
 	if entry and entry.item.duplicate and entry.item.starAdded and (entry.item.stars or 0) >= 3 then
 		-- 3e étoile : petit saut des étoiles et fanfare (l'effet en plus est débloqué).
-		Feedback.PlayTone("JoyFanfare", 0.7, 1.05)
+		if not arenaMode then -- écoute du 17/12 : ancienne fanfare coupée dans l'arène (son à choisir)
+			Feedback.PlayTone("JoyFanfare", 0.7, 1.05)
+		end
 		if not Components.reducedMotion() then
 			local scale = starsLabel:FindFirstChildOfClass("UIScale") or make("UIScale", { Scale = 1 }, starsLabel)
 			scale.Scale = 1.6

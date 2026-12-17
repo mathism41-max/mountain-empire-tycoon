@@ -41,7 +41,16 @@ export type TimedEvent = { at: number, name: string, index: number?, rarity: str
 -- Chances « 1 sur X » d'un coffre : une valeur par palier (croissantes), et la vraie chance de l'objet.
 -- `paliers` : vraie chance de la rareté de chaque palier ; `next` / `nextRarity` : vraie chance de la rareté SUIVANTE
 -- (celle que le joueur espère, affichée pendant la montée, décision du 17/12) ; `final` : vraie chance de l'objet.
-export type CounterValues = { paliers: { number }, next: { number }, nextRarity: { string }, final: number }
+-- base : chance de l'objet toutes versions ; final : chance de l'objet EXACT (version comprise) ; variant : version
+-- tirée quand elle change le chiffre (palier de la version, juste avant la révélation).
+export type CounterValues = {
+	paliers: { number },
+	next: { number },
+	nextRarity: { string },
+	base: number,
+	final: number,
+	variant: string?,
+}
 
 local INF = math.huge
 local TAU = 2 * math.pi
@@ -673,15 +682,29 @@ end
 function ChestArenaRules.CounterValues(timeline: Timeline, request: ArenaRequest): CounterValues
 	local odds = ChestArenaRules.OddsFor(request.kind, request.ice, request.tier)
 		or ChestArenaRules.OddsFor(EconomyShop.SingleChest.Kind, nil, request.tier)
+	local by = request.oneInBy
+	-- Décision du 17/12 : chiffres au niveau de l'OBJET (un objet de la rareté), comme la fenêtre « ? ». Ceux du serveur
+	-- d'abord (chances de CETTE ouverture : garantie, palier, sans doublon) ; sinon les chances affichées du coffre.
+	-- Table du serveur présente : elle seule fait foi (une rareté absente, ex. sous le plancher d'une garantie due, est
+	-- IMPOSSIBLE à cette ouverture : le palier garde la valeur d'avant, jamais les chances affichées du coffre).
+	local function objectOneIn(rarity: string): number?
+		if by ~= nil then
+			local served = by[rarity]
+			return if typeof(served) == "number" and served >= 1 then served else nil
+		end
+		if rarity == "Limited" then
+			return limitedOneIn(request.kind)
+		end
+		local one = ChestArenaRules.RarityOneIn(odds, rarity)
+		return if one then one * ChestArenaRules.DrawableCount(rarity) else nil
+	end
 	local values: { number } = {}
 	local nexts: { number } = {}
 	local nextRarities: { string } = {}
 	local previous = 1
 	local previousNext = 1
 	for _, p in timeline.paliers do
-		local v = if p.rarity == "Limited"
-			then limitedOneIn(request.kind)
-			else ChestArenaRules.RarityOneIn(odds, p.rarity)
+		local v = objectOneIn(p.rarity)
 		previous = math.max(previous, v or previous)
 		table.insert(values, previous)
 		-- Rareté suivante : la première au-dessus qui figure dans les chances (sinon la rareté du palier elle-même).
@@ -689,7 +712,7 @@ function ChestArenaRules.CounterValues(timeline: Timeline, request: ArenaRequest
 		if p.rarity ~= "Limited" then
 			for _, spec in Rarities.List do
 				if ChestArenaRules.Rank(spec.id) > ChestArenaRules.Rank(p.rarity) and spec.id ~= "Limited" then
-					local w = ChestArenaRules.RarityOneIn(odds, spec.id)
+					local w = objectOneIn(spec.id)
 					if w then
 						teaser, teaserValue = spec.id, w
 						break
@@ -701,11 +724,17 @@ function ChestArenaRules.CounterValues(timeline: Timeline, request: ArenaRequest
 		table.insert(nexts, previousNext)
 		table.insert(nextRarities, teaser)
 	end
+	local base = objectOneIn(request.winner.rarity) or previous
+	local final = ChestArenaRules.ItemOneIn(request) or base
+	local variant = request.variant
+	local hasVariant = (variant == "Frost" or variant == "DiamondFrost") and final > base
 	return {
 		paliers = values,
 		next = nexts,
 		nextRarity = nextRarities,
-		final = ChestArenaRules.ItemOneIn(request) or previous,
+		base = if hasVariant then base else final,
+		final = final,
+		variant = if hasVariant then variant else nil,
 	}
 end
 
@@ -733,11 +762,27 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 		logLerp(previous, current, ChestArenaRules.Ease("OutCubic", (t - p[index].start) / math.max(climb, 1e-3)))
 	local from = if tl.sequence == "C" and tl.mode == "Full" then tl.riseEnd else tl.openAt
 	local teaser: string? = values.nextRarity[index]
+	local variant: string? = nil
 	if t >= from then
-		-- L'objet sort : on quitte la rareté espérée pour la vraie chance de l'objet (elle peut être plus basse).
+		-- L'objet sort : on quitte la rareté espérée pour la vraie chance de l'objet (elle peut être plus basse). Version
+		-- givrée ou diamant (décision du 17/12) : 1re moitié jusqu'à la chance de l'objet, 2e moitié jusqu'à celle de
+		-- l'objet EXACT, le nom de la version écrit devant (dernier palier).
 		teaser = nil
 		local start = values.paliers[index] or 1
-		value = logLerp(start, values.final, ChestArenaRules.Ease("InOutSine", window(t, from, tl.revealAt)))
+		local k = window(t, from, tl.revealAt)
+		if values.variant ~= nil then
+			if k < 0.5 then
+				value = logLerp(start, values.base, ChestArenaRules.Ease("InOutSine", k * 2))
+			else
+				variant = values.variant
+				value = logLerp(values.base, values.final, ChestArenaRules.Ease("InOutSine", k * 2 - 1))
+			end
+		else
+			value = logLerp(start, values.final, ChestArenaRules.Ease("InOutSine", k))
+		end
+	end
+	if t >= tl.revealAt then
+		variant = values.variant
 	end
 	local hidden = (t >= tl.shatterAt and t < tl.riseEnd) or (t >= tl.bugAt and t < tl.openAt)
 	return {
@@ -746,6 +791,7 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 		visible = not hidden,
 		final = t >= tl.revealAt,
 		teaser = teaser,
+		variant = variant,
 	}
 end
 
@@ -773,6 +819,19 @@ end
 -- Texte du compteur : « Divin : 1 sur 1 000 ? » pendant la montée (rareté espérée), « 1 sur 375 » pour l'objet.
 function ChestArenaRules.CounterLabel(state: CounterState): string
 	local base = ChestArenaRules.FormatOneIn(state.value)
+	local variant = state.variant
+	if variant ~= nil then
+		-- « Diamant givré : 1 sur 1 200 000 » (décision du 17/12 : palier de la version, chiffre de l'objet exact).
+		local texts = ChestArena.Texts
+		local name = if variant == "DiamondFrost" then texts.VariantDiamond else texts.VariantFrost
+		local text = string.gsub(texts.VariantOneIn, "{variant}", function()
+			return name
+		end)
+		text = string.gsub(text, "{oneIn}", function()
+			return base
+		end)
+		return text
+	end
 	local teaser = state.teaser
 	if teaser == nil then
 		return base

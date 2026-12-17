@@ -417,6 +417,82 @@ function ChestRules.RollVariant(odds: OpenOdds, rarity: string, rng: Random): Ch
 	return "Normal"
 end
 
+-- Vraie chance d'un objet EXACT, « 1 sur N » (décision du créateur du 17/12 : de vrais chiffres partout, énormes parce
+-- qu'ils visent l'objet exact). UNE fonction pour le serveur (résultat d'ouverture, compteur de l'arène) ET pour la
+-- fenêtre « ? » (ChestOddsRules.View) : les deux ne peuvent pas diverger. Calculée sur LA table du tirage (`odds` :
+-- garantie, palier, glace, sans doublon, chance de variantes déjà appliqués) :
+--   objet de rareté r : (1 - m / L) × w(r) / Σw × 1 / n(r)   (m Limited restants sur 1 sur L ; n(r) : objets tirables)
+--   Limited : 1 / L
+--   × variante : "Frost" (1 - d) × f, d = chance du diamant si le rang le permet ; "DiamondFrost" d (rang >= minimum) ;
+--   "Normal" ou absent : 1 (chance de l'objet, toutes versions). Potion et Limited : jamais de variante (nil).
+-- `item` (facultatif) : une potion n'a ni givré ni diamant. nil : rareté absente de la table, ou variante impossible.
+-- Arrondi à l'entier le plus proche (au moins 1).
+function ChestRules.ItemOneIn(odds: OpenOdds, rarity: string, variant: string?, item: string?): number?
+	if odds.total <= 0 then
+		return nil
+	end
+	local wantVariant = variant == "Frost" or variant == "DiamondFrost"
+	local m = #odds.limiteds
+	local l = odds.limitedOneIn
+	local p: number
+	if rarity == LIMITED then
+		if m <= 0 or l <= 0 or wantVariant then
+			return nil
+		end
+		p = 1 / l
+	else
+		local weight = 0
+		for _, line in odds.rarities do
+			if line.rarity == rarity then
+				weight = line.weight
+				break
+			end
+		end
+		local pool = ChestRules.PoolFor(odds, rarity)
+		if weight <= 0 or pool == nil or #pool == 0 then
+			return nil
+		end
+		local share = if m > 0 and l > m then 1 - m / l else 1
+		p = share * weight / odds.total / #pool
+		if wantVariant then
+			if item ~= nil and ChestRules.IsPotion(item) then
+				return nil
+			end
+			local diamondOk = (RANK[rarity] or 0) >= odds.diamondMinRank
+			local d = if diamondOk then odds.diamondPpm / PPM else 0
+			if variant == "DiamondFrost" then
+				if not diamondOk then
+					return nil
+				end
+				p *= d
+			else
+				p *= (1 - d) * odds.frostPpm / PPM
+			end
+		end
+	end
+	if p <= 0 then
+		return nil
+	end
+	return math.max(1, math.floor(1 / p + 0.5))
+end
+
+-- « 1 sur N » d'UN objet de chaque rareté de la table (toutes versions) : paliers et rareté espérée du compteur de
+-- l'arène, calculés par le serveur à l'ouverture (même fonction que la fenêtre « ? »).
+function ChestRules.OneInByRarity(odds: OpenOdds): { [string]: number }
+	local out: { [string]: number } = {}
+	for _, line in odds.rarities do
+		local n = ChestRules.ItemOneIn(odds, line.rarity)
+		if n ~= nil then
+			out[line.rarity] = n
+		end
+	end
+	local limited = ChestRules.ItemOneIn(odds, LIMITED)
+	if limited ~= nil then
+		out[LIMITED] = limited
+	end
+	return out
+end
+
 -- v7 : une potion n'a ni givré, ni diamant, ni étoile (COFFRES_V7 §5.4).
 function ChestRules.IsPotion(item: string): boolean
 	local entry = Catalog.ById[item]

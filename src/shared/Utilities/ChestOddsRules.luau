@@ -223,6 +223,10 @@ function ChestOddsRules.View(input: OddsInput): (OddsView?, Exact?)
 				pct = itemPct,
 				owned = owned,
 				shards = shardsFor(id, line.rarity, owned, input.charges),
+				-- Décision du 17/12 : même fonction que le compteur de l'arène (ChestRules.ItemOneIn).
+				oneIn = ChestRules.ItemOneIn(odds, line.rarity, nil, id),
+				frostOneIn = ChestRules.ItemOneIn(odds, line.rarity, "Frost", id),
+				diamondOneIn = ChestRules.ItemOneIn(odds, line.rarity, "DiamondFrost", id),
 			})
 			exact.items[id] = itemNum
 			exact.sum += itemNum
@@ -236,7 +240,13 @@ function ChestOddsRules.View(input: OddsInput): (OddsView?, Exact?)
 		local items: { Chest.OddsViewItem } = {}
 		local itemPct = show(100 * itemNum / denominator)
 		for _, id in odds.limiteds do
-			table.insert(items, { id = id, pct = itemPct, owned = false, shards = nil })
+			table.insert(items, {
+				id = id,
+				pct = itemPct,
+				owned = false,
+				shards = nil,
+				oneIn = ChestRules.ItemOneIn(odds, LIMITED),
+			})
 			exact.items[id] = itemNum
 			exact.sum += itemNum
 		end

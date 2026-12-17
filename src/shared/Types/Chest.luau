@@ -250,7 +250,11 @@ export type OpenResult = {
 	secret: string?,
 	bagFull: boolean, -- objet à utiliser gagné alors que le sac est plein (il reste dans la Collection)
 	charges: number?, -- v7 : potion : charges APRÈS ce tirage
-	oneIn: number?, -- DEC-188 : vraie chance de CET objet (« 1 sur N », chances de l'ouverture), compteur de l'arène
+	-- DEC-188, puis décision du 17/12 : vraie chance de CET objet dans CETTE version (givré, diamant givré), « 1 sur N »,
+	-- chances de l'ouverture (ChestRules.ItemOneIn, même fonction que la fenêtre « ? ») : compteur de l'arène.
+	oneIn: number?,
+	-- « 1 sur N » d'UN objet de chaque rareté à cette ouverture (ChestRules.OneInByRarity) : paliers du compteur.
+	oneInBy: { [string]: number }?,
 }
 
 -- Charge utile de ChestResult (serveur -> client qui a ouvert) : genre, résultats, compteurs de pitié du genre AVANT
@@ -279,6 +283,11 @@ export type OddsViewItem = {
 	pct: number, -- chance de CET objet
 	owned: boolean, -- déjà possédé (doublon possible : la ligne reste)
 	shards: number?, -- déjà possédé : éclats donnés par un doublon ; absent si non possédé ou potion qui gagne une charge
+	-- Décision du 17/12 (ChestRules.ItemOneIn, même fonction que le compteur de l'arène) : « 1 sur N » de cet objet,
+	-- de sa version givrée et de sa version diamant givré (absent : impossible, potion, Limited, rang trop bas).
+	oneIn: number?,
+	frostOneIn: number?,
+	diamondOneIn: number?,
 }
 export type OddsViewRarity = {
 	rarity: CosmeticRarity, -- ordre de Config/Rarities ; "Limited" : groupe des Limited de coffre non possédés

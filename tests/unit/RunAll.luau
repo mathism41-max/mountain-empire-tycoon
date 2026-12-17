@@ -254,6 +254,7 @@ local EXPECTED_SPECS = {
 	"CameraShell.spec",
 	-- DEC-133 (2026-12-10 soir) : arène 3D d'ouverture des coffres (durées par rareté, roue, cercle, leurres, mouvements).
 	"ChestArena.spec",
+	"ChestExactOdds.spec", -- 2026-12-17 : vrais chiffres de l'objet exact (compteur = fenêtre « ? »)
 	-- Lot Lead 2 « monde vivant » (2026-12-10, DEC-103) : traces de pas et de skis, neige des sapins, fumée des cheminées.
 	"SnowLife.spec",
 	-- Monde vivant 2 (2026-12-10, DEC-103) : chamois de la crête, enfant au forfait (cadence rare, exclusions).

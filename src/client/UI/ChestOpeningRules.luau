@@ -229,7 +229,15 @@ export type ArenaWinner = {
 	category: string?,
 }
 
-export type ArenaRequestOut = { winner: ArenaWinner, kind: string?, ice: string?, oneIn: number? }
+export type ArenaRequestOut = {
+	winner: ArenaWinner,
+	kind: string?,
+	ice: string?,
+	oneIn: number?,
+	oneInBy: { [string]: number }?,
+	variant: string?,
+	serial: number?,
+}
 
 export type ArenaOptionsOut = {
 	reducedMotion: boolean,
@@ -252,6 +260,31 @@ function ChestOpeningRules.UseArena(count: number, hasArena: boolean, stripsForB
 	end
 	local strips = if stripsForBatch ~= nil then stripsForBatch else ChestOpeningRules.StripsForBatch
 	return count == 1 or strips ~= true
+end
+
+-- Table « rareté -> 1 sur N » du serveur, assainie (entiers 1..2^53, au plus 16 lignes) ; nil si vide ou absente.
+local function oneInTable(raw: unknown): { [string]: number }?
+	if typeof(raw) ~= "table" then
+		return nil
+	end
+	local out: { [string]: number } = {}
+	local count = 0
+	for key, value in raw :: any do
+		if
+			typeof(key) == "string"
+			and typeof(value) == "number"
+			and value == value
+			and value >= 1
+			and value < 2 ^ 53
+		then
+			out[key] = math.floor(value)
+			count += 1
+			if count >= 16 then
+				break
+			end
+		end
+	end
+	return if count > 0 then out else nil
 end
 
 -- Demande pour l'arène (Types/ChestArena.ArenaRequest) à partir du résultat DÉJÀ tiré par le serveur. Objet secret :
@@ -283,6 +316,20 @@ function ChestOpeningRules.ArenaRequest(item: any, kind: string?, ice: string?):
 				and item.oneIn >= 1
 				and item.oneIn < 2 ^ 53
 			then math.floor(item.oneIn)
+			else nil,
+		-- Décision du 17/12 : paliers du compteur au niveau de l'objet (serveur, ChestRules.OneInByRarity) et palier de
+		-- la version (givré, diamant givré) ; numéro du diamant en badge. Objet secret : rien.
+		oneInBy = if secret then nil else oneInTable(item.oneInBy),
+		variant = if not secret and (item.variant == "Frost" or item.variant == "DiamondFrost")
+			then item.variant
+			else nil,
+		serial = if not secret
+				and item.variant == "DiamondFrost"
+				and typeof(item.serial) == "number"
+				and item.serial == item.serial
+				and item.serial >= 1
+				and item.serial < 2 ^ 53
+			then math.floor(item.serial)
 			else nil,
 	}
 end

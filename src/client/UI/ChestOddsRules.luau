@@ -15,7 +15,17 @@ local RobuxShopRules = require(script.Parent:WaitForChild("RobuxShopRules"))
 
 local ChestOddsRules = {}
 
-export type Item = { id: string, pct: number, owned: boolean, shards: number? }
+-- oneIn / frostOneIn / diamondOneIn : « 1 sur N » de l'objet exact, de sa version givrée et diamant givré (serveur,
+-- ChestRules.ItemOneIn : la même fonction que le compteur de l'arène ; décision du créateur du 17/12).
+export type Item = {
+	id: string,
+	pct: number,
+	owned: boolean,
+	shards: number?,
+	oneIn: number?,
+	frostOneIn: number?,
+	diamondOneIn: number?,
+}
 export type Rarity = { rarity: string, pct: number, items: { Item } }
 export type Pity = { opens: number, threshold: number, guarantee: string, pctNext: number? }
 export type Luck = { cups: number, bonusPct: number }
@@ -149,7 +159,18 @@ local function sanitizeItem(raw: any): Item?
 		return nil -- chance nulle : pas une issue possible
 	end
 	local shards = if finite(raw.shards) and raw.shards > 0 then math.floor(raw.shards) else nil
-	return { id = raw.id, pct = math.min(raw.pct, 100), owned = raw.owned == true, shards = shards }
+	local function oneIn(value: any): number?
+		return if finite(value) and value >= 1 and value < 2 ^ 53 then math.floor(value) else nil
+	end
+	return {
+		id = raw.id,
+		pct = math.min(raw.pct, 100),
+		owned = raw.owned == true,
+		shards = shards,
+		oneIn = oneIn(raw.oneIn),
+		frostOneIn = oneIn(raw.frostOneIn),
+		diamondOneIn = oneIn(raw.diamondOneIn),
+	}
 end
 
 -- Vue assainie, ou nil si rien d'affichable (pas de table, aucune issue). Objets en double : le 1er reçu ; raretés
@@ -359,13 +380,25 @@ function ChestOddsRules.Rows(view: View, strings: any, rarityStrings: any?, name
 		})
 		for _, item in group.items do
 			local notes: { string } = {}
-			local oneIn = if group.rarity == "Limited" then ChestOddsRules.OneIn(item.pct) else nil
-			if oneIn then
-				table.insert(notes, fill(strings.OneIn, { n = ChestOddsRules.Group(oneIn, english) }))
-			end
+			-- « déjà possédé → N éclats » en premier : la ligne est coupée en fin (relecture QA du 17/12).
 			local owned = ChestOddsRules.OwnedNote(item, strings)
 			if owned then
 				table.insert(notes, owned)
+			end
+			-- « 1 sur N » de l'objet exact (serveur), sinon déduit du pourcentage (Limited : 1 sur 25 000) ; puis ses
+			-- versions givrée et diamant givré (décision du 17/12 : les mêmes chiffres que le compteur de l'arène).
+			local oneIn = item.oneIn or (if group.rarity == "Limited" then ChestOddsRules.OneIn(item.pct) else nil)
+			if oneIn then
+				table.insert(notes, fill(strings.OneIn, { n = ChestOddsRules.Group(oneIn, english) }))
+			end
+			if item.frostOneIn and strings.FrostOneIn then
+				table.insert(notes, fill(strings.FrostOneIn, { n = ChestOddsRules.Group(item.frostOneIn, english) }))
+			end
+			if item.diamondOneIn and strings.DiamondOneIn then
+				table.insert(
+					notes,
+					fill(strings.DiamondOneIn, { n = ChestOddsRules.Group(item.diamondOneIn, english) })
+				)
 			end
 			table.insert(rows, {
 				kind = "Item",

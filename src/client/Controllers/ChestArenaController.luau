@@ -43,8 +43,8 @@
 --   game.Players.LocalPlayer:SetAttribute("MET_DebugArena", "Legendary")   -- barre de commande, vue Client
 --   Raretés : Common, Rare, Epic, Legendary, Mythic, Divine, Limited.
 --   "<Rareté>[:reduced][:fast][:short][:off][:noflash][:hold][:bug][:free][:obsidian][:kind=Pine][:ice=Epic]
---   [:tier=3][:oneIn=1234][:chest=Limited]", "Lot" (3 coffres au hasard), "Lot=Common,Epic,Limited", "All" (les 7
---   raretés à la suite), "Chests" (les 7 peaux), "Skip", "Close". Ce qui suit « # » est ignoré ("Epic#2").
+--   [:tier=3][:oneIn=1234][:variant=Frost|DiamondFrost][:chest=Limited]", "Lot" (3 coffres au hasard), "Lot=Common,Epic,Limited", "All" (les 7
+--   raretés à la suite ; « variant » n'ajoute la mention de version qu'avec un « oneIn » plus grand que l'objet), "Chests" (les 7 peaux), "Skip", "Close". Ce qui suit « # » est ignoré ("Epic#2").
 
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -211,6 +211,8 @@ ChestArenaController.Finished = Signal.new() :: Signal.Signal<ArenaOutcome>
 
 local player = Players.LocalPlayer
 local current: Playback? = nil
+-- Décalage du son de l'objet après le couvercle (écoute du 17/12).
+local BURST_AFTER_LID = 0.2
 local bound = false
 local R = ChestArenaRules
 
@@ -1346,7 +1348,14 @@ local function onEvent(p: Playback, scene: Scene, ev: TimedEvent, t: number)
 		haptic("BugBlack")
 	elseif name == "BurstSound" then
 		-- Un choix de porte rapide fait sauter la scène : le son de l'objet reprend d'autant plus loin.
-		p.burstSoundOk = ArenaAudio.Burst(tl.sound, plan.rarity, math.max(0, t - ev.at))
+		-- Écoute de Mathis (17/12) : couvercle et son de l'objet partaient ensemble ; le couvercle d'abord, l'impact du son
+		-- de l'objet BURST_AFTER_LID s plus tard.
+		local skipBy = math.max(0, t - ev.at)
+		task.delay(BURST_AFTER_LID, function()
+			if current == p then
+				p.burstSoundOk = ArenaAudio.Burst(tl.sound, plan.rarity, skipBy)
+			end
+		end)
 	elseif name == "Open" then
 		local fx = p.fx
 		if fx then
@@ -2224,6 +2233,8 @@ local function debugCommand(raw: string)
 			base.tier = tonumber(value)
 		elseif key == "oneIn" then
 			base.oneIn = tonumber(value)
+		elseif key == "variant" then
+			base.variant = value
 		elseif key == "chest" then
 			if not R.IsRarity(value) then
 				warn(

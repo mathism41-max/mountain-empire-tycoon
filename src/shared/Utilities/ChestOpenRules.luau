@@ -197,9 +197,10 @@ local function draw(
 	return result
 end
 
--- DEC-188 : chances de l'ouverture AVANT le tirage (même table que Draw : garantie, palier, glace) ; renvoie une
--- fonction rareté -> « 1 sur N » d'UN objet de cette rareté (nil si inconnue).
-local function itemOneIn(input: BatchInput, state: Chest.DrawState, pity: { number }): (rarity: string) -> number?
+-- DEC-188 : chances de l'ouverture AVANT le tirage (même table que Draw : garantie, palier, glace, sans doublon, chance
+-- de variantes). Décision du 17/12 : la vraie chance de l'objet EXACT (variante comprise) vient de
+-- ChestRules.ItemOneIn, la même fonction que la fenêtre « ? » (ChestOddsRules.View).
+local function openOdds(input: BatchInput, state: Chest.DrawState, pity: { number }): Chest.OpenOdds?
 	local odds = ChestRules.Odds(input.kind, {
 		pity = pity,
 		globe = input.globe,
@@ -209,22 +210,10 @@ local function itemOneIn(input: BatchInput, state: Chest.DrawState, pity: { numb
 		noDuplicate = input.noDuplicate,
 		tier = input.tier,
 	})
-	return function(rarity: string): number?
-		if odds == nil or odds.total <= 0 then
-			return nil
-		end
-		if rarity == "Limited" then
-			return if odds.limitedOneIn > 0 then odds.limitedOneIn else nil
-		end
-		for _, line in odds.rarities do
-			if line.rarity == rarity and line.weight > 0 then
-				local pool = ChestRules.PoolFor(odds, rarity)
-				local n = if pool then math.max(#pool, 1) else 1
-				return math.max(1, math.floor(odds.total * n / line.weight + 0.5))
-			end
-		end
+	if odds == nil or odds.total <= 0 then
 		return nil
 	end
+	return odds
 end
 
 local RANK_OF: { [string]: number } = {}
@@ -278,7 +267,7 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 			break
 		end
 		-- QA m1 : le forçage ne vaut que pour le 1er coffre du lot.
-		local oneIn = itemOneIn(input, state, pity)
+		local odds = openOdds(input, state, pity)
 		local drawn = draw(input, state, pity, rng, position == 1)
 		if drawn == nil then
 			out.stopped = "Invalid"
@@ -330,7 +319,10 @@ function ChestOpenRules.Batch(input: BatchInput, rng: Random): BatchResult
 			secret = secret,
 			bagFull = bagFull,
 			charges = if ChestRules.IsPotion(drawn.item) then (state.charges or {})[drawn.item] or 0 else nil,
-			oneIn = oneIn(drawn.rarity), -- DEC-188 : vraie chance de CET objet, « 1 sur N » (compteur de l'arène)
+			-- Vraie chance de CET objet dans CETTE version (« 1 sur N », compteur de l'arène = fenêtre « ? ») ; oneInBy :
+			-- un objet de chaque rareté (paliers du compteur), même table.
+			oneIn = if odds then ChestRules.ItemOneIn(odds, drawn.rarity, drawn.variant, drawn.item) else nil,
+			oneInBy = if odds then ChestRules.OneInByRarity(odds) else nil,
 		})
 		history = CollectionSave.PushHistory(history, {
 			at = input.now,

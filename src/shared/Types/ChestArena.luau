@@ -44,6 +44,12 @@ export type ArenaRequest = {
 	-- Vraie chance de l'objet, « 1 sur N », quand l'appelant l'a (résultat du serveur). Absent : calculée par
 	-- ChestArenaRules.ItemOneIn depuis les chances affichées du coffre (genre, glace, palier).
 	oneIn: number?,
+	-- Décision du 17/12 (vrais chiffres de l'objet EXACT) : « 1 sur N » d'un objet de chaque rareté à cette ouverture
+	-- (serveur, ChestRules.OneInByRarity) pour les paliers et la rareté espérée ; absent : calculé depuis les chances du
+	-- coffre. variant : version tirée ("Frost" | "DiamondFrost") -> dernier palier du compteur ; serial : n° du diamant.
+	oneInBy: { [string]: number }?,
+	variant: string?,
+	serial: number?,
 	-- Coffre GRATUIT gagné en jeu, marqué par le SERVEUR. Seul cas où le faux bug peut jouer (DEC-188 point 2). Le
 	-- résultat du serveur ne porte pas encore cette information (2026-12-16) : faux bug coupé (Config.FakeBug.enabled).
 	free: boolean?,
@@ -151,6 +157,7 @@ export type CounterState = {
 	visible: boolean,
 	final: boolean,
 	teaser: string?,
+	variant: string?, -- décision du 17/12 : version tirée ("Frost" | "DiamondFrost") écrite devant le chiffre
 }
 
 -- Repère son, particules ou vibration (signal Cue du contrôleur).
