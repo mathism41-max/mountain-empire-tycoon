@@ -425,9 +425,80 @@ local function buildRack(folder: Folder, at: Vector3, face: Vector3, colors: { C
 	return hold
 end
 
--- Planque du PC (storyboard du 17/12) : UNE pièce en bois construite ici, en pièces simples (aucun modèle importé,
--- aucune lumière dynamique en plus de UNE PointLight faible dans la lampe, allumée avec le PC). `center` : centre du
--- sol ; `door` : sens de la porte (vers le tapis). Repère : -Z = porte, +Z = mur du fond (bureau contre lui).
+-- Mobilier de la planque (nuit du 18/12) : modèles de l'Art copiés depuis MET_Assets (6 au plus, budget mobile),
+-- 1er chemin présent de chaque liste. Absent : l'ancien bloc reste (bureau, lampe) ou rien (les autres).
+local ROOM_FURNITURE = table.freeze({
+	Desk = { "Tree/MET_Tree_ControlDesk", "KitInterior/MET_KitIn_TableLong", "Tree/MET_Tree_StampDesk" },
+	Chair = { "KitInterior/MET_KitIn_Chair_Inn" },
+	Shelf = { "KitInterior/MET_KitIn_HelmetShelf" },
+	Lamp = { "KitInterior/MET_KitIn_FloorLamp", "KitInterior/MET_KitIn_Nightstand_Lamp" },
+	Rug = { "KitInterior/MET_KitIn_Rug_8" },
+	Stove = { "KitInterior/MET_KitIn_Stove_Iron" },
+})
+
+type Furnish = {
+	paths: { string },
+	fit: Vector3, -- largeur, hauteur, profondeur au plus (axes du modèle, avant rotation), en studs
+	exactHeight: boolean, -- vrai : hauteur visée exactement (agrandi si besoin), plafonnée par largeur et profondeur
+	turn: number, -- degrés autour de Y ; 0 : façade (-Z) vers la porte
+	place: (Vector3) -> Vector3, -- taille tournée -> centre de l'emprise au sol, repère de la pièce
+	solid: boolean, -- collision gardée (telle qu'importée)
+}
+
+-- Meuble de l'Art : COPIE du modèle (la source n'est jamais touchée), lumières et scripts retirés, pièces ancrées sans
+-- contact ni rayon, réduit par ScaleTo pour tenir dans `fit`, posé sur le sol de la pièce. nil : absent.
+local function furnish(parent: Instance, frame: CFrame, spec: Furnish): (Model?, Vector3)
+	local source: Instance? = nil
+	for _, path in spec.paths do
+		source = BuildingModels.FindAsset(path)
+		if source then
+			break
+		end
+	end
+	if source == nil or not source:IsA("Model") then
+		warnMissing(spec.paths[1])
+		return nil, Vector3.zero
+	end
+	local model = source:Clone() :: Model
+	for _, item in model:GetDescendants() do
+		if item:IsA("Light") or item:IsA("BaseScript") then
+			item:Destroy() -- UNE seule lumière dans la planque : celle de la lampe, posée par buildRoom
+		elseif item:IsA("BasePart") then
+			item.Anchored = true
+			item.CanCollide = spec.solid and item.CanCollide
+			item.CanQuery = false
+			item.CanTouch = false
+		end
+	end
+	local _, size = model:GetBoundingBox()
+	if size.X <= 0 or size.Y <= 0 or size.Z <= 0 then
+		model:Destroy()
+		return nil, Vector3.zero
+	end
+	local scale = math.min(spec.fit.X / size.X, spec.fit.Y / size.Y, spec.fit.Z / size.Z)
+	if not spec.exactHeight then
+		scale = math.min(scale, 1) -- seulement réduit
+	end
+	if math.abs(scale - 1) > 1e-3 then
+		model:ScaleTo(model:GetScale() * scale)
+	end
+	size *= scale
+	local c, s = math.abs(math.cos(math.rad(spec.turn))), math.abs(math.sin(math.rad(spec.turn)))
+	local turned = Vector3.new(c * size.X + s * size.Z, size.Y, s * size.X + c * size.Z)
+	local spot = spec.place(turned)
+	model:PivotTo(frame * CFrame.new(spot) * CFrame.Angles(0, math.rad(spec.turn), 0))
+	-- Le pivot de l'Art n'est pas toujours au sol au centre : on recale la boîte englobante sur le point visé.
+	local box, boxSize = model:GetBoundingBox()
+	local bottom = box.Position - Vector3.new(0, boxSize.Y / 2, 0)
+	model:PivotTo(model:GetPivot() + ((frame * spot) - bottom))
+	model.Parent = parent
+	return model, turned
+end
+
+-- Planque du PC (storyboard du 17/12) : UNE pièce en bois (murs, sol, toit en pièces simples), meublée de modèles de
+-- l'Art (ROOM_FURNITURE : bureau, chaise, étagère, lampe, tapis, poêle ; blocs d'avant si absents), UNE PointLight
+-- faible dans la lampe, allumée avec le PC. `center` : centre du sol ; `door` : sens de la porte (vers le tapis).
+-- Repère : -Z = porte, +Z = mur du fond (bureau contre lui).
 -- Murs, sol, toit et bureau ont une collision ; les petits objets n'en ont pas. Ancres : PcAnchor sur l'écran (son
 -- LookVector regarde la porte : invite et caméra du client, place du PC lue par le serveur à l'appui) ; RoomAnchor,
 -- boîte de l'intérieur (tag HandsOnRoom : vue 1re personne, Controllers/HandsOnCameraController).
@@ -483,36 +554,115 @@ local function buildRoom(folder: Folder, center: Vector3, door: Vector3): (BaseP
 		Color3.fromHex("F2F5F8"),
 		Enum.Material.Snow
 	)
-	-- Bureau contre le mur du fond : plateau et deux pieds (3 pièces).
+	-- Bureau contre le mur du fond, sous l'écran (PcAnchor ne bouge pas) : modèle de l'Art à la hauteur du plateau
+	-- d'avant ; absent, plateau et deux pieds (3 pièces).
 	local deskZ = spec.ScreenBackStuds + 0.4 -- milieu du plateau, un peu derrière l'écran
 	local deskTop = 2.9
-	solid("DeskTop", CFrame.new(0, deskTop, deskZ), Vector3.new(5, 0.3, 2.4), WOOD, Enum.Material.Wood)
-	for _, x in { -2.2, 2.2 } do
-		solid(
-			"DeskLeg",
-			CFrame.new(x, (deskTop - 0.15) / 2, deskZ),
-			Vector3.new(0.3, deskTop - 0.15, 2.2),
-			WOOD,
-			Enum.Material.Wood
-		)
+	local floorY = 0.2 -- dessus du plancher
+	local back = w / 2 - 0.05
+	local desk, deskSize = furnish(model, frame, {
+		paths = ROOM_FURNITURE.Desk,
+		fit = Vector3.new(6, deskTop + 0.15 - floorY, 2.8),
+		exactHeight = true,
+		turn = 0,
+		place = function(size: Vector3): Vector3
+			return Vector3.new(0, floorY, back - size.Z / 2)
+		end,
+		solid = true,
+	})
+	if desk == nil then
+		solid("DeskTop", CFrame.new(0, deskTop, deskZ), Vector3.new(5, 0.3, 2.4), WOOD, Enum.Material.Wood)
+		for _, x in { -2.2, 2.2 } do
+			solid(
+				"DeskLeg",
+				CFrame.new(x, (deskTop - 0.15) / 2, deskZ),
+				Vector3.new(0.3, deskTop - 0.15, 2.2),
+				WOOD,
+				Enum.Material.Wood
+			)
+		end
 	end
+	local deskFront = if desk then back - deskSize.Z else deskZ - 1.2
+	-- Chaise tirée un peu de côté (ne cache pas l'écran en 1re personne), tournée vers le bureau.
+	furnish(model, frame, {
+		paths = ROOM_FURNITURE.Chair,
+		fit = Vector3.new(2.2, 3.4, 2.2),
+		exactHeight = false,
+		turn = 200,
+		place = function(size: Vector3): Vector3
+			return Vector3.new(-1.8, floorY, deskFront - size.Z / 2 - 0.2)
+		end,
+		solid = false,
+	})
+	-- Étagère à casques contre le mur de gauche, tournée vers la pièce.
+	furnish(model, frame, {
+		paths = ROOM_FURNITURE.Shelf,
+		fit = Vector3.new(4, 6.5, 1.6),
+		exactHeight = false,
+		turn = -90,
+		place = function(size: Vector3): Vector3
+			return Vector3.new(-w / 2 + size.X / 2 + 0.05, floorY, 0.3)
+		end,
+		solid = false,
+	})
+	-- Tapis au milieu, entre la porte et le bureau.
+	furnish(model, frame, {
+		paths = ROOM_FURNITURE.Rug,
+		fit = Vector3.new(6, 0.6, 4.5),
+		exactHeight = false,
+		turn = 0,
+		place = function(_size: Vector3): Vector3
+			return Vector3.new(0, floorY, -0.4)
+		end,
+		solid = false,
+	})
+	-- Petit poêle contre le mur de droite, côté porte, tourné vers la pièce.
+	furnish(model, frame, {
+		paths = ROOM_FURNITURE.Stove,
+		fit = Vector3.new(2.5, 4.5, 2.5),
+		exactHeight = false,
+		turn = 90,
+		place = function(size: Vector3): Vector3
+			return Vector3.new(w / 2 - size.X / 2 - 0.4, floorY, -1.8)
+		end,
+		solid = false,
+	})
+	-- Lampe sur pied dans le coin du fond à droite (à côté du bureau).
+	local lamp = furnish(model, frame, {
+		paths = ROOM_FURNITURE.Lamp,
+		fit = Vector3.new(1.6, 5.5, 1.6),
+		exactHeight = false,
+		turn = 0,
+		place = function(size: Vector3): Vector3
+			return Vector3.new(w / 2 - size.X / 2 - 0.3, floorY, back - size.Z / 2 - 0.25)
+		end,
+		solid = false,
+	})
 	-- Écran à bords bois (2 pièces) : le cadre, puis la dalle (sombre, claire quand le PC s'allume).
 	local screenZ = spec.ScreenBackStuds
 	local screenY = deskTop + 0.15 + 1.3
 	part(model, "ScreenFrame", frame * CFrame.new(0, screenY, screenZ + 0.12), Vector3.new(3.7, 2.5, 0.22), WOOD).Material =
 		Enum.Material.Wood
 	local screen = part(model, "Screen", frame * CFrame.new(0, screenY, screenZ), Vector3.new(3.3, 2.1, 0.06), PC_OFF)
-	-- Lampe de bureau (1 pièce, abat-jour lumineux) : UNE PointLight faible, allumée avec le PC.
-	local shade = part(
-		model,
-		"LampShade",
-		frame * CFrame.new(2, deskTop + 0.55, deskZ + 0.5),
-		Vector3.new(0.8, 0.9, 0.8),
-		Color3.fromHex("FFD58A")
-	)
-	shade.Shape = Enum.PartType.Cylinder
-	shade.CFrame = frame * CFrame.new(2, deskTop + 0.55, deskZ + 0.5) * CFrame.Angles(0, 0, math.rad(90))
-	shade.Material = Enum.Material.Neon
+	-- UNE PointLight chaude et faible, allumée avec le PC : sous l'abat-jour de la lampe de l'Art (pièce invisible
+	-- près du haut) ; absente, lampe de bureau d'avant (1 pièce, abat-jour lumineux).
+	local shade: Part
+	if lamp then
+		local box, boxSize = lamp:GetBoundingBox()
+		shade = anchor(model, "LampGlow", box.Position + Vector3.new(0, boxSize.Y / 2 - 0.6, 0))
+		shade.Size = Vector3.new(0.4, 0.4, 0.4)
+	else
+		shade = part(
+			model,
+			"LampShade",
+			frame * CFrame.new(2, deskTop + 0.55, deskZ + 0.5),
+			Vector3.new(0.8, 0.9, 0.8),
+			Color3.fromHex("FFD58A")
+		)
+		shade.Shape = Enum.PartType.Cylinder
+		shade.CFrame = frame * CFrame.new(2, deskTop + 0.55, deskZ + 0.5) * CFrame.Angles(0, 0, math.rad(90))
+		shade.Material = Enum.Material.Neon
+	end
 	local light = Instance.new("PointLight")
 	light.Brightness = spec.LampBrightness
 	light.Range = spec.LampRange

@@ -782,16 +782,36 @@ end
 -- Config PcRoom.FirstPersonZoom (min = max : 1re personne). Tout est rendu (bornes d'avant, caméra repoussée au zoom
 -- d'avant) à la sortie de la pièce, à la mort, à la réapparition et quand la boucle s'éteint. Pendant que l'écran du
 -- PC (ou une cinématique) tient la caméra : bornes rendues SANS pousser la caméra ; la vue reprend à la fermeture
--- (HandsOnTrack.RoomMode). Rien d'autre n'est touché (CameraMode, souris).
+-- (HandsOnTrack.RoomMode). Rien d'autre n'est touché (CameraMode, souris). Entrée et sortie : voile noir bref (roomDip).
 local ROOM_TAG = "HandsOnRoom"
 local ROOM_STEP = 0.15 -- s : pas de la surveillance
 local ROOM_MARGIN = 0.6 -- studs : déjà dans la pièce, on n'en sort qu'un peu au-delà de ses murs (pas de clignotement)
 local roomSaved: { min: number, max: number, zoom: number }? = nil
+local ROOM_DIP = 0.3 -- transparence du voile au plus sombre (0 = noir)
+local ROOM_DIP_SECONDS = 0.125 -- s : descente, puis autant pour remonter (0,25 s en tout)
+local roomDipToken = 0
+
+-- Passage en 1re personne (entrée et sortie de la planque) : voile noir bref, 1 -> 0,3 -> 1, sur le même cadre que
+-- la vue du tampon. Jamais pendant une vue du tampon (elle tient son propre fondu).
+local function roomDip()
+	if view ~= nil then
+		return
+	end
+	roomDipToken += 1
+	local token = roomDipToken
+	fadeTo(ROOM_DIP, ROOM_DIP_SECONDS)
+	task.delay(ROOM_DIP_SECONDS, function()
+		if roomDipToken == token and view == nil then
+			fadeTo(1, ROOM_DIP_SECONDS)
+		end
+	end)
+end
 
 local function applyRoom(mode: HandsOnTrack.RoomMode)
 	local saved = roomSaved
 	if mode == "First" then
 		if saved == nil then
+			roomDip()
 			local camera = Workspace.CurrentCamera
 			local zoom = if camera then (camera.CFrame.Position - camera.Focus.Position).Magnitude else nil
 			roomSaved = {
@@ -818,6 +838,7 @@ local function applyRoom(mode: HandsOnTrack.RoomMode)
 		end
 	elseif saved then
 		roomSaved = nil
+		roomDip()
 		-- Bornes d'avant ; le minimum passe un instant au zoom d'avant l'entrée : la caméra sort de la tête.
 		local push = math.clamp(saved.zoom, saved.min, saved.max)
 		player.CameraMaxZoomDistance = saved.max
