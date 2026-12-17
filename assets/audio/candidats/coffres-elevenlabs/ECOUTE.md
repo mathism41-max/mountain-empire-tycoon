@@ -62,3 +62,17 @@ suivant.
 | 7 | diamond | révélation d'un diamant givré | v3 | v2 | (nouveau) |
 
 Rien envoyé sur Roblox, rien branché : envoi seulement après le choix et le « oui » de Mathis.
+
+### Choix de Mathis (17/12, 20 h 00) : 1.A / 2.A / 3.A / 4.B / 5.A / 6.A / 7.A
+
+| Moment | Fichier retenu | Préparé (OGG mono 48 kHz, crête vers -3 dB) |
+|---|---|---|
+| whoosh_in | v2 | choisis/coffre_whoosh_in_v2.ogg |
+| ice_crack | v3 | choisis/coffre_ice_crack_v3.ogg |
+| rattle | v2 | choisis/coffre_rattle_v2.ogg |
+| hold | v2 | choisis/coffre_hold_v2.ogg (très doux à l'origine : remonté de 16 dB, volume du jeu à régler bas) |
+| item_rise | v2 | choisis/coffre_item_rise_v2.ogg |
+| frost | v2 | choisis/coffre_frost_v2.ogg |
+| diamond | v3 | choisis/coffre_diamond_v3.ogg |
+
+Rien envoyé sur Roblox : envoi seulement après le « oui » de Mathis.
