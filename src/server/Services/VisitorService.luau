@@ -159,6 +159,7 @@ local UpgradeService = require(script.Parent.UpgradeService)
 local V1Service = require(script.Parent.V1Service)
 local ConstructionService = require(script.Parent.ConstructionService)
 local EconomyService = require(script.Parent.EconomyService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local GroomerService = require(script.Parent.GroomerService)
 local GuideService = require(script.Parent.GuideService)
 local LiftService = require(script.Parent.LiftService)
@@ -859,6 +860,9 @@ end
 
 -- Avance la station de `steps` pas simulés (timeScale en jeu ; MET_Debug "VisitorsStep" en Studio), puis écrit
 -- le profil, crédite la recette en UNE fois, récompense paliers et objectifs. Renvoie le bilan (nil si arrêtée).
+-- Joueurs dont la simulation est coupée par la nouvelle boucle du début (journal seulement ; clés faibles).
+local handsOnCut: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepReport?
 	local player = sim.player
 	local profile = PlayerDataService.GetProfile(player)
@@ -868,7 +872,19 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 	local data = profile.Data
 	local env, slopeId, chairSlopeId, domain = computeEnv(player)
 	-- Arbre v2 : gestes des signatures (levier, cloche, nocturne) ; recharge suspendue station fermée.
-	local runnable = VisitorRules.CanRun(env)
+	-- Nouvelle boucle du début, lot 2 (2026-12-17, Features.HandsOnStart éteint par défaut) : interrupteur allumé pour
+	-- ce joueur, ses clients sont ceux du guichet à la main (Services/HandsOnService) ; la simulation de SA vallée est
+	-- traitée comme une station fermée : état de SESSION vidé, aucune arrivée, aucune recette, aucune statistique.
+	-- Rien de sauvegardé n'est touché (réputation, étoiles, compteurs restent tels quels) ; à l'extinction, la
+	-- simulation repart d'une station vide, comme à une réouverture.
+	local handsOn = FeatureGate.IsOn("HandsOnStart", player)
+	if handsOnCut[player] ~= handsOn then
+		handsOnCut[player] = handsOn
+		if handsOn or sim.running then
+			print(`[HandsOn] {player.UserId} : simulation des visiteurs {if handsOn then "coupée" else "rétablie"}`)
+		end
+	end
+	local runnable = VisitorRules.CanRun(env) and not handsOn
 	local sig = SignatureService.Tick(player, {
 		open = runnable,
 		maxQueue = VisitorRules.LongestLiftQueue(sim.state),
