@@ -62,6 +62,7 @@ local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
 local MapSketch = require(Client:WaitForChild("HandsOn"):WaitForChild("MapSketch"))
 local HandsOnShapes = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnShapes"))
 local SettingsController = require(script.Parent.SettingsController)
+local HandsOnCameraController = require(script.Parent.HandsOnCameraController)
 
 local HandsOnPcController = {}
 
@@ -247,6 +248,7 @@ local busy = false -- achat envoyé, réponse attendue
 local scene = false -- mini-cinématique en cours
 local skip = false
 local lastPressAt = 0
+local CAMERA_OWNER = "Pc"
 local cameraTaken = false
 local cameraBack: CFrame? = nil
 local screenView: CFrame? = nil
@@ -327,7 +329,12 @@ end
 
 local function tweenCamera(info: TweenInfo, goal: CFrame)
 	local camera = Workspace.CurrentCamera
-	if camera == nil or camera.CameraType ~= Enum.CameraType.Scriptable then
+	-- Seulement si la caméra est la nôtre (un seul propriétaire à la fois : Controllers/HandsOnCameraController).
+	if
+		camera == nil
+		or camera.CameraType ~= Enum.CameraType.Scriptable
+		or not HandsOnCameraController.Owns(CAMERA_OWNER)
+	then
 		return
 	end
 	local tween = TweenService:Create(camera, info, { CFrame = goal })
@@ -339,12 +346,15 @@ end
 local function takeCamera()
 	local camera = Workspace.CurrentCamera
 	local anchor = pcAnchor()
-	if camera == nil or anchor == nil or reduced() or camera.CameraType ~= Enum.CameraType.Custom then
+	if camera == nil or anchor == nil or reduced() then
 		return
 	end
-	cameraBack = camera.CFrame
+	local back = camera.CFrame
+	if not HandsOnCameraController.Take(CAMERA_OWNER) then
+		return -- caméra tenue par un autre (cinématique, geste d'essai) : l'écran s'ouvre sans plan
+	end
+	cameraBack = back
 	cameraTaken = true
-	camera.CameraType = Enum.CameraType.Scriptable
 	-- Devant l'écran, du côté du tapis (l'ancre regarde le tapis).
 	local view = CFrame.lookAt((anchor.CFrame * CFrame.new(0, 0.4, -5.5)).Position, anchor.Position)
 	screenView = view
@@ -357,12 +367,10 @@ local function giveCamera()
 		return
 	end
 	cameraTaken = false
-	if camera and camera.CameraType == Enum.CameraType.Scriptable then
-		if cameraBack then
-			tweenCamera(CAM_OUT, cameraBack)
-		end
-		camera.CameraType = Enum.CameraType.Custom
+	if camera and cameraBack then
+		tweenCamera(CAM_OUT, cameraBack) -- sans effet si la caméra n'est plus la nôtre
 	end
+	HandsOnCameraController.Release(CAMERA_OWNER) -- rend la caméra (Custom) seulement si nous la tenons encore
 	cameraBack = nil
 	screenView = nil
 end

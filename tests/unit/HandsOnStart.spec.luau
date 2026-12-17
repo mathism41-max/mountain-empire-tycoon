@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage.Shared
 local Features = require(Shared.Config.Features)
 local HandsOnRules = require(Shared.Utilities.HandsOnRules)
 local HandsOnPoses = require(Shared.Utilities.HandsOnPoses)
+local HandsOnCameraRules = require(Shared.Utilities.HandsOnCameraRules)
 local HandsOnStart = require(Shared.Config.HandsOnStart)
 local TestKit = require(script.Parent.TestKit)
 
@@ -800,7 +801,8 @@ return function(test: TestKit.TestFn)
 			True(p.giveSlots[i].Y <= p.give.Y + 1e-3, "ils attendent devant le comptoir")
 			True(p.giveSlots[i].X > counter.X + C.CounterHalfWidthMeters, "après le bout du comptoir")
 			for j = i + 1, #p.giveSlots do
-				True((p.giveSlots[i] - p.giveSlots[j]).Magnitude * 2.5 >= 2.5 - 1e-3, `attente {i} et {j} trop proches`)
+				-- 4 studs au moins : à 2,5 studs les bras des clients se touchaient (Play du studio du 17/12).
+				True((p.giveSlots[i] - p.giveSlots[j]).Magnitude * 2.5 >= 4 - 1e-3, `attente {i} et {j} trop proches`)
 			end
 			for _, slot in p.slots do
 				True((p.giveSlots[i] - slot).Magnitude * 2.5 >= 2.5, "hors de la file du tampon")
@@ -809,8 +811,13 @@ return function(test: TestKit.TestFn)
 			True((p.giveSlots[i] - p.rack2).Magnitude >= 2, "pas sur le 2e râtelier")
 			-- Place réservée du joueur : aucun client dessus, ni en attente ni en y allant ni en partant.
 			True((p.giveSlots[i] - p.giveStand).Magnitude * 2.5 >= 2.5, "pas sur la place du joueur")
+			-- Départ : un demi-rang en arrière, le long du rang vers la location, puis derrière la ligne du comptoir.
 			local out = p.giveSlots[i] - p.axis * C.GiveOutMeters
-			for _, path in { { p.slots[i], p.giveSlots[i] }, { p.giveSlots[i], out }, { out, p.leaveGive } } do
+			local lane = Vector2.new(p.leaveGive.X, out.Y)
+			True(lane.X > p.giveSlots[C.GiveColumns].X + 1, "il sort au-delà du bout du rang")
+			local paths =
+				{ { p.slots[i], p.giveSlots[i] }, { p.giveSlots[i], out }, { out, lane }, { lane, p.leaveGive } }
+			for _, path in paths do
 				local a, b = path[1], path[2]
 				local along = math.clamp((p.giveStand - a):Dot(b - a) / (b - a):Dot(b - a), 0, 1)
 				local gap = (a + (b - a) * along - p.giveStand).Magnitude * 2.5
@@ -1015,5 +1022,162 @@ return function(test: TestKit.TestFn)
 		local t = P.Transforms(P.Carry("Bundle"))
 		True(t.RightShoulder ~= CFrame.identity and t.LeftShoulder == CFrame.identity)
 		Equal(P.StampSeconds, C.StampSeconds)
+	end)
+
+	test("HandsOnCameraRules : un seul propriétaire de caméra, vue du comptoir, instants, sortie", function()
+		local K = HandsOnCameraRules
+		-- Mode : vue du comptoir par défaut ; les essais seulement s'ils sont demandés.
+		Equal(K.Mode(nil), "View")
+		Equal(K.Mode("n'importe quoi"), "View")
+		Equal(K.Mode(12), "View")
+		Equal(K.Mode("Fov"), "Free")
+		Equal(K.Mode("Off"), "Off")
+		Equal(K.Mode("Plongee"), "Plongee")
+		Equal(K.Mode("C"), "C")
+		Equal(K.Mode("A"), "A")
+		-- Prendre : caméra libre, celle du joueur, aucune cinématique.
+		Equal(K.CanTake(nil, true, false), true)
+		Equal(K.CanTake("Pc", true, false), false, "le PC la tient : pas de vue du tampon")
+		Equal(K.CanTake("Stamp", true, false), false, "le tampon la tient : le PC attend")
+		Equal(K.CanTake(nil, false, false), false, "caméra déjà scriptée par un autre")
+		Equal(K.CanTake(nil, true, true), false, "cinématique")
+		Equal(K.CanTake(nil, nil, nil), false)
+		-- Rendre : seulement celui qui la tient ; le type n'est remis que si personne ne l'a reprise.
+		local let, restore = K.CanRelease("Stamp", "Stamp", true, false)
+		Equal(let, true)
+		Equal(restore, true)
+		let, restore = K.CanRelease("Pc", "Stamp", true, false)
+		Equal(let, false, "on ne rend pas la caméra d'un autre")
+		Equal(restore, false)
+		let, restore = K.CanRelease(nil, "Stamp", true, false)
+		Equal(let, false)
+		let, restore = K.CanRelease("Stamp", "Stamp", true, true)
+		Equal(let, true)
+		Equal(restore, false, "une cinématique l'a reprise : elle la rendra")
+		let, restore = K.CanRelease("Stamp", "Stamp", false, false)
+		Equal(restore, false, "déjà rendue au joueur")
+
+		-- Vue : d'après le comptoir seulement. Plateau à 2,85 studs, client vers +Z.
+		local tray = Vector3.new(10, 2.85, 5)
+		local eye, target = K.View(tray, Vector3.new(0, 0, 1), 0)
+		assert(eye and target, "vue attendue")
+		local v = C.StampView
+		Near(eye.Y, v.EyeHeightStuds, 1e-6, "hauteur d'yeux au-dessus du sol")
+		Near(eye.X, 10, 1e-6)
+		True(eye.Z < tray.Z - C.TrayInsetStuds, "derrière le bord du plateau, côté employé")
+		True(target.Z > tray.Z and target.Y > tray.Y and target.Y < eye.Y, "regard vers le client, un peu plongeant")
+		local look = (target - eye).Unit
+		local pitch = math.deg(math.asin(-look.Y))
+		True(pitch > 12 and pitch < 35, `plongée de {pitch}° (légère)`)
+		-- Le forfait (sur le plateau) est dans le champ vertical (FOV 70 : 35° de part et d'autre du regard).
+		local toPass = (tray + Vector3.new(0, 0, 0.45) - eye).Unit
+		local below = math.deg(math.acos(math.clamp(toPass:Dot(look), -1, 1)))
+		True(below < v.Fov / 2 - 4, `forfait à {below}° du regard : dans le cadre`)
+		-- La tête du client (à 4 studs devant, 5 studs de haut) aussi.
+		local toHead = (Vector3.new(10, 5, tray.Z + 4.3) - eye).Unit
+		True(math.deg(math.acos(math.clamp(toHead:Dot(look), -1, 1))) < v.Fov / 2 - 4, "client dans le cadre")
+		-- Indépendant de l'inclinaison donnée ; invalide : rien.
+		local eye2 = K.View(tray, Vector3.new(0, 5, 1), 0)
+		assert(eye2, "vue attendue")
+		Near((eye2 - eye).Magnitude, 0, 1e-6, "seule la direction à plat compte")
+		Nil(K.View(tray, Vector3.new(0, 1, 0), 0))
+		Nil(K.View(tray, Vector3.new(0, 0, 1), 0 / 0))
+
+		-- Instants : jamais de vue pendant le déplacement du joueur ; attente bornée.
+		local plan = K.Plan(100, 100.25, true)
+		Near(plan.viewAt, 100.25, 1e-9, "la vue part quand le joueur est en place")
+		Near(plan.sceneAt, plan.viewAt + v.InSeconds, 1e-9)
+		True(v.InSeconds <= 0.2 + 1e-9 and v.OutSeconds <= 0.3)
+		True(plan.impactAt > plan.sceneAt and plan.impactAt < plan.backAt)
+		Near(plan.backAt - plan.sceneAt, C.StampSceneSeconds, 1e-9)
+		Near(plan.endAt, plan.backAt + v.OutSeconds, 1e-9)
+		True(plan.endAt < plan.limitAt, "le délai de sécurité est après la fin normale")
+		Near(K.Plan(100, 250, true).viewAt, 100 + v.SettleMaxSeconds, 1e-9, "attente bornée")
+		Near(K.Plan(100, 3, true).viewAt, 100, 1e-9, "déjà en place")
+		Near(K.Plan(100, nil, true).viewAt, 100, 1e-9)
+		Near(K.Plan(100, 0 / 0, true).viewAt, 100, 1e-9)
+		True(K.Plan(100, 250, true).endAt < K.Plan(100, 250, true).limitAt, "même au pire")
+		local free = K.Plan(100, 100.25, false)
+		Equal(free.view, false)
+		Near(free.sceneAt, 100.25, 1e-9, "sans vue : la scène part dès que le joueur est en place")
+		Near(free.endAt, free.backAt, 1e-9)
+
+		-- Sortie immédiate : mort, boucle éteinte, délai de sécurité.
+		Equal(K.ShouldEnd(100.5, plan, true, true), false)
+		Equal(K.ShouldEnd(100.5, plan, false, true), true, "mort ou sans personnage")
+		Equal(K.ShouldEnd(100.5, plan, nil, true), true)
+		Equal(K.ShouldEnd(100.5, plan, true, nil), true, "boucle éteinte")
+		Equal(K.ShouldEnd(plan.limitAt, plan, true, true), true, "délai de sécurité")
+		Equal(K.ShouldEnd(0 / 0, plan, true, true), true)
+	end)
+
+	test("HandsOnPoses.StampScene : le forfait glisse, le tampon posé frappe, tout revient", function()
+		local P = HandsOnPoses
+		local total, impact = P.StampSceneSeconds, P.StampSceneImpact
+		Equal(total, C.StampSceneSeconds)
+		local before = P.StampScene(0)
+		Equal(before.slide, 0)
+		Equal(before.hit, false)
+		Equal(before.ink, 0)
+		-- Avant la frappe : forfait arrivé, tampon levé au-dessus de lui.
+		local raised = P.StampScene(impact - total * 0.08)
+		Near(raised.slide, 1, 1e-6, "forfait au milieu du plateau")
+		True(raised.lift > 0.8 and raised.reach > 0.95, "tampon levé au-dessus du forfait")
+		Equal(raised.hit, false)
+		Equal(raised.ink, 0, "pas d'encre avant la frappe")
+		-- À la frappe : tampon posé, écrasé, choc ; l'encre arrive juste après.
+		local hit = P.StampScene(impact + 1e-4)
+		Equal(hit.hit, true)
+		True(hit.lift < 0.01, "tampon sur le forfait")
+		True(hit.squash < 0.75, "écrasé")
+		True(hit.shake > 0.95, "choc")
+		True(P.StampScene(impact + total * 0.12).ink > 0.99, "trace d'encre nette")
+		Equal(P.StampScene(impact + total * 0.12).leave, 0, "le forfait ne part pas avant l'encre")
+		-- Fin : tampon revenu sur son encreur, forfait reparti.
+		local late = P.StampScene(total - 1e-4)
+		True(late.reach < 0.01 and late.lift < 0.01, "tampon reposé")
+		True(late.leave > 0.99, "forfait reparti")
+		Near(late.squash, 1, 1e-6)
+		Near(late.shake, 0, 1e-6)
+		local after = P.StampScene(total + 1)
+		Equal(after.leave, 1)
+		Equal(after.reach, 0)
+		-- Jamais hors bornes, quelle que soit l'entrée.
+		for i = 0, 60 do
+			local s = P.StampScene(total * i / 60)
+			True(s.slide >= 0 and s.slide <= 1 and s.reach >= 0 and s.reach <= 1 + 1e-9)
+			True(s.lift >= 0 and s.lift <= 1 + 1e-9 and s.squash > 0.6 and s.squash <= 1)
+			True(s.ink >= 0 and s.ink <= 1 and s.shake >= 0 and s.shake <= 1 and s.leave >= 0 and s.leave <= 1)
+		end
+		Equal(P.StampScene(nil).slide, 0)
+		Equal(P.StampScene(0 / 0).hit, false)
+		Equal(P.StampScene(-3).slide, 0)
+	end)
+
+	test("HandsOnRules.LeaIncome : le « €/s » compte ce que Léa encaisse seule", function()
+		local window, floor = C.LeaIncomeWindowSeconds, C.LeaIncomeMinSeconds
+		Equal(R.LeaIncome({}, nil, 100), 0, "aucune encaisse : rien")
+		Equal(R.LeaIncome({}, 100, 100), 0)
+		-- 1re encaisse : valeur au-dessus de zéro tout de suite, sans chiffre énorme (durée plancher).
+		local first = R.LeaIncome({ { at = 100, cents = 50 } }, 100, 100)
+		True(first > 0, "la ligne apparaît avec une valeur")
+		Equal(first, math.floor(50 / floor * 60))
+		-- Régime : 50 centimes toutes les 20 s = 150 centimes par minute.
+		local samples = {}
+		for i = 0, 8 do
+			table.insert(samples, { at = 100 + 20 * i, cents = 50 })
+		end
+		local steady = R.LeaIncome(samples, 100, 100 + 20 * 8)
+		True(math.abs(steady - 150) <= 50, `régime : {steady} centimes par minute pour 150 attendus`)
+		Equal(steady, math.floor(steady), "centimes entiers")
+		-- Les encaisses plus vieilles que la fenêtre ne comptent plus ; Léa arrêtée : retour à zéro.
+		Equal(R.LeaIncome(samples, 100, 100 + 20 * 8 + window + 1), 0)
+		-- Entrées invalides : jamais d'erreur, jamais de NaN.
+		Equal(R.LeaIncome({ { at = 100, cents = 0 / 0 }, { at = 100, cents = -5 } }, 100, 110), 0)
+		Equal(R.LeaIncome(samples, 100, 0 / 0), 0)
+		Equal(R.LeaIncome({ { at = 500, cents = 50 } }, 100, 110), 0, "encaisse du futur ignorée")
+		-- La ligne du HUD : visible seulement avec cette valeur au-dessus de zéro.
+		Equal(R.IncomeShown(true, true, first), true)
+		Equal(R.IncomeShown(true, true, R.LeaIncome({}, 100, 100)), false)
 	end)
 end

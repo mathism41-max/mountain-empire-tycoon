@@ -70,6 +70,7 @@ local GAIN_INK = K.LevelFill -- vert plus vif pendant la hausse (gros texte : 3,
 -- Nouvelle boucle du début : attributs de session posés par Services/HandsOnService.
 local HANDS_ON_ATTRS = { "HandsOn", "HandsOnLeaCashed" }
 local HANDS_ON_NEW = "HandsOnIncomeNew"
+local HANDS_ON_INCOME = "HandsOnIncomePerMinute"
 local NEW_TEXT = "Nouveau !" -- provisoire (boucle du début), comme les textes de Controllers/HandsOnPcController
 local NEW_SECONDS = 8
 
@@ -78,6 +79,7 @@ local player = Players.LocalPlayer
 local IncomeLine = {}
 
 local handsOnConnections: { RBXScriptConnection } = {}
+local loopShown = false -- la ligne est apparue pendant la boucle du début (elle y reste)
 local shownOnce: boolean? = nil -- dernière visibilité posée (nil : pas encore)
 
 local holder: Frame? = nil
@@ -230,13 +232,23 @@ local function celebrate(change: IncomeLineRules.Change)
 	end
 end
 
+-- Valeur à écrire, en unités par minute. Boucle du début active (attribut HandsOn) : ce que Léa encaisse seule
+-- (HandsOnIncomePerMinute, posé par Services/HandsOnService ; montants crédités tels quels, sans multiplicateur).
+-- Sinon, comme avant : IncomePerMinute × MultFactor.
+local function shownRate(): any
+	if player:GetAttribute("HandsOn") == true then
+		return player:GetAttribute(HANDS_ON_INCOME)
+	end
+	return MultDisplayRules.Scaled(player:GetAttribute(ATTR.IncomePerMinute), player:GetAttribute(ATTR.MultFactor))
+end
+
 local function refresh()
 	if value == nil then
 		return
 	end
 	-- DEC-172 / DEC-173 (lot 5) : € par seconde affichés = IncomePerMinute × MultFactor. Drapeau éteint : MultFactor
 	-- n'est jamais posé, Scaled rend la valeur telle quelle (rien ne change).
-	local raw = MultDisplayRules.Scaled(player:GetAttribute(ATTR.IncomePerMinute), player:GetAttribute(ATTR.MultFactor))
+	local raw = shownRate()
 	if typeof(raw) ~= "number" and state.shown == nil then
 		return -- serveur pas encore branché : « 0 €/s » reste écrit, la 1re vraie valeur ne sera pas fêtée
 	end
@@ -339,10 +351,14 @@ local function refreshShown()
 	end
 	-- Une fois apparue dans la boucle, la ligne reste (un creux à 0 ne la fait pas clignoter).
 	local on = player:GetAttribute("HandsOn")
-	local rate =
-		MultDisplayRules.Scaled(player:GetAttribute(ATTR.IncomePerMinute), player:GetAttribute(ATTR.MultFactor))
-	local shown = (on == true and shownOnce == true)
-		or HandsOnRules.IncomeShown(on, player:GetAttribute("HandsOnLeaCashed"), rate)
+	local rate = shownRate()
+	-- (Le verrou ne vaut que pour une apparition DANS la boucle : la ligne visible avant que la boucle démarre est
+	-- bien cachée à son démarrage.)
+	if on ~= true then
+		loopShown = false
+	end
+	local shown = loopShown or HandsOnRules.IncomeShown(on, player:GetAttribute("HandsOnLeaCashed"), rate)
+	loopShown = on == true and shown
 	local appearing = shown and shownOnce == false
 	shownOnce = shown
 	frame.Visible = shown
@@ -357,6 +373,7 @@ function IncomeLine.Mount(plate: GuiObject)
 	end
 	table.clear(handsOnConnections)
 	shownOnce = nil
+	loopShown = false
 	if connection then
 		connection:Disconnect()
 		connection = nil
@@ -454,8 +471,12 @@ function IncomeLine.Mount(plate: GuiObject)
 		table.insert(handsOnConnections, player:GetAttributeChangedSignal(name):Connect(refreshShown))
 	end
 	-- La ligne n'apparaît qu'avec une valeur au-dessus de zéro : la valeur aussi la fait apparaître.
-	for _, name in { ATTR.IncomePerMinute, ATTR.MultFactor } do
+	for _, name in { ATTR.IncomePerMinute, ATTR.MultFactor, HANDS_ON_INCOME } do
 		table.insert(handsOnConnections, player:GetAttributeChangedSignal(name):Connect(refreshShown))
+	end
+	-- La valeur de la boucle (et l'entrée ou la sortie de la boucle) récrit le chiffre.
+	for _, name in { HANDS_ON_INCOME, "HandsOn" } do
+		table.insert(handsOnConnections, player:GetAttributeChangedSignal(name):Connect(refresh))
 	end
 	refreshShown()
 	if BOOST_ATTR then

@@ -36,9 +36,9 @@ export type HandsOnStartConfig = {
 	GiveSlotMeters: number, -- écart entre deux clients qui attendent leurs skis (en ligne, puis un 2e rang)
 	GiveColumns: number, -- clients par rang
 	GiveStandMeters: number, -- place RÉSERVÉE du joueur pour la remise : à cette distance du 1er rang, côté comptoir
-	GiveOutMeters: number, -- servi, le client recule d'autant (il s'éloigne du joueur) avant de partir
-	GiveLeaveSideMeters: number, -- … puis contourne par ce point, à partir du point de remise : vers la location…
-	GiveLeaveBackMeters: number, -- … et derrière la ligne du comptoir (il passe au large du râtelier)
+	GiveOutMeters: number, -- servi, le client recule d'autant (il s'éloigne du joueur)…
+	GiveLeaveSideMeters: number, -- … longe son rang vers la location jusqu'à cette distance du point de remise…
+	GiveLeaveBackMeters: number, -- … puis remonte derrière la ligne du comptoir, entre le rang et le râtelier
 	CounterHalfWidthMeters: number, -- demi-largeur du comptoir (aucune remise possible de derrière lui)
 	TrayInsetStuds: number, -- le forfait est posé à cette distance du bord du plateau, côté employé
 	ApproachSeconds: number, -- à l'appui, le joueur est amené contre le comptoir (ou tourné vers le client) en ce temps
@@ -125,6 +125,24 @@ export type HandsOnStartConfig = {
 	Animations: { [string]: number },
 	PlayerHandoverSpeed: number, -- vitesse de lecture de Staff_TicketHandover sur le joueur (clip de 2,5 s)
 	-- Sons du paiement : un « pop » par client, en rafale décalée, un peu plus aigu à chaque fois.
+	-- Scène du tampon (objets posés sur le comptoir : le forfait glisse, le tampon se lève et frappe, le forfait
+	-- repart) et vue fixe du comptoir pendant cette scène (Utilities/HandsOnCameraRules).
+	StampSceneSeconds: number,
+	StampSceneImpact: number, -- part de la scène où le tampon frappe (0..1)
+	StampSceneScale: number, -- forfait de la scène : × la taille du forfait tenu (il doit se LIRE du comptoir)
+	StampView: {
+		EyeHeightStuds: number, -- hauteur de l'œil au-dessus du sol
+		BackStuds: number, -- recul de l'œil derrière le bord du plateau (côté employé)
+		TargetUpStuds: number, -- point regardé : au-dessus du plateau…
+		TargetFrontStuds: number, -- … et devant son bord côté employé (entre le forfait et le client)
+		Fov: number,
+		InSeconds: number,
+		OutSeconds: number,
+		SettleMaxSeconds: number, -- attente au plus que le joueur soit en place
+		MaxSeconds: number, -- délai de sécurité : la caméra est rendue quoi qu'il arrive
+	},
+	LeaIncomeWindowSeconds: number, -- « €/s » : moyenne des encaisses de Léa sur cette durée
+	LeaIncomeMinSeconds: number, -- … jamais sur moins que cela (la 1re encaisse ne donne pas un chiffre énorme)
 	PopGapSeconds: number,
 	PopMax: number, -- pops au plus par paiement
 	PopPitchStep: number,
@@ -155,11 +173,12 @@ local Config: HandsOnStartConfig = table.freeze({
 	PressMinSeconds = 0.3,
 	CounterReachStuds = 8,
 	GiveReachStuds = 5,
-	GiveSlotMeters = 1, -- 2,5 studs entre deux clients
+	-- 4 studs entre deux clients : à 2,5 studs leurs bras se touchaient (Play du studio du 17/12).
+	GiveSlotMeters = 1.6,
 	GiveColumns = 3,
 	GiveStandMeters = 1.2, -- 3 studs : à portée de bras tendus
-	GiveOutMeters = 2,
-	GiveLeaveSideMeters = 3.5, -- entre le bout du comptoir et le râtelier
+	GiveOutMeters = 0.8, -- un demi-rang : il passe ENTRE les deux rangs, pas à travers ceux qui attendent
+	GiveLeaveSideMeters = 3, -- au-delà du bout du rang, avant le râtelier
 	GiveLeaveBackMeters = 4.4,
 	CounterHalfWidthMeters = 1.7, -- plateau de 8,5 studs de large
 	TrayInsetStuds = 0.3,
@@ -212,7 +231,7 @@ local Config: HandsOnStartConfig = table.freeze({
 	-- Modèle du guichet (MET_Building_Counter_L1) : plateau de 0,1 à 1,6 stud devant son centre, employé derrière.
 	StampPoint = table.freeze({ sideMeters = -1.2, backMeters = 0.36 }),
 	-- 3,5 studs devant le comptoir, juste après son bout côté râtelier, hors de la file du tampon.
-	GivePoint = table.freeze({ sideMeters = -3.8, backMeters = -1.4 }),
+	GivePoint = table.freeze({ sideMeters = -4.6, backMeters = -1.4 }),
 	Models = table.freeze({
 		Rack = "Decor/MET_Decor_SkiRack_A",
 		-- Paire rouge assortie avec ses bâtons (kit ski de l'Art) : sobre, lisible, 5 studs de haut. Pas
@@ -242,6 +261,24 @@ local Config: HandsOnStartConfig = table.freeze({
 		CustomerTapFoot = 0, -- Customer_TapFoot
 	}),
 	PlayerHandoverSpeed = 1.8,
+	StampSceneSeconds = 1.2,
+	StampSceneImpact = 0.45,
+	StampSceneScale = 1.6,
+	-- Œil à 4,8 studs du sol, 1,5 stud derrière le bord du plateau : le regard plonge de 17° et le forfait
+	-- est 24° plus bas (champ de 70° : dans le cadre) ; le plateau tient le bas de l'écran, le client (à 4 studs devant) le milieu.
+	StampView = table.freeze({
+		EyeHeightStuds = 4.8,
+		BackStuds = 1.5,
+		TargetUpStuds = 0.6,
+		TargetFrontStuds = 2.9,
+		Fov = 70,
+		InSeconds = 0.2,
+		OutSeconds = 0.25,
+		SettleMaxSeconds = 0.7,
+		MaxSeconds = 3,
+	}),
+	LeaIncomeWindowSeconds = 60,
+	LeaIncomeMinSeconds = 20,
 	-- 0,2 s : un seul lecteur joue le pop (0,43 s) ; à 0,08 s chaque pop coupait le précédent avant qu'on l'entende
 	-- (Play du studio du 17/12 : un seul pop pour 2 clients).
 	PopGapSeconds = 0.2,
@@ -307,6 +344,22 @@ assert(Config.PressMinSeconds > 0, "[Config.HandsOnStart] PressMinSeconds invali
 assert(Config.CounterReachStuds > 0 and Config.RackReachStuds > 0, "[Config.HandsOnStart] portées invalides")
 assert(Config.Models.SkisHeldScale > 0, "[Config.HandsOnStart] SkisHeldScale invalide")
 assert(Config.GiveReachStuds > 0 and Config.GiveSlotMeters > 0, "[Config.HandsOnStart] remise des skis invalide")
+assert(
+	Config.StampSceneSeconds > 0 and Config.StampSceneImpact > 0 and Config.StampSceneImpact < 1,
+	"[Config.HandsOnStart] scène du tampon invalide"
+)
+assert(
+	Config.StampView.MaxSeconds
+		> Config.StampView.SettleMaxSeconds
+			+ Config.StampView.InSeconds
+			+ Config.StampSceneSeconds
+			+ Config.StampView.OutSeconds,
+	"[Config.HandsOnStart] délai de sécurité de la vue plus court que la vue"
+)
+assert(
+	Config.LeaIncomeMinSeconds > 0 and Config.LeaIncomeWindowSeconds >= Config.LeaIncomeMinSeconds,
+	"[Config.HandsOnStart] moyenne du « €/s » invalide"
+)
 assert(Config.GiveColumns >= 1 and Config.GiveStandMeters > 0, "[Config.HandsOnStart] rang de remise invalide")
 assert(Config.StampPoint.backMeters > 0, "[Config.HandsOnStart] StampPoint : derrière le comptoir")
 assert(Config.GivePoint.backMeters < 0, "[Config.HandsOnStart] GivePoint : devant le comptoir, côté clients")

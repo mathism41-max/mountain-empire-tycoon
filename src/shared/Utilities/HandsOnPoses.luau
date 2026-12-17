@@ -13,6 +13,7 @@
 --   HandsOnPoses.Stamp(t, reduced?): Pose      -- 0..StampSeconds ; StampImpact : instant de la frappe
 --   HandsOnPoses.StampHand(t): (height, weight) -- main droite guidée vers le forfait posé (0 = contact)
 --   HandsOnPoses.Squash(t): number             -- hauteur du tampon (1 = repos, < 1 = écrasé à la frappe)
+--   HandsOnPoses.StampScene(t): Scene          -- objets du comptoir : forfait qui glisse, tampon posé qui frappe
 --   HandsOnPoses.Carry(look): Pose             -- skis tenus : "Pair" | "Bundle" (bras le long du corps)
 --   HandsOnPoses.Give(t, reduced?): Pose       -- 0..GiveSeconds
 --   HandsOnPoses.Point(t, turn): Pose          -- client : il montre le râtelier (`turn` : angle vers lui, rad)
@@ -144,6 +145,54 @@ function HandsOnPoses.Squash(t: unknown): number
 		return 0.55 + 0.53 * outCubic(span(u, 0.47, 0.56))
 	end
 	return 1.08 - 0.08 * smooth(span(u, 0.56, 0.66))
+end
+
+-- Scène du tampon vue du comptoir (17/12, d'après la référence du créateur : ce sont les OBJETS qui bougent, pas de
+-- main à l'écran). 0..StampSceneSeconds :
+--   slide 0→1 : le forfait glisse du côté client vers le milieu du plateau ;
+--   lift : hauteur du tampon au-dessus de sa frappe (1 = levé au plus haut, 0 = sur le forfait) ; `reach` 0→1 : il
+--     quitte son encreur pour venir au-dessus du forfait (et y retourne après la frappe) ;
+--   squash : écrasement à la frappe (1 = repos) ; ink 0→1 : la trace d'encre apparaît ; shake : choc du plateau
+--     (1 à la frappe, retombe vite) ; leave 0→1 : le forfait repart vers le client.
+export type Scene = {
+	slide: number,
+	reach: number,
+	lift: number,
+	squash: number,
+	ink: number,
+	shake: number,
+	leave: number,
+	hit: boolean, -- la frappe a eu lieu
+}
+
+HandsOnPoses.StampSceneSeconds = HandsOnStart.StampSceneSeconds
+HandsOnPoses.StampSceneImpact = HandsOnStart.StampSceneSeconds * HandsOnStart.StampSceneImpact
+
+function HandsOnPoses.StampScene(t: unknown): Scene
+	local u = progress(t, HandsOnPoses.StampSceneSeconds)
+	local scene: Scene = { slide = 0, reach = 0, lift = 0, squash = 1, ink = 0, shake = 0, leave = 0, hit = false }
+	if u == nil then
+		if finite(t) and (t :: number) > 0 then
+			-- Après la scène : forfait reparti, tampon revenu sur son encreur.
+			scene.slide, scene.ink, scene.leave, scene.hit = 1, 1, 1, true
+		end
+		return scene
+	end
+	local impact = HandsOnStart.StampSceneImpact
+	scene.hit = u >= impact
+	scene.slide = outCubic(span(u, 0, 0.17))
+	-- Le tampon quitte l'encreur en se levant, frappe, puis y retourne.
+	local up = outCubic(span(u, 0.1, impact - 0.09))
+	local down = inQuad(span(u, impact - 0.07, impact))
+	local back = smooth(span(u, impact + 0.12, impact + 0.37))
+	scene.reach = up * (1 - back)
+	scene.lift = if u < impact then up * (1 - down) else outCubic(span(u, impact + 0.1, impact + 0.3)) * (1 - back)
+	local hold = span(u, impact, impact + 0.1)
+	scene.squash = if scene.hit then 1 - 0.3 * (1 - smooth(hold)) else 1
+	scene.ink = if scene.hit then outCubic(span(u, impact, impact + 0.12)) else 0
+	scene.shake = if scene.hit then 1 - smooth(span(u, impact, impact + 0.16)) else 0
+	scene.leave = smooth(span(u, impact + 0.3, 1))
+	return scene
 end
 
 -- Skis tenus : le bras droit reste LE LONG DU CORPS, sans plier (les paires sont soudées debout à la main, talon

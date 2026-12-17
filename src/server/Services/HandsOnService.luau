@@ -132,13 +132,15 @@ local PAIR_OUT = 0.3 -- studs : la paire est tenue juste à l'extérieur de la m
 local PAIR_STACK = 0.4 -- fagot : écart entre deux paires, d'avant en arrière
 local FIGURE_CARRY_ATTR = "HandsOnCarry" -- sur le modèle d'un client : "Pair" quand il tient sa paire
 local CUSTOMER_TAG = "HandsOnCustomer" -- chaque client (gestes joués par le client du jeu)
+local STAMP_TOOL_TAG = "HandsOnStampTool" -- le tampon posé sur le comptoir (modèle ; animé par le client du jeu)
 local SLATE_TAG = "HandsOnSlate" -- ardoise « Clients servis : n / 20 »
 local PHASE_ATTR = "HandsOnPhase" -- sur le modèle d'un client : sa phase (HandsOnRules.Phase)
+local THANKS = table.freeze({ "Merci !", "Trop bien !", "Super !" }) -- bulle du client tamponné (provisoire)
 local HANDOVER_REACH = 1.6 -- studs : la paire tendue est à cette distance du joueur (à bout de bras)
 local HANDOVER_HEEL = 1.6 -- studs : hauteur de son talon pendant la remise (mains à hauteur d'épaule)
 local GIVE_WALK_SPEED = 9 -- studs/s : marche du client tamponné vers sa place d'attente des skis
 local HAPPY_PAUSE = 0.9 -- s : le client reste sur place (joie) avant de partir ; pris sur son temps de départ
-local CAMERA_ATTR = "HandsOnCamera" -- caméra du geste, réglage de session : "A" | "C" | "Off" ; absent = "C"
+local CAMERA_ATTR = "HandsOnCamera" -- caméra du tampon, essais de session : "Off" | "Fov" | "Plongee" | "C" | "A" ; absent = vue du comptoir
 local SHAPE_TOLERANCE = 1 -- studs : écart admis pour reconnaître la forme d'une piste posée (points sauvegardés)
 local PROOF_WAIT = 45 -- s : attente la plus longue d'un client prêt, pour la preuve
 
@@ -172,6 +174,9 @@ local ATTR = table.freeze({
 	TeamSeq = "HandsOnTeamSeq", -- number : +1 à chaque embauche ou amélioration réussie
 	Served = "HandsOnServed", -- number : clients servis en entier (0..LeaUnlockServed), pour « n / 20 »
 	LeaCashed = "HandsOnLeaCashed", -- boolean : Léa a encaissé seule au moins une fois dans la session (« €/s »)
+	-- number : ce que Léa encaisse seule, en centimes par minute (moyenne glissante, HandsOnRules.LeaIncome) : c'est
+	-- le « €/s » du HUD sous la boucle (UI/IncomeLine). Affichage seulement.
+	Income = "HandsOnIncomePerMinute",
 	IncomeNew = "HandsOnIncomeNew", -- boolean : elle a été embauchée dans CETTE session (« Nouveau ! » du « €/s »)
 })
 
@@ -218,6 +223,9 @@ type Session = {
 	slateLabels: { TextLabel }, -- le chiffre, une étiquette par face
 	slateShown: string, -- dernier texte écrit sur l'ardoise
 	leaCashed: boolean, -- Léa a encaissé seule dans cette session
+	leaSince: number?, -- heure de sa 1re encaisse (« €/s »)
+	leaIncome: { HandsOnRules.IncomeSample }, -- ses encaisses récentes (« €/s », affichage seulement)
+	thanks: { [number]: string }, -- bulle « Merci ! » des clients qu'on vient de tamponner (par id)
 	incomeNew: boolean, -- Léa embauchée dans cette session
 	rackStuds: Vector2,
 	points: { [string]: Vector3 }, -- monde : stand, leaveSide, leaveEnd, rack, mat, counter
@@ -707,7 +715,10 @@ end
 
 -- Petite ardoise sur un piquet, à côté du guichet, tournée vers le joueur. Le chiffre est écrit par le serveur ; le
 -- client du jeu le fait sauter (tag HandsOnSlate, attribut Served).
-local SLATE_END_STUDS = 3.3 -- du milieu du comptoir (plateau de 8,5 studs) : au bout opposé à la place du tampon
+-- Petit décor de travail posé sur le plateau, par rapport à l'ancre du plateau (place du tampon) :
+local STAMP_SET_OUT = 0.8 -- studs : tampon et encreur, vers le bout du comptoir
+local SLATE_IN = 1.9 -- studs : ardoise, vers le milieu du comptoir (dans le cadre de la vue du tampon, sur le côté)
+local SLATE_FRONT = 0.95 -- studs : … près du bord côté clients
 
 -- Une face de l'ardoise : titre + « n / 20 ». Rend l'étiquette du chiffre.
 local function slateFace(board: BasePart, face: Enum.NormalId): TextLabel
@@ -740,33 +751,72 @@ local function slateFace(board: BasePart, face: Enum.NormalId): TextLabel
 	return count
 end
 
--- Petite ardoise de comptoir, posée SUR le plateau, au bout opposé à la place du tampon : lisible de la place du
--- joueur (une face) et de celle des clients (l'autre face). Sans plateau connu : rien (elle sera posée au prochain
--- affichage).
-local function buildSlate(session: Session)
+-- Sens « vers le bout du comptoir » le long du plateau, vu de la place du tampon (unitaire) ; `toPlayer` : du
+-- comptoir vers l'employé.
+local function trayOut(session: Session): (Vector3?, Vector3?)
 	local points = session.points
-	local tray = session.tray
 	local toPlayer = (points.mat - points.counter) * Vector3.new(1, 0, 1)
-	if tray == nil or toPlayer.Magnitude < 0.05 then
-		return
+	if toPlayer.Magnitude < 0.05 then
+		return nil, nil
 	end
 	toPlayer = toPlayer.Unit
-	-- Le long du comptoir, à l'opposé de la place du tampon (qui est du côté de la location).
 	local toStamp = (points.stamp - points.counter) * Vector3.new(1, 0, 1)
 	local along = toStamp - toPlayer * toStamp:Dot(toPlayer)
-	along = if along.Magnitude > 0.05 then -along.Unit else toPlayer:Cross(Vector3.yAxis)
-	local center = Vector3.new(points.counter.X, tray.Position.Y, points.counter.Z)
-	local depth = (tray.Position - center):Dot(toPlayer) -- bord du plateau côté employé
-	local at = center + along * SLATE_END_STUDS + toPlayer * (depth - 0.45)
+	return if along.Magnitude > 0.05 then along.Unit else toPlayer:Cross(Vector3.yAxis), toPlayer
+end
+
+-- Tampon et encreur posés EN PERMANENCE sur le plateau (visibles de tous). Le tampon (modèle « StampTool », tag
+-- HandsOnStampTool) repose sur l'encreur ; le client du jeu le fait frapper pendant la scène (pour le joueur seul).
+local function buildStampSet(session: Session)
+	local tray = session.tray
+	local out, toPlayer = trayOut(session)
+	if tray == nil or out == nil or toPlayer == nil or session.folder:FindFirstChild("StampSet") then
+		return
+	end
+	local at = tray.Position + out * STAMP_SET_OUT - toPlayer * 0.35
+	local frame = CFrame.lookAt(at, at - toPlayer)
+	local set = Instance.new("Model")
+	set.Name = "StampSet"
+	local pad =
+		part(set, "Pad", frame * CFrame.new(0, 0.06, 0), Vector3.new(0.75, 0.12, 0.55), Color3.fromHex("3A2A1E"))
+	pad.Material = Enum.Material.Wood
+	part(set, "Ink", frame * CFrame.new(0, 0.125, 0), Vector3.new(0.6, 0.02, 0.4), Color3.fromHex("B3261E"))
+	local tool = Instance.new("Model")
+	tool.Name = "StampTool"
+	local base = part(tool, "Base", frame * CFrame.new(0, 0.24, 0), Vector3.new(0.5, 0.2, 0.36), WOOD)
+	base.Material = Enum.Material.Wood
+	part(tool, "Neck", frame * CFrame.new(0, 0.44, 0), Vector3.new(0.16, 0.24, 0.16), WOOD).Material =
+		Enum.Material.Wood
+	local knob = part(tool, "Knob", frame * CFrame.new(0, 0.66, 0), Vector3.new(0.34, 0.34, 0.34), WOOD)
+	knob.Shape = Enum.PartType.Ball
+	knob.Material = Enum.Material.Wood
+	tool.PrimaryPart = base
+	-- Dessous du tampon : le client du jeu le pose sur le forfait d'après cet attribut.
+	tool:SetAttribute("Bottom", 0.1)
+	tool.Parent = set
+	set.Parent = session.folder
+	tool:AddTag(STAMP_TOOL_TAG)
+end
+
+-- Petite ardoise de comptoir, posée SUR le plateau, à côté de la place du tampon vers le milieu du comptoir, près du
+-- bord côté clients : dans le cadre de la vue du tampon (sur le côté), lisible du joueur (une face) et des clients
+-- (l'autre face). Sans plateau connu : rien (elle sera posée au prochain affichage).
+local function buildSlate(session: Session)
+	local tray = session.tray
+	local out, toPlayer = trayOut(session)
+	if tray == nil or out == nil or toPlayer == nil then
+		return
+	end
+	local at = tray.Position - out * SLATE_IN - toPlayer * SLATE_FRONT
 	local frame = CFrame.lookAt(at, at + toPlayer)
 	local model = Instance.new("Model")
 	model.Name = "Slate"
-	for _, dx in { -0.75, 0.75 } do
-		part(model, "Foot", frame * CFrame.new(dx, 0.08, 0), Vector3.new(0.14, 0.16, 0.6), WOOD).Material =
+	for _, dx in { -0.55, 0.55 } do
+		part(model, "Foot", frame * CFrame.new(dx, 0.08, 0), Vector3.new(0.14, 0.16, 0.5), WOOD).Material =
 			Enum.Material.WoodPlanks
 	end
 	local board =
-		part(model, "Board", frame * CFrame.new(0, 0.76, 0), Vector3.new(1.8, 1.2, 0.12), Color3.fromHex("2B2F33"))
+		part(model, "Board", frame * CFrame.new(0, 0.63, 0), Vector3.new(1.4, 0.95, 0.12), Color3.fromHex("2B2F33"))
 	board.Material = Enum.Material.Slate
 	local front = slateFace(board, Enum.NormalId.Front) -- vers le joueur
 	local back = slateFace(board, Enum.NormalId.Back) -- vers les clients
@@ -964,10 +1014,22 @@ local function placeTray(player: Player, session: Session)
 		session.tray = tray
 	end
 	tray.CFrame = CFrame.lookAt(at, at - toStaff)
+	tray:SetAttribute("GroundY", points.counter.Y) -- hauteur du sol au comptoir (vue du tampon, client du jeu)
+end
+
+-- « €/s » de la boucle : moyenne de ce que Léa encaisse seule. Posé AVANT l'attribut HandsOnLeaCashed (publish) :
+-- la ligne du HUD apparaît avec sa valeur. Les encaisses plus vieilles que la fenêtre sont oubliées.
+local function publishIncome(player: Player, session: Session, now: number)
+	local samples = session.leaIncome
+	while #samples > 0 and now - samples[1].at > HandsOnStart.LeaIncomeWindowSeconds do
+		table.remove(samples, 1)
+	end
+	player:SetAttribute(ATTR.Income, HandsOnRules.LeaIncome(samples, session.leaSince, now))
 end
 
 local function publish(player: Player, session: Session)
 	placeTray(player, session)
+	buildStampSet(session)
 	local state = session.state
 	local counts = HandsOnRules.Count(state)
 	local open = slopeOpen(player)
@@ -1037,7 +1099,7 @@ local function publish(player: Player, session: Session)
 				bubble.Text = "Forfait"
 				gui.Enabled = true
 			elseif customer.phase == "WaitSkis" then
-				bubble.Text = "Skis"
+				bubble.Text = session.thanks[customer.id] or "Skis"
 				gui.Enabled = true
 			else
 				gui.Enabled = false
@@ -1196,6 +1258,9 @@ local function start(player: Player, index: number): Session?
 		slateLabels = {},
 		slateShown = "",
 		leaCashed = false,
+		leaSince = nil,
+		leaIncome = {},
+		thanks = {},
 		incomeNew = false,
 		rackStuds = metersToStuds(places.rack),
 		points = points,
@@ -1285,7 +1350,10 @@ local function lineUp(session: Session)
 				setClip(figure.model, "Walk")
 				walk(figure, spot, math.clamp(gap / GIVE_WALK_SPEED, 0.3, 2.5), function()
 					if session.figures[id] == figure and figure.model.Parent ~= nil then
-						figure.model:PivotTo(pivotAt(spot, session.points.giveStand))
+						-- Immobile à SA place, tourné droit vers le comptoir (tous parallèles : aucun ne se penche sur
+						-- son voisin).
+						local toCounter = (session.points.mat - session.points.counter) * Vector3.new(1, 0, 1)
+						figure.model:PivotTo(pivotAt(spot, spot + toCounter))
 						setClip(figure.model, "Queue")
 					end
 				end)
@@ -1299,7 +1367,12 @@ end
 -- les règles ne changent pas (ils attendent déjà leurs skis).
 local function toGiveSpot(session: Session, state: HandsOnRules.State, ids: { number })
 	for _, customer in state.customers do
-		if table.find(ids, customer.id) and not table.find(session.giveOrder, customer.id) then
+		if
+			table.find(ids, customer.id)
+			and customer.phase == "WaitSkis"
+			and session.figures[customer.id] ~= nil
+			and not table.find(session.giveOrder, customer.id)
+		then
 			table.insert(session.giveOrder, customer.id)
 		end
 	end
@@ -1361,7 +1434,11 @@ local function leave(session: Session, id: number, toSlope: boolean, giver: Vect
 			then from + away.Unit * World.MetersToStuds(HandsOnStart.GiveOutMeters)
 			else from
 		-- Temps de chaque tronçon : au prorata de sa longueur.
-		local stops = { out, points.leaveGive, last }
+		-- … puis il longe son rang jusqu'à la hauteur du point de sortie (jamais à travers ceux qui attendent).
+		local across = points.leaveGive - out
+		local sideways = if away.Magnitude > 1e-3 then away.Unit:Cross(Vector3.yAxis) else Vector3.xAxis
+		local lane = out + sideways * across:Dot(sideways)
+		local stops = { out, lane, points.leaveGive, last }
 		local total = 0
 		local at = from
 		for _, stop in stops do
@@ -1625,7 +1702,38 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 		pay(player, session, outcome.cents, outcome.count, outcome.kind)
 	end
 	if outcome.kind == "Stamp" then
-		toGiveSpot(session, after, outcome.ids)
+		if forced ~= nil then
+			toGiveSpot(session, after, outcome.ids) -- preuve : pas de mise en scène
+		else
+			-- Le joueur regarde la scène du tampon depuis le comptoir : les clients restent en face, disent merci à la
+			-- frappe, puis vont attendre leurs skis. Rendu seulement (les règles sont déjà à jour).
+			local ids = outcome.ids
+			for _, id in ids do
+				session.thanks[id] = "Forfait" -- jusqu'à la frappe (publié à la fin de cet appui)
+			end
+			local wait = HandsOnStart.StampView.SettleMaxSeconds / 2
+				+ HandsOnStart.StampView.InSeconds
+				+ HandsOnStart.StampSceneSeconds
+			task.delay(wait * HandsOnStart.StampSceneImpact + 0.3, function()
+				if sessions[player] ~= session then
+					return
+				end
+				for index, id in ids do
+					session.thanks[id] = THANKS[(id + index) % #THANKS + 1]
+				end
+				publish(player, session)
+			end)
+			task.delay(wait, function()
+				if sessions[player] ~= session then
+					return
+				end
+				for _, id in ids do
+					session.thanks[id] = nil
+				end
+				toGiveSpot(session, session.state, ids)
+				publish(player, session)
+			end)
+		end
 	end
 	if outcome.kind == "Give" then
 		-- Le joueur tend les paires depuis sa place réservée (son client du jeu l'y amène au même instant). Aucune
@@ -1999,6 +2107,32 @@ local function prove(player: Player): Reply
 		note(true, "cas 2 : 3 clients devant le guichet")
 		expect("UN tampon pour les 3", COUNTER, "Stamp", 3, nil, 3 * stamp)
 		task.wait(gap)
+		-- Mesure (17/12) : une fois arrivés, les clients qui attendent leurs skis ne se touchent pas et laissent
+		-- sa place au joueur.
+		do
+			task.wait(3)
+			local s = sessions[player]
+			local spots: { Vector3 } = {}
+			if s then
+				for _, id in s.giveOrder do
+					local figure = s.figures[id]
+					if figure then
+						table.insert(spots, figure.model:GetPivot().Position * Vector3.new(1, 0, 1))
+					end
+				end
+			end
+			local between, toPlayer = math.huge, math.huge
+			local stand = if s then s.points.giveStand * Vector3.new(1, 0, 1) else Vector3.zero
+			for i, spot in spots do
+				toPlayer = math.min(toPlayer, (spot - stand).Magnitude)
+				for j = i + 1, #spots do
+					between = math.min(between, (spot - spots[j]).Magnitude)
+				end
+			end
+			note(#spots == 3, `attente des skis : {#spots} clients à leur place (3 attendus)`)
+			note(between >= 2, `attente des skis : {between} studs au plus près entre deux clients (2 au moins)`)
+			note(toPlayer >= 2.5, `attente des skis : {toPlayer} studs du client le plus proche à la place du joueur`)
+		end
 		-- Portée de 2 au départ (4 si « porter 4 paires » est déjà acheté dans cette session).
 		local carried = sessions[player]
 		local reach = math.min(3, if carried then carried.state.carryMax else HandsOnStart.CarryPairs)
@@ -2348,10 +2482,16 @@ local function step(player: Player, now: number)
 			session.state = stamped
 			log(player, `Léa tamponne x{#ids}, +{cents}`)
 			session.leaCashed = true -- le « €/s » du HUD apparaît (publié juste après)
+			session.leaSince = session.leaSince or now
+			table.insert(session.leaIncome, { at = now, cents = cents })
+			publishIncome(player, session, now) -- avant HandsOnLeaCashed : la ligne apparaît avec une valeur
 			pay(player, session, cents, #ids, "Lea")
 			toGiveSpot(session, stamped, ids)
 			publish(player, session)
 		end
+	end
+	if session.leaSince then
+		publishIncome(player, session, now) -- la moyenne suit le temps (sans effet si la valeur ne change pas)
 	end
 	-- Aucun client tant que la piste n'est pas ouverte. Léa embauchée : plus de monde par arrivée.
 	local after, events = HandsOnRules.Tick(session.state, now, open, lea == "Hired")
@@ -2404,7 +2544,7 @@ HandsOnService.Help = table.freeze({
 	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, pour ce joueur et cette session)",
 	"HandsOnShapes [true|false] [cible]  (Studio + store de test, session : étape « Forme » de la 1re piste verte au PC, 2 formes ; éteint par défaut)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
-	'HandsOnCamera "A"|"C"|"Off" [cible]  (Studio : caméra du coup de tampon ; C = par-dessus l\'épaule, par défaut ; A = première personne ; Off = aucune)',
+	'HandsOnCamera "Vue"|"Off"|"Fov"|"Plongee"|"C"|"A" [cible]  (Studio : caméra du tampon ; Vue = par défaut, vue fixe du comptoir ; Off = caméra libre, rien ne bouge ; essais : Fov = champ resserré un instant, Plongee = au-dessus du plateau, C = par-dessus l\'épaule, A = ancienne première personne)',
 	"HandsOnProof [cible]  (Studio, environ 3 min : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients, les 4 achats du PC dans l'ordre, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
 	"HandsOnServed <nombre> [cible]  (Studio : règle le compteur de clients servis à la main du profil d'essai, par exemple 19 pour débloquer Léa au client suivant)",
 })
@@ -2471,10 +2611,15 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 		if not FeatureGate.OverridesAllowed() then
 			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
 		end
-		if mode ~= "A" and mode ~= "C" and mode ~= "Off" then
-			return { ok = false, error = 'Mode attendu : "A", "C" ou "Off"', mode = player:GetAttribute(CAMERA_ATTR) }
+		if mode ~= "Vue" and mode ~= "Fov" and mode ~= "Plongee" and mode ~= "A" and mode ~= "C" and mode ~= "Off" then
+			return {
+				ok = false,
+				error = 'Mode attendu : "Vue" (par défaut), "Off", "Fov", "Plongee", "C" ou "A"',
+				mode = player:GetAttribute(CAMERA_ATTR),
+			}
 		end
-		player:SetAttribute(CAMERA_ATTR, mode) -- absent = "C" (par défaut) ; "Off" coupe
+		-- Absent = par défaut : vue fixe du comptoir pendant le tampon. Les autres : essais.
+		player:SetAttribute(CAMERA_ATTR, if mode == "Vue" then nil else mode)
 		log(player, `caméra du geste : {mode}`)
 		return { ok = true, mode = mode }
 	end

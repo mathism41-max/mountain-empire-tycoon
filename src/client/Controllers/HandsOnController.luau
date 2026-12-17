@@ -35,6 +35,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
+local HandsOnCameraController = require(script.Parent.HandsOnCameraController)
 local HandsOnPcController = require(script.Parent.HandsOnPcController)
 
 local HandsOnController = {}
@@ -157,6 +158,8 @@ local function flyBills(cents: number)
 	pcall(loaded.CoinBurst, from, cents, { silent = true })
 end
 
+local PAY_AFTER_STAMP = 0.15 -- s : billets et pops juste après la frappe du tampon
+local REGISTER_VOLUME = 0.45 -- bruit de caisse, en retrait derrière les pops
 local HIRE_QUIET_SECONDS = 2.5
 local hireQuietUntil = 0
 
@@ -167,20 +170,39 @@ local function onPaid()
 		return
 	end
 	if seq > lastSeq then
-		-- Le geste d'abord : le coup de tampon (la remise des skis n'a plus de son à elle tant que le nouveau n'est pas
-		-- choisi : seulement le pop). Léa qui tamponne seule : pas de son de tampon du joueur.
-		if player:GetAttribute(ATTR_PAID_KIND) == "Stamp" and Feedback.ToneReady("HandsStamp") then
-			Feedback.PlayTone("HandsStamp")
+		-- Coup de tampon du joueur : sons, billets et pops partent À LA FRAPPE du tampon de la scène (instants donnés
+		-- par la caméra, HandsOnCameraController.StampPlan). Remise des skis et Léa : tout de suite.
+		local kind = player:GetAttribute(ATTR_PAID_KIND)
+		local count, cents = number(ATTR_PAID_COUNT), number(ATTR_PAID_CENTS)
+		local wait = 0
+		if kind == "Stamp" then
+			wait = math.max(HandsOnCameraController.StampPlan(seq).impactAt - os.clock(), 0)
+			task.delay(wait, function()
+				if Feedback.ToneReady("HandsStamp") then
+					Feedback.PlayTone("HandsStamp")
+				end
+			end)
+			wait += PAY_AFTER_STAMP
 		end
 		-- Un pop par client payé, en rafale, de plus en plus aigu ; vibration légère (réglages du joueur). Pas de pop
 		-- de Léa juste après son embauche : le « ka-ching » de l'achat reste seul.
-		local quiet = player:GetAttribute(ATTR_PAID_KIND) == "Lea" and os.clock() < hireQuietUntil
-		if not quiet then
-			for _, pop in HandsOnRules.PopPlan(number(ATTR_PAID_COUNT)) do
-				task.delay(pop.delay, Feedback.Play, "Serve", { pitch = pop.pitch, sound = "HandsPayPop" })
+		local quiet = kind == "Lea" and os.clock() < hireQuietUntil
+		task.delay(wait, function()
+			if not isOn() then
+				return
 			end
-		end
-		flyBills(number(ATTR_PAID_CENTS))
+			if not quiet then
+				for _, pop in HandsOnRules.PopPlan(count) do
+					task.delay(pop.delay, Feedback.Play, "Serve", { pitch = pop.pitch, sound = "HandsPayPop" })
+				end
+				-- Petit bruit de caisse avec le pop (demande du créateur, 17/12) : une fois par paiement du joueur,
+				-- en retrait. Pas pour Léa (elle encaisse sans arrêt).
+				if kind ~= "Lea" then
+					Feedback.PlayTone("Serve", REGISTER_VOLUME)
+				end
+			end
+			flyBills(cents)
+		end)
 	end
 	lastSeq = seq
 end
@@ -291,26 +313,27 @@ end
 -- À l'appui, le joueur est amené en douceur là où le geste se fait : contre le comptoir, tourné vers le client
 -- (tampon) ; ou simplement tourné vers les clients (remise). Jamais plus vite qu'en marchant (le serveur surveille les
 -- déplacements), rien si le joueur est déjà en place. Le serveur, lui, a déjà jugé la place à l'appui.
+-- Rend l'heure (os.clock) où le joueur est en place.
 local approachTween: Tween? = nil
-local function approach(to: Vector3?, toward: Vector3)
+local function approach(to: Vector3?, toward: Vector3): number
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	if root == nil or not root:IsA("BasePart") then
-		return
+		return os.clock()
 	end
 	local here = root.Position
 	local at = if to then Vector3.new(to.X, here.Y, to.Z) else here
 	local facing = (toward - at) * Vector3.new(1, 0, 1)
 	if facing.Magnitude < 1e-3 then
-		return
+		return os.clock()
 	end
 	facing = facing.Unit
 	local gap = (at - here).Magnitude
 	if gap < 0.4 and root.CFrame.LookVector:Dot(facing) > 0.97 then
-		return -- déjà en place
+		return os.clock() -- déjà en place
 	end
 	if gap > HandsOnStart.CounterReachStuds + 1 then
-		return
+		return os.clock()
 	end
 	if approachTween then
 		approachTween:Cancel()
@@ -323,6 +346,7 @@ local function approach(to: Vector3?, toward: Vector3)
 	)
 	approachTween = tween
 	tween:Play()
+	return os.clock() + seconds
 end
 
 function HandsOnController.Activate()
@@ -336,7 +360,8 @@ function HandsOnController.Activate()
 		Net.FireServer(Network.Names.CounterServe, "Tickets") -- le serveur juge la place À CET INSTANT
 		local counter, tray, give = ownAnchor(COUNTER_TAG), ownAnchor(TRAY_TAG), ownAnchor(GIVE_TAG)
 		if offer.id == "HandsOn:Stamp" and counter and tray then
-			approach(counter.Position, tray.Position + tray.CFrame.LookVector * 4)
+			-- La vue du comptoir ne part qu'une fois le joueur en place (jamais pendant ce déplacement).
+			HandsOnCameraController.SetSettle(approach(counter.Position, tray.Position + tray.CFrame.LookVector * 4))
 		elseif offer.id == "HandsOn:Give" and give then
 			-- À sa place réservée, face aux clients qui attendent (attribut Stand posé par le serveur).
 			local stand = give:GetAttribute("Stand")

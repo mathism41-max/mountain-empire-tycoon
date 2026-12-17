@@ -53,7 +53,7 @@
 --   HandsOnRules.Prompt(view, where): PromptOffer?           -- invite à montrer (client, affichage seulement)
 --   Passe de finition « servir un client » (RENDU seulement, aucune règle d'argent) : Places rend aussi `stamp` et
 --   `give` (les deux points du service, Config StampPoint / GivePoint) ; Where accepte le point `give` ;
---   PopPlan(count), Kaching(price), LeaCard(served, lea, selling), Slate(served, lea), IncomeShown(handsOn, leaCashed, rate),
+--   PopPlan(count), Kaching(price), LeaCard(served, lea, selling), Slate(served, lea), IncomeShown(handsOn, leaCashed, rate), LeaIncome(samples, since, now),
 --   Impatient(phase, waited), CarryLook(count).
 
 local HandsOnSave = require(script.Parent.HandsOnSave)
@@ -872,6 +872,28 @@ function HandsOnRules.IncomeShown(handsOn: unknown, leaCashed: unknown, rate: un
 		return true
 	end
 	return leaCashed == true and finite(rate) and (rate :: number) > 0
+end
+
+-- « €/s » de la boucle : ce que Léa encaisse SEULE, en centimes par minute (entier), moyenne glissante. `samples` :
+-- ses encaisses { at, cents } de la session, dans l'ordre ; `since` : heure de sa 1re encaisse. Seules celles des
+-- LeaIncomeWindowSeconds dernières secondes comptent, divisées par le temps écoulé depuis la 1re (borné entre
+-- LeaIncomeMinSeconds et la fenêtre). Affichage seulement : aucun crédit n'en dépend.
+export type IncomeSample = { at: number, cents: number }
+
+function HandsOnRules.LeaIncome(samples: { IncomeSample }, since: unknown, now: unknown): number
+	if not finite(now) or not finite(since) then
+		return 0
+	end
+	local window = HandsOnStart.LeaIncomeWindowSeconds
+	local total = 0
+	for _, sample in samples do
+		local age = (now :: number) - sample.at
+		if finite(sample.cents) and sample.cents > 0 and age >= 0 and age <= window then
+			total += sample.cents
+		end
+	end
+	local span = math.clamp((now :: number) - (since :: number), HandsOnStart.LeaIncomeMinSeconds, window)
+	return math.floor(total / span * 60)
 end
 
 -- Un client qui attend (tampon ou skis) depuis plus de ImpatientSeconds tape du pied.
