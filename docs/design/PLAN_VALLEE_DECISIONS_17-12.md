@@ -16,17 +16,22 @@ Fiches liées : `MAQUETTE_PLACE_DEPART.md` (place figée), `MAQUETTE_PALIER_VERT
 - Quand un bâtiment ouvre : la neige s'écarte, les lampadaires de son allée s'allument un par un (lueur néon). **Budget : 4 vraies lumières au maximum** (le reste = éclat émissif sans lumière), à confirmer par le test mobile.
 - Terrains « À vendre » gardés (parcelle déneigée, piquets, panneau avec prix).
 
-## Construction et améliorations
+## Construction et améliorations (REMPLACÉ le 17/12 soir)
+Mathis a refusé « 1 petit objet posé à côté de chaque bâtiment » (bric-à-brac, comme le 1er plan). Nouvelle méthode :
+- On dessine d'abord la **version finale complète** de chaque bâtiment avec ses abords, comme une composition pensée d'un bloc. Image d'exemple : `plan-vallee/guichet-version-finale.png`.
+- Le bâtiment est **beau dès le début** (cabine, sol déneigé, file, lanterne) ; rien n'est éparpillé.
+- Les **grosses améliorations dévoilent 2 ou 3 morceaux** de cette composition (ex. guichet : 2e fenêtre + auvent + lampadaires, puis enseigne + guirlande + banc + brasero).
+- Les **petites améliorations se voient par de la vie** : lumière aux fenêtres, cheminée qui fume, enseigne, clients dans la file.
 - Un bâtiment et ses abords sortent de terre avec une cinématique.
-- Chaque amélioration ajoute un détail visible autour du bâtiment (lampadaire, banc, guirlande) à des **emplacements de détail prévus d'avance et soignés, jamais au hasard** : à lister par bâtiment dans la fiche de chaque zone (2 à 4 emplacements par bâtiment).
+- **Styles** (bois, luxe…) : s'appliquent à TOUS les bâtiments d'un coup, jamais bâtiment par bâtiment (décision du 17/12 ; détail plus tard).
 - **Hôtel en ruine** : 3 achats sur le PC, chacun visible : le toit, la façade, puis l'enseigne qui s'allume.
+- Pas d'emplacements de détail éparpillés : les « emplacements déco » de l'image `place-emplacements-deco.png` sont **abandonnés**.
 
 ## Début de partie (ordre)
 Clé → réparer le téléski → le PC s'allume → la verte A est offerte → arrive le 1er client. (Remplace l'ordre « guichet puis PC » du déroulé de 5 minutes ; à reporter dans le storyboard du début.)
 
 ## Objets de coffres
-Deux familles : **tenus en main** et **posés**. Les objets posés vont sur des **emplacements déco prédéfinis** de la vallée.
-Proposition de départ (à valider avec Mathis, zone par zone, pas tout d'un coup) : 4 à 6 emplacements sur la place du départ (autour de la fontaine/sapin, devant la buvette, coin détente, bas de piste, devant l'école), puis 2 à 4 par palier. Chaque emplacement = taille max, orientation, type accepté. Aucune pose libre.
+Deux familles : **tenus en main** et **posés**. Les objets posés vont dans **un seul lieu dédié** (parc de la collection ou vitrine), pas autour des bâtiments (décision du 17/12 soir). Le lieu, son plan et sa taille sont à dessiner avec Mathis.
 
 ## Événements aléatoires
 7 au total, un nouveau par palier (liste à faire avec Mathis, un à la fois).
