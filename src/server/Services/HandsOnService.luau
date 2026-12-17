@@ -51,8 +51,9 @@
 --   inactifs pour lui (gardes dans CounterService et PadService ; rien n'est supprimé).
 -- - AUCUNE sauvegarde : état de session seulement (table `sessions`), effacé au départ du joueur. Seul le solde change,
 --   par EconomyService.
--- - Affichage (provisoire, pièces simples) : clients = figurants R15 du serveur (CharacterRigService.NewFigure,
---   repli en pièce simple), mot au-dessus de chaque tête (« Forfait », « Skis »), râtelier en pièces simples, paires
+-- - Affichage (objets provisoires en pièces simples) : clients = vrais personnages R15 aux TENUES des visiteurs
+--   (CharacterRigService.NewVisitorFigure, à tour de rôle ; repli : gabarit du personnel coloré, puis pièce simple si
+--   aucun gabarit n'est prêt), Léa qui attend = son gabarit « Lea » (le même qu'au guichet), mot au-dessus de chaque tête (« Forfait », « Skis »), râtelier en pièces simples, paires
 --   empilées dans le dos du joueur, « +50 € » flottant, plus gros quand plusieurs clients paient d'un coup. Aucun
 --   chiffre ni compteur à l'écran. Dossier Workspace.MET_HandsOn/<UserId>, créé à l'allumage.
 --   Sons, vibration et mouvement du « +€ » : Controllers/HandsOnController (attributs Player HandsOn*).
@@ -293,10 +294,16 @@ local function setClip(model: Model?, clip: string)
 	end
 end
 
+local figureSerial = 0 -- tenues des visiteurs à tour de rôle (un client sur l'autre change de tenue)
+
 local function newFigure(): Figure
-	local model = CharacterRigService.NewFigure(HandsOnStart.CustomerRig, { paint = CUSTOMER_LOOK, clip = "Walk" })
+	figureSerial += 1
+	-- Règle du créateur : un PNJ est un vrai personnage Roblox. Tenue d'un visiteur d'abord ; sinon le gabarit du
+	-- personnel coloré (R15 aussi).
+	local model = CharacterRigService.NewVisitorFigure(figureSerial, { clip = "Walk" })
+		or CharacterRigService.NewFigure(HandsOnStart.CustomerRig, { paint = CUSTOMER_LOOK, clip = "Walk" })
 	if model == nil then
-		-- Gabarit pas prêt : pièce simple, pour que la boucle reste jouable.
+		-- AUCUN gabarit prêt (serveur qui démarre) : pièce simple, pour que la boucle reste jouable.
 		local fallback = Instance.new("Model")
 		local body = part(fallback, "Body", CFrame.new(), Vector3.new(2, 5, 1.2), CUSTOMER_LOOK.jacket)
 		body.PivotOffset = CFrame.new(0, -2.5, 0)
@@ -534,7 +541,9 @@ local function showLea(player: Player, session: Session, lea: HandsOnRules.LeaSt
 		session.leaFigure = nil
 	end
 	if lea == "Ready" then
-		local model = CharacterRigService.NewFigure(HandsOnStart.CustomerRig, { paint = LEA_LOOK, clip = "Queue" })
+		-- Le vrai personnage de Léa (gabarit « Lea », celui du guichet) ; repli : personnel coloré.
+		local model = CharacterRigService.NewFigure(HandsOnStart.LeaRig, { clip = "Queue" })
+			or CharacterRigService.NewFigure(HandsOnStart.CustomerRig, { paint = LEA_LOOK, clip = "Queue" })
 		local at = session.points.lea
 		if model and at then
 			model.Name = "LeaWaiting"

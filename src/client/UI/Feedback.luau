@@ -78,6 +78,9 @@ export type Context = {
 	text: string?, -- texte flottant déjà mis en forme par l'appelant (« −71,60 € », « Offert », « Niv. 2 »)
 	strength: number?, -- 0..1, multiplie l'effet (ex. 0,5 pour un petit achat) ; 1 par défaut
 	pitch: number?, -- hauteur du son (1 = normale, bornée 0,5..2) : encaissements enchaînés, sans variation aléatoire
+	-- Clé de UI/FeedbackSounds jouée À LA PLACE du son de l'événement SI elle est déjà chargée (2026-12-17, gestes de la
+	-- boucle du début) ; pas chargée (modération en cours, réseau) ou vide : le son habituel de l'événement.
+	sound: string?,
 }
 
 export type VisualLevel = "Full" | "Reduced" | "Off"
@@ -1077,8 +1080,21 @@ function Feedback.Play(eventName: EventName, context: Context?)
 		warn(`[Feedback] visuel {eventName} : {visualError}`)
 	end
 	local pitch = if context and typeof(context.pitch) == "number" then context.pitch else nil
-	pcall(playSound, profile, strength, pitch)
+	local heard = profile
+	local other = if context then context.sound else nil
+	if typeof(other) == "string" and Feedback.ToneReady(other, profile.group) then
+		heard = table.clone(profile)
+		heard.sound = other
+	end
+	pcall(playSound, heard, strength, pitch)
 	pcall(playHaptic, profile, strength)
+end
+
+-- La clé a-t-elle un son DÉJÀ chargé ? Le premier appel le crée (il se charge alors en arrière-plan) et répond faux.
+-- Sert de repli : un son encore en modération ne se charge pas, l'appelant garde l'ancien. Jamais d'erreur.
+function Feedback.ToneReady(key: string, group: ("Effects" | "Interface")?): boolean
+	local ok, sound = pcall(soundFor, key, group or "Effects")
+	return ok and sound ~= nil and sound.IsLoaded
 end
 
 -- Son seul (clé de UI/FeedbackSounds), avec les réglages du joueur (Sons, volume Effets ou Interface) : mises en scène

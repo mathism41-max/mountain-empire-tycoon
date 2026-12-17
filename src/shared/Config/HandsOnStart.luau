@@ -84,6 +84,7 @@ export type HandsOnStartConfig = {
 	GreenCPath: { Vector2 },
 	-- Personnage du client (gabarit nommé de Config/CharacterRigs.Named) ; absent : pas de corps, le jeu continue.
 	CustomerRig: string,
+	LeaRig: string,
 }
 
 local Config: HandsOnStartConfig = table.freeze({
@@ -148,6 +149,7 @@ local Config: HandsOnStartConfig = table.freeze({
 		Vector2.new(-14, 16),
 	}),
 	CustomerRig = "Staff",
+	LeaRig = "Lea", -- gabarit nommé de Léa (Config/CharacterRigs.Named), celui du guichet
 })
 
 local function positiveInteger(value: number): boolean

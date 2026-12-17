@@ -42,6 +42,7 @@ local ATTR_CARRY = "HandsOnCarry"
 local ATTR_CARRY_MAX = "HandsOnCarryMax"
 local ATTR_PAID_SEQ = "HandsOnPaidSeq"
 local ATTR_PAID_COUNT = "HandsOnPaidCount"
+local ATTR_PAID_KIND = "HandsOnPaidKind" -- "Stamp" | "Give"
 local GAIN_TAG = "HandsOnGain"
 local RACK_TAG = "HandsOnRack"
 local COUNTER_TAG = "HandsOnCounter"
@@ -86,6 +87,18 @@ local function isOn(): boolean
 	return player:GetAttribute(ATTR_ON) == true
 end
 
+-- Sons des gestes (choisis par le créateur le 17/12, UI/FeedbackSounds) : demandés dès l'allumage pour être chargés
+-- au premier geste ; pas chargés (modération) : les anciens sons restent.
+local GESTURES = { "HandsStamp", "HandsSkisTake", "HandsSkisGive" }
+
+local function warmGestures()
+	if player:GetAttribute(ATTR_ON) == true then
+		for _, key in GESTURES do
+			Feedback.ToneReady(key)
+		end
+	end
+end
+
 local function onPaid()
 	local seq = player:GetAttribute(ATTR_PAID_SEQ)
 	if typeof(seq) ~= "number" then
@@ -93,6 +106,11 @@ local function onPaid()
 		return
 	end
 	if seq > lastSeq then
+		-- Le geste d'abord (coup de tampon, ou skis remis), une fois ; puis le paiement.
+		local gesture = if player:GetAttribute(ATTR_PAID_KIND) == "Give" then "HandsSkisGive" else "HandsStamp"
+		if Feedback.ToneReady(gesture) then
+			Feedback.PlayTone(gesture)
+		end
 		-- Son de caisse et vibration légère (réglages du joueur), répétés : l'effet grandit avec le nombre de clients.
 		local count = math.clamp(math.floor(number(ATTR_PAID_COUNT)), 1, BURST_MAX)
 		for i = 1, count do
@@ -105,7 +123,7 @@ end
 local function onCarry()
 	local carry = number(ATTR_CARRY)
 	if isOn() and carry > lastCarry then
-		Feedback.Play("UiConfirm") -- des paires viennent d'être prises
+		Feedback.Play("UiConfirm", { sound = "HandsSkisTake" }) -- des paires viennent d'être prises
 	end
 	lastCarry = carry
 end
@@ -220,6 +238,8 @@ function HandsOnController.Init() end
 
 function HandsOnController.Start()
 	player:GetAttributeChangedSignal(ATTR_PAID_SEQ):Connect(onPaid)
+	player:GetAttributeChangedSignal(ATTR_ON):Connect(warmGestures)
+	warmGestures()
 	player:GetAttributeChangedSignal(ATTR_CARRY):Connect(onCarry)
 	CollectionService:GetInstanceAddedSignal(GAIN_TAG):Connect(animateGain)
 end

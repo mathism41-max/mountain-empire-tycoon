@@ -57,6 +57,7 @@ local Settings = require(Types:WaitForChild("Settings"))
 
 local Client = script.Parent.Parent
 local CarnetTheme = require(Client:WaitForChild("UI"):WaitForChild("CarnetTheme"))
+local R15Rig = require(Client:WaitForChild("Characters"):WaitForChild("R15Rig"))
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
 local MapSketch = require(Client:WaitForChild("HandsOn"):WaitForChild("MapSketch"))
 local SettingsController = require(script.Parent.SettingsController)
@@ -139,6 +140,48 @@ local LEA_LEVELS = 5
 
 local C = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
+
+-- Portrait de Léa (carte de l'onglet Équipe) : son VRAI personnage R15 (gabarit « Lea ») vu de face dans un
+-- ViewportFrame, posé une fois quand la carte est montrée. Gabarit pas prêt : le rond simple reste, nouvel essai
+-- au prochain affichage.
+local function fillPortrait(team: Frame)
+	local portrait = team:FindFirstChild("Portrait")
+	if portrait == nil or not portrait:IsA("Frame") or portrait:FindFirstChild("View") then
+		return
+	end
+	local ok, model = pcall(R15Rig.NewNamedModel, HandsOnStart.LeaRig)
+	if not ok or model == nil then
+		return
+	end
+	local view = Instance.new("ViewportFrame")
+	view.Name = "View"
+	view.Size = UDim2.fromScale(1, 1)
+	view.BackgroundTransparency = 1
+	view.Ambient = Color3.fromRGB(215, 215, 215)
+	view.LightColor = Color3.new(1, 1, 1)
+	view.LightDirection = Vector3.new(-0.4, -1, -0.6)
+	view.ZIndex = 2
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = view
+	model:PivotTo(CFrame.new())
+	model.Parent = view
+	local head = model:FindFirstChild("Head", true)
+	local at = if head and head:IsA("BasePart")
+		then head.Position
+		else model:GetPivot().Position + Vector3.new(0, 4.5, 0)
+	local look = model:GetPivot().LookVector
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.CFrame = CFrame.lookAt(at + look * 4.6 + Vector3.new(0, 0.1, 0), at - Vector3.new(0, 0.2, 0))
+	camera.Parent = view
+	view.CurrentCamera = camera
+	view.Parent = portrait
+	local face = portrait:FindFirstChild("Face")
+	if face and face:IsA("GuiObject") then
+		face.Visible = false
+	end
+end
 
 local CAM_IN = TweenInfo.new(0.45, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
 local CAM_OUT = TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
@@ -476,6 +519,9 @@ local function refresh()
 	pulseBadge(if badgeOn then view.badge else nil)
 	view.canvas.Visible = tab == "Map"
 	view.team.Visible = tab == "Team"
+	if tab == "Team" then
+		fillPortrait(view.team)
+	end
 	view.teamButton.Visible = tab == "Team"
 	view.teamPrice.Visible = tab == "Team"
 	view.teamHint.Visible = tab == "Team"
@@ -725,7 +771,8 @@ local function build(): Screen?
 	badge.Rotation = -4
 	badge.Visible = false
 
-	-- Page Équipe : la carte de Léa (portrait en pièces simples, provisoire).
+	-- Page Équipe : la carte de Léa. Portrait : son vrai personnage (fillPortrait) ; le rond simple ci-dessous n'est
+	-- que le repli tant que son gabarit n'est pas prêt.
 	local team = Instance.new("Frame")
 	team.Name = "Team"
 	team.AnchorPoint = Vector2.new(0, 0.5)
@@ -882,6 +929,16 @@ local function hold(seconds: number)
 	end
 end
 
+-- Sons du PC et de la piste (choisis par le créateur le 17/12) : demandés dès l'allumage de la boucle, pour être
+-- chargés au premier usage ; pas chargés (modération) : les anciens sons restent.
+local function warmSounds()
+	if player:GetAttribute(ATTR_ON) == true then
+		for _, key in { "HandsPcOn", "HandsMapPick", "HandsPcBuy", "HandsTreeFall", "HandsRibbonCut" } do
+			Feedback.ToneReady(key, if key == "HandsMapPick" then "Interface" else "Effects")
+		end
+	end
+end
+
 local function prop(parent: Instance, name: string, size: Vector3, color: Color3, cframe: CFrame): Part
 	local p = Instance.new("Part")
 	p.Name = name
@@ -950,6 +1007,9 @@ local function playScene()
 		tweenCamera(CAM_SCENE, CFrame.lookAt(eye, target))
 
 		-- Les sapins tombent : chute qui accélère (Quad In), un par un, vers les bords.
+		if Feedback.ToneReady("HandsTreeFall") then
+			Feedback.PlayTone("HandsTreeFall")
+		end
 		local fall = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		for i = 1, 6 do
 			local way = if i % 2 == 0 then 1 else -1
@@ -1003,6 +1063,9 @@ local function playScene()
 		local snip = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		TweenService:Create(bladeA, snip, { CFrame = blade(5, 1.5) }):Play()
 		TweenService:Create(bladeB, snip, { CFrame = blade(-5, 1.5) }):Play()
+		if Feedback.ToneReady("HandsRibbonCut") then
+			Feedback.PlayTone("HandsRibbonCut")
+		end
 		hold(0.14)
 		mark("le ruban est coupé")
 		Feedback.Play("StationOpen")
@@ -1019,14 +1082,33 @@ local function playScene()
 		TweenService:Create(bladeB, drop, { CFrame = blade(-5, 6), Transparency = 1 }):Play()
 		hold(2.2 - (os.clock() - startedAt))
 
-		-- Les premiers skieurs descendent (silhouettes simples), en décalé, jusqu'à l'endroit du ruban.
+		-- Les premiers skieurs descendent, en décalé, jusqu'à l'endroit du ruban : de vrais personnages R15 des
+		-- visiteurs, skis aux pieds (règle du créateur) ; silhouette simple seulement si aucun gabarit n'est prêt.
 		mark("les 3 skieurs descendent (jusqu'à +3,7 s)")
 		local glide = TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 		local colors = { "D9483B", "2F6FB5", "E8B840" }
+		local rigCount = if R15Rig.Ready() then R15Rig.Count() else 0
 		for i, hex in colors do
+			local fromGround = ground(bottom + up * (38 + i * 4) + side * (i - 2) * 3)
+			local toGround = ground(bottom + up * (9 - i * 2) + side * (i - 2) * 5)
+			local rig = if rigCount > 0 then R15Rig.New((i * 3 - 1) % rigCount + 1) else nil
+			if rig then
+				local r15 = rig
+				R15Rig.Place(r15, CFrame.lookAt(toGround, toGround - up), true)
+				local goalRoot = r15.root.CFrame
+				R15Rig.Place(r15, CFrame.lookAt(fromGround, toGround), true)
+				r15.holder.Parent = stage
+				R15Rig.Play(r15, "Ski", 1)
+				task.delay((i - 1) * 0.15, function()
+					if r15.holder.Parent then
+						TweenService:Create(r15.root, glide, { CFrame = goalRoot }):Play()
+					end
+				end)
+				continue
+			end
 			local lift = Vector3.new(0, 3, 0)
-			local from = ground(bottom + up * (38 + i * 4) + side * (i - 2) * 3) + lift
-			local to = ground(bottom + up * (9 - i * 2) + side * (i - 2) * 5) + lift
+			local from = fromGround + lift
+			local to = toGround + lift
 			local skier = prop(stage, "Skier", Vector3.new(2.4, 5, 1.6), Color3.fromHex(hex), CFrame.lookAt(from, to))
 			local head = prop(
 				skier,
@@ -1126,7 +1208,7 @@ local function onBought()
 	end
 	busy = false
 	step = "Choose"
-	Feedback.Play("Purchase")
+	Feedback.Play("Purchase", { sound = "HandsPcBuy" })
 	local view = screen
 	if HandsOnRules.ShopKind(attr(ATTR_BUY_ITEM)) == "Building" then
 		if open and view and not zooming and not reduced() then
@@ -1255,7 +1337,7 @@ local function act(target: string?)
 	local after = MapSketchRules.NextStep(step)
 	if after ~= nil then
 		step = after
-		Feedback.Play("UiConfirm")
+		Feedback.Play("UiConfirm", { sound = "HandsMapPick" })
 		refresh()
 		return
 	end
@@ -1420,7 +1502,7 @@ local function onTeam()
 		return
 	end
 	busy = false
-	Feedback.Play("Purchase")
+	Feedback.Play("Purchase", { sound = "HandsPcBuy" })
 	pickMood()
 	local hiredNow = attr(ATTR_LEA) == "Hired" and attr(ATTR_LEA_LEVEL) == 0
 	local counter, stand = CollectionService:GetTagged(COUNTER_TAG)[1], CollectionService:GetTagged(STAND_TAG)[1]
@@ -1534,7 +1616,7 @@ function HandsOnPcController.Start()
 	player:GetAttributeChangedSignal(ATTR_PC):Connect(function()
 		local lit = attr(ATTR_PC) == true
 		if lit and lastLit == false then
-			Feedback.Play("PadReady") -- « bzzt » provisoire de l'allumage
+			Feedback.Play("PadReady", { sound = "HandsPcOn" }) -- allumage (ancien ding en repli)
 		end
 		lastLit = if attr(ATTR_PC) == nil then nil else lit
 		if not lit then
@@ -1542,6 +1624,8 @@ function HandsOnPcController.Start()
 		end
 	end)
 	-- Boucle éteinte ou personnage réapparu : l'écran se ferme, la caméra et les contrôles sont rendus.
+	player:GetAttributeChangedSignal(ATTR_ON):Connect(warmSounds)
+	warmSounds()
 	player:GetAttributeChangedSignal(ATTR_ON):Connect(function()
 		if attr(ATTR_ON) ~= true then
 			close()

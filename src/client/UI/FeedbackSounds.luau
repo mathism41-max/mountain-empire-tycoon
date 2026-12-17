@@ -26,6 +26,16 @@ local TUNING: { [string]: Tuning } = {
 	StationOpen = table.freeze({ volume = 0.8, pitch = 1.0 }),
 	Star = table.freeze({ volume = 0.7, pitch = 1.0 }),
 	BuildRise = table.freeze({ volume = 0.9, pitch = 0.95 }),
+	-- Gestes de la nouvelle boucle du début (2026-12-17) : fichiers mis au même niveau (crête vers -3 dB), NON ÉCOUTÉS
+	-- en jeu ; volumes à régler à l'oreille par le créateur.
+	HandsStamp = table.freeze({ volume = 0.8, pitch = 1.0 }),
+	HandsSkisTake = table.freeze({ volume = 0.75, pitch = 1.0 }),
+	HandsSkisGive = table.freeze({ volume = 0.7, pitch = 1.0 }),
+	HandsPcOn = table.freeze({ volume = 0.7, pitch = 1.0 }),
+	HandsMapPick = table.freeze({ volume = 0.7, pitch = 1.0 }),
+	HandsPcBuy = table.freeze({ volume = 0.85, pitch = 1.0 }),
+	HandsTreeFall = table.freeze({ volume = 0.85, pitch = 1.0 }),
+	HandsRibbonCut = table.freeze({ volume = 0.8, pitch = 1.0 }),
 	-- DEC-097 (docs/ui/RARITY_REVEAL.md §4) : un son PROPRE à chaque rareté au déblocage. PROVISOIRE : sons déjà
 	-- présents repris à une hauteur différente (aucun nouvel envoi) ; 8 sons originaux demandés au créateur.
 	RevealCommon = table.freeze({ volume = 0.8, pitch = 1.1 }), -- grelots clairs
@@ -131,4 +141,16 @@ return table.freeze({
 	ChestStop = "rbxassetid://9119310905", -- Place : toc, plus aigu
 	IceCrack = "rbxassetid://9126267420", -- Tick : coup sec très aigu (en attendant un vrai craquement)
 	IceShatter = "rbxassetid://9119317909", -- Remove : souffle de poudreuse, plus aigu
+	-- Gestes de la nouvelle boucle du début (interrupteur Features.HandsOnStart) : bruitages ElevenLabs choisis par le
+	-- créateur le 2026-12-17 (assets/audio/candidats/gestes-elevenlabs/choisis, ECOUTE.md), envoyés le même jour
+	-- (modération en cours à l'envoi). Joués par Feedback.Play(..., { sound = clé }) : tant qu'un son n'est pas chargé
+	-- (modération, réseau), l'ancien son de l'événement est joué à sa place, sans erreur.
+	HandsStamp = "rbxassetid://116102774450738", -- MET_Geste_Tampon (stamp v1, 0,48 s)
+	HandsSkisTake = "rbxassetid://131353521145789", -- MET_Geste_Skis_Prise (skis_take v2, 0,68 s)
+	HandsSkisGive = "rbxassetid://137426885033754", -- MET_Geste_Skis_Remise (skis_give v2, 1,2 s)
+	HandsPcOn = "rbxassetid://72689795952689", -- MET_PC_Allumage (pc_on v2, 0,8 s)
+	HandsMapPick = "rbxassetid://98292291994029", -- MET_Carte_Choix (map_pick v3, 0,48 s)
+	HandsPcBuy = "rbxassetid://127482647396611", -- MET_PC_Achat (pc_buy v2, 0,88 s)
+	HandsTreeFall = "rbxassetid://73618924213286", -- MET_Piste_Sapin (tree_fall v3, 1,2 s)
+	HandsRibbonCut = "rbxassetid://100155801047767", -- MET_Piste_Ciseaux (ribbon_cut v1, 0,48 s)
 })

@@ -30,6 +30,8 @@
 --   CharacterRigService.NamedReady : Signal<(string)>       -- gabarit nommé prêt (clé de CharacterRigs.Named)
 --   CharacterRigService.HasNamed(key): boolean
 --   CharacterRigService.NewFigure(key, options?): Model?     -- figurant fixe (nil : gabarit pas prêt), non parenté
+--   CharacterRigService.NewVisitorFigure(serial, options?): Model? -- idem, avec la TENUE d'un visiteur (gabarits
+--                                                             R15_1..R15_<Count>, tirés à tour de rôle par `serial`)
 --       options = { paint: R15Paint.Look?, onSkis: boolean?, clip: string? }
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -340,9 +342,7 @@ end
 
 -- Figurant fixe à partir du gabarit nommé `key` (nil s'il n'est pas prêt). Pivot aux pieds (sous les skis si
 -- `onSkis`), face = LookVector de la racine (convention des modèles de l'Art : GetPivot / PivotTo seulement).
-function CharacterRigService.NewFigure(key: string, options: FigureOptions?): Model?
-	local target = folder
-	local template = if target then target:FindFirstChild(`Named_{key}`) else nil
+local function figureFrom(template: Instance?, name: string, options: FigureOptions?): Model?
 	if template == nil or not template:IsA("Model") then
 		return nil
 	end
@@ -405,8 +405,26 @@ function CharacterRigService.NewFigure(key: string, options: FigureOptions?): Mo
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- jamais un corps à moitié chargé
 	model:SetAttribute(R15Rules.NpcClipAttribute, opts.clip or "Idle")
 	model:AddTag(R15Rules.NpcTag)
-	model.Name = `Npc_{key}`
+	model.Name = name
 	return model
+end
+
+function CharacterRigService.NewFigure(key: string, options: FigureOptions?): Model?
+	local target = folder
+	return figureFrom(if target then target:FindFirstChild(`Named_{key}`) else nil, `Npc_{key}`, options)
+end
+
+-- Figurant habillé comme un VISITEUR (2026-12-17, clients de la boucle du début : de vrais personnages Roblox aux
+-- tenues variées, jamais une silhouette colorée) : gabarits R15_1..R15_<Count> des visiteurs, à tour de rôle selon
+-- `serial` (1, 2, 3...). nil : aucun gabarit de visiteur prêt (l'appelant garde son repli).
+function CharacterRigService.NewVisitorFigure(serial: number, options: FigureOptions?): Model?
+	local target = folder
+	local count = if target then target:GetAttribute("Count") else nil
+	if target == nil or typeof(count) ~= "number" or count < 1 then
+		return nil
+	end
+	local index = (math.max(1, math.floor(serial)) - 1) % math.floor(count) + 1
+	return figureFrom(target:FindFirstChild(`R15_{index}`), `Npc_Visitor_{index}`, options)
 end
 
 function CharacterRigService.Init()
