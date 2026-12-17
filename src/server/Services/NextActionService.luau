@@ -28,6 +28,7 @@ local PadRules = require(Shared.Utilities.PadRules)
 local Story = require(Shared.Config.Story)
 
 local CrewService = require(script.Parent.CrewService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local OfflineService = require(script.Parent.OfflineService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StoryService = require(script.Parent.StoryService)
@@ -55,7 +56,12 @@ function NextActionService.Compute(player: Player): Candidate?
 		table.insert(candidates, { kind = "Repair", id = "", cost = 0 })
 	end
 	local awakening = onboarding ~= nil and PadRules.IsActive(onboarding)
-	if awakening then
+	-- Nouvelle boucle du début, lot 1 (Features.HandsOnStart, éteint par défaut) : allumée pour ce joueur, aucune plaque
+	-- du Réveil n'est proposée comme prochaine action (PadService ne les pose plus).
+	local padsHidden = awakening and FeatureGate.IsOn("HandsOnStart", player)
+	if padsHidden then
+		-- rien : ni plaque (cachée), ni embauche ou pastille d'après le carnet
+	elseif awakening then
 		-- Nouveau début, lot 4 : parcours du nouveau début ; le téléski accordé (OpenTBar) n'est jamais une action.
 		local on = NewStartLayout.IsOn()
 		local visible = PadRules.Visible(onboarding, NewStartProgression.Config(on))

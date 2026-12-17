@@ -425,6 +425,15 @@ local function publish(player: Player)
 	if tail then
 		visible = { Work = tail }
 	end
+	-- Nouvelle boucle du début, lot 1 (Features.HandsOnStart, éteint par défaut ; Play du 2026-12-17 : « impossible de
+	-- prendre la première plaque ») : allumée pour ce joueur pendant le Réveil, AUCUNE plaque du Réveil ne lui est
+	-- proposée (ni modèle au sol, ni aperçu, ni attribut PadsVisible : le client n'a ni invite ni consigne). Rien n'est
+	-- acheté, effacé ni sauvegardé ; éteindre l'interrupteur les repose au prochain passage (2 s au plus).
+	local handsOn = FeatureGate.IsOn("HandsOnStart", player) and PadRules.IsActive(onboarding)
+	if handsOn then
+		visible = {}
+		tail = nil
+	end
 	player:SetAttribute(PATTR.Phase, PadRules.EffectivePhase(onboarding))
 	player:SetAttribute(PATTR.PadsVisible, PadRules.VisibleAttribute(visible))
 	player:SetAttribute(PATTR.PadsBought, PadRules.BoughtCount(onboarding, config))
@@ -441,7 +450,7 @@ local function publish(player: Player)
 	-- Nouveau début, lot 2 (DEC-141 point 1) : Welcome2 à Welcome10 ne sont jamais posées au sol (suggestion sur
 	-- l'arche : PadService.ArchHint, CounterService).
 	local archHints = NewStartLayout.IsOn()
-	for _, shown in PadRules.Shown(onboarding, config) do
+	for _, shown in if handsOn then {} else PadRules.Shown(onboarding, config) do
 		if archHints and ArchRules.IsHintPad(shown.spec.id, true) then
 			continue
 		end
@@ -868,13 +877,9 @@ end
 local function onPadBuy(player: Player, padIdArg: unknown)
 	local padId = padIdArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
 	-- Nouvelle boucle du début, lot 1 (2026-12-17, Features.HandsOnStart, éteint par défaut) : allumée pour ce joueur,
-	-- les plaques du Réveil sont inactives (refus « Locked », rien n'est acheté ni supprimé).
+	-- les plaques du Réveil ne sont plus proposées (publish) ; une demande qui arriverait quand même est ignorée, sans
+	-- message (rien n'est acheté ni supprimé).
 	if FeatureGate.IsOn("HandsOnStart", player) and PadService.IsAwakening(player) then
-		Net.FireClient(
-			Network.Names.ActionResult,
-			player,
-			{ action = "PadBuy", ok = false, error = "Locked", padId = padId } :: ClientContract.ActionResult
-		)
 		return
 	end
 	-- S2-1 / S2-2 (QA du lot 8a37d72) : toutes les plaques (Réveil, apparence, grand chalet, village, chalets 2 et 3, V1)
@@ -1056,6 +1061,15 @@ function PadService.Start()
 	end)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		publish(player)
+	end)
+	-- Nouvelle boucle du début, lot 1 : interrupteur allumé ou éteint pour un joueur (MET_Debug) -> plaques revues tout de suite.
+	FeatureGate.Changed:Connect(function(feature: FeatureGate.Feature, player: Player)
+		if feature == "HandsOnStart" and player.Parent ~= nil then
+			local ok, err = pcall(publish, player)
+			if not ok then
+				warn(`[Pad] {err}`)
+			end
+		end
 	end)
 	ValleyService.ValleyOccupied:Connect(function(player: Player)
 		clearPlaques(player)
