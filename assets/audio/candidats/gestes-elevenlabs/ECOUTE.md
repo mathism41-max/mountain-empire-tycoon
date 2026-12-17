@@ -114,3 +114,31 @@ séparés sont bruts.
 Aucun échantillon saturé, aucun silence au début. « Son utile » : jusqu'à 30 dB sous la crête. La hauteur est une
 estimation grossière (passages par zéro), elle sert seulement à comparer les 3 dings. Limite : le son utile des dings
 (0,25 à 0,28 s) est un peu sous la durée demandée (0,3 à 0,6 s), et celui des ka-ching (0,45 et 0,54 s) sous les 0,6 s.
+
+## Paiement : choix de Mathis (17/12, après écoute)
+
+- **Ka-ching : `kaching_v2.mp3` RETENU** pour les gros moments (embauche, gros achat). Sa crête est à -0,3 dB : à
+  baisser vers -3 dB avant l'envoi.
+- **Ding : REFUSÉ** (pas satisfaisant). Les fichiers `ding_*` restent dans le dossier.
+- À la place, pour chaque client qui paie : un petit **pop** doux et rond, comme une bulle. Il sera joué plus tard avec
+  des billets qui jaillissent du guichet, et montera un peu quand plusieurs clients paient d'affilée.
+
+## Pop (un par client), candidats à écouter
+
+6 variantes générées avec 2 consignes (`popa_*` : « bulle » ; `popb_*` : « bouchon, goutte »), **2 présentées**. Tri
+fait **sur des mesures, pas à l'oreille**.
+
+`pop_ECOUTE.mp3` : **`pop_v1.mp3` puis `pop_v2.mp3`**. Ce sont `popb_v3` et `popb_v2`, dont le silence du début est
+retiré (33 et 56 ms) et la crête ramenée vers -3 dB ; les bruts sont gardés.
+
+| Variante | Crête | Son utile | Silence au début | Hauteur estimée | Coups entendus | Tri |
+|---|---|---|---|---|---|---|
+| popa v1 | -2,8 dB | 0,33 s | 33 ms | ≈ 540 Hz | 3 | écartée : plusieurs pops, pas un seul |
+| popa v2 | -0,1 dB | 0,48 s | 0 ms | ≈ 650 Hz | 3 | écartée : plusieurs pops, presque au maximum |
+| popa v3 | 0,0 dB | 0,48 s | 0 ms | ≈ 640 Hz | 3 | écartée : plusieurs pops, 6 échantillons saturés |
+| popb v1 | -3,4 dB | 0,06 s | 153 ms | ≈ 670 Hz | 1 | écartée : la plus courte et la plus aiguë |
+| popb v2 → `pop_v2.mp3` | -2,2 dB | 0,08 s | 56 ms | ≈ 530 Hz | 1 | gardée |
+| popb v3 → `pop_v1.mp3` | -6,2 dB | 0,12 s | 33 ms | ≈ 415 Hz | 1 | gardée : la plus grave et la plus longue |
+
+Limite : les 2 pops gardés durent 0,08 et 0,12 s, moins que les 0,15 à 0,4 s demandés. La consigne « bulle » a donné
+des séries de pops, pas un pop seul. Hauteur et nombre de coups : estimations grossières, pour comparer seulement.
