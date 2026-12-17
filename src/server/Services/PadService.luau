@@ -72,8 +72,11 @@ local CinematicRules = require(Shared.Utilities.CinematicRules)
 local CrewRules = require(Shared.Utilities.CrewRules)
 local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
+local Economy = require(Shared.Config.Economy)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
+local HandsOnStart = require(Shared.Config.HandsOnStart)
+local HandsOnTrack = require(Shared.Utilities.HandsOnTrack)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -627,6 +630,23 @@ local function build(player: Player, data: any, spec: PadSpec): (boolean, any)
 		if fixedBottom and fixedTop then
 			-- Nouveau début (lot 1) : ligne FIXE de Config/NewStart (gare aval sur l'axe), contrôlée comme toute pose par
 			-- LiftService.PlaceForPad (zones Lift du nouveau début, liaison à la piste, longueur).
+			if FeatureGate.IsOn("HandsOnStart", player) then
+				-- Storyboard du 17/12, boucle du début seulement : « petite verte », ligne raccourcie (Config
+				-- HandsOnStart.LiftTopShare) si la 1re piste y est reliée ; sinon la ligne entière, comme avant.
+				local s = World.StudsPerMeter
+				local inMeters = table.create(#slope.points)
+				for index, point in slope.points do
+					inMeters[index] = point / s
+				end
+				fixedTop = HandsOnTrack.LiftTop(
+					inMeters,
+					fixedBottom,
+					fixedTop,
+					HandsOnStart.LiftTopShare,
+					Economy.Lift.MinLength,
+					Economy.Slope.StationReach - 1 -- 1 m de marge : les gares sont arrondies à la pose
+				)
+			end
 			bottom, top = fixedBottom * World.StudsPerMeter, fixedTop * World.StudsPerMeter
 		else
 			bottom, top = LiftRules.Suggest({
