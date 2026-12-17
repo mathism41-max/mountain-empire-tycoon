@@ -1762,9 +1762,8 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 ## DEC-192 — Menus Objectifs (chapitres + quêtes du jour) et Ma station : 4 « oui » (2026-12-17, 20 h 25, créateur)
 Maquettes « carnet cartoon » : https://claude.ai/artifact/4iQwGpEL9u4aPYzqMyXXL5 ; planche de style validée le même soir
 (cadre bois, boutons brillants, police Fredoka One).
-1. **3e quête du jour = coffre** (Mathis : « Épique »). ⚠ Contradiction avec DEC-188 / DEC-189 (un seul coffre, la rareté
-   sort du coffre) : codé avec le coffre de la station (`EconomyShop.SingleChest.Kind`, déjà donné par la quête Difficile).
-   Un « coffre Épique garanti » demanderait une nouvelle mécanique : à trancher par Mathis.
+1. **3e quête du jour = coffre de la station** (le coffre unique, chances habituelles, DEC-188 respectée). Mathis avait
+   dit « Épique » sur la maquette ; carte du 17/12 21 h 22 : « Coffre de la station » (pas d'Épique garanti).
 2. **Petit texte « Objectif : … » sous l'argent** dans le HUD, caché dès qu'un menu est ouvert.
 3. **Ma station : chiffres un par un avec « Nouveau ! »** (€/s, puis skieurs/min, puis total depuis le début).
 4. **Récompense de chapitre = argent + coffre** ; XP seulement sur les quêtes du jour. Les quêtes du jour donnent de
