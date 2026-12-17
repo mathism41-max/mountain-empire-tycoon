@@ -1019,6 +1019,22 @@ local function placeTray(player: Player, session: Session)
 		local top = desk.Position + Vector3.new(0, size.Y / 2, 0)
 		at = top + lateral + toStaff * math.max(depth / 2 - HandsOnStart.TrayInsetStuds, 0)
 		session.trayExact = true
+		-- Tampon, encreur et ardoise posés avant à la place estimée : reposés d'après la vraie pièce (publish les
+		-- reconstruit juste après).
+		local set = session.folder:FindFirstChild("StampSet")
+		if set then
+			set:Destroy()
+		end
+		local board = session.slate
+		if board then
+			local slateModel = board.Parent
+			session.slate = nil
+			session.slateLabels = {}
+			session.slateShown = ""
+			if slateModel then
+				slateModel:Destroy()
+			end
+		end
 		-- Vitre et montants du guichet : marqués pour que le client du jeu les cache à SON joueur pendant la vue du
 		-- tampon (rien n'est changé pour les autres ; le marquage seul ne cache rien).
 		for _, item in (model :: Instance):GetDescendants() do
@@ -1594,7 +1610,8 @@ local function restore(player: Player, session: Session)
 end
 
 -- UN seul crédit pour tout le groupe : tout ou rien, jamais un client payé deux fois (l'état a déjà avancé).
-local function pay(player: Player, session: Session, cents: number, count: number, kind: string)
+-- Rend vrai si le crédit a été accepté.
+local function pay(player: Player, session: Session, cents: number, count: number, kind: string): boolean
 	if EconomyService.Credit(player, cents, "Customer") then
 		session.paidSeq += 1
 		player:SetAttribute(ATTR.PaidCents, cents)
@@ -1602,10 +1619,12 @@ local function pay(player: Player, session: Session, cents: number, count: numbe
 		player:SetAttribute(ATTR.PaidKind, kind)
 		player:SetAttribute(ATTR.PaidSeq, session.paidSeq)
 		showGain(session, cents, count)
+		return true
 	elseif not session.creditRefused then
 		session.creditRefused = true
 		warn(`[HandsOn] {player.UserId} : crédit de {cents} refusé (profil ou plafond)`)
 	end
+	return false
 end
 
 -- Un appui du joueur (CounterServe relayée). Aucune donnée du client. `forced` : place imposée par la preuve
@@ -1737,7 +1756,7 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 			for _, id in ids do
 				session.thanks[id] = "Forfait" -- jusqu'à la frappe (publié à la fin de cet appui)
 			end
-			local wait = HandsOnStart.StampView.SettleMaxSeconds / 2
+			local wait = HandsOnStart.StampView.SettleMaxSeconds
 				+ HandsOnStart.StampView.InSeconds
 				+ HandsOnStart.StampSceneSeconds
 			task.delay(wait * HandsOnStart.StampSceneImpact + 0.3, function()
@@ -2156,7 +2175,7 @@ local function prove(player: Player): Reply
 				end
 			end
 			note(#spots == 3, `attente des skis : {#spots} clients à leur place (3 attendus)`)
-			note(between >= 2, `attente des skis : {between} studs au plus près entre deux clients (2 au moins)`)
+			note(between >= 3.5, `attente des skis : {between} studs au plus près entre deux clients (3,5 au moins)`)
 			note(toPlayer >= 2.5, `attente des skis : {toPlayer} studs du client le plus proche à la place du joueur`)
 		end
 		-- Portée de 2 au départ (4 si « porter 4 paires » est déjà acheté dans cette session).
@@ -2507,11 +2526,14 @@ local function step(player: Player, now: number)
 		if cents > 0 then
 			session.state = stamped
 			log(player, `Léa tamponne x{#ids}, +{cents}`)
-			session.leaCashed = true -- le « €/s » du HUD apparaît (publié juste après)
-			session.leaSince = session.leaSince or now
-			table.insert(session.leaIncome, { at = now, cents = cents })
-			publishIncome(player, session, now) -- avant HandsOnLeaCashed : la ligne apparaît avec une valeur
-			pay(player, session, cents, #ids, "Lea")
+			-- Le « €/s » ne compte que l'argent vraiment reçu (crédit accepté) ; posé avant HandsOnLeaCashed (publié
+			-- juste après) : la ligne du HUD apparaît avec une valeur.
+			if pay(player, session, cents, #ids, "Lea") then
+				session.leaCashed = true
+				session.leaSince = session.leaSince or now
+				table.insert(session.leaIncome, { at = now, cents = cents })
+				publishIncome(player, session, now)
+			end
 			toGiveSpot(session, stamped, ids)
 			publish(player, session)
 		end

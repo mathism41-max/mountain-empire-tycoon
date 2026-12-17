@@ -506,6 +506,10 @@ end
 local function stepPlayer(now: number, dt: number, reduced: boolean): boolean
 	local rig = rigOfPlayer()
 	if rig == nil then
+		-- Plus de personnage : rien ne reste posé sur le comptoir.
+		stampAt = nil
+		holding = false
+		clearProps()
 		return false
 	end
 	local wanted: Wanted = {}

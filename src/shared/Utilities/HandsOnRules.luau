@@ -876,24 +876,39 @@ end
 
 -- « €/s » de la boucle : ce que Léa encaisse SEULE, en centimes par minute (entier), moyenne glissante. `samples` :
 -- ses encaisses { at, cents } de la session, dans l'ordre ; `since` : heure de sa 1re encaisse. Seules celles des
--- LeaIncomeWindowSeconds dernières secondes comptent, divisées par le temps écoulé depuis la 1re (borné entre
--- LeaIncomeMinSeconds et la fenêtre). Affichage seulement : aucun crédit n'en dépend.
+-- LeaIncomeWindowSeconds dernières secondes comptent : leur somme, sauf la plus ancienne, divisée par le temps entre
+-- la plus ancienne et la plus récente (LeaIncomeMinSeconds au moins ; une seule encaisse : divisée par cette durée).
+-- La valeur ne change donc qu'à une encaisse (pas de clignotement). Affichage seulement : aucun crédit n'en dépend.
 export type IncomeSample = { at: number, cents: number }
 
-function HandsOnRules.LeaIncome(samples: { IncomeSample }, since: unknown, now: unknown): number
-	if not finite(now) or not finite(since) then
+function HandsOnRules.LeaIncome(samples: { IncomeSample }, _since: unknown, now: unknown): number
+	if not finite(now) then
 		return 0
 	end
 	local window = HandsOnStart.LeaIncomeWindowSeconds
-	local total = 0
+	local total, count = 0, 0
+	local oldest, newest = math.huge, -math.huge
+	local oldestCents = 0
 	for _, sample in samples do
 		local age = (now :: number) - sample.at
 		if finite(sample.cents) and sample.cents > 0 and age >= 0 and age <= window then
 			total += sample.cents
+			count += 1
+			newest = math.max(newest, sample.at)
+			if sample.at < oldest then
+				oldest, oldestCents = sample.at, sample.cents
+			end
 		end
 	end
-	local span = math.clamp((now :: number) - (since :: number), HandsOnStart.LeaIncomeMinSeconds, window)
-	return math.floor(total / span * 60)
+	if count == 0 then
+		return 0
+	end
+	local floor = HandsOnStart.LeaIncomeMinSeconds
+	if count == 1 then
+		return math.floor(total / floor * 60)
+	end
+	-- N encaisses couvrent N - 1 intervalles : la plus ancienne ouvre la mesure, elle n'est pas comptée.
+	return math.floor((total - oldestCents) / math.max(newest - oldest, floor) * 60 + 1e-6)
 end
 
 -- Un client qui attend (tampon ou skis) depuis plus de ImpatientSeconds tape du pied.

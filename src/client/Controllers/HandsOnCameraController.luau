@@ -80,6 +80,7 @@ local PUNCH_IN = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection
 local PUNCH_OUT = TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local OWNER = "Stamp" -- nom de ce contrôleur comme propriétaire de la caméra
 local VIEW_STEP = "HandsOnStampView"
+local RELEASE_WATCH = 120 -- s : surveillance au plus d'une caméra lâchée pendant qu'une cinématique s'annonce
 local FADE_OUT = 0.12 -- s : le noir se lève
 local EYE_HEIGHT = 1.6 -- studs au-dessus de la racine du personnage
 
@@ -294,6 +295,19 @@ function HandsOnCameraController.Release(name: string)
 	owner = nil
 	if restore and camera then
 		camera.CameraType = Enum.CameraType.Custom
+	elseif scriptable then
+		-- Lâchée encore scriptée parce qu'une cinématique s'annonce : si elle ne démarre finalement pas (ou une fois
+		-- finie sans l'avoir rendue), la caméra revient au joueur. Jamais de caméra figée sans propriétaire.
+		task.spawn(function()
+			local deadline = os.clock() + RELEASE_WATCH
+			while sceneBusy() and os.clock() < deadline do
+				task.wait(0.1)
+			end
+			local now = Workspace.CurrentCamera
+			if now and owner == nil and not sceneBusy() and now.CameraType == Enum.CameraType.Scriptable then
+				now.CameraType = Enum.CameraType.Custom
+			end
+		end)
 	end
 end
 
@@ -714,6 +728,7 @@ local function onPaid()
 	local seq = player:GetAttribute(ATTR_PAID_SEQ)
 	if typeof(seq) ~= "number" then
 		lastSeq = 0
+		planSeq, plan = -1, nil -- la session repart : ses numéros aussi
 		return
 	end
 	local fresh = seq > lastSeq

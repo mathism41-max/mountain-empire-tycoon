@@ -1202,7 +1202,11 @@ return function(test: TestKit.TestFn)
 			table.insert(samples, { at = 100 + 20 * i, cents = 50 })
 		end
 		local steady = R.LeaIncome(samples, 100, 100 + 20 * 8)
-		True(math.abs(steady - 150) <= 50, `régime : {steady} centimes par minute pour 150 attendus`)
+		True(math.abs(steady - 150) <= 2, `régime : {steady} centimes par minute pour 150 attendus`)
+		-- 2e encaisse, 20 s après la 1re : le vrai rythme, pas le double ; et rien ne bouge entre deux encaisses.
+		local two = { { at = 100, cents = 50 }, { at = 120, cents = 50 } }
+		True(math.abs(R.LeaIncome(two, 100, 120) - 150) <= 2, "2e encaisse : 150, pas 300")
+		Equal(R.LeaIncome(two, 100, 139.9), R.LeaIncome(two, 100, 120), "stable entre deux encaisses")
 		Equal(steady, math.floor(steady), "centimes entiers")
 		-- Les encaisses plus vieilles que la fenêtre ne comptent plus ; Léa arrêtée : retour à zéro.
 		Equal(R.LeaIncome(samples, 100, 100 + 20 * 8 + window + 1), 0)
