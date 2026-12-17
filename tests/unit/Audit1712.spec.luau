@@ -4,6 +4,8 @@
 --             d'un joueur, station à l'arrêt) : le prix suit aussi la référence sauvegardée (away.refCents).
 --   Point B : la référence hors ligne est relue intacte (même plafond à la relecture qu'au calcul) : plus de gains
 --             hors ligne rabotés à 15 000 €/min après un rechargement.
+--   Point C : le plancher de prix (DEC-183) reste propre à chaque joueur quand deux achats se croisent, et un fil
+--             réutilisé n'hérite pas du plancher du joueur d'avant.
 -- Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -86,6 +88,54 @@ return function(test: TestKit.TestFn)
 			)
 			-- 10 % x 120 min x référence (DEC-185).
 			Equal(result.cents, REF_17_MIN * 12, "gain hors ligne calculé sur 14 600 €/s, pas sur 250 €/s")
+		end)
+	end)
+
+	-- ===== Point C =====
+
+	test("C : deux joueurs de rangs différents en même temps : chaque fil garde SON plancher", function()
+		MultPrices.WithEnabled(true, function()
+			local seen: { [string]: number } = {}
+			-- Un achat = un fil : le plancher du joueur est posé (lecture du profil), le fil attend, puis calcule son prix.
+			local function buyer(name: string, floor: number?): thread
+				return coroutine.create(function()
+					if floor ~= nil then
+						MultPrices.BindFloor(floor)
+					end
+					coroutine.yield()
+					seen[name] = MultPrices.Floored(2_000)
+					seen[name .. "Key"] = MultPrices.PriceOr("CLE:Inconnue", 500)
+				end)
+			end
+			local rich, newcomer, unread = buyer("rich", 1_000_000), buyer("newcomer", 50_000), buyer("unread", nil)
+			for _ = 1, 2 do
+				-- Les trois fils s'entrecroisent : le dernier plancher posé (50 000) ne doit servir qu'à son fil.
+				for _, co in { rich, newcomer, unread } do
+					local ok, err = coroutine.resume(co)
+					True(ok, `fil d'achat sans erreur : {err}`)
+				end
+			end
+			Equal(seen.rich, 1_000_000, "joueur avancé : son plancher, pas celui du débutant")
+			Equal(seen.richKey, 1_000_000)
+			Equal(seen.newcomer, 50_000, "débutant : son plancher, pas celui du joueur avancé")
+			Equal(seen.newcomerKey, 50_000)
+			Equal(seen.unread, 2_000, "fil sans profil lu : aucun plancher emprunté à un autre joueur")
+			Equal(seen.unreadKey, 500)
+		end)
+	end)
+
+	test("C : fil réutilisé : une lecture de profil ratée (BindFloor(nil)) efface le plancher du joueur d'avant", function()
+		MultPrices.WithEnabled(true, function()
+			local price = 0
+			local co = coroutine.create(function()
+				MultPrices.BindFloor(1_000_000) -- 1er événement : joueur avancé
+				coroutine.yield()
+				MultPrices.BindFloor(nil) -- 2e événement sur le même fil : profil absent (joueur qui part)
+				price = MultPrices.Floored(2_000)
+			end)
+			coroutine.resume(co)
+			coroutine.resume(co)
+			Equal(price, 2_000, "aucun plancher hérité")
 		end)
 	end)
 
