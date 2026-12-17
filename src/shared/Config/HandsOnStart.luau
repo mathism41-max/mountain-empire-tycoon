@@ -5,8 +5,8 @@
 -- (DEC-191 : économie gelée). Rien ici n'est lu tant que Features.HandsOnStart est éteint (et aucune dérogation Studio).
 -- Lu par Utilities/HandsOnRules (règles pures), Services/HandsOnService et Controllers/HandsOnController.
 
--- Point de service : décalage par rapport au tapis du guichet (mètres ; `side` > 0 = du côté OPPOSÉ à la location,
--- `back` > 0 = vers le joueur, en s'éloignant du comptoir).
+-- Point de service : décalage par rapport au CENTRE DU GUICHET (mètres ; `side` > 0 = du côté OPPOSÉ à la location,
+-- `back` > 0 = derrière le comptoir, côté employé ; `back` < 0 = devant le comptoir, côté clients).
 export type ServicePoint = { sideMeters: number, backMeters: number }
 
 export type HandsOnStartConfig = {
@@ -31,7 +31,12 @@ export type HandsOnStartConfig = {
 	WalkOutSeconds: number, -- départ vers la piste
 	PressMinSeconds: number, -- anti-répétition : deux appuis acceptés sont séparés d'au moins ce délai
 	-- Portées (studs, à plat, position du personnage vue par le SERVEUR).
-	CounterReachStuds: number, -- autour du tapis de service du guichet
+	CounterReachStuds: number, -- autour du point « tampon » (StampPoint), DERRIÈRE le comptoir seulement
+	GiveReachStuds: number, -- autour du point « remise des skis » (GivePoint) : le groupe de clients qui attendent
+	GiveSlotMeters: number, -- écart entre deux clients qui attendent leurs skis
+	GiveLeaveMeters: number, -- servi, le client longe le bout du comptoir sur cette distance avant d'aller vers la piste
+	TrayInsetStuds: number, -- le forfait est posé à cette distance du bord du plateau, côté employé
+	ApproachSeconds: number, -- à l'appui, le joueur est amené contre le comptoir (ou tourné vers le client) en ce temps
 	RackReachStuds: number, -- autour du râtelier
 	-- Places (mètres du repère de la vallée, calculées à partir du guichet, du tapis et de la location du moment).
 	CustomerFrontMeters: number, -- le client se tient à cette distance du centre du guichet, côté clients
@@ -77,8 +82,8 @@ export type HandsOnStartConfig = {
 	NewSkisCents: number, -- skis neufs au râtelier
 	NewSkisFactor: number, -- la part « skis » × ce facteur
 	Rack2Cents: number, -- 2e râtelier, près du guichet
-	Rack2SideMeters: number, -- sa place : à cette distance du tapis, du côté de la location…
-	Rack2BackMeters: number, -- … et d'autant en arrière du tapis (côté joueur)
+	Rack2SideMeters: number, -- sa place : à cette distance du point de remise des skis, du côté de la location…
+	Rack2BackMeters: number, -- … et d'autant plus loin du comptoir (côté clients)
 	GreenCCents: number, -- 3e piste verte (C)
 	GreenCFactor: number, -- chaque client paie encore × ce facteur
 	GreenCAfterLeaLevel: number, -- proposée à partir de ce niveau du trait de Léa
@@ -90,10 +95,12 @@ export type HandsOnStartConfig = {
 	CustomerRig: string,
 	LeaRig: string,
 	-- ===== Passe de finition « servir un client » (2026-12-17) : RENDU seulement, aucune règle d'argent. =====
-	-- Les DEUX points du service, nommés et lus à UN seul endroit (HandsOnRules.Places : `stamp` et `give`). Aujourd'hui
-	-- ils sont au même endroit (le tapis) ; le futur guichet à deux côtés (demande du créateur) les écartera ICI.
-	StampPoint: ServicePoint, -- où le joueur tamponne les forfaits
-	GivePoint: ServicePoint, -- où il remet les skis
+	-- Les DEUX points du service, nommés et lus à UN seul endroit (HandsOnRules.Places : `stamp` et `give`). Demande
+	-- du créateur du 17/12 : le geste est une vraie tâche. On tamponne AU COMPTOIR (côté employé, contre le plateau) ;
+	-- on remet les skis AUX CLIENTS, devant le comptoir du côté du râtelier, face à face, jamais par-dessus le guichet.
+	-- Un futur guichet à deux côtés les déplacera ICI.
+	StampPoint: ServicePoint, -- où le joueur se tient pour tamponner (le forfait est posé sur le plateau, devant lui)
+	GivePoint: ServicePoint, -- centre du groupe de clients qui attendent leurs skis
 	-- Vrais modèles déjà dans le jeu (chemins sous ReplicatedStorage.MET_Assets), copiés à l'exécution ; absent :
 	-- ancien objet provisoire + un avertissement dans le journal.
 	Models: {
@@ -134,9 +141,14 @@ local Config: HandsOnStartConfig = table.freeze({
 	WalkInSeconds = 4,
 	WalkOutSeconds = 5,
 	PressMinSeconds = 0.3,
-	CounterReachStuds = 12,
+	CounterReachStuds = 8,
+	GiveReachStuds = 9,
+	GiveSlotMeters = 1.3,
+	GiveLeaveMeters = 7,
+	TrayInsetStuds = 0.3,
+	ApproachSeconds = 0.25,
 	RackReachStuds = 10,
-	CustomerFrontMeters = 4.5,
+	CustomerFrontMeters = 1.6, -- au comptoir (4,5 avant le 17/12 : ils se tenaient loin du guichet)
 	ArrivalBackMeters = 12,
 	LeaveSideMeters = 8,
 	LeavePastMeters = 12,
@@ -166,8 +178,8 @@ local Config: HandsOnStartConfig = table.freeze({
 	NewSkisCents = 290,
 	NewSkisFactor = 1.4,
 	Rack2Cents = 360,
-	Rack2SideMeters = 3.5,
-	Rack2BackMeters = 1.5,
+	Rack2SideMeters = 0, -- juste derrière les clients qui attendent leurs skis (17/12 : la remise se fait devant)
+	Rack2BackMeters = 3.2,
 	GreenCCents = 1_200,
 	GreenCFactor = 1.35,
 	GreenCAfterLeaLevel = 1,
@@ -180,8 +192,9 @@ local Config: HandsOnStartConfig = table.freeze({
 	}),
 	CustomerRig = "Staff",
 	LeaRig = "Lea", -- gabarit nommé de Léa (Config/CharacterRigs.Named), celui du guichet
-	StampPoint = table.freeze({ sideMeters = 0, backMeters = 0 }),
-	GivePoint = table.freeze({ sideMeters = 0, backMeters = 0 }),
+	-- Modèle du guichet (MET_Building_Counter_L1) : plateau de 0,1 à 1,6 stud devant son centre, employé derrière.
+	StampPoint = table.freeze({ sideMeters = -1.2, backMeters = 0.36 }),
+	GivePoint = table.freeze({ sideMeters = -5.5, backMeters = -3 }),
 	Models = table.freeze({
 		Rack = "Decor/MET_Decor_SkiRack_A",
 		-- Paire rouge assortie avec ses bâtons (kit ski de l'Art) : sobre, lisible, 5 studs de haut. Pas
@@ -192,7 +205,9 @@ local Config: HandsOnStartConfig = table.freeze({
 		Pass = "Characters/MET_Prop_SkiPass_A",
 	}),
 	Animations = table.freeze({
-		PlayerHandover = 81708244646528, -- Staff_TicketHandover (déjà publiée) : essai sur le joueur, au tampon
+		-- Staff_TicketHandover (déjà publiée, 81708244646528) tend le forfait de la main DROITE : or le tampon est dans la
+		-- main droite (version de l'Art, Player_StampPass). 0 : pas jouée ; le geste par code reste.
+		PlayerHandover = 0,
 		PlayerStamp = 0, -- Player_StampPass (Art, aperçu seulement) : remplace PlayerHandover une fois publiée
 		PlayerCarry = 0, -- Player_CarrySkis
 		PlayerGive = 0, -- Player_GiveSkis
@@ -261,6 +276,9 @@ assert(Config.AfterSlopeArrivalSeconds >= 0, "[Config.HandsOnStart] AfterSlopeAr
 assert(Config.PcReachStuds > 0 and Config.LeaveSlopeMaxMeters > 0, "[Config.HandsOnStart] PC invalide")
 assert(Config.PressMinSeconds > 0, "[Config.HandsOnStart] PressMinSeconds invalide")
 assert(Config.CounterReachStuds > 0 and Config.RackReachStuds > 0, "[Config.HandsOnStart] portées invalides")
+assert(Config.GiveReachStuds > 0 and Config.GiveSlotMeters > 0, "[Config.HandsOnStart] remise des skis invalide")
+assert(Config.StampPoint.backMeters > 0, "[Config.HandsOnStart] StampPoint : derrière le comptoir")
+assert(Config.GivePoint.backMeters < 0, "[Config.HandsOnStart] GivePoint : devant le comptoir, côté clients")
 assert(Config.KachingMinCents == Config.LeaHireCents, "[Config.HandsOnStart] ka-ching : à partir du prix de Léa")
 assert(
 	Config.PopGapSeconds > 0 and positiveInteger(Config.PopMax) and Config.PopPitchStep >= 0,

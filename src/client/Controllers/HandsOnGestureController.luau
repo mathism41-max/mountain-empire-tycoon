@@ -8,12 +8,14 @@
 --   `Transform` des joints en PreSimulation (après l'Animator), comme AutoServeController ; jamais « rien du tout ».
 --   Bras : la pose REMPLACE celle de l'animation (les skis ne se balancent pas avec la marche) ; buste, racine et
 --   cheville : la pose s'AJOUTE. Rendu quand le geste finit (SkiFeelRules.BaseTransform : aucune accumulation).
--- - Coup de tampon : Staff_TicketHandover (Animations.PlayerHandover, déjà publiée) est ESSAYÉE sur le joueur pour le
---   bras droit ; le bras gauche (le tampon) est joué par le code tant que Player_StampPass n'est pas publiée. Piste
---   absente ou pas chargée : les deux bras par le code.
--- - Accessoires du tampon : forfait de l'Art (Config Models.Pass, attribut HandOffset) soudé à la main droite, petit
---   tampon en bois soudé à la main gauche, écrasé à la frappe (HandsOnPoses.Squash), trace d'encre rouge qui « pope »
---   sur le forfait. LOCAUX (le temps du geste) : les autres joueurs voient les skis (serveur) et les animations
+-- - Coup de tampon (17/12, « une vraie tâche ») : le forfait de l'Art (Config Models.Pass) est POSÉ à plat sur le
+--   plateau du comptoir (ancre HandsOnTray du serveur), devant l'épaule droite du joueur. Le tampon en bois est dans
+--   la MAIN DROITE (repère de l'Art, Player_StampPass) ; la main est guidée vers le forfait par un IKControl
+--   (HandsOnPoses.StampHand : levée, frappe, retour) : le tampon touche vraiment le forfait, quelle que soit la taille
+--   de l'avatar. Écrasement à la frappe (HandsOnPoses.Squash), trace d'encre rouge qui « pope » sur le forfait, gardée
+--   un instant. La main gauche tient le forfait (pose par code). Sans ancre ou sans IKControl : les deux bras par le
+--   code (HandsOnPoses.Stamp). Animations.PlayerHandover vaut 0 (elle tend le forfait de la main droite).
+--   Tout cela est LOCAL (le temps du geste) : les autres joueurs voient les skis (serveur) et les animations
 --   publiées, pas le repli par code ni le tampon. Personnage R6 : aucun geste par code (les skis restent en main).
 -- - « Réduire les mouvements » (Feedback.VisualOptions) : gestes deux fois plus petits, aucun saut, encre sans rebond.
 -- - Budget : une boucle PreSimulation, seulement pendant qu'un geste est en cours ; clients à plus de FarStuds de la
@@ -50,12 +52,17 @@ local ATTR_PAID_KIND = "HandsOnPaidKind"
 local ATTR_CAMERA = "HandsOnCamera"
 local CUSTOMER_TAG = "HandsOnCustomer"
 local RACK_TAG = "HandsOnRack"
+local TRAY_TAG = "HandsOnTray" -- plateau du comptoir (LookVector = de l'employé vers le client)
 local PHASE_ATTR = "HandsOnPhase"
 
 local FAR_STUDS = 140 -- au-delà : aucun geste de client
 local CARRY_BLEND = 6 -- /s : le bras prend (ou rend) la pose de port en ≈ 0,2 s
 local INK_SECONDS = 0.22
-local DEFAULT_HAND = CFrame.new(0, -0.02, 0) * CFrame.Angles(math.pi, 0, 0) -- comme KidPassController
+local INK_LINGER = 0.6 -- s : le forfait tamponné reste posé un instant après le geste
+local STAMP_IN_HAND = CFrame.new(0, -0.33, 0) -- repère de l'Art (Player_StampPass) : tampon sous la main droite
+local STAMP_SIZE = Vector3.new(0.42, 0.7, 0.42)
+local STAMP_LIFT = 1.1 -- studs : hauteur du tampon levé au-dessus du forfait
+local PASS_RIGHT = 0.5 -- studs : le forfait est posé devant l'épaule droite
 local WOOD = Color3.fromHex("8A5A32")
 local INK = Color3.fromHex("C0392B")
 
@@ -90,7 +97,16 @@ local stampAt: number? = nil
 local stampArms = true -- faux : le bras droit est laissé à la piste Staff_TicketHandover
 local giveAt: number? = nil
 local carryWeight = 0
-local props: { pass: Model?, stamp: BasePart?, stampSize: Vector3, ink: BasePart?, inkSize: Vector3 }? = nil
+type Props = {
+	holder: Model, -- tout ce qui est posé pour le geste (rangé sous la caméra : local)
+	stamp: BasePart?,
+	ink: BasePart?,
+	inkSize: Vector3,
+	target: BasePart?, -- cible de la main droite
+	contact: CFrame, -- place de la main quand le tampon touche le forfait
+	ik: IKControl?,
+}
+local props: Props? = nil
 
 local function readTransform(joint: any): CFrame?
 	local ok, value = pcall(function()
@@ -220,12 +236,13 @@ local function clearProps()
 	local current = props
 	props = nil
 	if current then
-		if current.pass then
-			current.pass:Destroy()
+		if current.ik then
+			current.ik:Destroy()
 		end
 		if current.stamp then
 			current.stamp:Destroy()
 		end
+		current.holder:Destroy()
 	end
 end
 
@@ -238,91 +255,141 @@ local function loose(item: BasePart)
 	item.CastShadow = false
 end
 
-local function weldTo(hand: BasePart, item: BasePart, offset: CFrame)
-	local weld = Instance.new("Weld")
-	weld.Part0 = hand
-	weld.Part1 = item
-	weld.C0 = offset
-	weld.Parent = item
+local function placed(item: BasePart)
+	loose(item)
+	item.Anchored = true
 end
 
--- Forfait dans la main droite, tampon dans la gauche, trace d'encre (cachée jusqu'à la frappe).
+local function ownTray(): BasePart?
+	for _, instance in CollectionService:GetTagged(TRAY_TAG) do
+		local owner = instance.Parent
+		if instance:IsA("BasePart") and owner and owner.Name == tostring(player.UserId) then
+			return instance
+		end
+	end
+	return nil
+end
+
+-- Forfait posé à plat sur le plateau, trace d'encre dessus (cachée jusqu'à la frappe). Rend le dessus du forfait.
+local function layPass(holder: Model, base: CFrame): Vector3
+	local template = BuildingModels.FindAsset(HandsOnStart.Models.Pass)
+	local thin = 0.04
+	local wide = 0.9
+	if template and template:IsA("Model") then
+		local pass = template:Clone()
+		pass.Name = "Pass"
+		pass:ScaleTo(KidPassRules.PassScaleFor(template:GetScale(), HandsOnStart.PassScale))
+		local box, size = pass:GetBoundingBox()
+		thin = math.min(size.X, size.Y, size.Z)
+		wide = math.max(size.X, size.Y, size.Z)
+		-- Le côté le plus mince du forfait devient la verticale.
+		local flat = if size.X == thin
+			then CFrame.Angles(0, 0, math.pi / 2)
+			elseif size.Z == thin then CFrame.Angles(-math.pi / 2, 0, 0)
+			else CFrame.identity
+		local wantedBox = (base + Vector3.new(0, thin / 2, 0)) * flat
+		pass:PivotTo(wantedBox * box:Inverse() * pass:GetPivot())
+		for _, item in pass:GetDescendants() do
+			if item:IsA("BasePart") then
+				placed(item)
+			end
+		end
+		pass.Parent = holder
+	end
+	local mark = wide * 0.32
+	local ink = Instance.new("Part")
+	ink.Name = "Ink"
+	ink.Material = Enum.Material.SmoothPlastic
+	ink.Color = INK
+	ink.Size = Vector3.new(mark, 0.02, mark)
+	ink.CFrame = base + Vector3.new(0, thin + 0.012, 0)
+	ink.Transparency = 1
+	placed(ink)
+	ink.Parent = holder
+	return base.Position + Vector3.new(0, thin, 0)
+end
+
+-- Accessoires du geste : tampon dans la main droite ; forfait posé sur le plateau et main guidée vers lui (si le
+-- plateau est connu). Sans plateau : le tampon seul, bras par le code.
 local function buildProps(character: Model)
 	clearProps()
 	local rightHand = character:FindFirstChild("RightHand")
-	local leftHand = character:FindFirstChild("LeftHand")
-	if not (rightHand and rightHand:IsA("BasePart") and leftHand and leftHand:IsA("BasePart")) then
+	local upperArm = character:FindFirstChild("RightUpperArm")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not (rightHand and rightHand:IsA("BasePart")) then
 		return
 	end
-	local built = {
-		pass = nil :: Model?,
-		stamp = nil :: BasePart?,
-		stampSize = Vector3.one,
-		ink = nil :: BasePart?,
+	local holder = Instance.new("Model")
+	holder.Name = "ServeProps"
+	local built: Props = {
+		holder = holder,
+		stamp = nil,
+		ink = nil,
 		inkSize = Vector3.one,
+		target = nil,
+		contact = CFrame.identity,
+		ik = nil,
 	}
-	local template = BuildingModels.FindAsset(HandsOnStart.Models.Pass)
-	if template and template:IsA("Model") then
-		local pass = template:Clone()
-		pass.Name = "HandsOnPass"
-		local main = pass.PrimaryPart or pass:FindFirstChildWhichIsA("BasePart", true)
-		if main then
-			pass:ScaleTo(KidPassRules.PassScaleFor(template:GetScale(), HandsOnStart.PassScale))
-			for _, item in pass:GetDescendants() do
-				if item:IsA("BasePart") then
-					loose(item)
-					if item ~= main then
-						local weld = Instance.new("WeldConstraint")
-						weld.Part0 = main
-						weld.Part1 = item
-						weld.Parent = item
-					end
-				end
-			end
-			local offset = pass:GetAttribute("HandOffset")
-			local hold = if typeof(offset) == "CFrame" then offset else DEFAULT_HAND
-			-- Trace d'encre : petite plaque rouge au centre du forfait, à peine plus épaisse que lui (les deux faces).
-			local box, size = pass:GetBoundingBox()
-			local thin = math.min(size.X, size.Y, size.Z)
-			local wide = math.max(size.X, size.Y, size.Z)
-			local mark = wide * 0.3
-			local inkSize = Vector3.new(
-				if size.X == thin then thin + 0.02 else mark,
-				if size.Y == thin and size.X ~= thin then thin + 0.02 else mark,
-				if size.Z == thin and size.X ~= thin and size.Y ~= thin then thin + 0.02 else mark
-			)
-			local ink = Instance.new("Part")
-			ink.Name = "Ink"
-			ink.Material = Enum.Material.SmoothPlastic
-			ink.Color = INK
-			ink.Size = inkSize
-			ink.CFrame = box
-			ink.Transparency = 1
-			loose(ink)
-			local inkWeld = Instance.new("WeldConstraint")
-			inkWeld.Part0 = main
-			inkWeld.Part1 = ink
-			inkWeld.Parent = ink
-			ink.Parent = pass
-			weldTo(rightHand, main, hold * main.CFrame:ToObjectSpace(pass:GetPivot()):Inverse())
-			pass.Parent = character
-			built.pass = pass
-			built.ink = ink
-			built.inkSize = inkSize
-		else
-			pass:Destroy()
-		end
-	end
 	local stamp = Instance.new("Part")
 	stamp.Name = "HandsOnStamp"
 	stamp.Material = Enum.Material.Wood
 	stamp.Color = WOOD
-	stamp.Size = Vector3.new(0.42, 0.7, 0.42)
+	stamp.Size = STAMP_SIZE
 	loose(stamp)
-	weldTo(leftHand, stamp, CFrame.new(0, -0.45, 0))
+	local weld = Instance.new("Weld")
+	weld.Part0 = rightHand
+	weld.Part1 = stamp
+	weld.C0 = STAMP_IN_HAND
+	weld.Parent = stamp
 	stamp.Parent = character
 	built.stamp = stamp
-	built.stampSize = stamp.Size
+
+	local tray = ownTray()
+	if tray then
+		-- Devant l'épaule droite du joueur tourné vers le client.
+		local facing = tray.CFrame.LookVector * Vector3.new(1, 0, 1)
+		if facing.Magnitude > 1e-3 then
+			facing = facing.Unit
+			local right = facing:Cross(Vector3.yAxis)
+			local at = tray.Position + right * PASS_RIGHT
+			local base = CFrame.lookAt(at, at + facing)
+			local top = layPass(holder, base)
+			local ink = holder:FindFirstChild("Ink")
+			if ink and ink:IsA("BasePart") then
+				built.ink = ink
+				built.inkSize = ink.Size
+			end
+			-- Main au contact : le tampon (sous la main) repose sur le forfait ; main droite, doigts vers le bas.
+			local handUp = -STAMP_IN_HAND.Position.Y + STAMP_SIZE.Y / 2
+			built.contact = base.Rotation + (top + Vector3.new(0, handUp, 0))
+			if humanoid and upperArm and upperArm:IsA("BasePart") then
+				local target = Instance.new("Part")
+				target.Name = "HandTarget"
+				target.Size = Vector3.new(0.2, 0.2, 0.2)
+				target.Transparency = 1
+				target.CFrame = built.contact + Vector3.new(0, STAMP_LIFT, 0)
+				placed(target)
+				target.Parent = holder
+				local ok, ik = pcall(function(): IKControl
+					local control = Instance.new("IKControl")
+					control.Name = "HandsOnStampIK"
+					control.Type = Enum.IKControlType.Transform
+					control.EndEffector = rightHand
+					control.ChainRoot = upperArm
+					control.Target = target
+					control.SmoothTime = 0
+					control.Weight = 0
+					control.Parent = humanoid
+					return control
+				end)
+				if ok then
+					built.target = target
+					built.ik = ik
+				end
+			end
+		end
+	end
+	holder.Parent = Workspace.CurrentCamera or character
 	props = built
 end
 
@@ -333,19 +400,30 @@ local function stepProps(t: number, reduced: boolean)
 	end
 	local stamp = current.stamp
 	if stamp then
-		local squash = if reduced then 1 else HandsOnPoses.Squash(t)
-		local size = current.stampSize
-		-- Écrasé en hauteur, élargi d'autant (volume gardé).
-		local wide = 1 / math.sqrt(math.max(squash, 0.3))
-		stamp.Size = Vector3.new(size.X * wide, size.Y * squash, size.Z * wide)
+		if t >= HandsOnPoses.StampSeconds then
+			stamp.Transparency = 1 -- geste fini : seul le forfait tamponné reste un instant
+		else
+			local squash = if reduced then 1 else HandsOnPoses.Squash(t)
+			-- Écrasé en hauteur, élargi d'autant (volume gardé).
+			local wide = 1 / math.sqrt(math.max(squash, 0.3))
+			stamp.Size = Vector3.new(STAMP_SIZE.X * wide, STAMP_SIZE.Y * squash, STAMP_SIZE.Z * wide)
+		end
+	end
+	local ik, target = current.ik, current.target
+	if ik and target then
+		local height, weight = HandsOnPoses.StampHand(t)
+		target.CFrame = current.contact + Vector3.new(0, STAMP_LIFT * height, 0)
+		ik.Weight = weight
+		ik.Enabled = weight > 0
 	end
 	local ink = current.ink
 	if ink and t >= HandsOnPoses.StampImpact then
 		local a = math.clamp((t - HandsOnPoses.StampImpact) / INK_SECONDS, 0, 1)
 		-- Rebond léger (Back Out) : la tache dépasse sa taille puis s'y pose.
 		local pop = if reduced then 1 else 1 + 1.4 * (1 - a) * a * 1.6
+		local scale = math.max(pop * math.min(1, a * 2.5), 0.05)
 		ink.Transparency = 1 - a
-		ink.Size = current.inkSize * math.max(pop * math.min(1, a * 2.5), 0.05)
+		ink.Size = Vector3.new(current.inkSize.X * scale, current.inkSize.Y, current.inkSize.Z * scale)
 	end
 end
 
@@ -400,9 +478,12 @@ local function stepPlayer(now: number, dt: number, reduced: boolean): boolean
 	local stampStart = stampAt
 	if stampStart then
 		local t = now - stampStart
-		if t < HandsOnPoses.StampSeconds then
+		if t < HandsOnPoses.StampSeconds + INK_LINGER then
 			busy = true
-			addPose(wanted, HandsOnPoses.Stamp(t, reduced), stampArms, true)
+			-- Main droite guidée vers le forfait posé (IKControl) : le code ne joue alors que la main gauche.
+			local held = props
+			local guided = held ~= nil and held.ik ~= nil
+			addPose(wanted, HandsOnPoses.Stamp(t, reduced), stampArms and not guided, true)
 			stepProps(t, reduced)
 		else
 			stampAt = nil
@@ -595,8 +676,8 @@ local function onPaid()
 	end
 	if kind == "Stamp" then
 		stampAt = os.clock()
-		-- Piste publiée du coup de tampon ; sinon Staff_TicketHandover pour le bras droit et le code pour le gauche ;
-		-- aucune piste chargée : les deux bras par le code.
+		-- Piste publiée du coup de tampon (Player_StampPass) ; sinon le geste par code, main droite guidée vers le
+		-- forfait posé. PlayerHandover vaut 0 (main contraire à celle de l'Art) : jamais jouée aujourd'hui.
 		local full = playTrack(rig, "PlayerStamp", false)
 		local handover = if full == nil
 			then playTrack(rig, "PlayerHandover", false, HandsOnStart.PlayerHandoverSpeed)

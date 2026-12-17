@@ -111,7 +111,6 @@ local TEXT = table.freeze({
 	Unlocked = "Léa veut travailler ici !",
 	Served = "clients servis", -- « 12 / 20 clients servis »
 	ServeFirst = "Sers 20 clients",
-	MapFirst = "Finis d'abord la Carte",
 	ShapeS = "En S",
 	ShapeSoft = "Droite douce",
 	ShapeOther = "Autre forme",
@@ -499,7 +498,7 @@ local function refreshTeam(view: Screen, lea: unknown)
 		else ""
 	view.teamPrice.TextColor3 = if selling and afford then C.ForestInk else C.LockedInk
 	view.teamHint.Text = if locked
-		then (if card.blocked then TEXT.MapFirst else TEXT.ServeFirst)
+		then TEXT.ServeFirst
 		elseif not selling then ""
 		elseif hired then TEXT.TrainHint
 		else TEXT.HireHint

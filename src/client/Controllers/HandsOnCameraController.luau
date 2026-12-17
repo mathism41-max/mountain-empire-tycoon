@@ -31,10 +31,17 @@ local ATTR_MODE = "HandsOnCamera"
 local ATTR_PAID_SEQ = "HandsOnPaidSeq"
 local ATTR_PAID_KIND = "HandsOnPaidKind"
 local STAND_TAG = "HandsOnStand"
+local TRAY_TAG = "HandsOnTray" -- plateau du comptoir (LookVector = de l'employé vers le client)
+local COUNTER_TAG = "HandsOnCounter" -- attribut LineOrigin : centre du comptoir
 
 local IN = TweenInfo.new(0.3, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
 local OUT = TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-local HOLD_C = 0.65 -- s : arrêt par-dessus l'épaule
+local HOLD_C = 0.8 -- s : plan serré sur le plateau (on voit le tampon frapper, puis la trace d'encre)
+-- Plan serré : place de la caméra par rapport au forfait posé (studs). De côté, vers le milieu du comptoir (jamais
+-- dans sa paroi), un peu derrière le joueur et juste au-dessus du plateau : la main ne cache pas le forfait.
+local TRAY_SIDE = 2.2
+local TRAY_BACK = 1.4
+local TRAY_UP = 1.5
 local EYE_HEIGHT = 1.6 -- studs au-dessus de la racine du personnage
 
 local playing = false
@@ -127,7 +134,46 @@ local function playFirstPerson(camera: Camera, character: Model, root: BasePart,
 end
 
 -- C : par-dessus l'épaule, vers la fenêtre du guichet, un court arrêt.
+local function ownTagged(tag: string): BasePart?
+	for _, instance in CollectionService:GetTagged(tag) do
+		local owner = instance.Parent
+		if instance:IsA("BasePart") and owner and owner.Name == tostring(player.UserId) then
+			return instance
+		end
+	end
+	return nil
+end
+
+-- Plan serré sur le plateau du comptoir (17/12) : vrai si le plateau est connu.
+local function playTray(camera: Camera): boolean
+	local tray, counter = ownTagged(TRAY_TAG), ownTagged(COUNTER_TAG)
+	if tray == nil then
+		return false
+	end
+	local forward = tray.CFrame.LookVector * Vector3.new(1, 0, 1)
+	if forward.Magnitude < 1e-3 then
+		return false
+	end
+	forward = forward.Unit
+	local right = forward:Cross(Vector3.yAxis)
+	-- Vers le milieu du comptoir (le joueur tamponne près d'un bout).
+	local side = -right
+	local origin = if counter then counter:GetAttribute("LineOrigin") else nil
+	if typeof(origin) == "Vector3" then
+		local toCenter = (origin - tray.Position):Dot(right)
+		side = if toCenter >= 0 then right else -right
+	end
+	local pass = tray.Position + right * 0.5
+	local from = pass + side * TRAY_SIDE - forward * TRAY_BACK + Vector3.new(0, TRAY_UP, 0)
+	tweenCamera(camera, IN, CFrame.lookAt(from, pass + Vector3.new(0, 0.25, 0)))
+	task.wait(HOLD_C)
+	return true
+end
+
 local function playShoulder(camera: Camera, root: BasePart, look: Vector3)
+	if playTray(camera) then
+		return
+	end
 	local flat = Vector3.new(look.X - root.Position.X, 0, look.Z - root.Position.Z)
 	if flat.Magnitude < 0.5 then
 		return

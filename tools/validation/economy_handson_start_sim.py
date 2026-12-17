@@ -113,11 +113,17 @@ def simulate(c: dict[str, float], train: list[int], order: list[str]) -> list[tu
         return group * per_client / c["ArrivalSeconds"], per_client
 
     def next_buy() -> tuple[str, int] | None:
+        # Décision du créateur du 17/12 : Léa est achetable dès le 20e client servi, liste de la Carte finie ou non.
+        # Le joueur simulé prend d'abord l'achat de la Carte s'il peut le payer, sinon Léa dès qu'il a son prix.
+        lea = ("Léa (embauche)", int(c["LeaHireCents"])) if not hired and served >= c["LeaUnlockServed"] else None
         for item in order:
             if item not in bought:
-                return item, int(c[item + "Cents"])
+                price = int(c[item + "Cents"])
+                if lea is not None and balance < price and balance >= lea[1]:
+                    return lea
+                return item, price
         if not hired:
-            return ("Léa (embauche)", int(c["LeaHireCents"])) if served >= c["LeaUnlockServed"] else None
+            return lea
         if level >= c["GreenCAfterLeaLevel"] and "GreenC" not in bought:
             return "GreenC", int(c["GreenCCents"])
         if level < c["LeaLevels"]:

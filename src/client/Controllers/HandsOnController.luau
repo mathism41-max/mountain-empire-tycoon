@@ -30,6 +30,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HandsOnRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnRules"))
+local HandsOnStart = require(Shared:WaitForChild("Config"):WaitForChild("HandsOnStart"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
@@ -56,6 +57,8 @@ local SLATE_TAG = "HandsOnSlate"
 local GAIN_TAG = "HandsOnGain"
 local RACK_TAG = "HandsOnRack"
 local COUNTER_TAG = "HandsOnCounter"
+local APPROACH_MAX_SPEED = 14 -- studs/s : moins vite que la marche
+local TRAY_TAG = "HandsOnTray" -- plateau du comptoir : l'invite « Tamponner » est dessus, face au client
 local PC_TAG = "HandsOnPc"
 local ATTR_PC = "HandsOnPc"
 
@@ -226,13 +229,20 @@ function HandsOnController.GetOffer(): Offer?
 		return nil
 	end
 	local feet = Vector2.new(root.Position.X, root.Position.Z)
+	-- Ligne du comptoir (attributs de l'ancre, écrits par le serveur) : tampon derrière, remise devant.
+	local origin, axis = counter:GetAttribute("LineOrigin"), counter:GetAttribute("LineAxis")
+	local line: HandsOnRules.CounterLine? = nil
+	if typeof(origin) == "Vector3" and typeof(axis) == "Vector3" and axis.Magnitude > 1e-3 then
+		line = { origin = Vector2.new(origin.X, origin.Z), axis = Vector2.new(axis.X, axis.Z).Unit }
+	end
 	local where = HandsOnRules.Where(
 		feet,
 		Vector2.new(counter.Position.X, counter.Position.Z),
 		Vector2.new(rack.Position.X, rack.Position.Z),
 		if pc then Vector2.new(pc.Position.X, pc.Position.Z) else nil,
 		nil, -- 2e râtelier : `rack` est déjà le plus proche des deux
-		if give then Vector2.new(give.Position.X, give.Position.Z) else nil
+		if give then Vector2.new(give.Position.X, give.Position.Z) else nil,
+		line
 	)
 	local offer = HandsOnRules.Prompt({
 		stamp = number(ATTR_STAMP),
@@ -248,17 +258,64 @@ function HandsOnController.GetOffer(): Offer?
 	if not offer.ready then
 		detail = if offer.action == "Give" then TEXT.NeedSkis else TEXT.NoCustomer
 	end
+	-- « Tamponner » : sur le plateau du comptoir, face au client. « Donner » : sur le groupe de clients qui attendent.
+	local tray = ownAnchor(TRAY_TAG)
+	local anchor: Vector3
+	if offer.action == "Take" then
+		anchor = rack.Position + Vector3.new(0, 2.5, 0)
+	elseif offer.action == "Pc" and pc then
+		anchor = pc.Position + Vector3.new(0, 2.5, 0)
+	elseif offer.action == "Give" and give then
+		anchor = give.Position + Vector3.new(0, 2.5, 0)
+	elseif tray then
+		anchor = tray.Position + Vector3.new(0, 1.4, 0)
+	else
+		anchor = counter.Position + Vector3.new(0, 2.5, 0)
+	end
 	return {
 		id = `HandsOn:{offer.action}`,
 		verb = TEXT[offer.action],
 		ready = offer.ready,
 		detail = detail,
-		anchor = (if offer.action == "Take"
-			then rack.Position
-			elseif offer.action == "Pc" and pc then pc.Position
-			elseif offer.action == "Give" and give then give.Position
-			else counter.Position) + Vector3.new(0, 2.5, 0),
+		anchor = anchor,
 	}
+end
+
+-- À l'appui, le joueur est amené en douceur là où le geste se fait : contre le comptoir, tourné vers le client
+-- (tampon) ; ou simplement tourné vers les clients (remise). Jamais plus vite qu'en marchant (le serveur surveille les
+-- déplacements), rien si le joueur est déjà en place. Le serveur, lui, a déjà jugé la place à l'appui.
+local approachTween: Tween? = nil
+local function approach(to: Vector3?, toward: Vector3)
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return
+	end
+	local here = root.Position
+	local at = if to then Vector3.new(to.X, here.Y, to.Z) else here
+	local facing = (toward - at) * Vector3.new(1, 0, 1)
+	if facing.Magnitude < 1e-3 then
+		return
+	end
+	facing = facing.Unit
+	local gap = (at - here).Magnitude
+	if gap < 0.4 and root.CFrame.LookVector:Dot(facing) > 0.97 then
+		return -- déjà en place
+	end
+	if gap > HandsOnStart.CounterReachStuds + 1 then
+		return
+	end
+	if approachTween then
+		approachTween:Cancel()
+	end
+	local seconds = math.max(HandsOnStart.ApproachSeconds, gap / APPROACH_MAX_SPEED)
+	local tween = TweenService:Create(
+		root,
+		TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ CFrame = CFrame.lookAt(at, at + facing) }
+	)
+	approachTween = tween
+	tween:Play()
 end
 
 function HandsOnController.Activate()
@@ -269,7 +326,13 @@ function HandsOnController.Activate()
 	if offer.id == "HandsOn:Pc" then
 		HandsOnPcController.Open() -- le PC : son écran s'ouvre ici, l'achat part de l'écran
 	else
-		Net.FireServer(Network.Names.CounterServe, "Tickets")
+		Net.FireServer(Network.Names.CounterServe, "Tickets") -- le serveur juge la place À CET INSTANT
+		local counter, tray, give = ownAnchor(COUNTER_TAG), ownAnchor(TRAY_TAG), ownAnchor(GIVE_TAG)
+		if offer.id == "HandsOn:Stamp" and counter and tray then
+			approach(counter.Position, tray.Position + tray.CFrame.LookVector * 4)
+		elseif offer.id == "HandsOn:Give" and give then
+			approach(nil, give.Position)
+		end
 	end
 end
 

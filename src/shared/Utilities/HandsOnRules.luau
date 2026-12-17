@@ -9,9 +9,11 @@
 --   GroupSize à la fois à partir de GroupAfterSeconds de boucle. File pleine : l'arrivée attend qu'une place se libère.
 -- - Traitement groupé (lot 2). Un appui = UNE seule chose, décidée par la file et par la place du joueur (le client
 --   n'envoie ni montant ni action) :
---     au guichet, "Give" d'abord s'il porte des paires et que des clients attendent leurs skis (une paire à chacun,
---     les plus anciens d'abord, dans la limite des paires portées ; SkisCents chacun) ; sinon "Stamp" : TOUS les
---     clients qui attendent le tampon (StampCents chacun) ;
+--     au comptoir (point « tampon », derrière le plateau), "Stamp" : TOUS les clients qui attendent le tampon
+--     (StampCents chacun) ;
+--     devant les clients qui attendent leurs skis (point « remise », devant le comptoir ; demande du créateur du
+--     17/12 : face à face, jamais par-dessus le guichet), "Give" : une paire à chacun, les plus anciens d'abord, dans
+--     la limite des paires portées (SkisCents chacun) ;
 --     au râtelier, "Take" : autant de paires que de clients qui attendent leurs skis, moins celles déjà portées, dans
 --     la limite de la portée (`carryMax`, CarryPairs au départ ; un achat l'augmentera plus tard).
 -- - Lot 3, ordre du créateur (17/12) : 1. le joueur RÉPARE le téléski (boulon) ; 2. l'ordinateur (PC) s'allume ;
@@ -45,7 +47,8 @@
 --   HandsOnRules.PcLit(repaired, slopeOpen): boolean / HandsOnRules.PcOffer(slopeOpen): string?
 --   HandsOnRules.Count(state): Counts
 --   HandsOnRules.GroupSize(elapsed): number
---   HandsOnRules.Where(feet?, counterMat, rack): Where       -- places du joueur (studs, plan local de la vallée)
+--   HandsOnRules.Where(feet?, stamp, rack, pc?, rack2?, give?, line?): Where  -- place du joueur (studs) : tampon
+--     derrière le comptoir, remise devant les clients (17/12), râtelier, PC ; une seule à la fois
 --   HandsOnRules.Places(counter, mat, rental): Places        -- points des clients et du râtelier (mètres)
 --   HandsOnRules.Prompt(view, where): PromptOffer?           -- invite à montrer (client, affichage seulement)
 --   Passe de finition « servir un client » (RENDU seulement, aucune règle d'argent) : Places rend aussi `stamp` et
@@ -101,9 +104,11 @@ export type Stage = "Repair" | "Pc" | "Customers"
 
 export type Counts = { arriving: number, stamp: number, skis: number, leaving: number }
 
--- `atGive` : le joueur est au point de remise des skis (il compte comme le guichet tant que les deux points du service
--- sont au même endroit ; absent = inconnu).
+-- `atCounter` : au point « tampon » (derrière le comptoir) ; `atGive` : au point « remise des skis » (devant, près des
+-- clients qui attendent leur paire). Une seule place à la fois.
 export type Where = { atCounter: boolean, atRack: boolean, atPc: boolean?, atGive: boolean? }
+-- Ligne du comptoir : `origin` = son centre, `axis` = du comptoir vers le côté employé (même repère que `feet`).
+export type CounterLine = { origin: Vector2, axis: Vector2 }
 
 export type OutcomeKind = "Stamp" | "Take" | "Give" | "Buy" | "None"
 -- `count` : clients tamponnés, paires prises ou paires données par CET appui ; `ids` : clients concernés.
@@ -130,8 +135,11 @@ export type Places = {
 	rack2: Vector2, -- 2e râtelier (achat du PC), à quelques pas du tapis
 	pc: Vector2, -- ordinateur, près du tapis, côté location
 	lea: Vector2, -- où Léa attend une fois débloquée (de l'autre côté du tapis)
-	stamp: Vector2, -- point « tampon » du service (Config StampPoint, à partir du tapis)
-	give: Vector2, -- point « remise des skis » du service (Config GivePoint, à partir du tapis)
+	stamp: Vector2, -- point « tampon » : où le joueur se tient, derrière le comptoir (Config StampPoint)
+	give: Vector2, -- point « remise des skis » : centre des clients qui attendent leur paire (Config GivePoint)
+	leaveGive: Vector2, -- 1er point du départ d'un client servi : il longe le bout du comptoir, côté location
+	giveSlots: { Vector2 }, -- où attend le client de chaque place de la file une fois tamponné (autour de `give`)
+	axis: Vector2, -- unité : du comptoir vers le côté employé
 }
 
 local function finite(value: unknown): boolean
@@ -362,13 +370,11 @@ end
 
 export type LeaState = "Locked" | "Ready" | "Hired"
 
--- `chainDone` (lot 5) : toute la liste d'avant elle est achetée (absent = vrai).
-function HandsOnRules.LeaState(served: number, hired: boolean, chainDone: boolean?): LeaState
+-- Décision du créateur du 17/12 : elle est achetable au 20e client servi, SEULE condition (la liste d'achats de la
+-- Carte ne la retient plus : son frein est son prix).
+function HandsOnRules.LeaState(served: number, hired: boolean): LeaState
 	if hired then
 		return "Hired"
-	end
-	if chainDone == false then
-		return "Locked"
 	end
 	return if finite(served) and served >= HandsOnStart.LeaUnlockServed then "Ready" else "Locked"
 end
@@ -582,13 +588,13 @@ function HandsOnRules.Press(state: State, now: number, where: Where, context: Co
 	if last ~= nil and now - last < HandsOnStart.PressMinSeconds then
 		return none(state, "TooSoon")
 	end
-	if not where.atCounter and not where.atRack and not where.atPc then
+	if not where.atCounter and not where.atRack and not where.atPc and where.atGive ~= true then
 		return none(state, "TooFar")
 	end
 	local after = copy(state)
 	after.lastPressAt = now
 	local slopeOpen = context ~= nil and context.slopeOpen
-	if where.atPc and not where.atCounter and not where.atRack then
+	if where.atPc and not where.atCounter and not where.atRack and where.atGive ~= true then
 		local lit = HandsOnRules.PcLit(context ~= nil and context.repaired == true, slopeOpen)
 		local item = HandsOnRules.PcOffer(slopeOpen, state.bought, if context then context.leaLevel else nil)
 		local price = HandsOnRules.ShopPrice(item) or 0
@@ -599,7 +605,7 @@ function HandsOnRules.Press(state: State, now: number, where: Where, context: Co
 		return after, { kind = "Buy", cents = 0, count = 1, ids = {}, price = price, item = item }
 	end
 	local counts = HandsOnRules.Count(state)
-	if where.atRack and not where.atCounter then
+	if where.atRack and not where.atCounter and where.atGive ~= true then
 		if counts.skis == 0 then
 			return none(after, "NotAsked")
 		end
@@ -610,8 +616,12 @@ function HandsOnRules.Press(state: State, now: number, where: Where, context: Co
 		after.carrying = state.carrying + take
 		return after, { kind = "Take", cents = 0, count = take, ids = {} }
 	end
-	-- Au guichet : donner d'abord (les plus anciens d'abord), sinon tamponner tout le monde.
-	local giving = state.carrying > 0 and counts.skis > 0
+	-- Devant les clients qui attendent leurs skis : donner (les plus anciens d'abord). Au comptoir : tamponner tout le
+	-- monde. Jamais l'un à la place de l'autre.
+	local giving = where.atGive == true
+	if giving and (state.carrying <= 0 or counts.skis == 0) then
+		return none(after, if counts.skis > 0 then "NeedSkis" else "NoCustomer")
+	end
 	local wanted: Phase = if giving then "WaitSkis" else "WaitStamp"
 	local limit = if giving then state.carrying else math.huge
 	local ids: { number } = {}
@@ -643,38 +653,48 @@ function HandsOnRules.Press(state: State, now: number, where: Where, context: Co
 end
 
 -- Places du joueur : `feet` = personnage dans le plan local (studs), nil = position inconnue ou pas fiable.
--- `rack2` : 2e râtelier s'il est acheté (même place « râtelier », le plus proche compte).
--- `give` : point de remise des skis s'il est ailleurs que le tapis (même place « guichet » : un appui y fait la même
--- chose ; `atGive` dit seulement lequel des deux points est le plus proche, pour le rendu).
+-- La place la plus proche à portée gagne (une seule à la fois).
+-- `stamp` : point « tampon ». `rack2` : 2e râtelier s'il est acheté (même place « râtelier »).
+-- `give` : point « remise des skis » (absent : aucune remise possible).
+-- `line` : ligne du comptoir. Donnée, le tampon ne compte que DERRIÈRE le comptoir et la remise que DEVANT (on ne
+-- donne pas des skis par-dessus le guichet, on ne tamponne pas depuis la file).
 function HandsOnRules.Where(
 	feet: Vector2?,
-	counterMat: Vector2,
+	stamp: Vector2,
 	rack: Vector2,
 	pc: Vector2?,
 	rack2: Vector2?,
-	give: Vector2?
+	give: Vector2?,
+	line: CounterLine?
 ): Where
 	if feet == nil or not valid(feet) then
 		return { atCounter = false, atRack = false, atPc = false, atGive = false }
 	end
-	-- Une seule place par appui : parmi celles à portée, la plus proche gagne.
+	local behind: boolean? = nil
+	if line ~= nil and valid(line.origin) and valid(line.axis) then
+		behind = (feet - line.origin):Dot(line.axis) > 0
+	end
 	local best: string? = nil
-	local bestDistance = math.huge
+	local bestGap = math.huge
 	local function try(name: string, at: Vector2?, reach: number)
 		if at ~= nil and valid(at) then
-			local distance = (feet - at).Magnitude
-			if distance <= reach and distance < bestDistance then
-				best, bestDistance = name, distance
+			local gap = (feet - at).Magnitude
+			if gap <= reach and gap < bestGap then
+				best, bestGap = name, gap
 			end
 		end
 	end
-	try("Counter", counterMat, HandsOnStart.CounterReachStuds)
-	try("Give", give, HandsOnStart.CounterReachStuds)
+	if behind ~= false then
+		try("Counter", stamp, HandsOnStart.CounterReachStuds)
+	end
+	if behind ~= true then
+		try("Give", give, HandsOnStart.GiveReachStuds)
+	end
 	try("Rack", rack, HandsOnStart.RackReachStuds)
 	try("Rack", rack2, HandsOnStart.RackReachStuds)
 	try("Pc", pc, HandsOnStart.PcReachStuds)
 	return {
-		atCounter = best == "Counter" or best == "Give",
+		atCounter = best == "Counter",
 		atRack = best == "Rack",
 		atPc = best == "Pc",
 		atGive = best == "Give",
@@ -711,11 +731,24 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 	-- PC : près du tapis, du côté de la location (à l'opposé du départ des clients), un peu en arrière.
 	local pc = mat - side * HandsOnStart.PcSideMeters + axis * HandsOnStart.PcBackMeters
 	local function service(point: HandsOnStart.ServicePoint): Vector2
-		return mat + side * point.sideMeters + axis * point.backMeters
+		return counter + side * point.sideMeters + axis * point.backMeters
+	end
+	local give = service(HandsOnStart.GivePoint)
+	-- Clients qui attendent leurs skis : trois de front, deux rangs serrés, centrés sur le point de remise ; chaque
+	-- place de la file a la sienne (personne ne se chevauche).
+	local giveSlots: { Vector2 } = {}
+	local gap = HandsOnStart.GiveSlotMeters
+	for slot = 1, HandsOnStart.QueueMax do
+		local column = (slot - 1) % 3
+		local row = (slot - 1) // 3
+		giveSlots[slot] = give + side * ((column - 1) * gap) - axis * ((row - 0.5) * gap)
 	end
 	return {
 		stamp = service(HandsOnStart.StampPoint),
-		give = service(HandsOnStart.GivePoint),
+		give = give,
+		leaveGive = give + axis * HandsOnStart.GiveLeaveMeters,
+		giveSlots = giveSlots,
+		axis = axis,
 		pc = pc,
 		lea = mat + side * HandsOnStart.LeaWaitSideMeters,
 		stand = stand,
@@ -724,8 +757,8 @@ function HandsOnRules.Places(counter: Vector2, mat: Vector2, rental: Vector2): P
 		leaveSide = leaveSide,
 		leaveEnd = leaveEnd,
 		rack = rental + rackDir * HandsOnStart.RackFrontMeters,
-		-- 2e râtelier : à quelques pas du tapis, du côté de la location, un peu en arrière (entre le tapis et le PC).
-		rack2 = mat - side * HandsOnStart.Rack2SideMeters + axis * HandsOnStart.Rack2BackMeters,
+		-- 2e râtelier : à quelques pas des clients qui attendent leurs skis, un peu plus loin du comptoir qu'eux.
+		rack2 = give - side * HandsOnStart.Rack2SideMeters - axis * HandsOnStart.Rack2BackMeters,
 	}
 end
 
@@ -737,27 +770,27 @@ export type PromptOffer = { action: "Stamp" | "Take" | "Give" | "Pc", ready: boo
 -- Invite à montrer au joueur (affichage seulement : le serveur refait le même choix à l'appui, HandsOnRules.Press).
 -- `ready` faux : l'invite est grisée (personne au comptoir, ou pas encore de paire à donner). nil : aucune invite.
 function HandsOnRules.Prompt(view: PromptView, where: Where): PromptOffer?
-	if where.atPc and not where.atCounter and not where.atRack then
+	if where.atPc and not where.atCounter and not where.atRack and where.atGive ~= true then
 		-- PC éteint : aucune invite (c'est un objet du décor). Allumé : un appui ouvre son écran (côté client).
 		return if view.pc == true then { action = "Pc", ready = true } else nil
 	end
-	if where.atRack and not where.atCounter then
+	if where.atRack and not where.atCounter and where.atGive ~= true then
 		if view.skis > view.carry and view.carry < view.carryMax then
 			return { action = "Take", ready = true }
 		end
 		return nil
 	end
+	if where.atGive == true then
+		-- Devant les clients : donner ; grisée tant qu'il n'a pas de paire ; personne n'attend : aucune invite.
+		if view.skis <= 0 then
+			return nil
+		end
+		return { action = "Give", ready = view.carry > 0 }
+	end
 	if not where.atCounter then
 		return nil
 	end
-	if view.carry > 0 and view.skis > 0 then
-		return { action = "Give", ready = true }
-	elseif view.stamp > 0 then
-		return { action = "Stamp", ready = true }
-	elseif view.skis > 0 then
-		return { action = "Give", ready = false }
-	end
-	return { action = "Stamp", ready = false }
+	return { action = "Stamp", ready = view.stamp > 0 }
 end
 
 -- ===== Passe de finition « servir un client » (2026-12-17) : règles de RENDU, aucun argent =====
@@ -786,8 +819,6 @@ end
 -- Carte de Léa dans l'onglet Équipe, visible DÈS LE DÉBUT (décision du créateur du 17/12) : « n / 20 clients servis »
 -- et bouton « Embaucher » grisé tant qu'elle n'est pas achetable ; achetable ("Ready") : bouton actif et « Nouveau ! » ;
 -- embauchée : son trait ("Train"), puis plus rien ("Top"). `selling` : le serveur publie un prix pour le bouton.
--- `blocked` : les 20 clients sont servis mais elle n'est pas encore achetable (la liste de la Carte passe avant elle,
--- règle du lot 5 inchangée).
 export type LeaButton = "Locked" | "Hire" | "Train" | "Top"
 export type LeaCard = {
 	served: number, -- 0..goal
@@ -795,7 +826,6 @@ export type LeaCard = {
 	counter: boolean, -- « n / goal » montré (plus après l'embauche)
 	button: LeaButton,
 	fresh: boolean, -- « Nouveau ! » sur la carte
-	blocked: boolean,
 }
 
 local function servedOf(served: unknown): number
@@ -818,7 +848,6 @@ function HandsOnRules.LeaCard(served: unknown, lea: unknown, selling: boolean): 
 		counter = lea ~= "Hired",
 		button = button,
 		fresh = lea == "Ready",
-		blocked = button == "Locked" and count >= goal,
 	}
 end
 

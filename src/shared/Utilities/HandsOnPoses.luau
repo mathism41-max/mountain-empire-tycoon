@@ -11,6 +11,7 @@
 --
 -- API :
 --   HandsOnPoses.Stamp(t, reduced?): Pose      -- 0..StampSeconds ; StampImpact : instant de la frappe
+--   HandsOnPoses.StampHand(t): (height, weight) -- main droite guidée vers le forfait posé (0 = contact)
 --   HandsOnPoses.Squash(t): number             -- hauteur du tampon (1 = repos, < 1 = écrasé à la frappe)
 --   HandsOnPoses.Carry(look): Pose             -- skis tenus : "Pair" (contre l'épaule) | "Bundle" (sous le bras)
 --   HandsOnPoses.Give(t, reduced?): Pose       -- 0..GiveSeconds
@@ -92,28 +93,44 @@ local function progress(t: unknown, total: number): number?
 	return (t :: number) / total
 end
 
--- Coup de tampon : la main droite présente le forfait devant soi ; la main gauche lève le tampon (anticipation),
--- frappe (accélérée), reste une fraction de seconde, puis tout revient.
+-- Coup de tampon (mains alignées sur la version de l'Art, Player_StampPass : TAMPON MAIN DROITE, forfait main
+-- gauche) : la main gauche tient le forfait posé devant soi ; la main droite lève le tampon (anticipation), frappe
+-- (accélérée), reste une fraction de seconde, puis tout revient.
 function HandsOnPoses.Stamp(t: unknown, reduced: boolean?): Pose
 	local u = progress(t, HandsOnPoses.StampSeconds)
 	local pose = rest()
 	if u == nil then
 		return pose
 	end
-	-- Main droite : le forfait monte vite, reste, redescend à la fin.
+	-- Main gauche : elle va au forfait vite, reste, revient à la fin.
 	local hold = outCubic(span(u, 0, 0.18)) * (1 - smooth(span(u, 0.78, 1)))
-	pose.rShoulder = math.rad(58) * hold
-	pose.rElbow = math.rad(42) * hold
-	pose.rOut = math.rad(-14) * hold
-	-- Main gauche : levée (0 à 0,30), frappe (0,30 à 0,42), arrêt (jusqu'à 0,56), retour.
+	pose.lShoulder = math.rad(58) * hold
+	pose.lElbow = math.rad(42) * hold
+	pose.lOut = math.rad(-14) * hold
+	-- Main droite : levée (0 à 0,30), frappe (0,30 à 0,42), arrêt (jusqu'à 0,56), retour.
 	local lift = outCubic(span(u, 0.04, 0.3))
 	local strike = inQuad(span(u, 0.3, 0.42))
 	local back = smooth(span(u, 0.56, 0.95))
 	local high, low = math.rad(118), math.rad(62)
-	pose.lShoulder = (high * lift + (low - high) * strike) * (1 - back)
-	pose.lElbow = (math.rad(28) * lift + math.rad(30) * strike) * (1 - back)
-	pose.lOut = math.rad(-16) * lift * (1 - back)
+	pose.rShoulder = (high * lift + (low - high) * strike) * (1 - back)
+	pose.rElbow = (math.rad(28) * lift + math.rad(30) * strike) * (1 - back)
+	pose.rOut = math.rad(-16) * lift * (1 - back)
 	return scaled(pose, reduced)
+end
+
+-- Main droite guidée vers le forfait POSÉ sur le comptoir (le tampon doit vraiment le toucher) : `height` = hauteur
+-- de la main au-dessus du point de contact (1 = tampon levé, 0 = il touche le forfait) ; `weight` = part du guidage
+-- (0 = bras libre, 1 = main exactement sur sa cible). Mêmes temps que Stamp : contact à StampImpact, tenu jusqu'à 0,56.
+function HandsOnPoses.StampHand(t: unknown): (number, number)
+	local u = progress(t, HandsOnPoses.StampSeconds)
+	if u == nil then
+		return 1, 0
+	end
+	local strike = inQuad(span(u, 0.3, 0.42))
+	local back = smooth(span(u, 0.56, 0.95))
+	local height = (1 - strike) + 0.6 * back
+	local weight = outCubic(span(u, 0, 0.22)) * (1 - smooth(span(u, 0.72, 1)))
+	return math.clamp(height, 0, 1), weight
 end
 
 -- Hauteur du tampon (écrasement « cartoon ») : 1 au repos, 0,55 à la frappe, petit dépassement à 1,08, puis 1.
