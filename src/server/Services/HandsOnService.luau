@@ -24,6 +24,15 @@
 --   avant l'argent ; figurant du guichet posé par CounterService). Embauchée, elle tamponne seule (LeaStamp, crédit
 --   "Customer") et il vient LeaGroupSize clients par arrivée ; le joueur garde son appui au guichet. Son seul trait
 --   (LeaTrait) s'améliore au PC par CrewService.Train, au prix de la boucle. Aucune clé de sauvegarde nouvelle.
+-- - Lot 5, les prix du début (note du 17/12) : après la verte A, le PC vend UN achat à la fois, dans l'ordre de la
+--   Config (verte B, porter 4 paires, skis neufs, 2e râtelier), puis Léa, puis la verte C après son niveau 1. Même
+--   appui (CounterServe, aucune donnée du client) : HandsOnRules.Press dit l'achat et son prix (Config), l'achat est
+--   inscrit dans l'état de la SESSION (HandsOnRules.Buy) AVANT le débit (EconomyService.TryDebit, raison "Step"),
+--   défait si le débit est refusé. AUCUNE clé de sauvegarde : ces achats ne survivent pas à la session (la
+--   Location n'existe pas encore dans la station au début : aucune ligne d'amélioration existante ne peut les
+--   porter ; les vertes B et C sont des tracés provisoires, un ruban au sol). Effets : ce que paie chaque client
+--   (StampEach, SkisEach), la portée, un 2e râtelier posé près du tapis, les skis du râtelier qui changent de
+--   couleur. Le trait de Léa (stocké comme avant par CrewService.Train) rend le forfait plus cher.
 --   L'ordinateur (PC) : objet du décor en pièces simples près du tapis (place : HandsOnRules.Places), éteint au
 --   départ, allumé par le serveur (un projecteur, écran clair ; le « bzzt » est joué par le client). Un appui au PC (même Remote CounterServe, place lue par le serveur) = l'achat de la piste
 --   verte, par le chemin de la 1re plaque du Réveil (PadService.BuyForPc : inscription avant l'argent, débit par le
@@ -115,6 +124,9 @@ local ATTR = table.freeze({
 	LeaPrice = "HandsOnLeaPrice", -- number? : prix du seul bouton (embauche, ou niveau suivant) ; absent : plus rien
 	LeaAfford = "HandsOnLeaAfford", -- boolean : le solde couvre ce prix
 	LeaSeq = "HandsOnLeaSeq", -- number : +1 au moment où elle se débloque (« Léa veut travailler ici ! »)
+	Bought = "HandsOnBought", -- string : achats du PC faits dans la session, séparés par des virgules ("" : aucun)
+	BuyItem = "HandsOnBuyItem", -- string : dernier achat réussi au PC (posé AVANT BuySeq)
+	Advised = "HandsOnAdvised", -- string? : où est l'achat « conseillé » ("Map" | "Team"), absent = aucun
 	TeamSeq = "HandsOnTeamSeq", -- number : +1 à chaque embauche ou amélioration réussie
 })
 
@@ -122,6 +134,11 @@ local WOOD = Color3.fromHex("7A5433")
 local PC_OFF = Color3.fromHex("1C1F26")
 local PC_ON = Color3.fromHex("BFE3F2")
 local SKI_COLORS = { Color3.fromHex("C8372D"), Color3.fromHex("1B2A4E"), Color3.fromHex("E8B23A") }
+-- Skis neufs (achat du PC) : les paires du râtelier changent de couleur.
+local NEW_SKI_COLORS = { Color3.fromHex("19C3B1"), Color3.fromHex("F5F7FA"), Color3.fromHex("FF7A1A") }
+local RIBBON = Color3.fromHex("7BD88F") -- tracé provisoire des vertes B et C
+local RIBBON_WIDTH = 14 -- studs
+local RIBBON_STEP_METERS = 10
 local LEA_LOOK = table.freeze({
 	skin = Color3.fromHex("E8BE9E"),
 	jacket = Color3.fromHex("2F8F6B"),
@@ -146,6 +163,8 @@ type Session = {
 	points: { [string]: Vector3 }, -- monde : stand, leaveSide, leaveEnd, rack, mat, counter
 	slots: { Vector3 }, -- monde : place de chaque rang de la file
 	pcStuds: Vector2, -- plan local, studs
+	rack2Studs: Vector2, -- plan local, studs : place du 2e râtelier (compte seulement une fois acheté)
+	offerPrice: number, -- prix de l'achat proposé sur la Carte (0 : rien ou offert)
 	leaveSideStuds: Vector2,
 	slopeEnds: { Vector2 }, -- plan local, studs : les deux bouts du tracé de la piste verte
 	pcScreen: BasePart?,
@@ -201,8 +220,9 @@ local function anchor(parent: Instance, name: string, at: Vector3): Part
 end
 
 -- Râtelier provisoire : deux poteaux, une barre, trois paires de skis posées debout.
-local function buildRack(folder: Folder, at: Vector3, face: Vector3): Part
-	local frame = CFrame.lookAt(at, at + face)
+local function buildRack(folder: Folder, at: Vector3, face: Vector3, colors: { Color3 }?): Part
+	local flat = Vector3.new(face.X, 0, face.Z)
+	local frame = if flat.Magnitude > 0.05 then CFrame.lookAt(at, at + flat) else CFrame.new(at)
 	local model = Instance.new("Model")
 	model.Name = "Rack"
 	for _, x in { -3, 3 } do
@@ -210,16 +230,17 @@ local function buildRack(folder: Folder, at: Vector3, face: Vector3): Part
 		post.CanCollide = true
 	end
 	part(model, "Bar", frame * CFrame.new(0, 3.6, 0), Vector3.new(6.5, 0.4, 0.4), WOOD)
-	for i, color in SKI_COLORS do
+	for i, color in colors or SKI_COLORS do
 		local x = (i - 2) * 1.7
 		for _, dx in { -0.25, 0.25 } do
-			part(
+			local ski = part(
 				model,
 				"Ski",
 				frame * CFrame.new(x + dx, 2.7, -0.35) * CFrame.Angles(math.rad(8), 0, 0),
 				Vector3.new(0.35, 5.4, 0.1),
 				color
 			)
+			ski:SetAttribute("Pair", i)
 		end
 	end
 	model.Parent = folder
@@ -447,12 +468,39 @@ local function repaired(player: Player): boolean
 end
 
 -- Léa : état et niveau du trait, déduits de l'existant (compteur servedByHand, champ `crew`), jamais stockés ici.
+-- Lot 5 : elle attend aussi que toute la liste d'avant elle soit achetée (achats de la session). Le niveau rendu
+-- vaut 0 tant qu'elle n'est pas embauchée.
 local function leaInfo(player: Player): (HandsOnRules.LeaState, number)
 	local crew = CrewService.GetCrew(player)
 	local record = if crew then crew[HandsOnStart.LeaPost] else nil
 	local hired = record ~= nil and record.hired == true
-	local level = if record then HandsOnRules.LeaLevel(record.traits[HandsOnStart.LeaTrait]) else 0
-	return HandsOnRules.LeaState(PadService.GetServedByHand(player), hired), level
+	local level = if record and hired then HandsOnRules.LeaLevel(record.traits[HandsOnStart.LeaTrait]) else 0
+	local session = sessions[player]
+	local chainDone = session ~= nil and HandsOnRules.ChainDone(session.state.bought)
+	return HandsOnRules.LeaState(PadService.GetServedByHand(player), hired, chainDone), level
+end
+
+-- Place du joueur vue par le serveur ; le 2e râtelier ne compte qu'une fois acheté.
+local function whereOf(player: Player, session: Session): HandsOnRules.Where
+	local feet = if MovementService.IsPositionTrusted(player) then ValleyService.GetCharacterLocal(player) else nil
+	return HandsOnRules.Where(
+		feet,
+		session.matStuds,
+		session.rackStuds,
+		session.pcStuds,
+		if session.state.bought.Rack2 then session.rack2Studs else nil
+	)
+end
+
+local function boughtList(bought: HandsOnRules.Bought): string
+	local ids: { string } = {}
+	for id, on in bought do
+		if on then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	return table.concat(ids, ",")
 end
 
 -- Prix du seul bouton de la carte de Léa : l'embauche, puis le niveau suivant ; nil : rien à vendre.
@@ -521,9 +569,14 @@ local function publish(player: Player, session: Session)
 			log(player, "PC allumé")
 		end
 	end
+	local offer = HandsOnRules.PcOffer(open, state.bought, leaLevel)
+	session.offerPrice = HandsOnRules.ShopPrice(offer) or 0
 	player:SetAttribute(ATTR.Pc, lit)
-	player:SetAttribute(ATTR.PcOffer, HandsOnRules.PcOffer(open))
-	player:SetAttribute(ATTR.PcPrice, HandsOnStart.SlopePriceCents)
+	player:SetAttribute(ATTR.Bought, boughtList(state.bought))
+	player:SetAttribute(ATTR.PcPrice, session.offerPrice)
+	player:SetAttribute(ATTR.PcAfford, (EconomyService.GetBalance(player) or 0) >= session.offerPrice)
+	player:SetAttribute(ATTR.PcOffer, offer)
+	player:SetAttribute(ATTR.Advised, HandsOnRules.Advised(offer, teamPrice ~= nil))
 	player:SetAttribute(ATTR.On, true)
 	player:SetAttribute(ATTR.Stamp, counts.stamp)
 	player:SetAttribute(ATTR.Skis, counts.skis)
@@ -613,6 +666,7 @@ local function start(player: Player, index: number): Session?
 		leaveSide = places.leaveSide,
 		leaveEnd = places.leaveEnd,
 		rack = places.rack,
+		rack2 = places.rack2,
 		pc = places.pc,
 		lea = places.lea,
 		mat = mat,
@@ -664,6 +718,8 @@ local function start(player: Player, index: number): Session?
 		slots = slots,
 		arrivals = arrivals,
 		pcStuds = metersToStuds(places.pc),
+		rack2Studs = metersToStuds(places.rack2),
+		offerPrice = 0,
 		leaveSideStuds = metersToStuds(places.leaveSide),
 		slopeEnds = slopeEnds,
 		pcScreen = pcScreen,
@@ -755,6 +811,66 @@ local function placeName(where: HandsOnRules.Where): string
 	return if where.atCounter then "guichet" elseif where.atRack then "râtelier" elseif where.atPc then "PC" else "loin"
 end
 
+-- Tracé PROVISOIRE d'une piste (vertes B et C) : un ruban clair posé sur le sol, du haut vers le bas. Rend ses deux
+-- bouts (monde) pour la mini-cinématique du client.
+local function buildRibbon(session: Session, name: string, path: { Vector2 }): (Vector3?, Vector3?)
+	local model = Instance.new("Model")
+	model.Name = name
+	local lift = Vector3.new(0, 0.4, 0)
+	local first: Vector3? = nil
+	local previous: Vector3? = nil
+	for i = 1, #path - 1 do
+		local a, b = path[i], path[i + 1]
+		local steps = math.max(1, math.ceil((b - a).Magnitude / RIBBON_STEP_METERS))
+		for k = if i == 1 then 0 else 1, steps do
+			local at = ValleyService.ToWorld(session.index, metersToStuds(a:Lerp(b, k / steps)))
+			if at then
+				if previous and (at - previous).Magnitude > 0.5 then
+					local strip = part(
+						model,
+						"Strip",
+						CFrame.lookAt((previous + at) / 2 + lift, at + lift),
+						Vector3.new(RIBBON_WIDTH, 0.3, (at - previous).Magnitude + 1),
+						RIBBON
+					)
+					strip.Transparency = 0.2
+				end
+				first = first or at
+				previous = at
+			end
+		end
+	end
+	model.Parent = session.folder
+	return first, previous
+end
+
+-- L'achat se voit en ville (pièces simples provisoires, session seulement).
+local function showPurchase(player: Player, session: Session, item: string)
+	local folder = session.folder
+	if item == "GreenB" or item == "GreenC" then
+		local path = if item == "GreenB" then HandsOnStart.GreenBPath else HandsOnStart.GreenCPath
+		local top, bottom = buildRibbon(session, item, path)
+		-- Bouts de la piste achetée, pour la mini-cinématique du client (posés avant le compteur d'achats).
+		folder:SetAttribute("SceneTop", top)
+		folder:SetAttribute("SceneBottom", bottom)
+	elseif item == "Rack2" then
+		local at = session.points.rack2
+		if at then
+			local colors = if session.state.bought.NewSkis then NEW_SKI_COLORS else nil
+			buildRack(folder, at, session.points.mat - at, colors)
+		end
+	elseif item == "NewSkis" then
+		for _, instance in folder:GetDescendants() do
+			local pair = instance:GetAttribute("Pair")
+			if instance:IsA("BasePart") and instance.Name == "Ski" and typeof(pair) == "number" then
+				instance.Color = NEW_SKI_COLORS[(pair - 1) % #NEW_SKI_COLORS + 1]
+				instance.Material = Enum.Material.Neon
+			end
+		end
+	end
+	log(player, `achat montré en ville : {item}`)
+end
+
 -- UN seul crédit pour tout le groupe : tout ou rien, jamais un client payé deux fois (l'état a déjà avancé).
 local function pay(player: Player, session: Session, cents: number, count: number, kind: string)
 	if EconomyService.Credit(player, cents, "Customer") then
@@ -781,17 +897,39 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 	if forced == nil and proving[player] then
 		return nil
 	end
-	local feet = if MovementService.IsPositionTrusted(player) then ValleyService.GetCharacterLocal(player) else nil
-	local where: HandsOnRules.Where = forced
-		or HandsOnRules.Where(feet, session.matStuds, session.rackStuds, session.pcStuds)
+	local where: HandsOnRules.Where = forced or whereOf(player, session)
 	local open = slopeOpen(player)
+	local _, leaLevel = leaInfo(player)
 	local context: HandsOnRules.Context = {
 		slopeOpen = open,
 		balance = forcedBalance or EconomyService.GetBalance(player) or 0,
 		repaired = repaired(player),
+		leaLevel = leaLevel,
 	}
 	local after, outcome = HandsOnRules.Press(session.state, os.clock(), where, context)
 	session.state = after -- état AVANT argent ; aucun yield jusqu'au crédit
+	if outcome.kind == "Buy" and outcome.item ~= nil and outcome.item ~= "GreenSlope" then
+		-- Lot 5 : achat de la liste (état de session). Inscrit AVANT le débit, défait si le débit est refusé.
+		local item, price = outcome.item, outcome.price or 0
+		local owned = HandsOnRules.Buy(after, item)
+		if owned == after then
+			log(player, `achat au PC refusé ({item} : déjà fait ou inconnu)`)
+			return { kind = "None", cents = 0, count = 0, ids = {}, reason = "Owned" }
+		end
+		session.state = owned
+		if not EconomyService.TryDebit(player, price, "Step") then
+			session.state = after
+			log(player, `achat au PC refusé ({item} : débit de {price} refusé)`)
+			return { kind = "None", cents = 0, count = 0, ids = {}, reason = "Funds" }
+		end
+		log(player, `achat au PC : {item}, -{price} (session)`)
+		showPurchase(player, session, item)
+		player:SetAttribute(ATTR.BuyItem, item)
+		publish(player, session) -- l'offre suivante est publiée AVANT le compteur d'achats
+		session.buySeq += 1
+		player:SetAttribute(ATTR.BuySeq, session.buySeq)
+		return outcome
+	end
 	if outcome.kind == "Buy" then
 		-- Achat du PC : même chemin serveur que la plaque (inscription avant l'argent, débit par le code existant).
 		local price = outcome.price or HandsOnStart.SlopePriceCents
@@ -817,9 +955,12 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 					opened.nextArrivalAt = os.clock() + 3600
 				end
 				current.state = opened
+				current.folder:SetAttribute("SceneTop", nil) -- la mini-cinématique reprend les bouts de la verte A
+				current.folder:SetAttribute("SceneBottom", nil)
+				player:SetAttribute(ATTR.BuyItem, "GreenSlope")
+				publish(player, current)
 				current.buySeq += 1
 				player:SetAttribute(ATTR.BuySeq, current.buySeq)
-				publish(player, current)
 			end
 			return outcome
 		end
@@ -871,9 +1012,7 @@ local function team(
 		return false, "TooSoon", nil
 	end
 	session.lastTeamAt = now
-	local feet = if MovementService.IsPositionTrusted(player) then ValleyService.GetCharacterLocal(player) else nil
-	local where: HandsOnRules.Where = forced
-		or HandsOnRules.Where(feet, session.matStuds, session.rackStuds, session.pcStuds)
+	local where: HandsOnRules.Where = forced or whereOf(player, session)
 	local lea, level = leaInfo(player)
 	local input: HandsOnRules.TeamInput = {
 		lea = lea,
@@ -1023,14 +1162,31 @@ local function prove(player: Player): Reply
 	end
 	-- File vidée, aucune arrivée normale pendant la preuve.
 	removeFigures(session)
-	local fresh = HandsOnRules.New(os.clock())
+	local fresh = HandsOnRules.New(os.clock(), session.state.carryMax)
 	fresh.nextArrivalAt = os.clock() + 3600
+	fresh.bought = session.state.bought -- les achats de la session restent (preuve relancée)
 	session.state = fresh
 	publish(player, session)
+	-- Ce que paie un client MAINTENANT (achats de la session, niveau de Léa) : relu après chaque achat.
 	local stamp, skis = HandsOnStart.StampCents, HandsOnStart.SkisCents
+	local function reprice()
+		local current = sessions[player]
+		local bought = if current then current.state.bought else {}
+		local _, level = leaInfo(player)
+		stamp, skis = HandsOnRules.StampEach(bought, level), HandsOnRules.SkisEach(bought)
+	end
+	reprice()
 	local price = HandsOnStart.SlopePriceCents
 	local start = balance()
 	local wanted = 0
+	-- Argent d'essai (raison "Debug", Studio seulement) pour atteindre un prix : compté dans le total attendu.
+	local function fund(cost: number)
+		local missing = cost - balance()
+		if missing > 0 and EconomyService.Credit(player, missing, "Debug") then
+			wanted += missing
+			note(true, `argent d'essai +{missing} (Debug) pour atteindre {cost}`)
+		end
+	end
 
 	-- 1. Réparer le téléski : le PC est éteint avant, allumé après ; aucun argent.
 	if openAtStart then
@@ -1110,17 +1266,114 @@ local function prove(player: Player): Reply
 		note(true, "cas 2 : 3 clients devant le guichet")
 		expect("UN tampon pour les 3", COUNTER, "Stamp", 3, nil, 3 * stamp)
 		task.wait(gap)
-		expect("râtelier, portée de 2", RACK, "Take", 2, nil, 0)
+		-- Portée de 2 au départ (4 si « porter 4 paires » est déjà acheté dans cette session).
+		local carried = sessions[player]
+		local reach = math.min(3, if carried then carried.state.carryMax else HandsOnStart.CarryPairs)
+		expect(`râtelier, portée de {reach}`, RACK, "Take", reach, nil, 0)
 		task.wait(gap)
-		expect("UN appui donne 2 paires", COUNTER, "Give", 2, nil, 2 * skis)
-		task.wait(gap)
-		expect("il en reste un, sans paire", COUNTER, "None", 0, "NeedSkis", 0)
-		task.wait(gap)
-		expect("râtelier pour le dernier", RACK, "Take", 1, nil, 0)
-		task.wait(gap)
-		expect("la dernière paire", COUNTER, "Give", 1, nil, skis)
+		expect(`UN appui donne {reach} paires`, COUNTER, "Give", reach, nil, reach * skis)
+		if reach < 3 then
+			task.wait(gap)
+			expect("il en reste un, sans paire", COUNTER, "None", 0, "NeedSkis", 0)
+			task.wait(gap)
+			expect("râtelier pour le dernier", RACK, "Take", 1, nil, 0)
+			task.wait(gap)
+			expect("la dernière paire", COUNTER, "Give", 1, nil, skis)
+		end
 		wanted += 3 * (stamp + skis)
 		note(empty(), "cas 2 : les 3 clients sont partis vers la piste")
+	end
+
+	-- 3 bis. Lot 5 : la liste d'achats du PC, dans l'ordre de déblocage. Pour chacun : il est proposé, refusé sans
+	-- assez d'argent, débité au prix exact, inscrit, et n'est plus proposé ensuite (jamais deux fois).
+	local function offerNow(): string?
+		local current = sessions[player]
+		local _, level = leaInfo(player)
+		return if current then HandsOnRules.PcOffer(slopeOpen(player), current.state.bought, level) else nil
+	end
+	local function owns(id: string): boolean
+		local current = sessions[player]
+		return current ~= nil and current.state.bought[id] == true
+	end
+	local function buy(id: string)
+		local cost = HandsOnRules.ShopPrice(id) or 0
+		note(offerNow() == id, `le PC propose {id} ({cost}) ; proposé : {tostring(offerNow())}`)
+		task.wait(gap)
+		expect(`{id} sans assez d'argent`, PC, "None", 0, "Funds", 0, cost - 1)
+		note(not owns(id), `{id} pas inscrit après le refus`)
+		fund(cost)
+		task.wait(gap)
+		expect(`achat de {id}`, PC, "Buy", 1, nil, -cost)
+		wanted -= cost
+		note(owns(id), `{id} inscrit (session)`)
+		note(offerNow() ~= id, `{id} n'est plus proposé (jamais deux fois) ; proposé : {tostring(offerNow())}`)
+		reprice()
+		task.wait(gap)
+	end
+	-- Un client servi en entier par le joueur, aux prix du moment.
+	local function serveOne(label: string)
+		if not arrive(1) then
+			note(false, `{label} : le client n'est pas arrivé`)
+			return
+		end
+		expect(`{label} : tampon ({stamp})`, COUNTER, "Stamp", 1, nil, stamp)
+		task.wait(gap)
+		expect(`{label} : sa paire`, RACK, "Take", 1, nil, 0)
+		task.wait(gap)
+		expect(`{label} : skis ({skis})`, COUNTER, "Give", 1, nil, skis)
+		wanted += stamp + skis
+		note(empty(), `{label} : le client est parti`)
+		task.wait(gap)
+	end
+	local function shown(name: string): number
+		local current = sessions[player]
+		local count = 0
+		if current then
+			for _, child in current.folder:GetChildren() do
+				if child.Name == name then
+					count += 1
+				end
+			end
+		end
+		return count
+	end
+	for _, id in HandsOnStart.ShopOrder do
+		if owns(id) then
+			note(true, `{id} déjà acheté dans cette session : sauté`)
+			continue
+		end
+		local stampBefore, skisBefore = stamp, skis
+		buy(id)
+		if id == "GreenB" then
+			note(
+				stamp > stampBefore and skis > skisBefore,
+				`verte B : un client paie {stamp} + {skis} (avant {stampBefore} + {skisBefore})`
+			)
+			note(shown("GreenB") == 1, "verte B : tracé provisoire posé en ville")
+			serveOne("client après la verte B")
+		elseif id == "Carry4" then
+			local current = sessions[player]
+			note(
+				current ~= nil and current.state.carryMax == HandsOnStart.CarryPairsMax,
+				`portée de {HandsOnStart.CarryPairsMax} paires`
+			)
+			note(stamp == stampBefore and skis == skisBefore, "porter 4 paires : le prix payé ne change pas")
+		elseif id == "NewSkis" then
+			note(
+				stamp == stampBefore and skis > skisBefore,
+				`skis neufs : la part « skis » passe de {skisBefore} à {skis}, le forfait reste à {stamp}`
+			)
+			serveOne("client après les skis neufs")
+		elseif id == "Rack2" then
+			note(shown("Rack") == 2, `2e râtelier posé près du tapis ({shown("Rack")} râteliers)`)
+			note(stamp == stampBefore and skis == skisBefore, "2e râtelier : le prix payé ne change pas")
+		end
+	end
+	local _, levelBeforeLea = leaInfo(player)
+	if levelBeforeLea < HandsOnStart.GreenCAfterLeaLevel then
+		note(offerNow() == nil, "liste finie : plus rien sur la Carte avant le niveau 1 de Léa")
+		expect("appui au PC, rien à vendre", PC, "None", 0, "Owned", 0)
+		task.wait(gap)
 	end
 
 	-- 4. Léa (lot 4) : verrouillée, débloquée au 20e client servi, embauchée au PC, tampon automatique, trait.
@@ -1132,14 +1385,6 @@ local function prove(player: Player): Reply
 		local gained = balance() - had
 		local ok = (reason == nil and done or reason ~= nil and not done and why == reason) and gained == cents
 		note(ok, `{label} -> {if done then "fait" else tostring(why)}, {gained} (attendu {reason or "fait"}, {cents})`)
-	end
-	-- Argent d'essai (raison "Debug", Studio seulement) pour atteindre un prix : compté dans le total attendu.
-	local function fund(price: number)
-		local missing = price - balance()
-		if missing > 0 and EconomyService.Credit(player, missing, "Debug") then
-			wanted += missing
-			note(true, `argent d'essai +{missing} (Debug) pour atteindre {price}`)
-		end
 	end
 	local unlock = HandsOnStart.LeaUnlockServed
 	local leaNow, levelNow = leaInfo(player)
@@ -1181,7 +1426,8 @@ local function prove(player: Player): Reply
 		note(true, "Léa déjà embauchée sur ce profil : déblocage et embauche sautés")
 	end
 	if leaNow == "Hired" then
-		-- Tampon automatique : 2 clients arrivent, aucun appui ; ils attendent leurs skis, 25 chacun.
+		-- Tampon automatique : 2 clients arrivent, aucun appui ; ils attendent leurs skis.
+		reprice()
 		local had = balance()
 		if not arrive(2) then
 			note(false, "Léa : les 2 clients ne sont pas arrivés")
@@ -1210,9 +1456,47 @@ local function prove(player: Player): Reply
 			wanted -= nextPrice
 			local _, levelAfter = leaInfo(player)
 			note(levelAfter == levelNow + 1, `niveau du trait {levelAfter} (attendu {levelNow + 1})`)
-			local before, afterSeconds =
-				HandsOnRules.LeaStampSeconds(levelNow), HandsOnRules.LeaStampSeconds(levelAfter)
-			note(afterSeconds < before, `cadence de Léa {afterSeconds} s (avant {before} s)`)
+			local stampBefore = stamp
+			reprice()
+			local step = HandsOnRules.StampEach({}, levelAfter) - HandsOnRules.StampEach({}, levelNow)
+			note(
+				step == HandsOnStart.LeaForfaitStepCents and stamp > stampBefore,
+				`forfait plus cher : +{step} avant les multiplicateurs ; un client paie {stamp} au tampon (avant {stampBefore})`
+			)
+		end
+		-- La verte C : proposée après le niveau 1 de Léa.
+		reprice()
+		if owns("GreenC") then
+			note(true, "verte C déjà achetée dans cette session : sautée")
+		elseif offerNow() == "GreenC" then
+			local stampBefore, skisBefore = stamp, skis
+			buy("GreenC")
+			note(
+				stamp > stampBefore and skis > skisBefore,
+				`verte C : un client paie {stamp} + {skis} (avant {stampBefore} + {skisBefore})`
+			)
+			note(shown("GreenC") == 1, "verte C : tracé provisoire posé en ville")
+			local had = balance()
+			if not arrive(1) then
+				note(false, "verte C : le client n'est pas arrivé")
+			else
+				local waited = waitFor(HandsOnStart.LeaStampSeconds + 2, function(state: HandsOnRules.State): boolean
+					return HandsOnRules.Count(state).skis == 1
+				end)
+				note(
+					waited and balance() - had == stamp,
+					`tampon de Léa au nouveau prix : +{balance() - had} (attendu {stamp})`
+				)
+				wanted += stamp
+				task.wait(gap)
+				expect("sa paire", RACK, "Take", 1, nil, 0)
+				task.wait(gap)
+				expect(`skis au nouveau prix ({skis})`, COUNTER, "Give", 1, nil, skis)
+				wanted += skis
+				note(empty(), "le client de la verte C est parti")
+			end
+		else
+			note(false, `verte C pas proposée après le niveau 1 de Léa (proposé : {tostring(offerNow())})`)
 		end
 	end
 
@@ -1257,7 +1541,7 @@ local function step(player: Player, now: number)
 		end
 	end
 	-- Affichage seulement (prix grisé au PC) : l'achat relit le solde. Sans effet si la valeur ne change pas.
-	player:SetAttribute(ATTR.PcAfford, (EconomyService.GetBalance(player) or 0) >= HandsOnStart.SlopePriceCents)
+	player:SetAttribute(ATTR.PcAfford, (EconomyService.GetBalance(player) or 0) >= session.offerPrice)
 	local open = slopeOpen(player)
 	if HandsOnRules.PcLit(repaired(player), open) ~= session.pcShown then
 		publish(player, session) -- téléski réparé (ou piste posée ailleurs) : le PC s'allume
@@ -1313,6 +1597,10 @@ function HandsOnService.GetDebug(player: Player): { [string]: any }?
 		stage = HandsOnRules.Stage(repaired(player), slopeOpen(player)),
 		groupSize = HandsOnRules.GroupSize(os.clock() - state.startedAt, session.leaShown == "Hired"),
 		lea = session.leaShown,
+		bought = boughtList(state.bought),
+		offer = HandsOnRules.PcOffer(slopeOpen(player), state.bought, select(2, leaInfo(player))),
+		stampEach = HandsOnRules.StampEach(state.bought, select(2, leaInfo(player))),
+		skisEach = HandsOnRules.SkisEach(state.bought),
 		servedByHand = PadService.GetServedByHand(player),
 		nextArrivalIn = math.max(0, state.nextArrivalAt - os.clock()),
 		figures = figures,
@@ -1325,7 +1613,7 @@ HandsOnService.Help = table.freeze({
 	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, pour ce joueur et cette session)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
 	'HandsOnCamera "A"|"C"|"Off" [cible]  (Studio : essai de caméra au coup de tampon ; A = première personne, C = par-dessus l\'épaule)',
-	"HandsOnProof [cible]  (Studio : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
+	"HandsOnProof [cible]  (Studio, environ 3 min : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients, les 4 achats du PC dans l'ordre, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
 	"HandsOnServed <nombre> [cible]  (Studio : règle le compteur de clients servis à la main du profil d'essai, par exemple 19 pour débloquer Léa au client suivant)",
 })
 
