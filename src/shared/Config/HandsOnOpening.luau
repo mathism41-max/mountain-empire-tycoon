@@ -105,8 +105,11 @@ export type HandsOnOpeningConfig = {
 	Duration: number,
 	-- Place du banc dans le repère du VRAI personnage à son arrivée (studs) : devant lui et à sa droite. Marcel est
 	-- tourné vers le joueur : la station (ce que la caméra de jeu regarde) est derrière lui.
+	-- Play du 17/12 : le banc était dans le passage ; il est maintenant sur le CÔTÉ (BenchSide < 0 : à gauche), au
+	-- niveau du joueur : la clé saute jusqu'à sa main (KeyHop).
 	BenchAhead: number,
 	BenchSide: number,
+	SeatBack: number, -- studs : Marcel assis vers le fond de l'assise (dossier dans son dos, côté station)
 	BenchWidth: number, -- studs
 	BenchDepth: number,
 	SeatTop: number, -- studs : dessus de l'assise au-dessus du sol
@@ -127,9 +130,9 @@ export type HandsOnOpeningConfig = {
 	SnowColor: Color3,
 	SnowfallRate: number, -- flocons / s pendant le défilement du temps
 	WindRate: number, -- flocons / s pendant le vent seul
-	-- Barbe (pièce simple locale, aucun asset) : couleur au départ, à mi-chemin (gris), à la fin (blanc).
-	Beard: { from: Color3, mid: Color3, to: Color3, size: Vector3 },
-	Bonnet: Color3, -- bonnet de laine (pièce simple locale) qui reçoit la neige
+	-- Barbe (petite ellipsoïde locale, aucun asset) : couleur au départ, à mi-chemin (gris), à la fin (blanc) ; place
+	-- sous le centre de la tête (part de sa hauteur) et devant (part de sa profondeur).
+	Beard: { from: Color3, mid: Color3, to: Color3, size: Vector3, down: number, forward: number },
 	-- Horloge : heures défilées pendant le plan 1 (48 = jour, nuit, jour, nuit, jour), accélération progressive ;
 	-- « réduire les mouvements » : ReducedLapseHours (un seul tour, plus doux).
 	LapseHours: number,
@@ -257,8 +260,8 @@ local function sequence(sky: boolean, b: Beats): Sequence
 		reducedFade = 0.3,
 		moves = {
 			line(b.PresentAt, b.WalkTo, DERIVE, { at("Meet", 15, 6, 1), at("Meet", 13.5, 5.5, -0.5) }, {
-				at("Meet", 0, 3, -1),
-				at("Meet", 0, 3, -2),
+				at("Meet", -2.5, 3, -1),
+				at("Meet", -2.5, 3, -1.5),
 			}, { fov = ramp(58) }),
 		},
 	})
@@ -281,10 +284,11 @@ local function sequence(sky: boolean, b: Beats): Sequence
 		restAt = 16.25,
 		reducedFade = 0.3,
 		moves = {
-			line(15.0, 18.0, DERIVE, { at("Meet", 1.7, 5.5, 2.4), at("Meet", 1.4, 5.2, 1.6) }, {
-				at("Bench", 0.5, 3.8, -1.6),
-				at("Bench", 0.4, 3.9, -1.9),
-			}, { fov = ramp(44) }),
+			-- Gros plan, du côté de la main droite de Marcel : la main, la clé et son visage de trois quarts.
+			line(15.0, 18.0, DERIVE, { at("Bench", 3.2, 4.4, -3.4), at("Bench", 2.7, 4.2, -3.0) }, {
+				at("Bench", 0.6, 3.7, -2.1),
+				at("Bench", 0.6, 3.7, -2.3),
+			}, { fov = ramp(40) }),
 		},
 	})
 	table.insert(shots, {
@@ -294,10 +298,11 @@ local function sequence(sky: boolean, b: Beats): Sequence
 		restAt = 21.0,
 		reducedFade = 0.3,
 		moves = {
-			line(18.0, 20.75, GLISSE, { at("Meet", 5, 4.2, -2), at("Meet", 3, 5.5, 5), GAME_CAMERA }, {
-				at("Meet", 0.4, 3.6, -2.4),
+			-- Le vol de la clé vu de côté (milieu du saut), puis glissé dans le dos du joueur.
+			line(18.0, 20.75, GLISSE, { at("Bench", 3.5, 4.5, -4.8), at("Meet", 2.5, 5.5, 4), GAME_CAMERA }, {
+				at("Bench", 0.5, 3.6, -4.6),
 				GAME_FOCUS,
-			}, { fov = ramp(52, 70) }),
+			}, { fov = ramp(50, 70) }),
 			line(20.75, 21.0, FIXE, { GAME_CAMERA }, { GAME_FOCUS }),
 		},
 	})
@@ -339,14 +344,16 @@ local function build(sky: boolean): (Beats, Sequence)
 	return b, sequence(sky, b)
 end
 
-local SKY = true
+-- Play du 17/12 : la station n'est pas encore construite au premier lancement, le ciel ne montrait qu'une vallée vide.
+local SKY = false
 local BEATS, SEQUENCE = build(SKY)
 
 local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	SkyShot = SKY,
 	Duration = BEATS.End,
-	BenchAhead = 5.5,
-	BenchSide = 1.0,
+	BenchAhead = 1.5,
+	BenchSide = -7,
+	SeatBack = 0.2,
 	BenchWidth = 5,
 	BenchDepth = 1.6,
 	SeatTop = 1.7,
@@ -367,9 +374,10 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 		from = Color3.fromHex("5E4B3C"),
 		mid = Color3.fromHex("9C9A98"),
 		to = Color3.fromHex("F2F2EE"),
-		size = Vector3.new(0.85, 0.55, 0.3),
+		size = Vector3.new(0.6, 0.38, 0.22),
+		down = 0.3,
+		forward = 0.42,
 	},
-	Bonnet = Color3.fromHex("7A2E2A"),
 	LapseHours = 48,
 	ReducedLapseHours = 24,
 	SkyClock = { from = 19, to = 23 },
@@ -388,7 +396,7 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	HeadAway = -35,
 	ArmRest = 28,
 	ArmOut = 82,
-	KeyHop = 2.2,
+	KeyHop = 3,
 	KeyGlow = Color3.fromHex("FFD27A"),
 	Music = {
 		id = "rbxassetid://79524851366053", -- « Sad To Hopeful »
