@@ -1028,6 +1028,9 @@ local VILLAGE_COMPLETE_SHORT: Sequence = {
 -- séquence ne sert qu'au contexte commun (SequencePlayer.MakeContext), à l'identifiant « déjà vu » et aux liens des
 -- sons : ses plans sont des repères fixes (jamais lus par HeritagePlayer), ses sons sont ceux de la Config.
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
+-- Ouverture du nouveau début (« Marcel sur son banc », 2026-12-17, derrière Features.HandsOnStart) : séquence et
+-- réglages dans Config/HandsOnOpening, scène client/Cinematic/HandsOnOpeningScene.
+local HandsOnOpening = require(script.Parent.HandsOnOpening)
 
 local function heritageShots(): { ShotRules.Shot }
 	local shots: { ShotRules.Shot } = {}
@@ -1143,6 +1146,7 @@ local CinematicShots: CinematicShotsConfig = deepFreeze({
 		VillageComplete = VILLAGE_COMPLETE,
 		VillageCompleteShort = VILLAGE_COMPLETE_SHORT,
 		Heritage = HERITAGE,
+		HandsOnOpening = HandsOnOpening.Sequence,
 	},
 	Sounds = {
 		Clang = { "Remove" },
@@ -1172,6 +1176,10 @@ local CinematicShots: CinematicShotsConfig = deepFreeze({
 		HeritageShimmer = { HERITAGE_SOUND_IDS.Shimmer, "BoostGet" },
 		HeritageLamp = { HERITAGE_SOUND_IDS.Lamp, "PadReady" },
 		HeritageCheer = { HERITAGE_SOUND_IDS.Cheer, "Gift" },
+		-- Ouverture du nouveau début (Config/HandsOnOpening) : pas dans la neige (« Place », toc feutré dans la neige)
+		-- et grincement du banc (son existant de « L'héritage », FoleySounds.BenchCreak). Aucun son nouveau.
+		SnowStep = { "Place" },
+		HandsOnCreak = { "rbxassetid://9120829478" },
 	},
 	NotebookSpotsSeconds = 60,
 	MinGapSeconds = 60,
