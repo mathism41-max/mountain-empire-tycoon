@@ -993,6 +993,94 @@ local function prop(parent: Instance, name: string, size: Vector3, color: Color3
 	return p
 end
 
+-- Forêt du décor (Models « Tree_<genre> » posés par la carte) ; nil si elle n'est pas là.
+local function forestFolder(): Instance?
+	local map = Workspace:FindFirstChild("MET_Map")
+	return if map then map:FindFirstChild("Forest") else nil
+end
+
+-- Les sapins de la forêt les plus proches de `near`, de genres différents (au plus `count`). Lecture seule : ils
+-- servent de modèles à des copies locales, le décor n'est pas touché.
+local function nearFirs(near: Vector3, count: number): { Model }
+	local forest = forestFolder()
+	local found: { { model: Model, far: number } } = {}
+	if forest then
+		for _, child in forest:GetChildren() do
+			if child:IsA("Model") and string.sub(child.Name, 1, 5) == "Tree_" then
+				table.insert(found, { model = child, far = (child:GetPivot().Position - near).Magnitude })
+			end
+		end
+	end
+	table.sort(found, function(a, b): boolean
+		return a.far < b.far
+	end)
+	local out: { Model } = {}
+	local kinds: { [string]: boolean } = {}
+	for _, item in found do
+		if not kinds[item.model.Name] then
+			kinds[item.model.Name] = true
+			table.insert(out, item.model)
+			if #out >= count then
+				break
+			end
+		end
+	end
+	return out
+end
+
+-- Un sapin de la mini-cinématique, pied en `base`, haut de `height` studs : copie locale d'un vrai sapin du jeu
+-- (ancrée, sans collision, sans étiquette), sinon un petit sapin simple.
+local function sceneFir(stage: Instance, template: Model?, base: Vector3, height: number): Model
+	if template then
+		local ok, copy = pcall(function(): Instance
+			return template:Clone()
+		end)
+		if ok and copy and copy:IsA("Model") then
+			local model = copy :: Model
+			local parts = 0
+			for _, item in model:GetDescendants() do
+				if item:IsA("BasePart") then
+					parts += 1
+					item.Anchored = true
+					item.CanCollide = false
+					item.CanQuery = false
+					item.CanTouch = false
+				elseif item:IsA("LuaSourceContainer") then
+					item:Destroy()
+				end
+				for _, tag in item:GetTags() do
+					item:RemoveTag(tag)
+				end
+			end
+			for _, tag in model:GetTags() do
+				model:RemoveTag(tag)
+			end
+			local _, size = model:GetBoundingBox()
+			if parts > 0 and size.Y > 1 then
+				pcall(function()
+					model:ScaleTo(model:GetScale() * height / size.Y)
+				end)
+				local box, scaled = model:GetBoundingBox()
+				local foot = box.Position - Vector3.new(0, scaled.Y / 2, 0)
+				model:PivotTo(model:GetPivot() + (base - foot))
+				model.Name = "Tree"
+				model.Parent = stage
+				return model
+			end
+			model:Destroy()
+		end
+	end
+	local tree = Instance.new("Model")
+	tree.Name = "Tree"
+	local trunk =
+		prop(tree, "Trunk", Vector3.new(0.8, 4, 0.8), Color3.fromHex("5A3D25"), CFrame.new(base + Vector3.new(0, 2, 0)))
+	prop(tree, "Low", Vector3.new(3.6, 3.6, 3.6), Color3.fromHex("2E5E3A"), CFrame.new(base + Vector3.new(0, 5, 0)))
+	prop(tree, "High", Vector3.new(2.4, 3, 2.4), Color3.fromHex("376E45"), CFrame.new(base + Vector3.new(0, 8, 0)))
+	tree.PrimaryPart = trunk
+	tree.Parent = stage
+	return tree
+end
+
 local function playScene()
 	local camera = Workspace.CurrentCamera
 	local folder = ownFolder()
@@ -1014,7 +1102,13 @@ local function playScene()
 	stage.Parent = camera -- local à ce joueur, retiré à la fin quoi qu'il arrive
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { stage, player.Character :: Instance }
+	-- Le sol, pas la cime des sapins : la forêt du décor est ignorée par le rayon (caméra et objets posés au sol).
+	local ignored: { Instance } = { stage, player.Character :: Instance }
+	local forest = forestFolder()
+	if forest then
+		table.insert(ignored, forest)
+	end
+	params.FilterDescendantsInstances = ignored
 	local function ground(at: Vector3): Vector3
 		local hit = Workspace:Raycast(at + Vector3.new(0, 150, 0), Vector3.new(0, -400, 0), params)
 		return if hit then hit.Position else at
@@ -1027,8 +1121,9 @@ local function playScene()
 	local ok, err = pcall(function()
 		-- Tout se joue dans les 40 premiers studs de la piste, face à la caméra : le ruban au premier plan, les
 		-- sapins derrière lui, les skieurs qui arrivent jusqu'au ruban.
-		local eye = ground(bottom - up * 20) + Vector3.new(0, 11, 0)
-		local target = ground(bottom + up * 22) + Vector3.new(0, 5, 0)
+		-- Plan large et haut (constat du 17/12 : le plan de la verte C était bouché au premier plan).
+		local eye = ground(bottom - up * 28) + Vector3.new(0, 15, 0)
+		local target = ground(bottom + up * 18) + Vector3.new(0, 4, 0)
 		local ribbonAt = ground(bottom + up * 3) + Vector3.new(0, 4, 0)
 		local across = CFrame.lookAt(ribbonAt, ribbonAt + up)
 		local red = Color3.fromHex("C8372D")
@@ -1045,31 +1140,23 @@ local function playScene()
 		if other then
 			-- Vertes B et C (constat du 17/12 : en venant du PC, la caméra traversait les sapins de la scène) : coupe
 			-- franche derrière le point de vue, du côté opposé aux sapins, puis courte avancée. Rien ne croise l'objectif.
-			camera.CFrame = CFrame.lookAt(ground(bottom - up * 34) + Vector3.new(0, 15, 0), target)
+			camera.CFrame = CFrame.lookAt(ground(bottom - up * 42) + Vector3.new(0, 19, 0), target)
 		end
 		tweenCamera(CAM_SCENE, CFrame.lookAt(eye, target))
 
-		-- Les sapins tombent : chute qui accélère (Quad In), un par un, vers les bords.
+		-- Les sapins tombent : chute qui accélère (Quad In), un par un, vers les bords. De VRAIS sapins du jeu (copies
+		-- locales, réduites, des sapins de la forêt les plus proches) ; aucun chargé : petits sapins simples. Tous au
+		-- bord de la piste, au-delà du ruban : rien ne passe devant l'objectif.
 		if Feedback.ToneReady("HandsTreeFall") then
 			Feedback.PlayTone("HandsTreeFall")
 		end
 		local fall = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		local firs = nearFirs(bottom, 3)
+		mark(`sapins de la scène : {#firs} modèle(s) de la forêt (0 = petits sapins simples)`)
 		for i = 1, 6 do
 			local way = if i % 2 == 0 then 1 else -1
-			local base = ground(bottom + up * (9 + i * 5) + side * way * (2 + i * 0.6))
-			local tree = Instance.new("Model")
-			tree.Name = "Tree"
-			local trunk = prop(
-				tree,
-				"Trunk",
-				Vector3.new(1.2, 6, 1.2),
-				Color3.fromHex("5A3D25"),
-				CFrame.new(base + Vector3.new(0, 3, 0))
-			)
-			prop(tree, "Low", Vector3.new(6, 6, 6), Color3.fromHex("2E5E3A"), CFrame.new(base + Vector3.new(0, 8, 0)))
-			prop(tree, "High", Vector3.new(4, 5, 4), Color3.fromHex("376E45"), CFrame.new(base + Vector3.new(0, 13, 0)))
-			tree.PrimaryPart = trunk
-			tree.Parent = stage
+			local base = ground(bottom + up * (12 + i * 5) + side * way * (8 + i * 1.2))
+			local tree = sceneFir(stage, firs[(i - 1) % math.max(#firs, 1) + 1], base, 15 + (i % 3) * 3)
 			task.delay((i - 1) * 0.1, function()
 				if tree.Parent == nil then
 					return
@@ -1087,7 +1174,7 @@ local function playScene()
 				tween:Play()
 				tween.Completed:Wait()
 				value:Destroy()
-				for _, piece in tree:GetChildren() do
+				for _, piece in tree:GetDescendants() do
 					if piece:IsA("BasePart") then
 						TweenService:Create(piece, TweenInfo.new(0.3), { Transparency = 1 }):Play()
 					end
