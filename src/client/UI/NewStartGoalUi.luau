@@ -94,6 +94,12 @@ local function onGoalChanged()
 	if before == nil or now == nil or before == now then
 		return -- 1re valeur lue (chargement, reconnexion) ou drapeau éteint : rien à annoncer
 	end
+	-- Nouvelle boucle du début (Lead, 2026-12-17, Features.HandsOnStart éteint par défaut) : boucle active (attribut
+	-- Player « HandsOn »), l'objectif est marqué SANS prime par le serveur : ni annonce ni « +2,5 K € » qui s'envole
+	-- (test Studio du 17/12 : un gain affiché sans crédit). Un « +€ » ne s'affiche que pour un crédit réel.
+	if player:GetAttribute("HandsOn") == true then
+		return
+	end
 	if now == "Open" then
 		announceOpen()
 	elseif now == "Done" then

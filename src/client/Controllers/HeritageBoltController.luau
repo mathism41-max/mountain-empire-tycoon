@@ -96,6 +96,9 @@ local lastRumble = 0
 local fovBase: number? = nil
 local fovSet: number? = nil
 local lampsRunning = false
+local lampsGate: (() -> boolean)? = nil
+local heldLamps: number? = nil
+local LAMPS_HELD_MAX = 8 -- s : lanternes retenues au plus (secours)
 
 -- ===== Monde : sa station, le téléski de Steve, sa gare aval =====
 
@@ -555,6 +558,26 @@ function HeritageBoltController.GetBoltSpot(): Vector3?
 	return keyWaiting() or boltSpot
 end
 
+-- Pied de la gare aval du téléski, que la réparation attende ou non (plan de la réparation de la nouvelle boucle).
+function HeritageBoltController.GetLiftSpot(): Vector3?
+	local ok, _, ground = pcall(boltBottom)
+	return if ok then ground else nil
+end
+
+-- Lanternes retenues : `gate` dit (à l'annonce du serveur) si un plan les garde pour plus tard ; ReleaseLamps les
+-- allume (une fois ; sans effet s'il n'y en a pas en attente).
+function HeritageBoltController.SetLampsGate(gate: (() -> boolean)?)
+	lampsGate = gate
+end
+
+function HeritageBoltController.ReleaseLamps()
+	local count = heldLamps
+	if count ~= nil then
+		heldLamps = nil
+		task.spawn(playLamps, count)
+	end
+end
+
 -- Position de la clé de Steve tant qu'elle reste à trouver ou qu'on l'inspecte (Controllers/StartKitController), nil
 -- sinon : le grand bouton attend la clé, et le guidage au sol mène à elle.
 function HeritageBoltController.SetKeyGate(gate: (() -> Vector3?)?)
@@ -618,7 +641,20 @@ function HeritageBoltController.Start()
 		sentAt = nil
 		resetHold()
 		applyOffer(nil, nil)
-		task.spawn(playLamps, if typeof(count) == "number" and count == count then count else 0)
+		local lamps = if typeof(count) == "number" and count == count then count else 0
+		-- Nouvelle boucle du début : le plan de la réparation retient les lanternes jusqu'à son dernier tour
+		-- (SetLampsGate / ReleaseLamps) ; sans nouvelle de lui, elles s'allument seules après LAMPS_HELD_MAX.
+		local gate = lampsGate
+		local okGate, held = false, false
+		if gate then
+			okGate, held = pcall(gate)
+		end
+		if okGate and held == true then
+			heldLamps = lamps
+			task.delay(LAMPS_HELD_MAX, HeritageBoltController.ReleaseLamps)
+		else
+			task.spawn(playLamps, lamps)
+		end
 	end)
 	if not ok then
 		warn(`[HeritageBolt] ProgressEvent non suivi : {err}`)

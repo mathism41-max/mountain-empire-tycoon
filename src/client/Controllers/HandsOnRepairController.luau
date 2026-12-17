@@ -8,7 +8,9 @@
 --   s'approche lentement (Sine InOut) ; le personnage joue l'animation existante « Player_TightenBolt » (4 s,
 --   Config/HeritageCinematic.Animations), une clé plate en pièces simples dans la main droite ; trois « clac »
 --   (+1,0 s, +1,8 s, +2,6 s : son qui monte, petite vibration, quelques étincelles), puis le dernier tour (+3,3 s :
---   gerbe d'étincelles, son d'amélioration, vibration forte) ; retour de la caméra (Sine InOut, 0,35 s) à +3,9 s.
+--   gerbe d'étincelles, son d'amélioration, vibration forte) ; puis la caméra cadre le téléski (Cubic Out, 0,5 s) et
+--   les lanternes, retenues jusque-là (HeritageBoltController.SetLampsGate / ReleaseLamps), s'allument une à une
+--   (3 s) ; retour de la caméra (Sine InOut, 0,35 s) vers +6,8 s.
 -- - PASSABLE d'un appui (Croix, Carré, Rond, E, Entrée, Retour arrière). La manette n'est coupée que pendant le plan.
 -- - « Cinématiques : désactivées » ou « Réduire les mouvements » : aucun mouvement de caméra, effet immédiat (le son,
 --   la vibration et une gerbe d'étincelles seulement). Jamais pendant une autre caméra scriptée.
@@ -34,6 +36,8 @@ local Settings = require(Shared:WaitForChild("Types"):WaitForChild("Settings"))
 local Client = script.Parent.Parent
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
 local SceneKit = require(Client:WaitForChild("HandsOn"):WaitForChild("SceneKit"))
+local CinematicController = require(script.Parent.CinematicController)
+local HeritageBoltController = require(script.Parent.HeritageBoltController)
 local SettingsController = require(script.Parent.SettingsController)
 
 local HandsOnRepairController = {}
@@ -47,12 +51,15 @@ local CAM_PUSH = TweenInfo.new(2.9, Enum.EasingStyle.Sine, Enum.EasingDirection.
 local CAM_OUT = TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local CLACKS = { 1.0, 1.8, 2.6 } -- s depuis le début
 local LAST_TURN = 3.3
-local END = 3.9
+local CAM_LIFT = TweenInfo.new(0.5, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+local LIFT_HOLD = 3 -- s sur le téléski : les lanternes s'allument une à une
+local KEY_AFTER_ARRIVAL = 0.5 -- s après le lever de l'écran d'arrivée : l'éclat et le son de la clé
 
 local ATTR_PENDING = "HeritageBoltPending" -- Types/ClientContract.PlayerAttributes.HeritageBoltPending
 
 local playing = false
 local handKey: Model? = nil
+local keyQueued = false
 local skip = false
 local input: SceneKit.Input? = nil
 
@@ -132,6 +139,24 @@ local function refreshHandKey()
 	if current and current.Parent ~= nil then
 		return
 	end
+	-- Test Studio du 17/12 : l'éclat et le son partaient sous l'écran d'arrivée. On attend qu'il soit levé.
+	if not CinematicController.IsArrivalDone() then
+		if not keyQueued then
+			keyQueued = true
+			task.spawn(function()
+				while not CinematicController.IsArrivalDone() do
+					task.wait(0.2)
+				end
+				task.wait(KEY_AFTER_ARRIVAL)
+				keyQueued = false
+				refreshHandKey()
+			end)
+		end
+		return
+	end
+	if keyQueued then
+		return
+	end
 	local character = player.Character
 	local hand = if character then character:FindFirstChild("RightHand") else nil
 	if hand == nil or not hand:IsA("BasePart") then
@@ -153,6 +178,7 @@ local function play()
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	if camera == nil or character == nil or root == nil or not root:IsA("BasePart") or humanoid == nil then
+		task.delay(0.1, HeritageBoltController.ReleaseLamps)
 		return
 	end
 	local startedAt = os.clock()
@@ -168,6 +194,7 @@ local function play()
 		Feedback.PlayTone("Upgrade", 0.9, 1)
 		Feedback.PlayPulses({ { motor = "Large", intensity = 1, ms = 180 } }, 1)
 		sparks(hand.Position, 24)
+		task.delay(0.1, HeritageBoltController.ReleaseLamps) -- après l'annonce reçue par HeritageBoltController
 		return
 	end
 	playing = true
@@ -228,9 +255,23 @@ local function play()
 		Feedback.PlayTone("Upgrade", 0.9, 1)
 		Feedback.PlayPulses({ { motor = "Large", intensity = 1, ms = 180 } }, 1)
 		sparks(jaw.Position, 36)
-		hold(startedAt + END)
-		mark("fin, la caméra revient")
+		-- Le téléski : la caméra le cadre (du côté du joueur, en hauteur) et les lanternes s'allument une à une.
+		local spot = HeritageBoltController.GetLiftSpot()
+		if not skip and spot and camera.CameraType == Enum.CameraType.Scriptable then
+			if push then
+				push:Cancel()
+			end
+			local away = (root.Position - spot) * Vector3.new(1, 0, 1)
+			local dir = if away.Magnitude > 1 then away.Unit else -root.CFrame.LookVector
+			local eye = spot + dir * 30 + Vector3.new(0, 10, 0)
+			mark("la caméra cadre le téléski, les lanternes s'allument")
+			SceneKit.TweenCamera(CAM_LIFT, CFrame.lookAt(eye, spot + Vector3.new(0, 8, 0)))
+		end
+		HeritageBoltController.ReleaseLamps()
+		hold(os.clock() + LIFT_HOLD)
+		mark(if skip then "fin (passée d'un appui)" else "fin, la caméra revient")
 	end)
+	HeritageBoltController.ReleaseLamps() -- sans effet si elles sont déjà parties
 	if push then
 		push:Cancel()
 		push:Destroy()
@@ -277,6 +318,9 @@ function HandsOnRepairController.Start()
 	if not ok then
 		warn(`[HandsOnRepair] ProgressEvent non suivi : {err}`)
 	end
+	HeritageBoltController.SetLampsGate(function(): boolean
+		return player:GetAttribute(ATTR_ON) == true
+	end)
 	player:GetAttributeChangedSignal(ATTR_ON):Connect(refreshHandKey)
 	player:GetAttributeChangedSignal(ATTR_PENDING):Connect(refreshHandKey)
 	player.CharacterAdded:Connect(function(character: Model)

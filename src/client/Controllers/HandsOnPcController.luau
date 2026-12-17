@@ -166,6 +166,7 @@ local tab: "Map" | "Team" = "Map"
 local teamSeen = false -- l'onglet Équipe a été ouvert dans cette session (pastille « Nouveau ! »)
 local lastTeamSeq = 0
 local moodText = ""
+local badgePulse: Tween? = nil
 
 local function attr(name: string): any
 	return player:GetAttribute(name)
@@ -391,6 +392,32 @@ local function refreshTeam(view: Screen, lea: unknown)
 	end
 end
 
+-- Pastille « Nouveau ! » : pulsation douce (Sine, aller-retour), une seule à la fois ; rien si « Réduire les
+-- mouvements ». nil : arrêt.
+local function pulseBadge(badge: TextLabel?)
+	if badge == nil or reduced() then
+		if badgePulse then
+			badgePulse:Cancel()
+			badgePulse:Destroy()
+			badgePulse = nil
+		end
+		return
+	end
+	if badgePulse then
+		return
+	end
+	local scale = badge:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+	scale.Scale = 1
+	scale.Parent = badge
+	local tween = TweenService:Create(
+		scale,
+		TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Scale = 1.12 }
+	)
+	badgePulse = tween
+	tween:Play()
+end
+
 local function refresh()
 	local view = screen
 	if view == nil then
@@ -406,7 +433,9 @@ local function refresh()
 	view.tabs.Visible = teamOn
 	view.tabMap.BackgroundColor3 = if tab == "Map" then C.Leather else C.LockedInk
 	view.tabTeam.BackgroundColor3 = if tab == "Team" then C.Leather else C.LockedInk
-	view.badge.Visible = teamOn and not teamSeen and lea == "Ready"
+	local badgeOn = teamOn and not teamSeen and lea == "Ready"
+	view.badge.Visible = badgeOn
+	pulseBadge(if badgeOn then view.badge else nil)
 	view.canvas.Visible = tab == "Map"
 	view.team.Visible = tab == "Team"
 	view.teamButton.Visible = tab == "Team"
@@ -448,8 +477,9 @@ local function refresh()
 	view.confirm.BackgroundColor3 = if afford then C.LevelFill else C.LockedInk
 	view.map.SetState("GreenSlope", if not selling then "Built" elseif step == "Confirm" then "Chosen" else "Plan")
 	if not scene then
+		-- Rien à vendre sur la Carte : la sélection va sur l'onglet Équipe s'il existe (un appui y mène).
 		local wanted: GuiObject = if not selling
-			then view.leave
+			then (if teamOn then view.tabTeam else view.leave)
 			elseif step == "Confirm" then view.confirm
 			else view.slopeButton
 		if GuiService.SelectedObject ~= wanted then
@@ -708,6 +738,7 @@ local function close()
 	setContext(false)
 	local view = screen
 	screen = nil
+	pulseBadge(nil)
 	if view then
 		view.map.Destroy()
 		view.gui:Destroy()
@@ -1012,7 +1043,13 @@ local function act(target: string?)
 		return
 	end
 	if typeof(attr(ATTR_OFFER)) ~= "string" then
-		close() -- plus rien à vendre : l'appui sort
+		-- Plus rien à vendre sur la Carte : l'appui mène à l'Équipe si elle existe, sinon il sort.
+		local lea = attr(ATTR_LEA)
+		if lea == "Ready" or lea == "Hired" then
+			setTab("Team")
+		else
+			close()
+		end
 		return
 	end
 	if target == "Slope" and step ~= "Choose" then
@@ -1133,12 +1170,8 @@ function HandsOnPcController.Open()
 	screen = view
 	step = "Choose"
 	busy = false
-	-- Rien à vendre sur la Carte et Léa à voir : l'écran s'ouvre sur l'Équipe.
-	local lea = attr(ATTR_LEA)
-	tab = if typeof(attr(ATTR_OFFER)) ~= "string" and (lea == "Ready" or lea == "Hired") then "Team" else "Map"
-	if tab == "Team" then
-		teamSeen = true
-	end
+	-- Toujours la Carte d'abord (test Studio du 17/12 : ouvert sur l'Équipe, « Nouveau ! » n'était jamais vu).
+	tab = "Map"
 	pickMood()
 	lastPressAt = os.clock() -- l'appui qui ouvre ne choisit pas
 	view.gui.Enabled = false

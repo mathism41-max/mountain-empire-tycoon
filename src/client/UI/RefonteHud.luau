@@ -940,6 +940,11 @@ local function refreshBuildTile()
 	local moved = false
 	for key, entry in medallions do
 		local state = CarnetRules.MedallionState(key, handlers[key] ~= nil, phase, opened, revealed[key], giftReady)
+		-- Nouvelle boucle du début (Lead, 2026-12-17) : boucle active, le bouton Améliorations de l'ancien menu reste
+		-- caché (les améliorations se font au PC). Boucle éteinte : rien ne change.
+		if key == "Station" and handsOnLoop() then
+			state = "Hidden"
+		end
 		local before = medallionStates[key]
 		if state ~= before then
 			moved = moved or before == nil or (state == "Hidden") ~= (before == "Hidden")
@@ -1588,7 +1593,11 @@ function RefonteHud.Init(dependencies: Deps)
 		end,
 		[ATTR.Level] = refreshLevel,
 		[ATTR.LevelVisible] = refreshLevel, -- DEC-110 C : jauge cachée tant qu'il est absent
-		[HANDS_ON_ATTR] = refreshLevel, -- nouvelle boucle du début : jauge cachée tant qu'elle est active
+		-- Nouvelle boucle du début : jauge et bouton Améliorations cachés tant qu'elle est active.
+		[HANDS_ON_ATTR] = function()
+			refreshLevel()
+			refreshBuildTile()
+		end,
 		[ATTR.Xp] = refreshLevel,
 		[ATTR.XpNeeded] = refreshLevel,
 		[ATTR.Stars] = refreshStars,
