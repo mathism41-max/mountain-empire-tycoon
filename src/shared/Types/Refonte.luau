@@ -682,6 +682,7 @@ export type ProgressEventKind =
 	-- allumer une à une (Utilities/HeritageBoltRules.LampTimes) avant l'ordre « HeritageCinematic ».
 	| "HeritageRepaired"
 	| "HeritageProbe" -- Studio seulement : mesure de l'enveloppe des 2 morceaux (calage musical)
+	| "HandsOnOpening" -- Studio seulement (MET_Debug « HandsOnOpening ») : rejouer l'ouverture du nouveau début
 	-- DEC-163 (audit des débuts, 2026-12-12) : cents = argent crédité entre l'ordre de « L'héritage » et l'accusé de fin
 	-- (déjà dans le solde ; Utilities/SceneEarningsRules) : « +X € pendant la scène ». Jamais envoyé pour 0.
 	| "SceneEarnings"

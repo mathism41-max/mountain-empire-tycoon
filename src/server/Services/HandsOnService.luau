@@ -84,12 +84,16 @@
 -- API publique (serveur) :
 --   HandsOnService.IsActive(player): boolean
 --   HandsOnService.GetDebug(player): { [string]: any }?
+-- - Ouverture « Marcel sur son banc » (2026-12-17) : jouée par le CLIENT au premier lancement quand l'attribut « HandsOn »
+--   est posé (Controllers/CinematicController, Config/HandsOnOpening) ; « déjà vu » = accusé Arrival existant
+--   (CinematicService). Ici : seulement MET_Debug « HandsOnOpening » (Studio) qui demande au client de la rejouer.
 --   HandsOnService.Register(commands, resolvePlayer, noPlayer) / HandsOnService.Help   -- MET_Debug
 
 local Debris = game:GetService("Debris")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -3060,6 +3064,7 @@ HandsOnService.Help = table.freeze({
 	'HandsOnView true|false | "Reset" | "<réglage>", nombre | (rien) [cible]  (Studio : fige la vue du tampon pour la régler à l\'œil ; réglages : EyeHeightStuds, BackStuds, SideStuds, PitchDegrees, Fov, PassFrontStuds, PassSlideStuds, PassWidthStuds, LiftStuds, ToolScale, ToolOutStuds, ToolFrontStuds, SlateInStuds, SlateFrontStuds, SlateScale, FaceTurns (0 à 3 : quarts de tour de la face du forfait), MarkScale (taille de la marque), PcBackStuds, PcUpStuds, PcFov (caméra de l\'écran du PC : recul, hauteur, champ ; relus à l\'ouverture du PC) ; sans argument : imprime les valeurs à recopier dans la Config)',
 	'HandsOnCamera "Vue"|"Off"|"Fov"|"Plongee"|"C"|"A" [cible]  (Studio : caméra du tampon ; Vue = par défaut, vue fixe du comptoir ; Off = caméra libre, rien ne bouge ; essais : Fov = champ resserré un instant, Plongee = au-dessus du plateau, C = par-dessus l\'épaule, A = ancienne première personne)',
 	"HandsOnProof [cible]  (Studio, environ 3 min : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients, les 4 achats du PC dans l'ordre, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
+	"HandsOnOpening [cible]  (Studio, boucle du début allumée pour ce joueur : rejoue l'ouverture « Marcel sur son banc » chez lui, ≈ 21 s ; rien n'est écrit dans le profil)",
 	"HandsOnServed <nombre> [cible]  (Studio : règle le compteur de clients servis à la main du profil d'essai, par exemple 19 pour débloquer Léa au client suivant)",
 })
 
@@ -3082,6 +3087,29 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 			on = FeatureGate.IsOn(FEATURE, player),
 			provisional = HandsOnStart.Provisional,
 			session = HandsOnService.GetDebug(player),
+		}
+	end
+	-- Ouverture du nouveau début (Config/HandsOnOpening, scène client) : le serveur dit seulement de la rejouer
+	-- (ProgressEvent existant, kind « HandsOnOpening », lu en Studio seulement par CinematicController).
+	commands.HandsOnOpening = function(target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		if not RunService:IsStudio() then
+			return { ok = false, error = "Studio seulement" }
+		end
+		if not FeatureGate.IsOn(FEATURE, player) then
+			return {
+				ok = false,
+				error = "boucle du début éteinte pour ce joueur (MET_Debug « HandsOnStart true » d'abord)",
+			}
+		end
+		Net.FireClient(Network.Names.ProgressEvent, player, { kind = "HandsOnOpening" })
+		log(player, "ouverture « Marcel sur son banc » rejouée (MET_Debug)")
+		return {
+			ok = true,
+			note = "≈ 21 s, passable ; lignes [Arrival] / [HandsOn] / [Cinematic] dans la sortie du client",
 		}
 	end
 	commands.HandsOnShapes = function(on: unknown, target: unknown): Reply
