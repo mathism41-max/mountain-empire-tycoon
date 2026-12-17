@@ -1004,6 +1004,11 @@ local function playScene()
 		local bladeA = prop(stage, "BladeA", Vector3.new(0.7, 7, 0.15), steel, blade(32, 5))
 		local bladeB = prop(stage, "BladeB", Vector3.new(0.7, 7, 0.15), steel, blade(-32, 5))
 		mark("début, la caméra part vers le bas de la piste (ruban en place)")
+		if other then
+			-- Vertes B et C (constat du 17/12 : en venant du PC, la caméra traversait les sapins de la scène) : coupe
+			-- franche derrière le point de vue, du côté opposé aux sapins, puis courte avancée. Rien ne croise l'objectif.
+			camera.CFrame = CFrame.lookAt(ground(bottom - up * 34) + Vector3.new(0, 15, 0), target)
+		end
 		tweenCamera(CAM_SCENE, CFrame.lookAt(eye, target))
 
 		-- Les sapins tombent : chute qui accélère (Quad In), un par un, vers les bords.

@@ -1231,6 +1231,14 @@ local function prove(player: Player): Reply
 		stamp, skis = HandsOnRules.StampEach(bought, level), HandsOnRules.SkisEach(bought)
 	end
 	reprice()
+	-- Piste ouverte, appui au PC SANS argent : s'il reste un achat à proposer (verte B dès le lot 5), le refus est
+	-- « Funds » ; liste finie, « Owned ». Solde forcé à 0 : la réponse ne dépend pas de l'argent du profil d'essai.
+	local function idleReason(): string
+		local current = sessions[player]
+		local _, level = leaInfo(player)
+		local offer = if current then HandsOnRules.ShopOffer(current.state.bought, level) else nil
+		return if offer ~= nil then "Funds" else "Owned"
+	end
 	local price = HandsOnStart.SlopePriceCents
 	local start = balance()
 	local wanted = 0
@@ -1267,7 +1275,7 @@ local function prove(player: Player): Reply
 
 	-- 2. La 1re piste verte, offerte, au PC ; puis le téléski accordé ; toujours aucun argent.
 	if openAtStart then
-		expect("PC, piste déjà ouverte", PC, "None", 0, "Owned", 0)
+		expect("PC, piste déjà ouverte, sans argent", PC, "None", 0, idleReason(), 0, 0)
 	else
 		task.wait(gap)
 		expect("pose de la piste verte offerte", PC, "Buy", 1, nil, -price)
@@ -1275,7 +1283,7 @@ local function prove(player: Player): Reply
 		note(slopeOpen(player), "piste ouverte dans la station (état existant, chemin de la plaque)")
 		note(ObjectiveService.IsCompleted(player, "TraceSlope"), "objectif TraceSlope marqué réussi, sans prime")
 		task.wait(gap)
-		expect("2e appui au PC", PC, "None", 0, "Owned", 0)
+		expect("2e appui au PC, sans argent", PC, "None", 0, idleReason(), 0, 0)
 		if NewStartLayout.IsOn() then
 			local deadline = os.clock() + 6
 			local lifts = LiftService.Describe(player)

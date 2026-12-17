@@ -256,16 +256,28 @@ local function play()
 		Feedback.PlayPulses({ { motor = "Large", intensity = 1, ms = 180 } }, 1)
 		sparks(jaw.Position, 36)
 		-- Le téléski : la caméra le cadre (du côté du joueur, en hauteur) et les lanternes s'allument une à une.
+		-- Constat en jeu du 17/12 : la caméra restait sur le visage. Le plan large ne dépend plus du pied du téléski
+		-- (inconnu : visé devant le personnage, tourné vers le boulon) ni du mode de la caméra (repris ici : le plan est
+		-- à nous tant que `playing`). La caméra recule derrière le joueur, en hauteur : lui de dos, le téléski devant.
 		local spot = HeritageBoltController.GetLiftSpot()
-		if not skip and spot and camera.CameraType == Enum.CameraType.Scriptable then
+		local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+		local ahead = if look.Magnitude > 0.1 then look.Unit else Vector3.zAxis
+		local aim = (spot or (root.Position + ahead * 8)) + Vector3.new(0, 8, 0)
+		local away = (root.Position - aim) * Vector3.new(1, 0, 1)
+		local dir = if away.Magnitude > 4 then away.Unit else -ahead
+		local eye = root.Position + dir * 24 + Vector3.new(0, 11, 0)
+		mark(
+			`dernier tour, cible de la caméra : {aim} vue depuis {eye} (pied du téléski : {spot or "inconnu"} ; caméra`
+				.. ` {camera.CameraType.Name} ; passée : {skip})`
+		)
+		if not skip then
 			if push then
 				push:Cancel()
 			end
-			local away = (root.Position - spot) * Vector3.new(1, 0, 1)
-			local dir = if away.Magnitude > 1 then away.Unit else -root.CFrame.LookVector
-			local eye = spot + dir * 30 + Vector3.new(0, 10, 0)
+			camera.CameraType = Enum.CameraType.Scriptable
 			mark("la caméra cadre le téléski, les lanternes s'allument")
-			SceneKit.TweenCamera(CAM_LIFT, CFrame.lookAt(eye, spot + Vector3.new(0, 8, 0)))
+			SceneKit.TweenCamera(CAM_LIFT, CFrame.lookAt(eye, aim))
+			mark(`caméra arrivée : {camera.CFrame.Position} (attendu {eye})`)
 		end
 		HeritageBoltController.ReleaseLamps()
 		hold(os.clock() + LIFT_HOLD)

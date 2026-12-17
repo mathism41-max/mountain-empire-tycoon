@@ -695,6 +695,14 @@ local function refreshEarlySpeed()
 	if earlyTile == nil then
 		return
 	end
+	-- Nouvelle boucle du début active : tuile « Vitesse ×2 » de l'ancien début cachée, sans annonce (constat du 17/12).
+	-- Boucle éteinte : la tuile revient d'elle-même à la lecture suivante.
+	if handsOnLoop() then
+		earlyState = nil
+		setEarlyVisible(false)
+		refreshBoosts()
+		return
+	end
 	local state = readEarlySpeed()
 	-- DEC-190 (textes des 5 premières minutes) : tuile « Vitesse ×2 » montrée seulement quand le joueur doit marcher
 	-- loin (à partir de la 3e plaque, EARLY_SPEED_PADS achats faits) ; la vitesse elle-même marche déjà avant.
@@ -941,8 +949,9 @@ local function refreshBuildTile()
 	for key, entry in medallions do
 		local state = CarnetRules.MedallionState(key, handlers[key] ~= nil, phase, opened, revealed[key], giftReady)
 		-- Nouvelle boucle du début (Lead, 2026-12-17) : boucle active, le bouton Améliorations de l'ancien menu reste
-		-- caché (les améliorations se font au PC). Boucle éteinte : rien ne change.
-		if key == "Station" and handsOnLoop() then
+		-- caché (les améliorations se font au PC), et le bouton Construire aussi (constat du 17/12 : montré après une
+		-- reconnexion ; HUD décidé par le créateur à ce stade : l'argent seulement). Boucle éteinte : rien ne change.
+		if (key == "Station" or key == "Build") and handsOnLoop() then
 			state = "Hidden"
 		end
 		local before = medallionStates[key]
@@ -1597,6 +1606,7 @@ function RefonteHud.Init(dependencies: Deps)
 		[HANDS_ON_ATTR] = function()
 			refreshLevel()
 			refreshBuildTile()
+			refreshEarlySpeed()
 		end,
 		[ATTR.Xp] = refreshLevel,
 		[ATTR.XpNeeded] = refreshLevel,
