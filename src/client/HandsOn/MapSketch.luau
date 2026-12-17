@@ -9,7 +9,7 @@
 --
 -- API publique :
 --   MapSketch.Draw(canvas, shapes, stage): Handle
---   Handle.SetState(id, state) / Handle.Bounds(id): (Vector2, Vector2)? / Handle.Destroy()
+--   Handle.SetState(id, state) / Handle.Show(id, on) / Handle.Bounds(id): (Vector2, Vector2)? / Handle.Destroy()
 --   Handle.Label(key, at, text?, side, color?)   -- petit nom posé à côté d'un point (nil = retiré)
 --   Handle.Marker(at?)                           -- point « toi » (un rond cerclé ; nil = caché)
 
@@ -25,6 +25,7 @@ export type State = "Plan" | "Chosen" | "Built"
 export type Handle = {
 	SetState: (id: string, state: State) -> (),
 	Bounds: (id: string) -> (Vector2?, Vector2?), -- coin haut-gauche et taille, dans [0 ; 1]
+	Show: (id: string, on: boolean) -> (), -- forme montrée ou cachée (révélation progressive)
 	Label: (key: string, at: Vector2, text: string?, side: "Left" | "Right", color: Color3?) -> (),
 	Marker: (at: Vector2?) -> (),
 	Destroy: () -> (),
@@ -134,6 +135,12 @@ function MapSketch.Draw(canvas: GuiObject, shapes: { MapSketchRules.Shape }, sta
 		for _, f in list do
 			f.BackgroundColor3 = if state == "Chosen" then SLOPE_CHOSEN else SLOPE
 			f.BackgroundTransparency = if state == "Plan" then 0.5 else 0
+		end
+	end
+
+	function handle.Show(id: string, on: boolean)
+		for _, f in parts[id] or {} do
+			f.Visible = on
 		end
 	end
 

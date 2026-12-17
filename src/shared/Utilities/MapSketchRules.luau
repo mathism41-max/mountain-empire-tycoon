@@ -12,7 +12,7 @@
 -- API publique :
 --   MapSketchRules.Fit(items, margin?): ({ Shape }, project)   -- project(mètres): point dans [0 ; 1], ou nil
 --   MapSketchRules.Locate(worldA, worldB, localA, localB, world): Vector2?   -- « toi » : monde -> mètres du plan
---   MapSketchRules.StartItems(counter, mat, rental, slope): { Item }
+--   MapSketchRules.StartItems(counter, mat, rental, slope, more?): { Item }
 --   MapSketchRules.Lit(shape, stage): boolean
 --   MapSketchRules.Selectable(shapes, offer): Shape?
 --   MapSketchRules.Steps / MapSketchRules.NextStep(step): Step?
@@ -107,7 +107,14 @@ end
 
 -- Éléments du tout début : la place (tapis), le guichet, la location, et le tracé de la piste verte A.
 -- Palier 0 : la place et ses bâtiments ; la piste est l'achat du palier 0 (en couleur dès qu'elle est proposée).
-function MapSketchRules.StartItems(counter: Vector2, mat: Vector2, rental: Vector2, slope: { Vector2 }): { Item }
+-- `more` (lot 5) : d'autres tracés de piste, par identifiant d'achat (vertes B et C), dans l'ordre donné.
+function MapSketchRules.StartItems(
+	counter: Vector2,
+	mat: Vector2,
+	rental: Vector2,
+	slope: { Vector2 },
+	more: { { id: string, points: { Vector2 } } }?
+): { Item }
 	local items: { Item } = {
 		{ id = "Plaza", kind = "Place", points = { mat }, stage = 0 },
 		{ id = "Counter", kind = "Building", points = { counter }, stage = 0 },
@@ -115,6 +122,11 @@ function MapSketchRules.StartItems(counter: Vector2, mat: Vector2, rental: Vecto
 	}
 	if #slope >= 2 then
 		table.insert(items, { id = "GreenSlope", kind = "Slope", points = table.clone(slope), stage = 0 })
+	end
+	for _, extra in more or {} do
+		if #extra.points >= 2 then
+			table.insert(items, { id = extra.id, kind = "Slope", points = table.clone(extra.points), stage = 0 })
+		end
 	end
 	return items
 end

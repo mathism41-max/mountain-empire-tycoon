@@ -134,14 +134,23 @@ local function animateGain(instance: Instance)
 end
 
 -- Pièce d'ancrage de CE joueur (dossier Workspace.MET_HandsOn/<UserId> posé par le serveur).
-local function ownAnchor(tag: string): BasePart?
+-- `near` : s'il y en a plusieurs (2e râtelier, lot 5), celle qui est la plus proche de ce point du monde.
+local function ownAnchor(tag: string, near: Vector3?): BasePart?
+	local best: BasePart? = nil
+	local bestGap = math.huge
 	for _, instance in CollectionService:GetTagged(tag) do
 		local owner = instance.Parent
 		if instance:IsA("BasePart") and owner and owner.Name == tostring(player.UserId) then
-			return instance
+			if near == nil then
+				return instance
+			end
+			local gap = (instance.Position - near).Magnitude
+			if gap < bestGap then
+				best, bestGap = instance, gap
+			end
 		end
 	end
-	return nil
+	return best
 end
 
 function HandsOnController.IsOn(): boolean
@@ -155,8 +164,11 @@ function HandsOnController.GetOffer(): Offer?
 	end
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	local counter, rack, pc = ownAnchor(COUNTER_TAG), ownAnchor(RACK_TAG), ownAnchor(PC_TAG)
-	if root == nil or not root:IsA("BasePart") or counter == nil or rack == nil then
+	if root == nil or not root:IsA("BasePart") then
+		return nil
+	end
+	local counter, rack, pc = ownAnchor(COUNTER_TAG), ownAnchor(RACK_TAG, root.Position), ownAnchor(PC_TAG)
+	if counter == nil or rack == nil then
 		return nil
 	end
 	local feet = Vector2.new(root.Position.X, root.Position.Z)

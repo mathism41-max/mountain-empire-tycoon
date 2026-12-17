@@ -21,6 +21,12 @@
 --   provisoires créées ici puis retirées : aucun modèle sauvegardé n'est touché (la vraie piste est posée par le
 --   serveur). « Cinématiques : désactivées » ou « Réduire les mouvements » : aucun mouvement de caméra, effet
 --   immédiat (son d'achat, écran mis à jour).
+-- - Lot 5, les prix du début : après la verte A, la Carte propose UN achat à la fois (HandsOnPcOffer, dans l'ordre
+--   du serveur). Une piste (vertes B et C) se choisit sur son tracé, comme la A, avec la même mini-cinématique. Les
+--   achats de la Location (porter 4 paires, skis neufs, 2e râtelier) : toucher « Location » ouvre une petite fiche
+--   (UNE phrase, un prix, « Acheter ») ; à l'achat, la Carte zoome 1 s sur le bâtiment, avec le son et des étincelles.
+--   UN seul achat « Conseillé » (HandsOnAdvised) : celui de la Carte, sinon celui de l'Équipe. Prix grisé sans
+--   argent, aucune barre « il te manque ». Tracés non encore proposés : cachés (révélation progressive).
 -- - Le « bzzt » de l'allumage : son provisoire (celui d'une plaque qui devient abordable), joué quand le PC s'allume.
 --
 -- API publique :
@@ -39,6 +45,8 @@ local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
 local Utilities = Shared:WaitForChild("Utilities")
 local Format = require(Utilities:WaitForChild("Format"))
+local HandsOnRules = require(Utilities:WaitForChild("HandsOnRules"))
+local HandsOnStart = require(Config:WaitForChild("HandsOnStart"))
 local InputActions = require(Config:WaitForChild("InputActions"))
 local MapSketchRules = require(Utilities:WaitForChild("MapSketchRules"))
 local Net = require(Shared:WaitForChild("Net"))
@@ -64,6 +72,10 @@ local ATTR_OFFER = "HandsOnPcOffer"
 local ATTR_PRICE = "HandsOnPcPrice"
 local ATTR_AFFORD = "HandsOnPcAfford"
 local ATTR_BUY_SEQ = "HandsOnBuySeq"
+local ATTR_BUY_ITEM = "HandsOnBuyItem"
+local ATTR_BOUGHT = "HandsOnBought"
+local ATTR_ADVISED = "HandsOnAdvised"
+local SLOPES = table.freeze({ "GreenSlope", "GreenB", "GreenC" })
 local PC_TAG = "HandsOnPc"
 local FOLDER_NAME = "MET_HandsOn"
 
@@ -84,9 +96,20 @@ local TEXT = table.freeze({
 	Hire = "Embaucher",
 	HireHint = "Léa tamponne à ta place",
 	Train = "Améliorer",
-	TrainHint = "Léa tamponne plus vite",
+	TrainHint = "Forfait plus cher : +10 €",
+	Buy = "Acheter",
+	Advised = "Conseillé",
 	Top = "Au maximum",
 	Unlocked = "Léa veut travailler ici !",
+})
+
+-- La phrase de chaque achat de la Carte (UNE phrase, provisoire). La verte A (offerte) n'en a pas.
+local HINTS: { [string]: string } = table.freeze({
+	GreenB = "Chaque client paie plus",
+	GreenC = "Chaque client paie plus",
+	Carry4 = "Porte 4 paires de skis",
+	NewSkis = "Location plus chère",
+	Rack2 = "Un râtelier plus près",
 })
 
 -- Phrases d'humeur de Léa (une à la fois, tirée à l'ouverture et à chaque achat). Provisoires.
@@ -120,18 +143,29 @@ local F = CarnetTheme.Fonts
 local CAM_IN = TweenInfo.new(0.45, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
 local CAM_OUT = TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local CAM_SCENE = TweenInfo.new(0.6, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+local ZOOM_IN = TweenInfo.new(0.35, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
+local ZOOM_OUT = TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+local ZOOM_SCALE = 2.2
+local ZOOM_HOLD = 1 -- s
+local SPARK = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local PRESS_GAP = 0.25 -- s : un appui ne compte qu'une fois (bouton + touche liés au même geste)
 local BUY_WAIT = 2.5 -- s : sans réponse du serveur, l'écran se débloque
 local CONTEXT_NAME = "HandsOnPc"
 local CONTEXT_PRIORITY = 2900
+
+type Box = { at: Vector2, size: Vector2 }
 
 type Screen = {
 	gui: ScreenGui,
 	map: MapSketch.Handle,
 	slopeButton: TextButton,
 	soon: TextLabel,
-	slopeAt: Vector2, -- où poser le nom et le prix de la piste (carré de la Carte)
+	slopeAts: { [string]: Vector2 }, -- par piste : où poser son nom et son prix (carré de la Carte)
+	boxes: { [string]: Box }, -- par piste, et "Rental" : place du bouton de sélection
 	places: { [string]: Vector2 }, -- repères nommés (Counter, Rental)
+	hint: TextLabel, -- fiche : la phrase de l'achat
+	price: TextLabel, -- fiche : le prix (achats de la Location)
+	advised: TextLabel, -- « Conseillé » côté Équipe
 	confirm: TextButton,
 	leave: TextButton,
 	canvas: Frame,
@@ -167,6 +201,7 @@ local teamSeen = false -- l'onglet Équipe a été ouvert dans cette session (pa
 local lastTeamSeq = 0
 local moodText = ""
 local badgePulse: Tween? = nil
+local zooming = false -- zoom d'achat sur la Carte en cours (1 s) : les appuis attendent
 
 local function attr(name: string): any
 	return player:GetAttribute(name)
@@ -327,7 +362,10 @@ local function shapes(): ({ MapSketchRules.Shape }, MapSketchRules.Project?)
 		return Vector2.new(spot.x, spot.z)
 	end
 	return MapSketchRules.Fit(
-		MapSketchRules.StartItems(at(spots.Counter), at(spots.CounterMat), at(rental), NewStartLayout.GuideSlope())
+		MapSketchRules.StartItems(at(spots.Counter), at(spots.CounterMat), at(rental), NewStartLayout.GuideSlope(), {
+			{ id = "GreenB", points = HandsOnStart.GreenBPath },
+			{ id = "GreenC", points = HandsOnStart.GreenCPath },
+		})
 	)
 end
 
@@ -420,7 +458,7 @@ end
 
 local function refresh()
 	local view = screen
-	if view == nil then
+	if view == nil or zooming then
 		return
 	end
 	-- Onglets : « Équipe » n'existe qu'avec Léa (débloquée ou embauchée).
@@ -441,9 +479,15 @@ local function refresh()
 	view.teamButton.Visible = tab == "Team"
 	view.teamPrice.Visible = tab == "Team"
 	view.teamHint.Visible = tab == "Team"
+	local advised = attr(ATTR_ADVISED)
+	-- « Conseillé » côté Équipe : au-dessus du bouton de Léa, ou sous l'onglet (si « Nouveau ! » n'y est pas).
+	view.advised.Visible = advised == "Team" and (tab == "Team" or not badgeOn)
+	view.advised.Position = if tab == "Team" then UDim2.fromScale(0.68, 0.33) else UDim2.fromScale(0.78, 0.165)
 	if tab == "Team" then
 		view.soon.Visible = false
 		view.confirm.Visible = false
+		view.hint.Visible = false
+		view.price.Visible = false
 		refreshTeam(view, lea)
 		return
 	end
@@ -451,31 +495,78 @@ local function refresh()
 	local price = attr(ATTR_PRICE)
 	local afford = attr(ATTR_AFFORD) == true
 	local selling = typeof(offer) == "string"
+	local kind = if selling then HandsOnRules.ShopKind(offer) else nil
+	local confirming = selling and step == "Confirm"
+	local building = kind == "Building"
 	view.gui.Enabled = not scene
 	view.soon.Visible = not selling
-	-- Le prix, à côté de la piste. Pas assez d'argent : grisé (encre des éléments verrouillés), rien d'autre.
+	-- Pistes : la A dès le début ; les vertes B et C cachées tant qu'elles ne sont ni proposées ni achetées.
+	local owned: { [string]: boolean } = {}
+	local list = attr(ATTR_BOUGHT)
+	for _, id in string.split(if typeof(list) == "string" then list else "", ",") do
+		owned[id] = true
+	end
+	local target = "GreenSlope" -- la piste qui porte le nom « Piste verte »
+	for _, id in SLOPES do
+		local offered = offer == id
+		local built = if id == "GreenSlope" then offer ~= "GreenSlope" else owned[id] == true
+		view.map.Show(id, built or offered)
+		view.map.SetState(id, if built then "Built" elseif confirming then "Chosen" else "Plan")
+		if offered then
+			target = id
+		end
+	end
+	local slopeAt = view.slopeAts[target] or Vector2.new(0.5, 0.5)
+	local rentalAt = view.places.Rental or Vector2.new(0.5, 0.5)
+	local priceText: string? = if not selling or typeof(price) ~= "number"
+		then nil
+		elseif price <= 0 then TEXT.Gift
+		else Format.MoneyExact(price)
+	local priceColor = if afford then C.ForestInk else C.LockedInk
+	-- 8 mots au plus : pendant la fiche d'un achat de la Location, le nom de la piste s'efface aussi.
+	view.map.Label("GreenSlope", slopeAt, if building and confirming then nil else TEXT.Slope, "Right", nil)
+	-- Le prix, à côté de ce qui se vend (piste ou Location). Pas assez d'argent : grisé, rien d'autre. Pendant la
+	-- fiche d'un achat de la Location, il est dans la fiche.
 	view.map.Label(
 		"GreenSlopePrice",
-		view.slopeAt + Vector2.new(0, 0.065),
-		if not selling or typeof(price) ~= "number"
-			then nil
-			elseif price <= 0 then TEXT.Gift
-			else Format.MoneyExact(price),
+		(if building then rentalAt else slopeAt) + Vector2.new(0, 0.065),
+		if building and confirming then nil else priceText,
 		"Right",
-		if afford then C.ForestInk else C.LockedInk
+		priceColor
+	)
+	-- UN seul « Conseillé » : sur la Carte, au-dessus de ce qui se vend.
+	view.map.Label(
+		"Advised",
+		(if building then rentalAt else slopeAt) - Vector2.new(0, 0.065),
+		if advised == "Map" and selling and not confirming then TEXT.Advised else nil,
+		"Right",
+		C.RedInk
 	)
 	-- 8 mots au plus : les deux noms de repère s'effacent pendant la validation.
-	local named = not (selling and step == "Confirm")
+	local named = not confirming
 	for key, at in view.places do
 		local counter = key == "Counter"
 		local name = if counter then TEXT.Counter else TEXT.Rental
 		view.map.Label(key, at, if named then name else nil, if counter then "Left" else "Right", nil)
 	end
-	view.slopeButton.Visible = selling
+	-- Le bouton de sélection se pose sur ce qui se vend : le tracé de la piste, ou la Location.
+	local box = if selling then view.boxes[if building then "Rental" else offer :: string] else nil
+	if box then
+		view.slopeButton.Position = UDim2.fromScale(box.at.X, box.at.Y)
+		view.slopeButton.Size = UDim2.fromScale(box.size.X, box.size.Y)
+	end
+	view.slopeButton.Visible = selling and box ~= nil
 	view.slopeButton.Selectable = selling and step == "Choose"
-	view.confirm.Visible = selling and step == "Confirm"
+	-- La fiche : UNE phrase, le prix (Location), UN bouton.
+	local hint = if selling then HINTS[offer :: string] else nil
+	view.hint.Text = hint or ""
+	view.hint.Visible = confirming and hint ~= nil
+	view.price.Text = priceText or ""
+	view.price.TextColor3 = priceColor
+	view.price.Visible = confirming and building
+	view.confirm.Text = if building then TEXT.Buy else TEXT.Confirm
+	view.confirm.Visible = confirming
 	view.confirm.BackgroundColor3 = if afford then C.LevelFill else C.LockedInk
-	view.map.SetState("GreenSlope", if not selling then "Built" elseif step == "Confirm" then "Chosen" else "Plan")
 	if not scene then
 		-- Rien à vendre sur la Carte : la sélection va sur l'onglet Équipe s'il existe (un appui y mène).
 		local wanted: GuiObject = if not selling
@@ -553,26 +644,38 @@ local function build(): Screen?
 	slopeButton.Text = ""
 	slopeButton.BackgroundTransparency = 1
 	slopeButton.ZIndex = 6
-	local low, size = map.Bounds("GreenSlope")
-	if low and size then
-		-- Le bouton (donc le cadre de sélection de la manette) entoure le tracé ET ses deux textes, à droite : le
-		-- cadre ne passe jamais sur un mot (mêmes mesures que les noms de HandsOn/MapSketch : écart 0,03, largeur 0,34).
-		local grow = Vector2.new(0.05, 0.03)
-		local right = math.min(low.X + size.X + 0.03 + 0.34 + 0.02, 0.99)
-		local bottom = math.max(low.Y + size.Y + grow.Y, low.Y + size.Y * 0.45 + 0.065 + 0.05)
-		slopeButton.Position = UDim2.fromScale(low.X - grow.X, low.Y - grow.Y)
-		slopeButton.Size = UDim2.fromScale(right - (low.X - grow.X), bottom - (low.Y - grow.Y))
+	local boxes: { [string]: Box } = {}
+	local slopeAts: { [string]: Vector2 } = {}
+	for _, id in SLOPES do
+		local low, size = map.Bounds(id)
+		if low and size then
+			-- Le bouton (donc le cadre de sélection de la manette) entoure le tracé ET ses textes, à droite : le cadre
+			-- ne passe jamais sur un mot (mesures des noms de HandsOn/MapSketch : écart 0,03, largeur 0,34).
+			local grow = Vector2.new(0.05, 0.03)
+			local left, top = math.max(low.X - grow.X, 0.01), math.max(low.Y - grow.Y, 0.01)
+			local right = math.min(low.X + size.X + 0.03 + 0.34 + 0.02, 0.99)
+			local bottom = math.max(low.Y + size.Y + grow.Y, low.Y + size.Y * 0.45 + 0.065 + 0.05)
+			boxes[id] = { at = Vector2.new(left, top), size = Vector2.new(right - left, bottom - top) }
+			slopeAts[id] = Vector2.new(low.X + size.X, low.Y + size.Y * 0.45)
+		end
+		map.Show(id, id == "GreenSlope")
 	end
 	slopeButton.Parent = canvas
 
 	-- Repères : trois noms courts, et « toi » (un point, sans mot).
-	local slopeAt = if low and size then Vector2.new(low.X + size.X, low.Y + size.Y * 0.45) else Vector2.new(0.5, 0.5)
-	map.Label("GreenSlope", slopeAt, TEXT.Slope, "Right", nil)
 	local places: { [string]: Vector2 } = {}
 	for _, shape in list do
 		if shape.id == "Counter" or shape.id == "Rental" then
 			places[shape.id] = shape.points[1]
 		end
+	end
+	local rentalAt = places.Rental
+	if rentalAt then
+		-- La Location et ses textes (« Conseillé » au-dessus, le prix en dessous).
+		local left, top = math.max(rentalAt.X - 0.04, 0.01), math.max(rentalAt.Y - 0.11, 0.01)
+		local right = math.min(rentalAt.X + 0.03 + 0.34 + 0.02, 0.99)
+		local bottom = math.min(rentalAt.Y + 0.065 + 0.05, 0.99)
+		boxes.Rental = { at = Vector2.new(left, top), size = Vector2.new(right - left, bottom - top) }
 	end
 	map.Marker(mePoint(project))
 
@@ -581,6 +684,20 @@ local function build(): Screen?
 	soon.Position = UDim2.fromScale(0.68, 0.46)
 	soon.Size = UDim2.fromScale(0.29, 0.12)
 	soon.Visible = false
+	-- La fiche d'un achat (au-dessus du bouton) : UNE phrase, et le prix pour les achats de la Location.
+	local hint = label(panel, "Hint", "", F.Body, C.Ink)
+	hint.Position = UDim2.fromScale(0.68, 0.24)
+	hint.Size = UDim2.fromScale(0.29, 0.12)
+	hint.TextWrapped = true
+	hint.Visible = false
+	local price = label(panel, "Price", "", F.BodyBold, C.ForestInk)
+	price.Position = UDim2.fromScale(0.68, 0.37)
+	price.Size = UDim2.fromScale(0.29, 0.07)
+	price.Visible = false
+	local advised = label(panel, "Advised", TEXT.Advised, F.Hand, C.RedInk)
+	advised.Position = UDim2.fromScale(0.78, 0.165)
+	advised.Size = UDim2.fromScale(0.19, 0.06)
+	advised.Visible = false
 	local confirm = button(panel, "Confirm", TEXT.Confirm)
 	confirm.Position = UDim2.fromScale(0.68, 0.46)
 	confirm.Size = UDim2.fromScale(0.29, 0.14)
@@ -711,8 +828,12 @@ local function build(): Screen?
 		map = map,
 		slopeButton = slopeButton,
 		soon = soon,
-		slopeAt = slopeAt,
+		slopeAts = slopeAts,
+		boxes = boxes,
 		places = places,
+		hint = hint,
+		price = price,
+		advised = advised,
 		confirm = confirm,
 		leave = leave,
 	}
@@ -733,6 +854,7 @@ local function close()
 	end
 	open = false
 	busy = false
+	zooming = false
 	skip = true -- une mini-cinématique en cours s'arrête là
 	step = "Choose"
 	setContext(false)
@@ -779,8 +901,10 @@ end
 local function playScene()
 	local camera = Workspace.CurrentCamera
 	local folder = ownFolder()
-	local top = if folder then folder:GetAttribute("SlopeA") else nil
-	local bottom = if folder then folder:GetAttribute("SlopeB") else nil
+	-- Les deux bouts de la piste achetée : ceux de la verte A, ou ceux que le serveur pose pour les vertes B et C.
+	local other = folder ~= nil and typeof(folder:GetAttribute("SceneTop")) == "Vector3"
+	local top = if folder then folder:GetAttribute(if other then "SceneTop" else "SlopeA") else nil
+	local bottom = if folder then folder:GetAttribute(if other then "SceneBottom" else "SlopeB") else nil
 	if camera == nil or typeof(top) ~= "Vector3" or typeof(bottom) ~= "Vector3" then
 		return
 	end
@@ -933,7 +1057,62 @@ local function playScene()
 	end
 end
 
--- Achat réussi (compteur du serveur) : son, vibration, puis la mini-cinématique si elle est permise.
+-- Achat de la Location réussi : la Carte zoome 1 s sur le bâtiment, quelques étincelles en partent, puis elle
+-- revient. Les appuis attendent (zooming). « Réduire les mouvements » : rien de tout cela.
+local function playZoom(view: Screen)
+	local sketch = view.canvas:FindFirstChild("MapSketch")
+	local at = view.places.Rental
+	if sketch == nil or not sketch:IsA("Frame") or at == nil then
+		return
+	end
+	view.canvas.ClipsDescendants = true
+	view.slopeButton.Visible = false
+	view.confirm.Visible = false
+	view.hint.Visible = false
+	view.price.Visible = false
+	TweenService:Create(sketch, ZOOM_IN, {
+		Size = UDim2.fromScale(ZOOM_SCALE, ZOOM_SCALE),
+		Position = UDim2.fromScale(0.5 - at.X * ZOOM_SCALE, 0.5 - at.Y * ZOOM_SCALE),
+	}):Play()
+	task.wait(ZOOM_IN.Time)
+	if screen ~= view then
+		return
+	end
+	for index = 1, 6 do
+		local angle = math.rad(index * 60 + 15)
+		local spark = Instance.new("Frame")
+		spark.Name = "Spark"
+		spark.AnchorPoint = Vector2.new(0.5, 0.5)
+		spark.Position = UDim2.fromScale(0.5, 0.5)
+		spark.Size = UDim2.fromScale(0.035, 0.035)
+		spark.Rotation = 45
+		spark.BackgroundColor3 = C.Gold
+		spark.BorderSizePixel = 0
+		spark.ZIndex = 9
+		spark.Parent = view.canvas
+		local tween = TweenService:Create(spark, SPARK, {
+			Position = UDim2.fromScale(0.5 + math.cos(angle) * 0.16, 0.5 + math.sin(angle) * 0.16),
+			Size = UDim2.fromScale(0.012, 0.012),
+			BackgroundTransparency = 1,
+		})
+		tween.Completed:Once(function()
+			spark:Destroy()
+		end)
+		tween:Play()
+	end
+	task.wait(ZOOM_HOLD - ZOOM_IN.Time)
+	if screen ~= view then
+		return
+	end
+	TweenService:Create(sketch, ZOOM_OUT, { Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0, 0) }):Play()
+	task.wait(ZOOM_OUT.Time)
+	if screen == view then
+		view.canvas.ClipsDescendants = false
+	end
+end
+
+-- Achat réussi (compteur du serveur) : son, vibration, puis ce qui le montre : la mini-cinématique pour une piste,
+-- le zoom de la Carte pour un achat de la Location (si les mouvements sont permis).
 local function onBought()
 	local seq = attr(ATTR_BUY_SEQ)
 	if typeof(seq) ~= "number" then
@@ -948,6 +1127,20 @@ local function onBought()
 	busy = false
 	step = "Choose"
 	Feedback.Play("Purchase")
+	local view = screen
+	if HandsOnRules.ShopKind(attr(ATTR_BUY_ITEM)) == "Building" then
+		if open and view and not zooming and not reduced() then
+			zooming = true
+			task.spawn(function()
+				playZoom(view)
+				zooming = false
+				refresh()
+			end)
+		else
+			refresh()
+		end
+		return
+	end
 	if open and cameraTaken and not scene and not reduced() and not cinematicsOff() then
 		scene = true
 		skip = false
@@ -981,7 +1174,7 @@ end
 -- Change d'onglet (L1 / R1, Q, ou un appui sur l'onglet).
 local function setTab(wanted: ("Map" | "Team")?)
 	local lea = attr(ATTR_LEA)
-	if not open or scene or busy or (lea ~= "Ready" and lea ~= "Hired") then
+	if not open or scene or busy or zooming or (lea ~= "Ready" and lea ~= "Hired") then
 		return
 	end
 	local after: "Map" | "Team" = wanted or (if tab == "Map" then "Team" else "Map")
@@ -1035,7 +1228,7 @@ local function act(target: string?)
 		skip = true -- mini-cinématique : un appui la passe
 		return
 	end
-	if busy then
+	if busy or zooming then
 		return
 	end
 	if tab == "Team" then
@@ -1090,7 +1283,7 @@ local function back()
 		skip = true
 		return
 	end
-	if busy then
+	if busy or zooming then
 		return
 	end
 	if step ~= "Choose" then
@@ -1195,7 +1388,7 @@ function HandsOnPcController.Open()
 		act(nil)
 	end)
 	view.leave.Activated:Connect(function()
-		if pressed() and not scene and not busy then
+		if pressed() and not scene and not busy and not zooming then
 			close()
 		end
 	end)
@@ -1323,7 +1516,19 @@ function HandsOnPcController.Start()
 	player:GetAttributeChangedSignal(ATTR_BUY_SEQ):Connect(onBought)
 	player:GetAttributeChangedSignal(ATTR_TEAM_SEQ):Connect(onTeam)
 	player:GetAttributeChangedSignal(ATTR_LEA_SEQ):Connect(onUnlocked)
-	for _, name in { ATTR_OFFER, ATTR_PRICE, ATTR_AFFORD, ATTR_LEA, ATTR_LEA_LEVEL, ATTR_LEA_PRICE, ATTR_LEA_AFFORD } do
+	for _, name in
+		{
+			ATTR_OFFER,
+			ATTR_PRICE,
+			ATTR_AFFORD,
+			ATTR_LEA,
+			ATTR_LEA_LEVEL,
+			ATTR_LEA_PRICE,
+			ATTR_LEA_AFFORD,
+			ATTR_BOUGHT,
+			ATTR_ADVISED,
+		}
+	do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	player:GetAttributeChangedSignal(ATTR_PC):Connect(function()

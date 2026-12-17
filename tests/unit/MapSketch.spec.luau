@@ -43,6 +43,14 @@ return function(test: TestKit.TestFn)
 		Near(one[1].points[1].X, 0.5, 1e-6, "un seul point : au centre")
 		Near(one[1].points[1].Y, 0.5, 1e-6)
 		Equal(#R.StartItems(Vector2.zero, Vector2.zero, Vector2.zero, {}), 3, "sans tracé : pas de piste")
+		-- Lot 5 : les tracés des vertes B et C s'ajoutent, un tracé d'un seul point est ignoré.
+		local more = R.StartItems(Vector2.zero, Vector2.zero, Vector2.zero, {}, {
+			{ id = "GreenB", points = { Vector2.new(0, 10), Vector2.new(5, 0) } },
+			{ id = "GreenC", points = { Vector2.new(1, 1) } },
+		})
+		Equal(#more, 4)
+		Equal(more[4].id, "GreenB")
+		Equal(more[4].kind, "Slope")
 	end)
 
 	test("Carte : « toi » placé à partir de deux repères du monde", function()
