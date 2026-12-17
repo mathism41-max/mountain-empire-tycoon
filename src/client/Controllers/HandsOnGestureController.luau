@@ -28,6 +28,7 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ContentProvider = game:GetService("ContentProvider")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
@@ -94,6 +95,7 @@ type Rig = {
 	joints: { [string]: any }, -- Motor6D ou AnimationConstraint (propriété Transform commune)
 	last: { [string]: Last },
 	tracks: { [number]: AnimationTrack },
+	preloaded: boolean, -- ses pistes ont été demandées d'avance (prêtes dès le 1er geste)
 }
 -- Ce qu'un joint doit montrer à cette image : `weight` 0..1 pour un bras (remplace), ignoré pour le reste (ajout).
 type Wanted = { [string]: { cf: CFrame, weight: number } }
@@ -152,6 +154,9 @@ local function readTransform(joint: any): CFrame?
 end
 
 -- Joints d'un personnage R15 par nom (un AnimationConstraint passe avant un Motor6D du même nom).
+local PLAYER_TRACKS = { "PlayerStamp", "PlayerHandover", "PlayerCarry", "PlayerGive" }
+local CUSTOMER_TRACKS = { "CustomerHappy", "CustomerTapFoot" }
+
 local function newRig(model: Model): Rig
 	local joints: { [string]: any } = {}
 	local wanted: { [string]: boolean } = {}
@@ -165,7 +170,7 @@ local function newRig(model: Model): Rig
 			end
 		end
 	end
-	return { model = model, joints = joints, last = {}, tracks = {} }
+	return { model = model, joints = joints, last = {}, tracks = {}, preloaded = false }
 end
 
 -- Écrit la pose de l'image ; un joint qui n'est plus demandé retrouve la pose de l'animation.
@@ -225,7 +230,9 @@ local function addPose(wanted: Wanted, pose: HandsOnPoses.Pose, right: boolean, 
 end
 
 -- Piste publiée (identifiant > 0) jouée sur l'Animator du modèle ; nil : pas publiée, pas d'Animator ou pas chargée.
-local function playTrack(rig: Rig, key: string, looped: boolean, speed: number?): AnimationTrack?
+-- La piste d'un geste sur ce personnage, chargée une fois (priorité Action imposée ici : le fichier de l'Art peut
+-- être exporté autrement, Customer_TapFoot l'est en Movement). nil : pas d'identifiant, pas d'Animator, refusée.
+local function loadTrack(rig: Rig, key: string): AnimationTrack?
 	local id = HandsOnStart.Animations[key]
 	if id == nil or id <= 0 then
 		return nil
@@ -247,6 +254,26 @@ local function playTrack(rig: Rig, key: string, looped: boolean, speed: number?)
 		track = loaded :: AnimationTrack
 		track.Priority = Enum.AnimationPriority.Action
 		rig.tracks[id] = track
+	end
+	return track
+end
+
+-- Pistes demandées D'AVANCE, dès que le personnage a son Animator (Play du 17/12 : le 1er tampon et la 1re remise
+-- jouaient encore le geste par code, la piste n'étant chargée qu'au 1er appel). Sans Animator : réessayé plus tard.
+local function preloadTracks(rig: Rig, keys: { string })
+	if rig.preloaded or rig.model:FindFirstChildWhichIsA("Animator", true) == nil then
+		return
+	end
+	rig.preloaded = true
+	for _, key in keys do
+		loadTrack(rig, key)
+	end
+end
+
+local function playTrack(rig: Rig, key: string, looped: boolean, speed: number?): AnimationTrack?
+	local track = loadTrack(rig, key)
+	if track == nil then
+		return nil
 	end
 	if track.Length <= 0 then
 		return nil -- pas encore chargée (ou refusée) : le code joue le geste cette fois-ci
@@ -676,6 +703,7 @@ local function rigOfPlayer(): Rig?
 		current = newRig(character)
 		playerRig = current
 	end
+	preloadTracks(current, PLAYER_TRACKS) -- à chaque nouveau personnage (réapparition comprise)
 	return current
 end
 
@@ -793,6 +821,7 @@ local function stepCustomer(model: Model, customer: Customer, now: number, reduc
 		customer.rigAt = now
 	end
 	local rig = customer.rig
+	preloadTracks(rig, CUSTOMER_TRACKS)
 	local wanted: Wanted = {}
 	local busy = false
 	local gesture = customer.gesture
@@ -984,6 +1013,38 @@ end
 function HandsOnGestureController.Init() end
 
 function HandsOnGestureController.Start()
+	-- Animations prêtes AVANT le 1er geste : fichiers demandés au démarrage de la boucle, pistes chargées sur le
+	-- personnage dès qu'il a son Animator ; refait à chaque réapparition. Dans une tâche à part : rien n'attend.
+	local fetched = false
+	local function warm()
+		if player:GetAttribute("HandsOn") ~= true then
+			return
+		end
+		task.spawn(function()
+			if not fetched then
+				fetched = true
+				local list: { Instance } = {}
+				for _, id in HandsOnStart.Animations :: { [string]: number } do
+					if id > 0 then
+						local animation = Instance.new("Animation")
+						animation.AnimationId = `rbxassetid://{id}`
+						table.insert(list, animation)
+					end
+				end
+				pcall(function()
+					ContentProvider:PreloadAsync(list)
+				end)
+			end
+			local character = player.Character
+			local humanoid = if character then character:WaitForChild("Humanoid", 10) else nil
+			if humanoid and humanoid:WaitForChild("Animator", 10) and player.Character == character then
+				rigOfPlayer()
+			end
+		end)
+	end
+	player:GetAttributeChangedSignal("HandsOn"):Connect(warm)
+	player.CharacterAdded:Connect(warm)
+	warm()
 	player:GetAttributeChangedSignal(ATTR_PAID_SEQ):Connect(onPaid)
 	player:GetAttributeChangedSignal(ATTR_CARRY):Connect(wake)
 	player:GetAttributeChangedSignal(ATTR_HOLD):Connect(wake)
