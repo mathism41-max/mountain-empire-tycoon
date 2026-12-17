@@ -322,7 +322,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 398635081, -- Blue Plaid Shirt
 			pantsId = 129459077, -- Black Slacks
-			accessories = { { id = 376527350, kind = "Hair", name = "Black Ponytail" } },
+			accessories = { { id = 62234425, kind = "Hair", name = "Brown Hair" } },
 		},
 	},
 	-- Play du Studio Director (2026-12-10) : le personnage qui tend la lettre à l'ouverture (Marcel le gardien,
@@ -418,7 +418,7 @@ local Config: CharacterRigsConfig = {
 			shirtId = 0,
 			pantsId = 0,
 			accessories = {
-				{ id = 451220849, kind = "Hair", name = "Lavender Updo" },
+				{ id = 376527350, kind = "Hair", name = "Black Ponytail" },
 				{ id = 99860652, kind = "Neck", name = "Crimson Winter Scarf" },
 			},
 		},
@@ -440,7 +440,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = { { id = 376527350, kind = "Hair", name = "Black Ponytail" } },
+			accessories = { { id = 376526888, kind = "Hair", name = "Straight Blonde Hair" } },
 		},
 		-- Inspecteur du Guide des Neiges (Config/Characters.Inspector, fiche npc_inspector) : manteau bleu nuit, pantalon
 		-- sombre, teint d'un ancien ; carnet rouge dans la main gauche (pièce ajoutée par VisitorController).
@@ -519,7 +519,7 @@ local Config: CharacterRigsConfig = {
 			rightLeg = 0,
 			shirtId = 0,
 			pantsId = 0,
-			accessories = { { id = 376527350, kind = "Hair", name = "Black Ponytail" } },
+			accessories = { { id = 376548738, kind = "Hair", name = "Brown Charmer Hair" } },
 		},
 		-- Personnel à pied de l'arbre v2 (saisonnier, photographe, serveur : figurants « touriste » des fiches) : veste
 		-- repeinte par figurant (`look.coat` de Config/SkillVisuals), crème par défaut.
@@ -686,15 +686,14 @@ local Config: CharacterRigsConfig = {
 		{ id = 376548738, name = "Brown Charmer Hair", style = "mi-long, brun", checked = true },
 		{ id = 376526888, name = "Straight Blonde Hair", style = "long, blond", checked = true },
 		{ id = 2956239660, name = "Belle Of Belfast Long Red Hair", style = "long, roux", checked = true },
-		{ id = 376527350, name = "Black Ponytail", style = "attaché, noir", checked = true },
+		-- Décision du créateur (carte du 17/12) : queue de cheval noire pour Léa SEULE ; sa natte châtain sera faite
+		-- plus tard par l'Art (import avec son oui).
+		{ id = 376527350, name = "Black Ponytail", style = "attaché, noir (Léa)", checked = true },
 		-- 17/12, vérif du studio : les coiffures gratuites récentes du compte Roblox (séries de 2021-2022, ids
 		-- 6993…, 7193…, 9243…, 9244…) sont « layered » (WrapLayer) : retirées par CharacterRigService, le PNJ
 		-- restait chauve. Seules les coiffures RIGIDES d'avant 2021 sont permises (id < MaxRigidHairId).
-		-- Lavender Updo : 2016, chignon, la seule coiffure attachée rigide et gratuite que personne d'autre ne
-		-- porte (aucune châtain n'existe) ; rigide à confirmer en Studio.
-		{ id = 451220849, name = "Lavender Updo", style = "chignon, lavande (Léa)", checked = false },
 	},
-	LeaHair = 451220849,
+	LeaHair = 376527350,
 	MaxRigidHairId = 6000000000,
 	LogSeconds = 10,
 }
