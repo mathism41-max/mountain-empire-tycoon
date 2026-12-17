@@ -136,6 +136,17 @@ end
 
 -- Objectif de l'ancien début validé sans prime quand l'interrupteur est allumé (Config.UnpaidObjectives ; test Studio
 -- du 17/12 : ouvrir la piste au PC versait les 500 de TraceSlope). Lu par Services/ObjectiveService.
+-- Solde de départ à verser au 1er chargement d'un profil (décision du créateur du 17/12 : « au tout début, on n'a
+-- pas d'argent »). nil : déjà versé, on ne touche JAMAIS au solde d'un profil existant. Sinon : 0 quand la boucle
+-- est le début par défaut (`defaultOn` = Features.HandsOnStart de la Config, PAS la dérogation de session
+-- MET_Debug), la valeur actuelle de la Config (`configured`) sinon.
+function HandsOnRules.StartingGrant(alreadyGranted: boolean, defaultOn: boolean, configured: number): number?
+	if alreadyGranted then
+		return nil
+	end
+	return if defaultOn then 0 else configured
+end
+
 function HandsOnRules.UnpaidObjective(id: unknown): boolean
 	return typeof(id) == "string" and table.find(HandsOnStart.UnpaidObjectives, id) ~= nil
 end

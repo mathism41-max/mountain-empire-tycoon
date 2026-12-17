@@ -81,7 +81,9 @@ local ClientContract = require(Shared.Types.ClientContract)
 local Economy = require(Shared.Config.Economy)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
 local EconomyTypes = require(Shared.Types.Economy)
+local Features = require(Shared.Config.Features)
 local Format = require(Shared.Utilities.Format)
+local HandsOnRules = require(Shared.Utilities.HandsOnRules)
 local Limits = require(Shared.Config.Limits)
 local MultPrices = require(Shared.Utilities.MultPrices)
 local MultRules = require(Shared.Utilities.MultRules)
@@ -595,7 +597,7 @@ function EconomyService.ResetProfileForDebug(player: Player): boolean
 	end
 	local data = profile.Data
 	local before = data.cents
-	data.cents = Economy.StartingBalance
+	data.cents = HandsOnRules.StartingGrant(false, Features.HandsOnStart, Economy.StartingBalance) or 0
 	data.startingBalanceGranted = true
 	data.stats.totalEarned = 0
 	data.stats.totalSpent = 0
@@ -725,10 +727,16 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		return
 	end
 	local data = profile.Data
-	if not data.startingBalanceGranted then
+	-- Montant du départ : Economy.StartingBalance, ou 0 quand la nouvelle boucle est le début par défaut
+	-- (Features.HandsOnStart de la Config, éteint aujourd'hui : rien ne change). nil : déjà versé, profil intact.
+	local starting =
+		HandsOnRules.StartingGrant(data.startingBalanceGranted, Features.HandsOnStart, Economy.StartingBalance)
+	if starting ~= nil then
 		-- Drapeau posé dans le même pas synchrone que le crédit : solde et drapeau partent dans le même instantané.
 		data.startingBalanceGranted = true
-		if not credit(player, Economy.StartingBalance, "Starting") then
+		if starting <= 0 then
+			PlayerDataService.MarkDirty(player) -- départ à 0 : rien à créditer, le drapeau seul est à sauvegarder
+		elseif not credit(player, starting, "Starting") then
 			data.startingBalanceGranted = false
 			warn(`[Economy] Solde de départ non versé pour {player.UserId}`)
 		end

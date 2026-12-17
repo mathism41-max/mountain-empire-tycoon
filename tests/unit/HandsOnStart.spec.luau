@@ -519,4 +519,11 @@ return function(test: TestKit.TestFn)
 		Equal(s3.paidCents, 2 * (C.StampCents + C.SkisCents))
 		Equal(s3.paidCents, 120)
 	end)
+
+	test("solde de départ : 0 quand la boucle est le début par défaut ; profil existant jamais touché", function()
+		Equal(R.StartingGrant(false, false, 1_000), 1_000, "drapeau éteint : la valeur actuelle")
+		Equal(R.StartingGrant(false, true, 1_000), 0, "drapeau allumé : on démarre sans argent")
+		Nil(R.StartingGrant(true, false, 1_000), "déjà versé : rien")
+		Nil(R.StartingGrant(true, true, 1_000), "déjà versé, drapeau allumé : rien non plus")
+	end)
 end
