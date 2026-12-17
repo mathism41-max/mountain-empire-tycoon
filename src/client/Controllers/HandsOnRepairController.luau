@@ -13,6 +13,10 @@
 -- - « Cinématiques : désactivées » ou « Réduire les mouvements » : aucun mouvement de caméra, effet immédiat (le son,
 --   la vibration et une gerbe d'étincelles seulement). Jamais pendant une autre caméra scriptée.
 -- - Journal : « [HandsOn] réparation +t s : … » à chaque temps fort (captures du studio).
+-- - La clé en main dès le départ (décision du créateur : elle saute dans la main à la fin de la cinématique
+--   d'ouverture ; version simple) : tant que la réparation attend (attribut Player HeritageBoltPending), la clé en
+--   pièces simples est dans la main droite, avec un petit éclat et un son à l'apparition. Elle revient après une
+--   réapparition du personnage ; le plan de la réparation prend la sienne.
 --
 -- API publique : aucune.
 
@@ -45,7 +49,10 @@ local CLACKS = { 1.0, 1.8, 2.6 } -- s depuis le début
 local LAST_TURN = 3.3
 local END = 3.9
 
+local ATTR_PENDING = "HeritageBoltPending" -- Types/ClientContract.PlayerAttributes.HeritageBoltPending
+
 local playing = false
+local handKey: Model? = nil
 local skip = false
 local input: SceneKit.Input? = nil
 
@@ -111,7 +118,36 @@ local function wrench(hand: BasePart): (Model, BasePart)
 	return model, head
 end
 
+-- La clé dans la main tant que la réparation attend (boucle allumée seulement).
+local function refreshHandKey()
+	local wanted = not playing and player:GetAttribute(ATTR_ON) == true and player:GetAttribute(ATTR_PENDING) == true
+	local current = handKey
+	if not wanted then
+		if current then
+			current:Destroy()
+			handKey = nil
+		end
+		return
+	end
+	if current and current.Parent ~= nil then
+		return
+	end
+	local character = player.Character
+	local hand = if character then character:FindFirstChild("RightHand") else nil
+	if hand == nil or not hand:IsA("BasePart") then
+		return
+	end
+	handKey = (wrench(hand))
+	sparks(hand.Position, 14)
+	Feedback.PlayTone("Tick", 0.6, 1.4)
+	print("[HandsOn] la clé est dans la main du joueur")
+end
+
 local function play()
+	if handKey then
+		handKey:Destroy()
+		handKey = nil
+	end
 	local camera = Workspace.CurrentCamera
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -241,6 +277,14 @@ function HandsOnRepairController.Start()
 	if not ok then
 		warn(`[HandsOnRepair] ProgressEvent non suivi : {err}`)
 	end
+	player:GetAttributeChangedSignal(ATTR_ON):Connect(refreshHandKey)
+	player:GetAttributeChangedSignal(ATTR_PENDING):Connect(refreshHandKey)
+	player.CharacterAdded:Connect(function(character: Model)
+		handKey = nil
+		character:WaitForChild("RightHand", 10)
+		refreshHandKey()
+	end)
+	task.defer(refreshHandKey)
 end
 
 return HandsOnRepairController

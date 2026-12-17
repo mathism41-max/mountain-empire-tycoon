@@ -503,7 +503,10 @@ local function tick()
 		Spotlight.Hide()
 		setSkipContext(nil)
 	end
-	if not screenHints then
+	-- Nouvelle boucle du début (Features.HandsOnStart éteint par défaut) : boucle active pour le joueur (attribut
+	-- Player « HandsOn »), les aides de l'ancien début (« Tes quêtes… », « La carte… », « Compris ») ne sont pas
+	-- montrées, comme avec « Aides à l'écran » Non : rien n'est marqué vu, elles reviendront boucle éteinte.
+	if not screenHints or player:GetAttribute("HandsOn") == true then
 		-- « Aides à l'écran » Non : rien n'est montré ni marqué vu ; les envois déjà en file partent quand même. Les
 		-- aides en cours repartent de zéro (sinon une aide « montrée » resterait invisible au retour du réglage).
 		if shown then

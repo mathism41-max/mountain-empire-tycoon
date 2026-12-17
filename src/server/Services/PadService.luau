@@ -1106,6 +1106,8 @@ local function arrivalPlate(player: Player, _index: number): Vector2?
 	return if place then PadPlaces.Studs(place) else nil
 end
 
+local liftWaitSaid: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 function PadService.Start()
 	Net.OnServerEvent(Network.Names.PadBuy, RefonteRequests.Validators.PadBuy, onPadBuy)
 	ValleyService.SetArrivalPlate(arrivalPlate)
@@ -1114,6 +1116,13 @@ function PadService.Start()
 		local ok, granted, why = pcall(PadService.GrantLift, player)
 		if not ok then
 			warn(`[Pad] accord du téléski : {granted}`)
+		elseif not granted and why == "NoSlope" and FeatureGate.IsOn("HandsOnStart", player) then
+			-- Nouvelle boucle du début : le téléski attend NORMALEMENT la piste (posée au PC après la réparation).
+			-- Une ligne d'information au plus par joueur, pas un avertissement toutes les 2 s.
+			if not liftWaitSaid[player] then
+				liftWaitSaid[player] = true
+				print(`[Pad] {player.UserId} : téléski réparé, accordé dès que la piste sera posée`)
+			end
 		elseif not granted and why ~= "Owned" and why ~= "Off" then
 			warn(`[Pad] {player.UserId} : téléski pas encore accordé ({why}), nouvel essai`)
 		end

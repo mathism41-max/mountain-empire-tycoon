@@ -79,6 +79,13 @@ local line2: TextLabel
 
 local shownKind: EveningBadgeRules.Kind? = nil
 local suppressed = false
+
+-- Nouvelle boucle du début (Lead, 2026-12-17, Features.HandsOnStart éteint par défaut) : boucle active pour le joueur
+-- (attribut Player « HandsOn », absent interrupteur éteint), ni bandeau ni message du soir. Affichage seulement.
+local function handsOnLoop(): boolean
+	local player = Players.LocalPlayer
+	return player ~= nil and player:GetAttribute("HandsOn") == true
+end
 local ticking = false
 local token = 0
 local breathe: Tween? = nil
@@ -145,7 +152,7 @@ end
 local function place(): boolean
 	local scaled = screen
 	local s = slot()
-	if scaled == nil or s == nil or suppressed then
+	if scaled == nil or s == nil or suppressed or handsOnLoop() then
 		return false
 	end
 	local factor = math.max(scaled.scale.Scale, 0.01)
@@ -231,7 +238,7 @@ local lastKind: EveningBadgeRules.Kind? = nil
 local function onEveningChanged()
 	local current = state()
 	local kind = if current then current.kind else nil
-	if EveningBadgeRules.ShouldToastStart(lastKind, kind) then
+	if EveningBadgeRules.ShouldToastStart(lastKind, kind) and not handsOnLoop() then
 		Notices.Toast(E.StartPurple, {
 			key = "EveningPurple",
 			priority = Notices.Priority.Progress,
@@ -252,7 +259,7 @@ end
 
 local function onAnnounce()
 	local value = Workspace:GetAttribute(WATTR.EveningAnnounce)
-	if value == true and not announced then
+	if value == true and not announced and not handsOnLoop() then
 		announced = true
 		Notices.Toast(E.Announce, {
 			key = "EveningAnnounce",

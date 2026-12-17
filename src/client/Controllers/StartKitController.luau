@@ -2021,6 +2021,18 @@ local function poll()
 	resendFinds(seen)
 	-- Repli : réparation finie sans la clé -> comptée trouvée (la cinématique la montre dans la main du joueur).
 	local pending = player:GetAttribute(ATTR.HeritageBoltPending) == true
+	-- Nouvelle boucle du début (Features.HandsOnStart éteint par défaut ; décision du créateur du 17/12 : la clé saute
+	-- dans la main à la fin de la cinématique d'ouverture) : boucle active (attribut Player « HandsOn »), la clé posée
+	-- est comptée trouvée tout de suite, par le MÊME chemin que l'inspection (markFound), sans passer par l'inspection ;
+	-- le grand bouton du boulon n'attend donc plus (SetKeyGate rend nil). La clé en main est montrée par
+	-- Controllers/HandsOnRepairController.
+	if pending and player:GetAttribute("HandsOn") == true and not isFound(StartKitRules.KeyId, seen) then
+		markFound(StartKitRules.KeyId)
+		local item = finds[StartKitRules.KeyId]
+		if item then
+			pocketKey(item)
+		end
+	end
 	if lastPending and not pending and not isFound(StartKitRules.KeyId, seen) then
 		markFound(StartKitRules.KeyId)
 		local item = finds[StartKitRules.KeyId]

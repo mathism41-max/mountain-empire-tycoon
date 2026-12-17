@@ -2161,7 +2161,7 @@ end
 
 -- « +14 XP » qui monte sous le badge de niveau.
 function RefonteHud.FloatXp(xp: number)
-	if xp <= 0 or not levelFrame.Visible then
+	if xp <= 0 or not levelFrame.Visible or handsOnLoop() then
 		return
 	end
 	Feedback.Play("XpFloat", { gui = levelFrame, text = Strings.Fill(S.Hud.XpGain, { xp = xp }) })
