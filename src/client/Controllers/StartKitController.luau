@@ -1305,7 +1305,17 @@ local function updateFinds(seen: { [string]: true })
 			end
 		end
 	end
+	-- Boucle du début (Features.HandsOnStart, attribut Player « HandsOn ») : le calendrier est accroché au guichet,
+	-- là où le joueur tamponne (Play du créateur du 17/12 : « en plein milieu du guichet ») : pas posé tant que la
+	-- boucle est active. Interrupteur éteint : inchangé.
+	local handsOn = player:GetAttribute("HandsOn") == true
 	for id, build in SECRET_BUILDERS do
+		if handsOn and id == "SecretCalendar" then
+			if finds[id] and (closeup == nil or closeup.id ~= id) then
+				dropFind(id)
+			end
+			continue
+		end
 		local item = finds[id]
 		if item and item.host ~= nil and (item.host :: Instance).Parent == nil then
 			dropFind(id) -- guichet ou pylône reconstruit

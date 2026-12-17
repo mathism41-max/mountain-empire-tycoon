@@ -619,7 +619,12 @@ local function makeModel(player: Player, index: number, name: string, spot: Vall
 		else
 			-- Pivot à mi-hauteur du bureau, comme le PrimaryPart du greybox (bulle, aide « Servir », tapis côté client).
 			art.WorldPivot = placed + Vector3.new(0, DESK_HEIGHT * s / 2, 0)
-			if not addArtMat(art, index, origin) then
+			-- Boucle du début (Features.HandsOnStart) : le joueur ne se tient plus sur le tapis (il va au point du
+			-- tampon) : pas de tapis (Play du créateur du 17/12). L'encaissement lit le POINT CounterMat, jamais la
+			-- pièce : rien d'autre ne change. Interrupteur éteint : inchangé.
+			if FeatureGate.IsOn("HandsOnStart", player) then
+				-- rien
+			elseif not addArtMat(art, index, origin) then
 				addGreyboxMat(art, index)
 			end
 			addCounterLamp(art)
