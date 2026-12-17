@@ -365,6 +365,7 @@ local GuideSeenService = require(script.Parent.GuideSeenService)
 local SignatureService = require(script.Parent.SignatureService)
 local SkillVisualService = require(script.Parent.SkillVisualService)
 local CounterService = require(script.Parent.CounterService)
+local HandsOnService = require(script.Parent.HandsOnService)
 local NewStartService = require(script.Parent.NewStartService)
 local NewStartLayout = require(ReplicatedStorage.Shared.Utilities.NewStartLayout)
 local TrialProfileRules = require(ReplicatedStorage.Shared.Utilities.TrialProfileRules)
@@ -3639,11 +3640,16 @@ CommunityService.Register(COMMANDS, resolvePlayer, noPlayer)
 ExperimentService.Register(COMMANDS, resolvePlayer, noPlayer)
 -- 2026-12-14 : mesure de la base, achat par achat (MeasureBase ; Studio et profil d'essai seulement).
 MeasureDebug.Register(COMMANDS, resolvePlayer, noPlayer)
+-- 2026-12-17 : nouvelle boucle du début, lot 1 (HandsOnStart, HandsOnPress ; Studio et store de test).
+HandsOnService.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
 		local reply = help(...)
 		if typeof(reply.commands) == "table" then
+			for _, line in HandsOnService.Help do
+				table.insert(reply.commands, line)
+			end
 			for _, line in CollectionDebug.Help do
 				table.insert(reply.commands, line)
 			end

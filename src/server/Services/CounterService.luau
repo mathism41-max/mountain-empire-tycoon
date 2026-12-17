@@ -101,8 +101,10 @@ local WelcomeRules = require(Shared.Utilities.WelcomeRules)
 local ValleyTemplate = require(Shared.Config.ValleyTemplate)
 local World = require(Shared.Config.World)
 local AutoServeRules = require(Shared.Utilities.AutoServeRules)
+local Signal = require(Shared.Utilities.Signal)
 
 local CharacterRigService = require(script.Parent.CharacterRigService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local CrewService = require(script.Parent.CrewService)
 local HeritageService = require(script.Parent.HeritageService)
 local MovementService = require(script.Parent.MovementService)
@@ -882,6 +884,11 @@ local autoInside: { [Player]: boolean } = {} -- DEC-179 : dans la zone au dernie
 local autoIdle: { [Player]: AutoServeRules.Idle } = {} -- DEC-179 : repère d'immobilité dans la zone
 local autoEmptyUntil: { [Player]: number } = {} -- DEC-179 : file vide au dernier essai -> prochain essai à cette heure
 local docked: { [Player]: boolean } = {} -- DEC-190 : placé au guichet (mode guichet)
+
+-- Nouvelle boucle du début, lot 1 (2026-12-17, Features.HandsOnStart, éteint par défaut) : allumée pour un joueur,
+-- l'encaissement automatique et le mode guichet sont INACTIFS pour lui (rien n'est supprimé) ; son appui CounterServe
+-- est relayé tel quel à Services/HandsOnService, qui décide (place vue par le serveur, phase du client).
+CounterService.HandsOnPress = Signal.new() :: Signal.Signal<Player>
 local lastPressAt: { [Player]: number } = {} -- DEC-190 : dernier appui servi
 local EMPTY_RETRY = 0.5 -- s : un client arrivé dans une file vide est servi au plus 0,5 s plus tard
 
@@ -999,6 +1006,11 @@ end
 
 -- DEC-179 : un pas de l'encaissement automatique (zone, immobilité et cadence décidées ici, position du SERVEUR).
 local function autoStep(player: Player, state: Built, now: number)
+	if FeatureGate.IsOn("HandsOnStart", player) then
+		forgetAuto(player)
+		setIfChanged(state.counter, "AutoServeSlow", false)
+		return
+	end
 	local feet = if ValleyService.IsOccupiedBy(player) then ValleyService.GetCharacterLocal(player) else nil
 	if feet ~= nil and docked[player] and not MovementService.IsPositionTrusted(player) then
 		return -- DEC-190 : juste après la mise en place (déplacement du serveur), la position redevient sûre : on attend
@@ -1040,6 +1052,10 @@ end
 local function onCounterServe(player: Player, postArg: unknown)
 	local post = postArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
 	if post ~= "Tickets" then
+		return
+	end
+	if FeatureGate.IsOn("HandsOnStart", player) then
+		CounterService.HandsOnPress:Fire(player)
 		return
 	end
 	if AutoServeRules.Enabled then

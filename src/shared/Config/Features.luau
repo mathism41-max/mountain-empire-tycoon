@@ -113,6 +113,14 @@
 --   Experiments       : A8, lecture des tests A/B par ConfigService (Services/ExperimentService, Config/Experiments).
 --                       ÉTEINT : toujours la valeur de repli ; aucune clé n'est encore branchée dans le jeu.
 
+-- Nouvelle boucle du début (accord du créateur du 2026-12-17, lot 1 ; Config/HandsOnStart, PROVISOIRE) :
+--   HandsOnStart : un client seul arrive au guichet, coup de tampon (25 €), paire de skis prise au râtelier et donnée
+--                  (35 €), départ vers la piste (Services/HandsOnService, Utilities/HandsOnRules,
+--                  Controllers/HandsOnController). Allumé pour un joueur : encaissement automatique du guichet et
+--                  plaques du Réveil inactifs pour lui (rien n'est supprimé). ÉTEINT : strictement rien ne change.
+--                  Dérogation Studio par joueur et par session : MET_Debug « HandsOnStart true|false » (FeatureGate,
+--                  store _DEV). À allumer après : les lots suivants, relecture QA (argent), valeurs recalées, Play.
+
 export type FeaturesConfig = {
 	AlphaDomain: boolean,
 	Chests: boolean,
@@ -147,6 +155,7 @@ export type FeaturesConfig = {
 	BuildingColors: boolean,
 	MultiplicativeBuys: boolean,
 	FinalLooks: boolean,
+	HandsOnStart: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -209,6 +218,8 @@ local Features: FeaturesConfig = table.freeze({
 	-- proposée ni vendue, la beauté disparaît de l'écran (carte d'accueil, bannières de palier, colonne de Ma station,
 	-- points du catalogue). Les achats d'apparence déjà faits restent sauvegardés ; rien n'est effacé. false : DEC-056.
 	FinalLooks = true,
+	-- 2026-12-17 : nouvelle boucle du début, lot 1 (un client seul). ÉTEINT ; Studio : MET_Debug « HandsOnStart true ».
+	HandsOnStart = false,
 })
 
 return Features

@@ -1,5 +1,5 @@
 --!strict
--- FeatureGate : drapeaux de Config/Features (et de la courbe B) lus par joueur, avec les dérogations Studio de MET_Debug (ChestsOn, BagOn, RenownOn, ModelsOn, CompanionsOn, ItemsV7On, EveningsOn, RobuxShopOn ; DEC-097 point 30). Propriétaire : lead-luau-developer.
+-- FeatureGate : drapeaux de Config/Features (et de la courbe B) lus par joueur, avec les dérogations Studio de MET_Debug (ChestsOn, BagOn, RenownOn, ModelsOn, CompanionsOn, ItemsV7On, EveningsOn, RobuxShopOn, HandsOnStart ; DEC-097 point 30). Propriétaire : lead-luau-developer.
 --
 -- Garanties :
 -- - Hors Studio, ou si le store n'est ni "_DEV" ni en mémoire (PlayerDataService.CanResetProfile), une dérogation est
@@ -36,6 +36,7 @@ export type Feature =
 	| "ItemsV7"
 	| "Evenings"
 	| "RobuxShop"
+	| "HandsOnStart"
 
 local FeatureGate = {}
 
@@ -50,6 +51,7 @@ local overrides: { [string]: { [Player]: boolean } } = {
 	ItemsV7 = {},
 	Evenings = {},
 	RobuxShop = {},
+	HandsOnStart = {},
 }
 local cleanup: RBXScriptConnection? = nil
 
@@ -68,6 +70,8 @@ local function configFlag(feature: Feature): boolean
 		return Features.Evenings
 	elseif feature == "RobuxShop" then
 		return Features.RobuxShop
+	elseif feature == "HandsOnStart" then
+		return Features.HandsOnStart
 	end
 	return RenownRules.Enabled
 end

@@ -103,6 +103,7 @@ local ConstructionService = require(script.Parent.ConstructionService)
 local CrewService = require(script.Parent.CrewService)
 local DailyGiftService = require(script.Parent.DailyGiftService)
 local EconomyService = require(script.Parent.EconomyService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local NewStartService = require(script.Parent.NewStartService)
 local HeritageService = require(script.Parent.HeritageService)
@@ -866,6 +867,16 @@ end
 
 local function onPadBuy(player: Player, padIdArg: unknown)
 	local padId = padIdArg :: string -- schéma déjà vérifié par Net (RefonteRequests)
+	-- Nouvelle boucle du début, lot 1 (2026-12-17, Features.HandsOnStart, éteint par défaut) : allumée pour ce joueur,
+	-- les plaques du Réveil sont inactives (refus « Locked », rien n'est acheté ni supprimé).
+	if FeatureGate.IsOn("HandsOnStart", player) and PadService.IsAwakening(player) then
+		Net.FireClient(
+			Network.Names.ActionResult,
+			player,
+			{ action = "PadBuy", ok = false, error = "Locked", padId = padId } :: ClientContract.ActionResult
+		)
+		return
+	end
 	-- S2-1 / S2-2 (QA du lot 8a37d72) : toutes les plaques (Réveil, apparence, grand chalet, village, chalets 2 et 3, V1)
 	-- mesurent la distance sur une position fiable ; attente courte après un déplacement, AVANT la cadence.
 	if not MovementService.WaitPositionTrusted(player) then
