@@ -628,6 +628,9 @@ return function(test: TestKit.TestFn)
 				-- DEC-147 : skin « Héritage de Steve » porté (objet et choix de listes fermées ; possession : serveur,
 				-- Utilities/LegacyRules.Choose ; aucun argent, XP ni beauté ; SteveLegacy.spec).
 				LegacyWear = true,
+				-- 2026-12-17 : forme de la 1re piste verte au PC ("S" | "Soft", liste fermée, 1 / s) ; le serveur refuse
+				-- hors de la boucle, hors du PC, piste déjà posée ; aucun argent, aucun point du client (HandsOnShapes.spec).
+				HandsOnShape = true,
 			}
 			for name, spec in Network.Remotes do
 				if spec.direction ~= "ToClient" then

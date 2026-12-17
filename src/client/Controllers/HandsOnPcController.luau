@@ -60,6 +60,7 @@ local CarnetTheme = require(Client:WaitForChild("UI"):WaitForChild("CarnetTheme"
 local R15Rig = require(Client:WaitForChild("Characters"):WaitForChild("R15Rig"))
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
 local MapSketch = require(Client:WaitForChild("HandsOn"):WaitForChild("MapSketch"))
+local HandsOnShapes = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnShapes"))
 local SettingsController = require(script.Parent.SettingsController)
 
 local HandsOnPcController = {}
@@ -77,6 +78,12 @@ local ATTR_BUY_ITEM = "HandsOnBuyItem"
 local ATTR_BOUGHT = "HandsOnBought"
 local ATTR_ADVISED = "HandsOnAdvised"
 local SLOPES = table.freeze({ "GreenSlope", "GreenB", "GreenC" })
+-- Choix de forme de la 1re piste (interrupteur de session MET_Debug « HandsOnShapes », éteint par défaut).
+local ATTR_SHAPES = "HandsOnShapes" -- boolean : étape « Forme » proposée
+local ATTR_SHAPE_PICK = "HandsOnShapePick" -- string : forme retenue par le serveur pour la pose à venir
+local ATTR_SHAPE = "HandsOnShape" -- string : forme de la piste posée
+local SOFT_ID = "GreenSlopeSoft" -- tracé « droite douce » sur la Carte
+local SHAPE_WAIT = 1 -- s : attente de la réponse du serveur à la forme, avant l'appui d'achat
 local PC_TAG = "HandsOnPc"
 local FOLDER_NAME = "MET_HandsOn"
 
@@ -102,6 +109,9 @@ local TEXT = table.freeze({
 	Advised = "Conseillé",
 	Top = "Au maximum",
 	Unlocked = "Léa veut travailler ici !",
+	ShapeS = "En S",
+	ShapeSoft = "Droite douce",
+	ShapeOther = "Autre forme",
 })
 
 -- La phrase de chaque achat de la Carte (UNE phrase, provisoire). La verte A (offerte) n'en a pas.
@@ -210,6 +220,7 @@ type Screen = {
 	price: TextLabel, -- fiche : le prix (achats de la Location)
 	advised: TextLabel, -- « Conseillé » côté Équipe
 	confirm: TextButton,
+	shape: TextButton, -- étape « Forme » : passe d'une forme à l'autre
 	leave: TextButton,
 	canvas: Frame,
 	tabs: Frame,
@@ -227,6 +238,7 @@ type Screen = {
 local open = false
 local screen: Screen? = nil
 local step: MapSketchRules.Step = "Choose"
+local pick: HandsOnShapes.Id = HandsOnShapes.Default -- étape « Forme » : forme montrée en jaune
 local busy = false -- achat envoyé, réponse attendue
 local scene = false -- mini-cinématique en cours
 local skip = false
@@ -408,6 +420,8 @@ local function shapes(): ({ MapSketchRules.Shape }, MapSketchRules.Project?)
 		MapSketchRules.StartItems(at(spots.Counter), at(spots.CounterMat), at(rental), NewStartLayout.GuideSlope(), {
 			{ id = "GreenB", points = HandsOnStart.GreenBPath },
 			{ id = "GreenC", points = HandsOnStart.GreenCPath },
+			-- « Droite douce » : à l'intérieur du tracé actuel (le cadrage de la Carte ne change pas) ; cachée par défaut.
+			{ id = SOFT_ID, points = HandsOnShapes.Points(NewStartLayout.GuideSlope(), "Soft") },
 		})
 	)
 end
@@ -532,6 +546,7 @@ local function refresh()
 	if tab == "Team" then
 		view.soon.Visible = false
 		view.confirm.Visible = false
+		view.shape.Visible = false
 		view.hint.Visible = false
 		view.price.Visible = false
 		refreshTeam(view, lea)
@@ -542,7 +557,8 @@ local function refresh()
 	local afford = attr(ATTR_AFFORD) == true
 	local selling = typeof(offer) == "string"
 	local kind = if selling then HandsOnRules.ShopKind(offer) else nil
-	local confirming = selling and step == "Confirm"
+	local confirming = selling and step ~= "Choose"
+	local shaping = confirming and step == "Shape" and offer == "GreenSlope"
 	local building = kind == "Building"
 	view.gui.Enabled = not scene
 	view.soon.Visible = not selling
@@ -562,6 +578,16 @@ local function refresh()
 			target = id
 		end
 	end
+	-- Les 2 formes de la verte A : posée, seule sa forme reste ; à l'étape « Forme », les deux, la choisie en jaune.
+	local greenBuilt = offer ~= "GreenSlope"
+	local softPosed = attr(ATTR_SHAPE) == "Soft"
+	view.map.Show("GreenSlope", not (greenBuilt and softPosed))
+	view.map.Show(SOFT_ID, if greenBuilt then softPosed else shaping)
+	view.map.SetState(SOFT_ID, if greenBuilt then "Built" elseif pick == "Soft" then "Chosen" else "Plan")
+	if shaping then
+		view.map.SetState("GreenSlope", if pick == "S" then "Chosen" else "Plan")
+	end
+	view.shape.Visible = shaping
 	local slopeAt = view.slopeAts[target] or Vector2.new(0.5, 0.5)
 	local rentalAt = view.places.Rental or Vector2.new(0.5, 0.5)
 	local priceText: string? = if not selling or typeof(price) ~= "number"
@@ -570,13 +596,17 @@ local function refresh()
 		else Format.MoneyExact(price)
 	local priceColor = if afford then C.ForestInk else C.LockedInk
 	-- 8 mots au plus : pendant la fiche d'un achat de la Location, le nom de la piste s'efface aussi.
-	view.map.Label("GreenSlope", slopeAt, if building and confirming then nil else TEXT.Slope, "Right", nil)
+	local slopeName: string? = if building and confirming
+		then nil
+		elseif shaping then (if pick == "Soft" then TEXT.ShapeSoft else TEXT.ShapeS)
+		else TEXT.Slope
+	view.map.Label("GreenSlope", slopeAt, slopeName, "Right", nil)
 	-- Le prix, à côté de ce qui se vend (piste ou Location). Pas assez d'argent : grisé, rien d'autre. Pendant la
 	-- fiche d'un achat de la Location, il est dans la fiche.
 	view.map.Label(
 		"GreenSlopePrice",
 		(if building then rentalAt else slopeAt) + Vector2.new(0, 0.065),
-		if building and confirming then nil else priceText,
+		if (building and confirming) or shaping then nil else priceText,
 		"Right",
 		priceColor
 	)
@@ -617,7 +647,8 @@ local function refresh()
 		-- Rien à vendre sur la Carte : la sélection va sur l'onglet Équipe s'il existe (un appui y mène).
 		local wanted: GuiObject = if not selling
 			then (if teamOn then view.tabTeam else view.leave)
-			elseif step == "Confirm" then view.confirm
+			elseif shaping and GuiService.SelectedObject == view.shape then view.shape
+			elseif step ~= "Choose" then view.confirm
 			else view.slopeButton
 		if GuiService.SelectedObject ~= wanted then
 			GuiService.SelectedObject = wanted
@@ -706,6 +737,7 @@ local function build(): Screen?
 		end
 		map.Show(id, id == "GreenSlope")
 	end
+	map.Show(SOFT_ID, false)
 	slopeButton.Parent = canvas
 
 	-- Repères : trois noms courts, et « toi » (un point, sans mot).
@@ -744,6 +776,11 @@ local function build(): Screen?
 	advised.Position = UDim2.fromScale(0.78, 0.165)
 	advised.Size = UDim2.fromScale(0.19, 0.06)
 	advised.Visible = false
+	-- Étape « Forme » (interrupteur « HandsOnShapes ») : au-dessus de « Valider », passe d'une forme à l'autre.
+	local shape = button(panel, "Shape", TEXT.ShapeOther)
+	shape.Position = UDim2.fromScale(0.68, 0.28)
+	shape.Size = UDim2.fromScale(0.29, 0.12)
+	shape.Visible = false
 	local confirm = button(panel, "Confirm", TEXT.Confirm)
 	confirm.Position = UDim2.fromScale(0.68, 0.46)
 	confirm.Size = UDim2.fromScale(0.29, 0.14)
@@ -882,6 +919,7 @@ local function build(): Screen?
 		price = price,
 		advised = advised,
 		confirm = confirm,
+		shape = shape,
 		leave = leave,
 	}
 end
@@ -1335,13 +1373,30 @@ local function act(target: string?)
 	if target == "Slope" and step ~= "Choose" then
 		return
 	end
+	-- Étape « Forme » : le bouton « Autre forme » (ou L1 / R1 / Q) passe d'une forme à l'autre, sans rien envoyer.
+	local view = screen
+	if target == nil and step == "Shape" and view and GuiService.SelectedObject == view.shape then
+		target = "Shape"
+	end
+	if target == "Shape" then
+		if step == "Shape" then
+			pick = HandsOnShapes.Other(pick)
+			Feedback.Play("UiConfirm", { sound = "HandsMapPick" })
+			refresh()
+		end
+		return
+	end
 	if attr(ATTR_AFFORD) ~= true then
 		Feedback.Play("Refuse") -- prix grisé : refus, sans message
 		return
 	end
-	local after = MapSketchRules.NextStep(step)
+	local withShape = attr(ATTR_SHAPES) == true and attr(ATTR_OFFER) == "GreenSlope"
+	local after = MapSketchRules.NextStep(step, withShape)
 	if after ~= nil then
 		step = after
+		if after == "Shape" then
+			pick = HandsOnShapes.Default -- toujours le tracé actuel d'abord
+		end
 		Feedback.Play("UiConfirm", { sound = "HandsMapPick" })
 		refresh()
 		return
@@ -1349,7 +1404,23 @@ local function act(target: string?)
 	-- Dernière étape : l'intention part au serveur (aucune donnée), qui décide.
 	busy = true
 	local seqBefore = lastSeq
-	Net.FireServer(Network.Names.CounterServe, "Tickets")
+	if step == "Shape" then
+		-- La forme d'abord (un identifiant de la liste fermée, rien d'autre) ; l'appui d'achat part quand le serveur
+		-- l'a retenue. Sans réponse : rien n'est acheté, l'écran se débloque (BUY_WAIT).
+		local wanted = pick
+		Net.FireServer(Network.Names.HandsOnShape, wanted)
+		task.spawn(function()
+			local deadline = os.clock() + SHAPE_WAIT
+			while attr(ATTR_SHAPE_PICK) ~= wanted and os.clock() < deadline do
+				task.wait(0.05)
+			end
+			if busy and lastSeq == seqBefore and attr(ATTR_SHAPE_PICK) == wanted then
+				Net.FireServer(Network.Names.CounterServe, "Tickets")
+			end
+		end)
+	else
+		Net.FireServer(Network.Names.CounterServe, "Tickets")
+	end
 	task.delay(BUY_WAIT, function()
 		if busy and lastSeq == seqBefore then
 			busy = false
@@ -1416,7 +1487,9 @@ local function buildContext()
 				if name == "Act" then
 					act(nil)
 				elseif name == "Tab" then
-					if pressed() then
+					if step == "Shape" and tab == "Map" then
+						act("Shape")
+					elseif pressed() then
 						setTab(nil)
 					end
 				else
@@ -1473,6 +1546,9 @@ function HandsOnPcController.Open()
 	end)
 	view.confirm.Activated:Connect(function()
 		act(nil)
+	end)
+	view.shape.Activated:Connect(function()
+		act("Shape")
 	end)
 	view.leave.Activated:Connect(function()
 		if pressed() and not scene and not busy and not zooming then
@@ -1614,6 +1690,8 @@ function HandsOnPcController.Start()
 			ATTR_LEA_AFFORD,
 			ATTR_BOUGHT,
 			ATTR_ADVISED,
+			ATTR_SHAPES,
+			ATTR_SHAPE,
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(refresh)

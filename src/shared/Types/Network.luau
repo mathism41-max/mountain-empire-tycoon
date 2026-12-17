@@ -73,6 +73,7 @@ export type RemoteName =
 	| "PostHire"
 	| "PostTrain"
 	| "CounterServe"
+	| "HandsOnShape"
 	| "SkillUnlock"
 	| "SkillRespec"
 	| "MasteryBuy"
@@ -694,6 +695,17 @@ local REMOTES: Catalog = {
 	},
 	-- Client -> serveur : (post) « servir » le client au comptoir (une pression = un client). Anti-répétition ≈ 0,25 s.
 	-- Réponse : ActionResult seulement si un client a été servi (aucune réponse sur un comptoir vide).
+	-- Nouvelle boucle du début (2026-12-17, interrupteur de session MET_Debug « HandsOnShapes ») : client -> serveur,
+	-- UN argument : la forme choisie pour la 1re piste verte, "S" | "Soft" (Utilities/HandsOnShapes.ValidArgs). Aucun
+	-- point, aucun prix. Services/HandsOnService : boucle et interrupteur allumés, joueur au PC (place vue par le
+	-- serveur), piste verte encore à poser ; sinon ignorée. Elle ne pose rien : l'achat reste l'appui CounterServe.
+	-- Pas de réponse ActionResult : l'attribut Player HandsOnShapePick répète la forme retenue.
+	HandsOnShape = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 1 }),
+		description = "Client -> serveur : forme choisie pour la 1re piste verte au PC (liste fermée)",
+	},
 	CounterServe = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
@@ -1210,6 +1222,7 @@ local NAMES = table.freeze({
 	PostHire = "PostHire" :: RemoteName,
 	PostTrain = "PostTrain" :: RemoteName,
 	CounterServe = "CounterServe" :: RemoteName,
+	HandsOnShape = "HandsOnShape" :: RemoteName,
 	SkillUnlock = "SkillUnlock" :: RemoteName,
 	SkillRespec = "SkillRespec" :: RemoteName,
 	MasteryBuy = "MasteryBuy" :: RemoteName,

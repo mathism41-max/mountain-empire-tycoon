@@ -74,12 +74,16 @@ local Shared = ReplicatedStorage.Shared
 local Format = require(Shared.Utilities.Format)
 local HandsOnRules = require(Shared.Utilities.HandsOnRules)
 local HandsOnSave = require(Shared.Utilities.HandsOnSave)
+local HandsOnShapes = require(Shared.Utilities.HandsOnShapes)
 local HandsOnStart = require(Shared.Config.HandsOnStart)
 local HeritageConfig = require(Shared.Config.HeritageCinematic)
+local Net = require(Shared.Net)
+local Network = require(Shared.Types.Network)
 local NewStart = require(Shared.Config.NewStart)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local PlayerData = require(Shared.Types.PlayerData)
 local R15Rules = require(Shared.Utilities.R15Rules)
+local SlopeRules = require(Shared.Utilities.SlopeRules)
 local World = require(Shared.Config.World)
 
 local CharacterRigService = require(script.Parent.CharacterRigService)
@@ -109,6 +113,7 @@ local COUNTER_TAG = "HandsOnCounter" -- pièce d'ancrage du tapis du guichet (id
 local PC_TAG = "HandsOnPc" -- pièce d'ancrage devant l'écran du PC (invite et caméra du client)
 local STAND_TAG = "HandsOnStand" -- pièce d'ancrage au milieu du 1er rang des clients (caméra d'essai du client)
 local CAMERA_ATTR = "HandsOnCamera" -- essai de caméra du geste, réglage de session : "A" | "C" | absent
+local SHAPE_TOLERANCE = 1 -- studs : écart admis pour reconnaître la forme d'une piste posée (points sauvegardés)
 local PROOF_WAIT = 45 -- s : attente la plus longue d'un client prêt, pour la preuve
 
 -- Attributs Player lus par Controllers/HandsOnController (session seulement, jamais sauvegardés).
@@ -132,6 +137,9 @@ local ATTR = table.freeze({
 	LeaPrice = "HandsOnLeaPrice", -- number? : prix du seul bouton (embauche, ou niveau suivant) ; absent : plus rien
 	LeaAfford = "HandsOnLeaAfford", -- boolean : le solde couvre ce prix
 	LeaSeq = "HandsOnLeaSeq", -- number : +1 au moment où elle se débloque (« Léa veut travailler ici ! »)
+	Shapes = "HandsOnShapes", -- boolean : interrupteur de session du choix de forme (MET_Debug « HandsOnShapes »)
+	ShapePick = "HandsOnShapePick", -- string : forme retenue par le serveur pour la pose à venir ("S" | "Soft")
+	Shape = "HandsOnShape", -- string : forme de la verte A posée ("S" | "Soft"), retrouvée par ses points
 	Bought = "HandsOnBought", -- string : achats du PC faits dans la session, séparés par des virgules ("" : aucun)
 	BuyItem = "HandsOnBuyItem", -- string : dernier achat réussi au PC (posé AVANT BuySeq)
 	Advised = "HandsOnAdvised", -- string? : où est l'achat « conseillé » ("Map" | "Team"), absent = aucun
@@ -191,12 +199,16 @@ type Session = {
 	carryCount: number, -- paires montrées sur le dos
 	paidSeq: number,
 	creditRefused: boolean,
+	shape: HandsOnShapes.Id, -- forme choisie pour la pose de la verte A (session ; "S" = tracé actuel)
+	shapeRead: boolean, -- forme de la piste posée déjà lue
 }
 
 local HandsOnService = {}
 
 local sessions: { [Player]: Session } = {}
 local proving: { [Player]: boolean } = {}
+-- Interrupteur de session du choix de forme (MET_Debug « HandsOnShapes », Studio + store de test) : éteint par défaut.
+local shapesOn: { [Player]: boolean } = {}
 
 local function log(player: Player, text: string)
 	print(`[HandsOn] {player.UserId} : {text}`)
@@ -586,6 +598,19 @@ local function publish(player: Player, session: Session)
 			log(player, "PC allumé")
 		end
 	end
+	-- Forme de la verte A posée : retrouvée une fois par ses points sauvegardés (aucun champ de plus).
+	if open and not session.shapeRead then
+		session.shapeRead = true
+		local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter)
+		for _, slope in SlopeService.GetValidSlopes(player) do
+			local found = HandsOnShapes.Identify(guide, slope.points, SHAPE_TOLERANCE)
+			if found then
+				player:SetAttribute(ATTR.Shape, found)
+				break
+			end
+		end
+	end
+	player:SetAttribute(ATTR.Shapes, shapesOn[player] == true)
 	local offer = HandsOnRules.PcOffer(open, state.bought, leaLevel)
 	session.offerPrice = HandsOnRules.ShopPrice(offer) or 0
 	player:SetAttribute(ATTR.Pc, lit)
@@ -754,6 +779,8 @@ local function start(player: Player, index: number): Session?
 		carryCount = 0,
 		paidSeq = 0,
 		creditRefused = false,
+		shape = HandsOnShapes.Default,
+		shapeRead = false,
 	}
 	sessions[player] = session
 	log(player, `session démarrée (place {if session.layoutOn then "nouveau début" else "ancien début"})`)
@@ -988,9 +1015,27 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 	if outcome.kind == "Buy" then
 		-- Achat du PC : même chemin serveur que la plaque (inscription avant l'argent, débit par le code existant).
 		local price = outcome.price or HandsOnStart.SlopePriceCents
-		local okCall, bought, refusal = pcall(PadService.BuyForPc, player, HandsOnStart.SlopePad, price)
+		-- Forme choisie (interrupteur « HandsOnShapes ») : points reconstruits ICI depuis la Config, jamais reçus du
+		-- client ; SlopeService les contrôle comme tout tracé. Refusée : la piste est posée au tracé actuel.
+		local shape: HandsOnShapes.Id = if shapesOn[player] then session.shape else HandsOnShapes.Default
+		local shaped: { number }? = nil
+		if shape ~= HandsOnShapes.Default then
+			local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter)
+			shaped = SlopeRules.ToFlat(HandsOnShapes.Points(guide, shape))
+		end
+		local okCall, bought, refusal = pcall(PadService.BuyForPc, player, HandsOnStart.SlopePad, price, shaped)
+		if shaped ~= nil and not (okCall and bought == true) then
+			log(
+				player,
+				`forme {shape} refusée ({if okCall then tostring(refusal) else tostring(bought)}) : tracé actuel`
+			)
+			shape = HandsOnShapes.Default
+			okCall, bought, refusal = pcall(PadService.BuyForPc, player, HandsOnStart.SlopePad, price)
+		end
 		if okCall and bought == true then
-			log(player, `piste posée au PC : {outcome.item}, prix {price} ; les clients vont arriver`)
+			log(player, `piste posée au PC : {outcome.item}, forme {shape}, prix {price} ; les clients vont arriver`)
+			session.shapeRead = true
+			player:SetAttribute(ATTR.Shape, shape)
 			-- Téléski réparé : accordé maintenant que la piste existe (chemin existant, 0 €). Refusé : NewStartService
 			-- réessaie toutes les 2 s (son signal LiftGrantDue).
 			if NewStartLayout.IsOn() and CinematicService.HasSeen(player, HeritageConfig.SeenId) then
@@ -1040,6 +1085,26 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 	end
 	publish(player, session)
 	return outcome
+end
+
+-- Forme choisie au PC (Remote HandsOnShape ; argument déjà validé : "S" | "Soft"). Elle ne pose rien et ne coûte
+-- rien : elle note la forme de la pose à venir. Ignorée hors de la boucle, interrupteur éteint, pendant la preuve,
+-- hors du PC (place vue par le serveur), PC éteint, ou piste verte déjà posée.
+local function chooseShape(player: Player, id: HandsOnShapes.Id): boolean
+	local session = sessions[player]
+	if session == nil or not FeatureGate.IsOn(FEATURE, player) or not ValleyService.IsOccupiedBy(player) then
+		return false
+	end
+	if shapesOn[player] ~= true or proving[player] or not HandsOnShapes.Valid(id) then
+		return false
+	end
+	if whereOf(player, session).atPc ~= true or not session.pcShown or slopeOpen(player) then
+		return false
+	end
+	session.shape = id
+	player:SetAttribute(ATTR.ShapePick, id)
+	log(player, `forme choisie au PC : {id}`)
+	return true
 end
 
 -- Demande d'équipe venue du PC (PostHire / PostTrain existants, relayés par CrewService) : "Hire" ou "Train".
@@ -1278,8 +1343,34 @@ local function prove(player: Player): Reply
 		expect("PC, piste déjà ouverte, sans argent", PC, "None", 0, idleReason(), 0, 0)
 	else
 		task.wait(gap)
+		-- Interrupteur « HandsOnShapes » allumé : la preuve pose « droite douce » par le vrai chemin.
+		local shaping = shapesOn[player] == true
+		if shaping then
+			local current = sessions[player]
+			note(player:GetAttribute(ATTR.Shapes) == true, "choix de forme allumé pour cette session")
+			note(not chooseShape(player, "Soft"), "forme refusée pendant la preuve et hors du PC (Remote ignorée)")
+			if current then
+				current.shape = "Soft"
+			end
+		end
 		expect("pose de la piste verte offerte", PC, "Buy", 1, nil, -price)
 		wanted -= price
+		if shaping then
+			local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter)
+			local posed: string? = nil
+			for _, slope in SlopeService.GetValidSlopes(player) do
+				posed = posed or HandsOnShapes.Identify(guide, slope.points, SHAPE_TOLERANCE)
+			end
+			note(
+				posed == "Soft",
+				`piste posée en « droite douce », retrouvée par ses points ({posed or "inconnue"})`
+			)
+			note(
+				player:GetAttribute(ATTR.Shape) == posed,
+				`forme publiée : {tostring(player:GetAttribute(ATTR.Shape))}`
+			)
+			note(not chooseShape(player, "S"), "forme refusée une fois la piste posée")
+		end
 		note(slopeOpen(player), "piste ouverte dans la station (état existant, chemin de la plaque)")
 		note(ObjectiveService.IsCompleted(player, "TraceSlope"), "objectif TraceSlope marqué réussi, sans prime")
 		task.wait(gap)
@@ -1730,6 +1821,7 @@ end
 
 HandsOnService.Help = table.freeze({
 	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, pour ce joueur et cette session)",
+	"HandsOnShapes [true|false] [cible]  (Studio + store de test, session : étape « Forme » de la 1re piste verte au PC, 2 formes ; éteint par défaut)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
 	'HandsOnCamera "A"|"C"|"Off" [cible]  (Studio : essai de caméra au coup de tampon ; A = première personne, C = par-dessus l\'épaule)',
 	"HandsOnProof [cible]  (Studio, environ 3 min : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients, les 4 achats du PC dans l'ordre, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
@@ -1752,6 +1844,31 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 			on = FeatureGate.IsOn(FEATURE, player),
 			provisional = HandsOnStart.Provisional,
 			session = HandsOnService.GetDebug(player),
+		}
+	end
+	commands.HandsOnShapes = function(on: unknown, target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		if not FeatureGate.OverridesAllowed() then
+			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
+		end
+		if on ~= nil then
+			shapesOn[player] = if on ~= false then true else nil
+			local session = sessions[player]
+			if session then
+				session.shape = HandsOnShapes.Default
+				player:SetAttribute(ATTR.ShapePick, nil)
+				publish(player, session)
+			end
+			log(player, `choix de forme de la piste : {if shapesOn[player] then "allumé" else "éteint"}`)
+		end
+		return {
+			ok = true,
+			on = shapesOn[player] == true,
+			shapes = HandsOnShapes.Ids,
+			posed = player:GetAttribute(ATTR.Shape),
 		}
 	end
 	commands.HandsOnPress = function(target: unknown): Reply
@@ -1819,11 +1936,15 @@ function HandsOnService.Start()
 	CounterService.HandsOnPress:Connect(function(player: Player)
 		press(player)
 	end)
+	Net.OnServerEvent(Network.Names.HandsOnShape, HandsOnShapes.ValidArgs, function(player: Player, id: unknown)
+		chooseShape(player, id :: HandsOnShapes.Id) -- schéma déjà vérifié par Net (une des deux chaînes)
+	end)
 	CrewService.HandsOnTeam:Connect(function(player: Player, action: string, trait: string?)
 		team(player, action, trait)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		proving[player] = nil
+		shapesOn[player] = nil
 		stop(player)
 	end)
 	ValleyService.ValleyReleased:Connect(function(player: Player)

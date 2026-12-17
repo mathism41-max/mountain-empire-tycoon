@@ -133,6 +133,8 @@ local ARRIVAL_SEEN_ID = "Arrival" -- « déjà vu » de l'ouverture (CinematicSh
 -- de MIN_BUY_INTERVAL s après le précédent est ignoré sans réponse. Ce n'est pas une triche (aucun compteur).
 local MIN_BUY_INTERVAL = 0.4
 local lastBuyAt: { [Player]: number } = {}
+-- Forme de la 1re piste choisie au PC (BuyForPc) : points plats, le temps d'un seul achat.
+local pcSlopeFlat: { [Player]: { number } } = {}
 local buying: { [Player]: boolean } = {} -- effet d'une plaque en cours (QA O1 : aucune désinscription pendant ce temps)
 -- Genre du catalogue Config/Buildings posé pour un genre de bouton (noms de la Config économique) : table unique
 -- d'EconomyRules (aussi lue par le plafond calculé du prix payé, DEC-054).
@@ -609,7 +611,10 @@ local function build(player: Player, data: any, spec: PadSpec): (boolean, any)
 	if target == "Slope" then
 		-- Nouveau début (lot 1) : fin de la piste conseillée en (4 ; 8) au lieu de (18 ; 15) (croisait la ligne du téléski).
 		local guide = NewStartLayout.GuideSlopeStuds(World.StudsPerMeter)
-		local ok, refusal = SlopeService.PlaceForPad(player, SlopeRules.ToFlat(guide), price)
+		-- Forme choisie au PC (BuyForPc seulement, points reconstruits par le serveur) : lue une fois, puis oubliée.
+		local shaped = pcSlopeFlat[player]
+		pcSlopeFlat[player] = nil
+		local ok, refusal = SlopeService.PlaceForPad(player, shaped or SlopeRules.ToFlat(guide), price)
 		return ok, refusal
 	elseif target == "TBar" then
 		local index = ValleyService.GetValleyIndex(player)
@@ -964,7 +969,12 @@ end
 -- serveur (Config/HandsOnStart), à la place de celui de la plaque. Jamais par une Remote ; la distance à la plaque
 -- n'est pas mesurée (HandsOnService a déjà mesuré la distance au PC). Refusé "Off" si l'interrupteur est éteint pour
 -- ce joueur ou si le prix n'est pas un entier positif ou nul (0 = offert : la 1re piste, « Cadeau de Marcel »).
-function PadService.BuyForPc(player: Player, padId: string, price: number): (boolean, any, number?)
+function PadService.BuyForPc(
+	player: Player,
+	padId: string,
+	price: number,
+	slopeFlat: { number }?
+): (boolean, any, number?)
 	if not FeatureGate.IsOn("HandsOnStart", player) then
 		return false, "Off", nil
 	end
@@ -972,7 +982,11 @@ function PadService.BuyForPc(player: Player, padId: string, price: number): (boo
 		return false, "Off", nil
 	end
 	local freshBefore = ProgressService.FreshCount(player)
+	-- `slopeFlat` (HandsOnService, interrupteur « HandsOnShapes ») : points de la forme choisie, construits par le
+	-- serveur ; SlopeService les contrôle comme tout tracé (SlopeRules.Check). Absent : tracé conseillé, comme avant.
+	pcSlopeFlat[player] = slopeFlat
 	local ok, refusal, cost = buy(player, padId, true, price)
+	pcSlopeFlat[player] = nil
 	if ok then
 		lastBuyAt[player] = os.clock()
 		PlayEvents.PadBought(

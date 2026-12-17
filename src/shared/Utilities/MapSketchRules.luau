@@ -26,10 +26,12 @@ export type Item = { id: string, kind: Kind, points: { Vector2 }, stage: number 
 -- Mêmes éléments, points dans [0 ; 1] (x vers la droite, y vers le bas).
 export type Shape = { id: string, kind: Kind, points: { Vector2 }, stage: number }
 
-export type Step = "Choose" | "Confirm"
+export type Step = "Choose" | "Shape" | "Confirm"
 
 -- Étapes d'un achat sur la Carte, dans l'ordre. Une étape « Shape » (forme de la piste) s'insérera ici.
 MapSketchRules.Steps = table.freeze({ "Choose", "Confirm" } :: { Step })
+-- Avec le choix de forme (interrupteur de session « HandsOnShapes ») : valider la forme envoie l'achat.
+MapSketchRules.ShapeSteps = table.freeze({ "Choose", "Shape" } :: { Step })
 
 local DEFAULT_MARGIN = 0.08
 
@@ -149,9 +151,10 @@ function MapSketchRules.Selectable(shapes: { Shape }, offer: string?): Shape?
 end
 
 -- Étape suivante ; nil après la dernière (l'achat part au serveur).
-function MapSketchRules.NextStep(step: Step): Step?
-	local index = table.find(MapSketchRules.Steps, step)
-	return if index then MapSketchRules.Steps[index + 1] else nil
+function MapSketchRules.NextStep(step: Step, withShape: boolean?): Step?
+	local steps = if withShape then MapSketchRules.ShapeSteps else MapSketchRules.Steps
+	local index = table.find(steps, step)
+	return if index then steps[index + 1] else nil
 end
 
 return MapSketchRules
