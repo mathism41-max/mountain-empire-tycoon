@@ -1221,6 +1221,9 @@ end
 function PlayerDataService.GetProfile(player: Player): Profile?
 	local state = sessions[player]
 	if state == nil or state.removing or state.released or state.lockLost then
+		-- Audit du 17/12 (point C) : aucun profil lu : le fil ne garde PAS le plancher d'un joueur lu avant lui (les fils
+		-- des événements sont réutilisés) ; il calcule sans plancher jusqu'à la prochaine lecture réussie.
+		MultPrices.BindFloor(nil)
 		return nil
 	end
 	-- DEC-183 : le fil qui lit ce profil calcule ses prix au plancher de CE joueur (MultPrices, attribut MultFloor).
