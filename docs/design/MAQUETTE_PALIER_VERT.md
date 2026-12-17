@@ -1,4 +1,4 @@
-# Maquette grise du palier vert (brouillon 17/12 — rien n'est codé, positions à vérifier sur le PC)
+# Maquette grise du palier vert (17/12) — DISPOSITION VALIDÉE par Mathis (rien n'est codé, positions à vérifier sur le PC)
 
 Image : `plan-vallee/palier-vert.png` (dossier projet). Même repère et même échelle que `MAQUETTE_PLACE_DEPART.md` (mètres, 1 m = 2,5 studs, X en travers, Z vers le haut). Zone : x -150 à 120, z 0 à 150, juste au-dessus de la place du départ. Décisions de Mathis : **une seule verte (A) au début**, B et C plus tard ; 2 formes prédéfinies pour A ; pistes naturelles (bords fondus) ; pas de placement libre.
 
@@ -21,3 +21,7 @@ Dans la maquette : les pistes en bandes vert clair posées sur le sol (pas de bl
 
 ## Limites
 Positions de ma conception sur papier ; relief réel (pente 13 % puis 26 %) et zone Slope (x -150 à 20) à vérifier : le couloir B (x ≈ -62 à -72) et A sont dans la zone ; C (x ≈ 8 à 14) touche la limite x = 20.
+
+## Décision de Mathis (17/12, après test en Play)
+- Disposition validée ; « le télésiège court est super » ; l'espace libre au-dessus pour la suite plaît.
+- À l'habillage : petits sapins éparpillés partout (réutiliser nos sapins existants) et petits tas de neige, pour rendre le lieu plus vivant et ajouter des effets satisfaisants.
