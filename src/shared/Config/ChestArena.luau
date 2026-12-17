@@ -432,6 +432,7 @@ export type ChestArenaConfig = {
 	Reveal: RevealFraming,
 	RevealLight: RevealLightSpec,
 	SkinOverrides: { [string]: SkinOverride },
+	ChestFinishes: { [string]: { [string]: SkinOverride } },
 	HudKeep: { string },
 	-- Médaillon de glace de repli (objet sans modèle 3D) : diamètre (studs), part de la couleur dans la glace, cœur.
 	Medallion: { diameter: number, tint: number, core: number, sway: number },
@@ -1355,6 +1356,32 @@ local ChestArena: ChestArenaConfig = {
 		ramp = 0.5,
 		neonDim = 0.45,
 		lidDim = 0.6,
+	}),
+	-- Le coffre s'embellit à chaque palier (Mathis, 17/12) : même modèle, ferrures (Iron), laiton (Brass) et bois sombre
+	-- (Timber) repeints selon la rareté atteinte. Commun : finition d'origine (aucune entrée).
+	ChestFinishes = table.freeze({
+		Rare = table.freeze({
+			Iron = table.freeze({ color = hexColor("AEB8C4"), material = Enum.Material.Metal, reflectance = 0.15 }),
+			Brass = table.freeze({ color = hexColor("5AA8FF"), material = Enum.Material.Neon, reflectance = 0 }),
+		}),
+		Epic = table.freeze({
+			Iron = table.freeze({ color = hexColor("6A3FA0"), material = Enum.Material.Metal, reflectance = 0.1 }),
+			Brass = table.freeze({ color = hexColor("C77DFF"), material = Enum.Material.Neon, reflectance = 0 }),
+		}),
+		Legendary = table.freeze({
+			Iron = table.freeze({ color = hexColor("D4A040"), material = Enum.Material.Metal, reflectance = 0.2 }),
+			Brass = table.freeze({ color = hexColor("FFE08A"), material = Enum.Material.Neon, reflectance = 0 }),
+		}),
+		Mythic = table.freeze({
+			Iron = table.freeze({ color = hexColor("221A1C"), material = Enum.Material.Metal, reflectance = 0.1 }),
+			Brass = table.freeze({ color = hexColor("FF3A3A"), material = Enum.Material.Neon, reflectance = 0 }),
+			Timber = table.freeze({ color = hexColor("3A1A1A"), material = Enum.Material.Wood, reflectance = 0 }),
+		}),
+		Divine = table.freeze({
+			Iron = table.freeze({ color = hexColor("F2EEE6"), material = Enum.Material.Metal, reflectance = 0.2 }),
+			Brass = table.freeze({ color = hexColor("FFD86B"), material = Enum.Material.Neon, reflectance = 0 }),
+			Timber = table.freeze({ color = hexColor("E8DCC4"), material = Enum.Material.Wood, reflectance = 0 }),
+		}),
 	}),
 	SkinOverrides = table.freeze({
 		-- Planches peintes en vert du coffre Commun de l'Art : bois foncé à la place (Play du 16/12 : « un coffre vert ne

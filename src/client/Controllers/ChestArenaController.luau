@@ -709,6 +709,7 @@ local function setup(p: Playback)
 	local chest = ArenaScene.Chest(scene, p.plan.chestRarity)
 	p.chest = chest
 	p.chestView = chestViewFor(scene, chest)
+	ArenaScene.ChestFinish(chest, "Common")
 	ArenaScene.LightChest(chest, nil, 0)
 	ChestAura.Off(chest)
 	-- Sons de l'objet du lot préchauffés dès maintenant : départ net, sans clic.
@@ -1020,6 +1021,8 @@ local function poseChest(p: Playback, scene: Scene, t: number, color: Color3)
 	if palier > 0 then
 		level = 0.3 + 0.08 * R.Rank(tl.paliers[palier].rarity)
 	end
+	-- Le coffre s'embellit à chaque palier (Mathis, 17/12) : finition de la rareté atteinte (écrite seulement au changement).
+	ArenaScene.ChestFinish(chest, if palier > 0 then tl.paliers[palier].rarity else "Common")
 	if t >= tr.lid then
 		level = 1
 	end
@@ -1273,6 +1276,10 @@ local function onEvent(p: Playback, scene: Scene, ev: TimedEvent, t: number)
 			then scene.markers.ChestSpot:PointToWorldSpace(chest.burst)
 			else scene.markers.ChestSpot.Position
 		emit(p, "Sparks", top, color, 6 + 3 * rank)
+		if chest and rank > 1 then
+			-- Gerbe autour de la caisse : le changement de finition du coffre se fait dans l'éclat.
+			emit(p, "Sparks", scene.markers.ChestSpot:PointToWorldSpace(chest.boxCenter), color, 10 + 4 * rank)
+		end
 		p.popAt = t
 	elseif name == "FalseEnd" then
 		ArenaAudio.Play("FalseEnd")
@@ -1710,6 +1717,7 @@ local function nextChest(p: Playback, now: number)
 	local chest = ArenaScene.Chest(scene, p.plan.chestRarity)
 	p.chest = chest
 	p.chestView = chestViewFor(scene, chest)
+	ArenaScene.ChestFinish(chest, "Common")
 	local previous = p.prevChest
 	if previous and previous ~= chest then
 		ChestAura.Off(previous) -- l'ancien coffre s'envole éteint

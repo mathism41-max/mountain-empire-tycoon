@@ -63,6 +63,9 @@ export type ChestRig = {
 	burst: Vector3, -- point de l'étincelle du couvercle (repère du pivot)
 	boxCenter: Vector3, -- centre de la boîte des pièces visibles, couvercle fermé (repère du pivot)
 	metrics: Types.ChestMetrics,
+	-- Pièces repeintes à chaque palier (Config.ChestFinishes) et leur finition d'origine.
+	finish: { { part: BasePart, key: string, color: Color3, material: Enum.Material, reflectance: number } },
+	finishRarity: string,
 }
 
 export type Animated = { target: PVInstance, rest: CFrame } -- pièce ou modèle animé (éclats flottants)
@@ -698,6 +701,7 @@ local function rig(model: Model, rarity: string, source: "Skin" | "Kit" | "Greyb
 	local lidLight: PointLight? = nil
 	local burst = Vector3.new(0, 2.6, 0)
 	local metrics, boxCenter = measure(model)
+	local finish = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -707,6 +711,13 @@ local function rig(model: Model, rarity: string, source: "Skin" | "Kit" | "Greyb
 			local isGlow = d.Name == "Glow" or string.sub(d.Name, -5) == "_Glow"
 			if isGlow then
 				table.insert(glow, d)
+			end
+			local fkey = d:GetAttribute("MET_Key")
+			if typeof(fkey) == "string" and (fkey == "Iron" or fkey == "Brass" or fkey == "Timber") then
+				table.insert(
+					finish,
+					{ part = d, key = fkey, color = d.Color, material = d.Material, reflectance = d.Reflectance }
+				)
 			end
 			local cycle = d:GetAttribute("MET_ColorCycle")
 			if cycle ~= nil then
@@ -767,6 +778,8 @@ local function rig(model: Model, rarity: string, source: "Skin" | "Kit" | "Greyb
 		burst = burst,
 		boxCenter = boxCenter,
 		metrics = metrics,
+		finish = finish,
+		finishRarity = "",
 	}
 end
 
@@ -1057,6 +1070,22 @@ function ArenaScene.Chest(s: Scene, rarity: string): ChestRig
 	model.Parent = s.root
 	s.chests[rarity] = r
 	return r
+end
+
+-- Finition du coffre selon la rareté atteinte (le coffre s'embellit à chaque palier, Mathis 17/12) ; une rareté sans
+-- entrée dans Config.ChestFinishes rend la finition d'origine. N'écrit que si la rareté change.
+function ArenaScene.ChestFinish(r: ChestRig, rarity: string)
+	if r.finishRarity == rarity then
+		return
+	end
+	r.finishRarity = rarity
+	local set = ChestArena.ChestFinishes[rarity]
+	for _, f in r.finish do
+		local o = if set then set[f.key] else nil
+		f.part.Color = if o then o.color else f.color
+		f.part.Material = if o then o.material else f.material
+		f.part.Reflectance = if o then o.reflectance else f.reflectance
+	end
 end
 
 -- Lueur du coffre : éteinte (level 0) ou allumée de la couleur donnée (level 0..1 de MET_OpenBrightness).
