@@ -42,6 +42,9 @@ SOUNDS: dict[str, tuple[str, float, float]] = {
     # Choix de Mathis du 17/12 : ding refuse ; un petit pop doux et rond (bulle) pour chaque client qui paie. 2 consignes.
     "popa": ("Single soft round bubble pop, warm low-mid pitch, gentle, cute, very short, no click, no high pitch, satisfying, game ui", 0.5, 0.6),
     "popb": ("One soft mellow mouth pop sound like a small cork or water droplet plop, warm, round, low pitched, cozy, very short", 0.5, 0.6),
+    # Play du 17/12 : son de remise des skis refuse. Nouveau : skis en bois poses dans des mains gantees + clac franc. 2 consignes.
+    "givea": ("Pair of wooden skis placed firmly into gloved hands, soft leather glove thud then one clean solid wooden clack, warm, close, satisfying, short, no paper, no rustle", 0.7, 0.6),
+    "giveb": ("Two wooden skis knocked together once with a firm satisfying clack, caught by padded gloves, dry, warm, close, short, no rustle", 0.6, 0.6),
     "skis_take": ("Pair of skis lifted off a wooden ski rack, soft wooden clack and light slide, warm, close, short", 0.7, 0.6),
     "skis_give": ("Pair of skis handed over, light metallic tink of ski bindings followed by a tiny cheerful two note chime, warm, short", 1.2, 0.6),
     "pc_on": ("Old computer monitor powering on, soft gentle electric bzzt and tiny warm hum, cozy, short, not harsh", 0.8, 0.6),

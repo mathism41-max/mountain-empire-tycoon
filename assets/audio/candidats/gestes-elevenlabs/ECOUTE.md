@@ -159,3 +159,23 @@ Même méthode et même compte que les 8 autres (Open Cloud par Studio). **Pas b
 |---|---|---|---|
 | `choisis/paiement_pop.ogg` | MET_Paiement_Pop | `rbxassetid://71457701134877` | en cours d'examen (Reviewing) |
 | `choisis/paiement_kaching.ogg` | MET_Paiement_Kaching | `rbxassetid://99971271470114` | en cours d'examen (Reviewing) |
+
+## Remise des skis : nouveau son, candidats à écouter (17/12, soir)
+
+L'ancien son de remise (`geste_skis_remise`) a été refusé au Play. Nouveau : skis en bois posés dans des mains gantées,
+avec un « clac » franc, sans froissement. 6 variantes générées avec 2 consignes (`givea_*`, `giveb_*`),
+**2 présentées**. Tri fait **sur des mesures, pas à l'oreille**. Rien envoyé sur Roblox, rien branché.
+
+`remise_ECOUTE.mp3` : **`remise_v1.mp3` puis `remise_v2.mp3`** (crête ramenée vers -3 dB ; les bruts sont gardés).
+
+| Variante | Crête | Son utile | Hauteur estimée | Coups | Tri |
+|---|---|---|---|---|---|
+| givea v1 → `remise_v2.mp3` | -7,7 dB | 0,10 s | ≈ 490 Hz | 1 | gardée : clac de bois médium, aucune saturation |
+| givea v2 | -4,3 dB | 0,09 s | ≈ 140 Hz | 1 | écartée : très grave, un choc sourd plus qu'un clac |
+| givea v3 | -2,0 dB | 0,07 s | ≈ 310 Hz | 1 | écartée : 91 ms de silence au début, plus courte |
+| giveb v1 | 0,0 dB | 0,05 s | ≈ 1 850 Hz | 1 | écartée : 6 échantillons saturés, la plus aiguë et la plus courte |
+| giveb v2 | -0,3 dB | 0,06 s | ≈ 1 130 Hz | 1 | écartée : presque au maximum, très courte |
+| giveb v3 → `remise_v1.mp3` | -0,1 dB | 0,21 s | ≈ 1 240 Hz | 2 | gardée : la seule en deux temps (pose puis clac), la plus longue ; 1 échantillon saturé, baissée de 3 dB |
+
+Limite : toutes les variantes sont plus courtes que les 0,4 à 0,8 s demandés (0,05 à 0,21 s utiles). Si aucune ne
+convient, relancer avec une consigne en deux temps plus marquée. Hauteur et nombre de coups : estimations grossières.
