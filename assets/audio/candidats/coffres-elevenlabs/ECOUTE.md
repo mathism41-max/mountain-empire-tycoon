@@ -76,3 +76,17 @@ Rien envoyé sur Roblox, rien branché : envoi seulement après le choix et le �
 | diamond | v3 | choisis/coffre_diamond_v3.ogg |
 
 Rien envoyé sur Roblox : envoi seulement après le « oui » de Mathis.
+
+### Envoyés sur Roblox (17/12, 20 h 46, oui de Mathis)
+
+Open Cloud par Studio, type Audio, compte du créateur. Branchés dans Config.ChestArena.Sounds (codé, pas encore vérifié en jeu).
+
+| Fichier | Nom Roblox | Identifiant | Clé du jeu | Modération |
+|---|---|---|---|---|
+| choisis/coffre_whoosh_in_v2.ogg | MET_Chest_WhooshIn | rbxassetid://84283342875823 | WhooshIn | Reviewing |
+| choisis/coffre_ice_crack_v3.ogg | MET_Chest_IceCrack | rbxassetid://129880811534105 | IceCrack | Reviewing |
+| choisis/coffre_rattle_v2.ogg | MET_Chest_Rattle | rbxassetid://99069133915633 | ChestRattle | Reviewing |
+| choisis/coffre_hold_v2.ogg | MET_Chest_Hold | rbxassetid://75167630382367 | Hold | Reviewing |
+| choisis/coffre_item_rise_v2.ogg | MET_Chest_ItemRise | rbxassetid://73065685766399 | ItemRise | Reviewing |
+| choisis/coffre_frost_v2.ogg | MET_Chest_Frost | rbxassetid://111875174092816 | FrostReveal | Reviewing |
+| choisis/coffre_diamond_v3.ogg | MET_Chest_Diamond | rbxassetid://122353114031385 | DiamondReveal | Reviewing |

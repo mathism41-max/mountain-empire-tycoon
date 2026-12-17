@@ -1383,6 +1383,13 @@ local function onEvent(p: Playback, scene: Scene, ev: TimedEvent, t: number)
 	elseif name == "Reveal" then
 		haptic("RevealName")
 		ArenaAudio.Play("RevealSting", 1, plan.rarity)
+		-- Version de l'objet (choix de Mathis du 17/12) : son du givré ou du diamant givré sur la révélation.
+		local variant = plan.request.variant
+		if variant == "DiamondFrost" then
+			ArenaAudio.Play("DiamondReveal")
+		elseif variant == "Frost" then
+			ArenaAudio.Play("FrostReveal")
+		end
 		ArenaAudio.Loop("ItemLoop", 1)
 		p.popAt = t
 	end

@@ -1202,19 +1202,20 @@ local ChestArena: ChestArenaConfig = {
 	FloatPeriod = 3.2,
 	HaloTurnSeconds = 40,
 	-- Sons par moment. `id` VIDE : son pas encore envoyé (emplacement `slot` repris s'il est rempli, sinon silence).
-	-- Bruitages ElevenLabs choisis par Mathis à l'écoute le 17/12 (assets/audio/candidats/coffres-elevenlabs/ECOUTE.md),
+	-- Bruitages ElevenLabs choisis par Mathis à l'écoute le 17/12 (assets/audio/candidats/coffres-elevenlabs/ECOUTE.md ;
+	-- 7 moments muets choisis le soir et envoyés avec son oui : aspiration, glace, tremblements, souffle, objet, givré, diamant),
 	-- joués à leur vitesse d'origine (pitch 1, comme à l'écoute) ; la montée voulue passe par l'argument de Play (palier,
 	-- tic, déplacement entre les portes).
 	Sounds = table.freeze({
-		WhooshIn = cue("", "", 0.6, 1, false, "Whoosh"), -- aspiration à l'appui
-		IceCrack = cue("", "", 0.5, 1, false, "Ice"), -- la ligne de glace se fend
+		WhooshIn = cue("rbxassetid://84283342875823", "", 0.6, 1, false, "Whoosh"), -- aspiration à l'appui
+		IceCrack = cue("rbxassetid://129880811534105", "", 0.5, 1, false, "Ice"), -- la ligne de glace se fend
 		CaveAmbience = cue("rbxassetid://138631457826631", "", 0.35, 1, true),
 		ChestDrop = cue("rbxassetid://98056187735183", "", 0.6, 1, false, "Drop"),
 		ChestImpact = cue("rbxassetid://123272833675918", "", 0.8, 1),
-		ChestRattle = cue("", "", 0.3, 0.55, false, "Drop"), -- coups sourds, plus aigus à chaque tremblement
+		ChestRattle = cue("rbxassetid://99069133915633", "", 0.35, 1), -- coups sourds, plus aigus à chaque tremblement
 		Pulse = cue("rbxassetid://107867791855080", "", 0.4, 1, true), -- battement grave pendant la montée
 		Palier = cue("rbxassetid://113148460903768", "", 0.6, 1, false, "Ding"), -- un ton plus haut à chaque palier
-		Hold = cue("", "", 0.5, 0.7, false, "Ice"), -- souffle retenu avant un palier
+		Hold = cue("rbxassetid://75167630382367", "", 0.25, 1), -- souffle retenu avant un palier
 		FalseEnd = cue("rbxassetid://130298462174669", "", 0.5, 1, false, "Whoosh"), -- tout retombe
 		Restart = cue("rbxassetid://139337107009472", "", 0.9, 1, false, "Lid"), -- ça repart d'un cran
 		CounterTick = cue("rbxassetid://104032534726424", "", 0.25, 1, false, "Tick"), -- le compteur grimpe
@@ -1225,7 +1226,9 @@ local ChestArena: ChestArenaConfig = {
 		DoorMove = cue("rbxassetid://104032534726424", "", 0.15, 1), -- tic v3 du compteur, plus doux (plus l'ancien coup de bois)
 		DoorPick = cue("rbxassetid://104373591694528", "", 0.7, 1, false, "Ding"),
 		LidBurst = cue("rbxassetid://110390534666491", "", 0.7, 1, false, "Lid"), -- le couvercle (ou la porte) s'ouvre
-		ItemRise = cue("", "", 0.5, 1.2, false, "Whoosh"),
+		ItemRise = cue("rbxassetid://73065685766399", "", 0.5, 1),
+		FrostReveal = cue("rbxassetid://111875174092816", "", 0.8, 1), -- révélation d'un objet givré
+		DiamondReveal = cue("rbxassetid://122353114031385", "", 0.9, 1), -- révélation d'un diamant givré
 		RevealSting = cue("", "", 1.0, 1),
 		ItemLoop = cue("", "", 0.3, 1, true),
 	}),
