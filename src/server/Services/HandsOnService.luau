@@ -27,10 +27,13 @@
 -- - Lot 5, les prix du début (note du 17/12) : après la verte A, le PC vend UN achat à la fois, dans l'ordre de la
 --   Config (verte B, porter 4 paires, skis neufs, 2e râtelier), puis Léa, puis la verte C après son niveau 1. Même
 --   appui (CounterServe, aucune donnée du client) : HandsOnRules.Press dit l'achat et son prix (Config), l'achat est
---   inscrit dans l'état de la SESSION (HandsOnRules.Buy) AVANT le débit (EconomyService.TryDebit, raison "Step"),
---   défait si le débit est refusé. AUCUNE clé de sauvegarde : ces achats ne survivent pas à la session (la
---   Location n'existe pas encore dans la station au début : aucune ligne d'amélioration existante ne peut les
---   porter ; les vertes B et C sont des tracés provisoires, un ruban au sol). Effets : ce que paie chaque client
+--   inscrit dans l'état de la session (HandsOnRules.Buy) ET dans la sauvegarde AVANT le débit
+--   (EconomyService.TryDebit, raison "Step"), les deux défaits si le débit est refusé. Sauvegarde (accord du
+--   créateur du 2026-12-17) : champ FACULTATIF `handsOn` de Types/PlayerData (UN entier = nombre d'achats dans
+--   l'ordre figé, Utilities/HandsOnSave), écrit ici seulement, par le profil chargé (PlayerDataService.GetProfile,
+--   MarkDirty) ; sans profil chargé, aucun achat. À la reconnexion (interrupteur allumé), `restore` remet les achats
+--   et leurs effets (prix par client, portée, 2e râtelier, tracés B et C) sans cinématique, sans annonce d'achat et
+--   sans aucun mouvement d'argent. Interrupteur éteint : ce service ne démarre pas, le champ reste tel quel. Effets : ce que paie chaque client
 --   (StampEach, SkisEach), la portée, un 2e râtelier posé près du tapis, les skis du râtelier qui changent de
 --   couleur. Le trait de Léa (stocké comme avant par CrewService.Train) rend le forfait plus cher.
 --   L'ordinateur (PC) : objet du décor en pièces simples près du tapis (place : HandsOnRules.Places), éteint au
@@ -60,6 +63,7 @@
 --   HandsOnService.Register(commands, resolvePlayer, noPlayer) / HandsOnService.Help   -- MET_Debug
 
 local Debris = game:GetService("Debris")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -68,10 +72,12 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local Format = require(Shared.Utilities.Format)
 local HandsOnRules = require(Shared.Utilities.HandsOnRules)
+local HandsOnSave = require(Shared.Utilities.HandsOnSave)
 local HandsOnStart = require(Shared.Config.HandsOnStart)
 local HeritageConfig = require(Shared.Config.HeritageCinematic)
 local NewStart = require(Shared.Config.NewStart)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
+local PlayerData = require(Shared.Types.PlayerData)
 local R15Rules = require(Shared.Utilities.R15Rules)
 local World = require(Shared.Config.World)
 
@@ -86,6 +92,7 @@ local LiftService = require(script.Parent.LiftService)
 local MovementService = require(script.Parent.MovementService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PadService = require(script.Parent.PadService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
 local SlopeService = require(script.Parent.SlopeService)
 local ValleyService = require(script.Parent.ValleyService)
 
@@ -165,6 +172,7 @@ type Session = {
 	pcStuds: Vector2, -- plan local, studs
 	rack2Studs: Vector2, -- plan local, studs : place du 2e râtelier (compte seulement une fois acheté)
 	offerPrice: number, -- prix de l'achat proposé sur la Carte (0 : rien ou offert)
+	restored: boolean, -- achats sauvegardés relus (une fois, dès que le profil est chargé)
 	leaveSideStuds: Vector2,
 	slopeEnds: { Vector2 }, -- plan local, studs : les deux bouts du tracé de la piste verte
 	pcScreen: BasePart?,
@@ -720,6 +728,7 @@ local function start(player: Player, index: number): Session?
 		pcStuds = metersToStuds(places.pc),
 		rack2Studs = metersToStuds(places.rack2),
 		offerPrice = 0,
+		restored = false,
 		leaveSideStuds = metersToStuds(places.leaveSide),
 		slopeEnds = slopeEnds,
 		pcScreen = pcScreen,
@@ -845,14 +854,17 @@ local function buildRibbon(session: Session, name: string, path: { Vector2 }): (
 end
 
 -- L'achat se voit en ville (pièces simples provisoires, session seulement).
-local function showPurchase(player: Player, session: Session, item: string)
+-- `quiet` (reprise à la reconnexion) : rien n'est préparé pour la mini-cinématique du client.
+local function showPurchase(player: Player, session: Session, item: string, quiet: boolean?)
 	local folder = session.folder
 	if item == "GreenB" or item == "GreenC" then
 		local path = if item == "GreenB" then HandsOnStart.GreenBPath else HandsOnStart.GreenCPath
 		local top, bottom = buildRibbon(session, item, path)
-		-- Bouts de la piste achetée, pour la mini-cinématique du client (posés avant le compteur d'achats).
-		folder:SetAttribute("SceneTop", top)
-		folder:SetAttribute("SceneBottom", bottom)
+		if not quiet then
+			-- Bouts de la piste achetée, pour la mini-cinématique du client (posés avant le compteur d'achats).
+			folder:SetAttribute("SceneTop", top)
+			folder:SetAttribute("SceneBottom", bottom)
+		end
 	elseif item == "Rack2" then
 		local at = session.points.rack2
 		if at then
@@ -868,7 +880,30 @@ local function showPurchase(player: Player, session: Session, item: string)
 			end
 		end
 	end
-	log(player, `achat montré en ville : {item}`)
+	log(player, `achat montré en ville : {item}{if quiet then " (retrouvé)" else ""}`)
+end
+
+-- Achats sauvegardés (champ `handsOn`) : lus UNE fois par session, dès que le profil est chargé. Les achats et leurs
+-- effets sont remis (état, portée, 2e râtelier, skis, tracés) ; aucun argent, aucun compteur d'achat, aucune scène.
+local function restore(player: Player, session: Session)
+	if session.restored then
+		return
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil then
+		return -- profil pas encore chargé : nouvel essai au pas suivant (aucun achat possible d'ici là)
+	end
+	session.restored = true
+	local steps = HandsOnSave.Decode(profile.Data.handsOn)
+	if steps <= 0 then
+		return
+	end
+	session.state = HandsOnRules.Restore(session.state, steps)
+	for index = 1, steps do
+		showPurchase(player, session, HandsOnSave.Order[index], true)
+	end
+	log(player, `achats retrouvés : {steps} ({table.concat(HandsOnSave.Order, ", ", 1, steps)})`)
+	publish(player, session)
 end
 
 -- UN seul crédit pour tout le groupe : tout ou rien, jamais un client payé deux fois (l'état a déjà avancé).
@@ -911,18 +946,29 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 	if outcome.kind == "Buy" and outcome.item ~= nil and outcome.item ~= "GreenSlope" then
 		-- Lot 5 : achat de la liste (état de session). Inscrit AVANT le débit, défait si le débit est refusé.
 		local item, price = outcome.item, outcome.price or 0
+		local profile = PlayerDataService.GetProfile(player)
+		if profile == nil or not session.restored then
+			log(player, `achat au PC refusé ({item} : profil pas chargé)`)
+			return { kind = "None", cents = 0, count = 0, ids = {}, reason = "NoProfile" }
+		end
 		local owned = HandsOnRules.Buy(after, item)
-		if owned == after then
-			log(player, `achat au PC refusé ({item} : déjà fait ou inconnu)`)
+		local steps = HandsOnSave.Steps(owned.bought)
+		local stepsBefore = HandsOnSave.Decode(profile.Data.handsOn)
+		if owned == after or steps <= stepsBefore then
+			log(player, `achat au PC refusé ({item} : déjà fait, inconnu ou hors de l'ordre)`)
 			return { kind = "None", cents = 0, count = 0, ids = {}, reason = "Owned" }
 		end
+		-- État AVANT argent, sans rien qui cède la main : session et sauvegarde notées, puis le débit ; refusé : défait.
 		session.state = owned
+		profile.Data.handsOn = steps
 		if not EconomyService.TryDebit(player, price, "Step") then
 			session.state = after
+			profile.Data.handsOn = stepsBefore
 			log(player, `achat au PC refusé ({item} : débit de {price} refusé)`)
 			return { kind = "None", cents = 0, count = 0, ids = {}, reason = "Funds" }
 		end
-		log(player, `achat au PC : {item}, -{price} (session)`)
+		PlayerDataService.MarkDirty(player)
+		log(player, `achat au PC : {item}, -{price} (sauvegardé : {steps} achat(s))`)
 		showPurchase(player, session, item)
 		player:SetAttribute(ATTR.BuyItem, item)
 		publish(player, session) -- l'offre suivante est publiée AVANT le compteur d'achats
@@ -1500,6 +1546,49 @@ local function prove(player: Player): Reply
 		end
 	end
 
+	-- 5. Sauvegarde des achats (champ `handsOn`) : ce qui est noté dans le profil, puis une relecture COMME AU
+	-- CHARGEMENT (forme disque, aller-retour JSON, PlayerData.Migrate, HandsOnRules.Restore) sur une COPIE : rien n'est
+	-- écrit, aucun DataStore n'est touché, aucun argent ne bouge.
+	do
+		local profile = PlayerDataService.GetProfile(player)
+		local current = sessions[player]
+		if profile == nil or current == nil then
+			note(false, "sauvegarde : profil ou session absents")
+		else
+			local had = balance()
+			local steps = HandsOnSave.Steps(current.state.bought)
+			note(
+				profile.Data.handsOn == steps,
+				`sauvegarde : handsOn = {tostring(profile.Data.handsOn)} (attendu {steps})`
+			)
+			local ok, why = pcall(function()
+				local disk = HttpService:JSONDecode(HttpService:JSONEncode((PlayerData.Encode(profile.Data))))
+				note(disk.ho == (if steps > 0 then steps else nil), `forme disque : ho = {tostring(disk.ho)}`)
+				local back, err, _, corrections = PlayerData.Migrate(disk, os.time())
+				assert(back, `relecture refusée ({tostring(err)})`)
+				note(back.handsOn == steps, `relu comme au chargement : handsOn = {back.handsOn}`)
+				local fixed = 0
+				for _, correction in corrections do
+					if correction.field == "handsOn" then
+						fixed += 1
+					end
+				end
+				note(fixed == 0, "relecture sans correction du champ")
+				local again = HandsOnRules.Restore(HandsOnRules.New(os.clock()), back.handsOn)
+				local _, level = leaInfo(player)
+				note(
+					boughtList(again.bought) == boughtList(current.state.bought)
+						and again.carryMax == current.state.carryMax
+						and HandsOnRules.StampEach(again.bought, level) == stamp
+						and HandsOnRules.SkisEach(again.bought) == skis,
+					`reprise : mêmes achats ({boughtList(again.bought)}), portée {again.carryMax}, un client paie {stamp} + {skis}`
+				)
+			end)
+			note(ok, `relecture comme au chargement sans erreur{if ok then "" else ` : {tostring(why)}`}`)
+			note(balance() == had, "la relecture ne crédite ni ne débite rien")
+		end
+	end
+
 	local total = balance() - start
 	note(total == wanted, `total de la preuve {total} (attendu {wanted}) : aucune prime, aucun argent parasite`)
 
@@ -1539,6 +1628,19 @@ local function step(player: Player, now: number)
 		if session == nil then
 			return
 		end
+	end
+	-- Achats sauvegardés : relus une fois. Ensuite, si la sauvegarde ne dit plus la même chose que la session (profil
+	-- d'essai remis à neuf en Studio), la session repart de la sauvegarde au pas suivant.
+	restore(player, session)
+	local profile = PlayerDataService.GetProfile(player)
+	if
+		session.restored
+		and profile ~= nil
+		and HandsOnSave.Decode(profile.Data.handsOn) ~= HandsOnSave.Steps(session.state.bought)
+	then
+		log(player, "achats de la session différents de la sauvegarde : la session repart")
+		stop(player)
+		return
 	end
 	-- Affichage seulement (prix grisé au PC) : l'achat relit le solde. Sans effet si la valeur ne change pas.
 	player:SetAttribute(ATTR.PcAfford, (EconomyService.GetBalance(player) or 0) >= session.offerPrice)

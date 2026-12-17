@@ -238,6 +238,7 @@ local EXPECTED_SPECS = {
 	"NoveltyQueue.spec",
 	"NewStartUi.spec", -- 2026-12-11 : tour de la place, répliques N1-N10 de Marcel, interface bouton par bouton
 	"GuideSeen.spec",
+	"HandsOnSave.spec", -- 2026-12-17 : achats du début sauvegardés (champ facultatif `handsOn` / `ho`)
 	"BuyAll.spec", -- 2026-12-11 : DEC-144 point 4, « Tout acheter » par ligne (UpgradeRules.PlanBuyAll, Remote StepBuyAll)
 	"TrialProfile.spec", -- 2026-12-11 : profil d'essai de Studio, le reset du nouveau début refuse le vrai profil
 	"NextAction.spec",

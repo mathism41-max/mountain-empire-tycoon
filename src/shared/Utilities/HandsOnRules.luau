@@ -39,6 +39,7 @@
 --   Lot 5, prix du début (tout au PC, dans l'ordre de Config.ShopOrder, puis Léa, puis la verte C) :
 --   ShopOffer(bought, leaLevel), ShopPrice(item), ShopKind(item), ChainDone(bought), Buy(state, item),
 --   StampEach(bought, leaLevel), SkisEach(bought), Advised(mapOffer, teamSelling). Achats de SESSION (State.bought).
+--   Restore(state, steps) : achats retrouvés à la reconnexion (champ `handsOn`, Utilities/HandsOnSave).
 --   HandsOnRules.Spawn(state, now, count): (State, { Event }?) -- arrivée forcée (preuve MET_Debug), places libres seulement
 --   HandsOnRules.Press(state, now, where, context?): (State, Outcome)
 --   HandsOnRules.PcLit(repaired, slopeOpen): boolean / HandsOnRules.PcOffer(slopeOpen): string?
@@ -48,9 +49,20 @@
 --   HandsOnRules.Places(counter, mat, rental): Places        -- points des clients et du râtelier (mètres)
 --   HandsOnRules.Prompt(view, where): PromptOffer?           -- invite à montrer (client, affichage seulement)
 
+local HandsOnSave = require(script.Parent.HandsOnSave)
 local HandsOnStart = require(script.Parent.Parent.Config.HandsOnStart)
 
 local HandsOnRules = {}
+
+-- L'ordre des achats de la Config doit rester celui de la sauvegarde (Utilities/HandsOnSave.Order, FIGÉ) : la liste du
+-- PC d'abord, la verte C en dernier. Changer l'ordre de la Config changerait le sens des parties déjà sauvegardées.
+for index, id in HandsOnStart.ShopOrder do
+	assert(HandsOnSave.Order[index] == id, `[HandsOnRules] ordre de {id} différent de celui de la sauvegarde`)
+end
+assert(
+	HandsOnSave.Order[#HandsOnStart.ShopOrder + 1] == "GreenC" and HandsOnSave.MaxSteps == #HandsOnStart.ShopOrder + 1,
+	"[HandsOnRules] la verte C doit être le dernier achat sauvegardé"
+)
 
 export type Phase = "Arriving" | "WaitStamp" | "WaitSkis" | "Leaving"
 export type Bought = { [string]: boolean }
@@ -308,6 +320,16 @@ function HandsOnRules.Advised(mapOffer: string?, teamSelling: boolean): "Map" | 
 		return "Map"
 	end
 	return if teamSelling then "Team" else nil
+end
+
+-- Achats retrouvés à la reconnexion (champ `handsOn` de la sauvegarde, Utilities/HandsOnSave) : les achats et leur
+-- effet immédiat (portée) sont remis dans l'état, sans argent ni événement. Valeur illisible : rien acheté.
+function HandsOnRules.Restore(state: State, steps: unknown): State
+	local after = table.clone(state)
+	local bought = HandsOnSave.Bought(steps)
+	after.bought = bought
+	after.carryMax = if bought.Carry4 then math.max(state.carryMax, HandsOnStart.CarryPairsMax) else state.carryMax
+	return after
 end
 
 -- Achat proposé au PC : la verte A tant qu'elle n'est pas ouverte, puis la liste du lot 5. nil : rien à vendre.

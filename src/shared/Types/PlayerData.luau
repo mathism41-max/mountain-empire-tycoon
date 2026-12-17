@@ -17,6 +17,7 @@ local CommunityRules = require(script.Parent.Parent.Utilities.CommunityRules)
 local Economy = require(script.Parent.Parent.Config.Economy)
 local EconomyRules = require(script.Parent.Parent.Utilities.EconomyRules)
 local GuideSeenRules = require(script.Parent.Parent.Utilities.GuideSeenRules)
+local HandsOnSave = require(script.Parent.Parent.Utilities.HandsOnSave)
 local Heritage = require(script.Parent.Heritage)
 local HeritageRules = require(script.Parent.Parent.Utilities.HeritageRules)
 local Limits = require(script.Parent.Parent.Config.Limits)
@@ -215,6 +216,12 @@ export type PlayerData = {
 	-- `gd`, écrite seulement si un guide est vu. Champ FACULTATIF ajouté SANS changer de schéma (comme `reach`) : un
 	-- serveur plus ancien l'ignore (un guide revient une fois, sans autre effet). Propriétaire : GuideSeenService.
 	guides: GuideSeenRules.Words,
+	-- Nouvelle boucle du début, lot 5 (accord du créateur du 2026-12-17 ; Utilities/HandsOnSave) : achats du début
+	-- faits au PC, UN entier 0..HandsOnSave.MaxSteps (nombre d'achats dans l'ordre figé). Clé disque `ho`, écrite
+	-- seulement si > 0. Champ FACULTATIF ajouté SANS changer de schéma (comme `guides`) : une partie d'avant est relue
+	-- à 0 sans correction ; un serveur plus ancien l'ignore. Propriétaire : HandsOnService (interrupteur
+	-- Features.HandsOnStart allumé seulement ; éteint : gardé tel quel, lu par personne).
+	handsOn: number,
 }
 
 -- Forme sur disque : identique sauf la station, codée par StationCodec.
@@ -275,6 +282,7 @@ export type EncodedPlayerData = {
 	processedPurchases: { [string]: number },
 	rc: { [string]: number }?, -- DEC-148 (CommunityRules.Encode) : absent = valeurs par défaut
 	gd: { number }?, -- DEC-157 (GuideSeenRules.Encode) : absent = aucun guide vu
+	ho: number?, -- lot 5 de la boucle du début (HandsOnSave.Encode) : absent = rien acheté
 }
 
 -- Verrou de session posé par le serveur qui détient le profil.
@@ -1081,6 +1089,7 @@ function PlayerData.Default(now: number): PlayerData
 		processedPurchases = {},
 		reach = CommunityRules.Defaults(),
 		guides = GuideSeenRules.New(),
+		handsOn = 0,
 	}
 end
 
@@ -1339,6 +1348,15 @@ local function reconcile(
 			corrected = "écartées",
 		})
 	end
+	-- Lot 5 de la boucle du début : `ho` (absent -> 0 sans correction ; illisible -> 0, hors bornes -> borné, compté).
+	local handsOn, handsOnFixed = HandsOnSave.Decode(raw.ho)
+	if handsOnFixed > 0 then
+		table.insert(corrections, {
+			field = "handsOn",
+			original = tostring(raw.ho),
+			corrected = handsOn,
+		})
+	end
 	-- v23 / v24 : bilan de la conversion du catalogue v7 (champ transitoire de toCatalogV7, jamais sauvegardé).
 	local catalogV7 = raw._catalogV7
 	if typeof(catalogV7) == "table" then
@@ -1549,6 +1567,7 @@ local function reconcile(
 		processedPurchases = purchases,
 		reach = reach,
 		guides = guides,
+		handsOn = handsOn,
 	}
 	return data, dropped, corrections
 end
@@ -1714,6 +1733,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number, { stri
 		processedPurchases = table.clone(data.processedPurchases),
 		rc = CommunityRules.Encode(data.reach),
 		gd = GuideSeenRules.Encode(data.guides),
+		ho = HandsOnSave.Encode(data.handsOn),
 	},
 		dropped,
 		nonFinite
