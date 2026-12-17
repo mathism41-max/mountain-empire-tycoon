@@ -14,12 +14,14 @@
 --     clients qui attendent le tampon (StampCents chacun) ;
 --     au râtelier, "Take" : autant de paires que de clients qui attendent leurs skis, moins celles déjà portées, dans
 --     la limite de la portée (`carryMax`, CarryPairs au départ ; un achat l'augmentera plus tard).
--- - Lot 3, l'ordinateur (PC) : éteint au départ, il s'allume après le 1er client servi en entier (`served`), ou tout de
---   suite si la piste est déjà ouverte. Un appui au PC = "Buy" : son SEUL achat, la piste verte (SlopePriceCents),
---   refusé s'il est éteint ("PcOff"), si la piste est déjà ouverte ("Owned") ou sans assez d'argent ("Funds"). Les
---   règles ne débitent rien : le serveur passe par le chemin de la plaque (PadService), qui inscrit l'achat avant
---   l'argent. Piste ouverte : chaque client paie × SlopePayFactor. « Piste ouverte » se DÉDUIT de l'état existant
---   (`Context.slopeOpen`, lu par le serveur) ; rien n'est stocké ici.
+-- - Lot 3, ordre du créateur (17/12) : 1. le joueur RÉPARE le téléski (boulon) ; 2. l'ordinateur (PC) s'allume ;
+--   3. il y pose la 1re piste verte, offerte ; 4. seulement alors les clients arrivent. Les trois étapes se DÉDUISENT
+--   de l'état existant, lu par le serveur (`Context.repaired`, `Context.slopeOpen`) : rien n'est stocké ici, et un
+--   profil qui revient reprend à la bonne étape (Stage).
+--   Un appui au PC = "Buy" : son SEUL achat, la piste verte (SlopePriceCents, 0 = offerte), refusé s'il est éteint
+--   ("PcOff"), si la piste est déjà ouverte ("Owned") ou sans assez d'argent ("Funds" : CanBuy, gardé pour les
+--   achats payants à venir). Les règles ne débitent rien : le serveur passe par le chemin de la plaque (PadService),
+--   qui inscrit l'achat avant l'argent. Aucune arrivée tant que la piste n'est pas ouverte (Tick, `arrivalsOpen`).
 -- - Anti-répétition : deux appuis sont séparés d'au moins PressMinSeconds ; et chaque client ne paie qu'UNE fois le
 --   tampon et UNE fois les skis (sa phase avance avant le paiement : un appui en double trouve la phase suivante).
 -- - Tout est état de SESSION (rien de sauvegardé).
@@ -27,10 +29,14 @@
 --
 -- API :
 --   HandsOnRules.New(now, carryMax?): State
---   HandsOnRules.Tick(state, now): (State, { Event }?)      -- nil et le MÊME état si rien ne change
+--   HandsOnRules.Tick(state, now, arrivalsOpen?): (State, { Event }?)   -- nil et le MÊME état si rien ne change
+--   HandsOnRules.OpenArrivals(state, now): State             -- la piste vient d'être posée : 1er client bientôt
+--   HandsOnRules.Stage(repaired, slopeOpen): "Repair" | "Pc" | "Customers"
+--   HandsOnRules.BoltPending(input): boolean                 -- réparation proposée (lu par HeritageCinematic)
+--   HandsOnRules.CanBuy(price, balance, lit, item): (boolean, string?)
 --   HandsOnRules.Spawn(state, now, count): (State, { Event }?) -- arrivée forcée (preuve MET_Debug), places libres seulement
 --   HandsOnRules.Press(state, now, where, context?): (State, Outcome)
---   HandsOnRules.PcLit(state, slopeOpen): boolean / HandsOnRules.PcOffer(slopeOpen): string? / HandsOnRules.PayFactor(slopeOpen): number
+--   HandsOnRules.PcLit(repaired, slopeOpen): boolean / HandsOnRules.PcOffer(slopeOpen): string?
 --   HandsOnRules.Count(state): Counts
 --   HandsOnRules.GroupSize(elapsed): number
 --   HandsOnRules.Where(feet?, counterMat, rack): Where       -- places du joueur (studs, plan local de la vallée)
@@ -61,11 +67,13 @@ export type State = {
 	carryMax: number, -- portée (paires)
 	lastPressAt: number?, -- dernier appui pris en compte (anti-répétition)
 	paidCents: number, -- total payé dans la session (diagnostic)
-	served: number, -- clients servis en entier dans la session (le PC s'allume au 1er)
+	served: number, -- clients servis en entier dans la session (diagnostic)
 }
 
--- Ce que le serveur lit ailleurs au moment de l'appui : piste ouverte (état existant) et solde du joueur.
-export type Context = { slopeOpen: boolean, balance: number }
+-- Ce que le serveur lit ailleurs au moment de l'appui : téléski réparé et piste ouverte (état existant), solde.
+export type Context = { slopeOpen: boolean, balance: number, repaired: boolean? }
+
+export type Stage = "Repair" | "Pc" | "Customers"
 
 export type Counts = { arriving: number, stamp: number, skis: number, leaving: number }
 
@@ -132,14 +140,49 @@ function HandsOnRules.UnpaidObjective(id: unknown): boolean
 	return typeof(id) == "string" and table.find(HandsOnStart.UnpaidObjectives, id) ~= nil
 end
 
--- Piste ouverte : chaque client paie × SlopePayFactor.
-function HandsOnRules.PayFactor(slopeOpen: boolean): number
-	return if slopeOpen then HandsOnStart.SlopePayFactor else 1
+-- Étape du début, déduite de l'état existant : réparer le téléski, puis le PC (poser la piste), puis les clients.
+-- Piste déjà ouverte : les clients, quoi qu'il en soit du téléski (profil d'avant).
+function HandsOnRules.Stage(repaired: boolean, slopeOpen: boolean): Stage
+	if slopeOpen then
+		return "Customers"
+	end
+	return if repaired then "Pc" else "Repair"
 end
 
--- Le PC est allumé après le 1er client servi en entier, ou si la piste est déjà ouverte (profil qui revient).
-function HandsOnRules.PcLit(state: State, slopeOpen: boolean): boolean
-	return slopeOpen or state.served >= 1
+-- Le PC est allumé dès que le téléski est réparé (et le reste ensuite).
+function HandsOnRules.PcLit(repaired: boolean, slopeOpen: boolean): boolean
+	return HandsOnRules.Stage(repaired, slopeOpen) ~= "Repair"
+end
+
+-- Réparation du téléski proposée tout de suite (sans attendre le café de l'ancien début) : Réveil en cours,
+-- « L'héritage » pas encore marquée (c'est elle qui dit « réparé »), téléski pas encore accordé.
+export type BoltInput = { awakening: boolean, heritageSeen: boolean, liftGranted: boolean }
+
+function HandsOnRules.BoltPending(input: BoltInput): boolean
+	return input.awakening and not input.heritageSeen and not input.liftGranted
+end
+
+-- Achat au PC permis ? Refus : "PcOff", "Owned" (rien à vendre), "Funds". Un prix de 0 (offert) passe toujours.
+function HandsOnRules.CanBuy(price: number, balance: number, lit: boolean, item: string?): (boolean, string?)
+	if not lit then
+		return false, "PcOff"
+	end
+	if item == nil then
+		return false, "Owned"
+	end
+	if not finite(price) or price < 0 or not finite(balance) or balance < price then
+		return false, "Funds"
+	end
+	return true, nil
+end
+
+-- La piste vient d'être posée : le 1er client arrive AfterSlopeArrivalSeconds plus tard, et la cadence (clients par
+-- 2 après GroupAfterSeconds) se compte à partir de maintenant.
+function HandsOnRules.OpenArrivals(state: State, now: number): State
+	local after = table.clone(state)
+	after.startedAt = now
+	after.nextArrivalAt = now + HandsOnStart.AfterSlopeArrivalSeconds
+	return after
 end
 
 -- Seul achat du PC : la piste verte, tant qu'elle n'est pas ouverte. nil : rien à vendre pour l'instant.
@@ -198,7 +241,8 @@ local function add(after: State, now: number, count: number, events: { Event })
 end
 
 -- Fait avancer ce qui dépend du temps (marches, arrivées). Renvoie le MÊME état (et nil) si rien ne change.
-function HandsOnRules.Tick(state: State, now: number): (State, { Event }?)
+-- `arrivalsOpen` (faux : aucune arrivée, la piste n'est pas encore ouverte ; absent = vrai).
+function HandsOnRules.Tick(state: State, now: number, arrivalsOpen: boolean?): (State, { Event }?)
 	if not finite(now) then
 		return state, nil
 	end
@@ -226,7 +270,7 @@ function HandsOnRules.Tick(state: State, now: number): (State, { Event }?)
 		end
 	end
 	-- Arrivée due : seulement s'il reste une place (sinon elle attend, et part dès qu'une place se libère).
-	if now >= state.nextArrivalAt and freeSlot((after or state).customers) ~= nil then
+	if arrivalsOpen ~= false and now >= state.nextArrivalAt and freeSlot((after or state).customers) ~= nil then
 		local current = edit()
 		add(current, now, HandsOnRules.GroupSize(now - state.startedAt), events)
 		-- Cadence d'arrivée en arrivée : la suivante est due ArrivalSeconds après CELLE-CI.
@@ -269,17 +313,12 @@ function HandsOnRules.Press(state: State, now: number, where: Where, context: Co
 	after.lastPressAt = now
 	local slopeOpen = context ~= nil and context.slopeOpen
 	if where.atPc and not where.atCounter and not where.atRack then
-		if not HandsOnRules.PcLit(state, slopeOpen) then
-			return none(after, "PcOff")
-		end
+		local lit = HandsOnRules.PcLit(context ~= nil and context.repaired == true, slopeOpen)
 		local item = HandsOnRules.PcOffer(slopeOpen)
-		if item == nil then
-			return none(after, "Owned")
-		end
 		local price = HandsOnStart.SlopePriceCents
-		local balance = if context then context.balance else 0
-		if not finite(balance) or balance < price then
-			return none(after, "Funds")
+		local allowed, reason = HandsOnRules.CanBuy(price, if context then context.balance else 0, lit, item)
+		if not allowed or item == nil then
+			return none(after, reason or "Owned")
 		end
 		return after, { kind = "Buy", cents = 0, count = 1, ids = {}, price = price, item = item }
 	end
@@ -316,7 +355,7 @@ function HandsOnRules.Press(state: State, now: number, where: Where, context: Co
 		return none(after, if counts.skis > 0 then "NeedSkis" else "NoCustomer")
 	end
 	local each = if giving then HandsOnStart.SkisCents else HandsOnStart.StampCents
-	local cents = #ids * each * HandsOnRules.PayFactor(slopeOpen)
+	local cents = #ids * each
 	if giving then
 		after.carrying = state.carrying - #ids
 		after.served = state.served + #ids

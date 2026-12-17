@@ -56,6 +56,7 @@ local World = require(Shared.Config.World)
 
 local CinematicService = require(script.Parent.CinematicService)
 local CrewService = require(script.Parent.CrewService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -453,7 +454,15 @@ function NewStartService.Start()
 		if settings and settings.cinematics == SettingsTypes.Enums.Cinematics.Off then
 			state.acked = true
 		end
-		print(`[NewStart] {player.UserId} : téléski réparé, cinématique « L'héritage » lancée (DEC-145)`)
+		-- Nouvelle boucle du début (Features.HandsOnStart éteint par défaut) : aucune cinématique n'est lancée à la
+		-- réparation, donc aucun accusé à attendre : le téléski est accordé dès que la piste existe (essais toutes les 2 s).
+		if FeatureGate.IsOn("HandsOnStart", player) then
+			state.acked = true
+		end
+		local what = if FeatureGate.IsOn("HandsOnStart", player)
+			then "boucle à la main : téléski accordé dès que la piste existe"
+			else "cinématique « L'héritage » lancée (DEC-145)"
+		print(`[NewStart] {player.UserId} : téléski réparé, {what}`)
 		local ok, err = pcall(check, player)
 		if not ok then
 			warn(`[NewStart] {err}`)

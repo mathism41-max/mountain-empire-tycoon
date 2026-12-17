@@ -65,7 +65,10 @@ local SceneEarningsRules = require(Shared.Utilities.SceneEarningsRules)
 local Signal = require(Shared.Utilities.Signal)
 local World = require(Shared.Config.World)
 
+local HandsOnRules = require(Shared.Utilities.HandsOnRules)
+
 local CinematicService = require(script.Parent.CinematicService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local EconomyService = require(script.Parent.EconomyService)
 local LiftService = require(script.Parent.LiftService)
 local MovementService = require(script.Parent.MovementService)
@@ -116,6 +119,15 @@ local function pendingOf(player: Player): boolean
 	end
 	local data = profile.Data
 	local onboarding = (data :: any).onboarding
+	if NewStartLayout.IsOn() and FeatureGate.IsOn("HandsOnStart", player) then
+		-- Nouvelle boucle du début (Features.HandsOnStart éteint par défaut ; ordre du créateur du 17/12) : la
+		-- réparation est proposée TOUT DE SUITE (sans attendre le café), tant qu'elle n'est pas faite.
+		return HandsOnRules.BoltPending({
+			awakening = onboarding ~= nil and PadRules.IsActive(onboarding),
+			heritageSeen = CinematicService.HasSeen(player, HeritageConfig.SeenId),
+			liftGranted = onboarding ~= nil and onboarding.pads[NewStartProgression.GrantPad] ~= nil,
+		})
+	end
 	if NewStartLayout.IsOn() then
 		-- DEC-145 : après le café, avant le téléski (« Heritage » vu = réparation faite, écrit par repair()).
 		return NewStartProgression.BoltPending({
@@ -256,6 +268,15 @@ local function repair(player: Player, token: OwnedRun.Token): (boolean, string?)
 	end
 	local count = lampCount(player)
 	fire(player, { kind = "HeritageRepaired", count = count })
+	if FeatureGate.IsOn("HandsOnStart", player) then
+		-- Nouvelle boucle du début : la réparation joue son plan rapproché chez le client
+		-- (Controllers/HandsOnRepairController) et NE lance PAS « L'héritage » (aucun ordre, aucune fenêtre de bilan).
+		-- Le signal part quand même : NewStartService accorde le téléski dès que la piste existe.
+		repairing[player] = nil
+		print(`[HeritageCinematic] {player.UserId} : boucle à la main, cinématique « L'héritage » non lancée`)
+		HeritageCinematic.Repaired:Fire(player)
+		return true, nil
+	end
 	local _, total = HeritageBoltRules.LampTimes(count)
 	task.wait(total)
 	repairing[player] = nil
@@ -326,7 +347,7 @@ end
 function HeritageCinematic.RefreshPending(player: Player)
 	local was = player:GetAttribute(PATTR.HeritageBoltPending) == true
 	publishPending(player)
-	if NewStartLayout.IsOn() and not was and pendingOf(player) then
+	if NewStartLayout.IsOn() and not was and pendingOf(player) and not FeatureGate.IsOn("HandsOnStart", player) then
 		HeritageCinematic.Prepare(player) -- DEC-145 : préchargement dès que la réparation est proposée (café acheté)
 	end
 end
@@ -370,6 +391,12 @@ function HeritageCinematic.Start()
 	end)
 	Net.OnServerEvent(Network.Names.HeritageBolt, HeritageBoltRules.ValidBoltArgs, onBolt)
 	PlayerDataService.ProfileLoaded:Connect(onProfileLoaded)
+	-- Nouvelle boucle du début : interrupteur changé en Studio (MET_Debug), l'attente de la réparation est relue.
+	FeatureGate.Changed:Connect(function(feature: FeatureGate.Feature, player: Player)
+		if feature == "HandsOnStart" and player.Parent ~= nil then
+			publishPending(player)
+		end
+	end)
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.GetProfile(player)
 		if profile then

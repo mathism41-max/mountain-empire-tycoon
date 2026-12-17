@@ -942,12 +942,12 @@ end
 -- avant argent », même effet, mêmes champs sauvegardés par le code existant), avec le prix du PC, décidé par le
 -- serveur (Config/HandsOnStart), à la place de celui de la plaque. Jamais par une Remote ; la distance à la plaque
 -- n'est pas mesurée (HandsOnService a déjà mesuré la distance au PC). Refusé "Off" si l'interrupteur est éteint pour
--- ce joueur ou si le prix n'est pas un entier positif.
+-- ce joueur ou si le prix n'est pas un entier positif ou nul (0 = offert : la 1re piste, « Cadeau de Marcel »).
 function PadService.BuyForPc(player: Player, padId: string, price: number): (boolean, any, number?)
 	if not FeatureGate.IsOn("HandsOnStart", player) then
 		return false, "Off", nil
 	end
-	if typeof(price) ~= "number" or price ~= price or price < 1 or price ~= math.floor(price) or price > 1e9 then
+	if typeof(price) ~= "number" or price ~= price or price < 0 or price ~= math.floor(price) or price > 1e9 then
 		return false, "Off", nil
 	end
 	local freshBefore = ProgressService.FreshCount(player)

@@ -35,11 +35,12 @@ export type HandsOnStartConfig = {
 	LeaveSideMeters: number, -- il contourne le guichet à cette distance de l'axe
 	LeavePastMeters: number, -- puis s'éloigne d'autant au-delà du tapis, vers la piste
 	RackFrontMeters: number, -- râtelier à cette distance du centre de la location, vers le guichet
-	-- Lot 3 : l'ordinateur (PC) et la piste verte. Le PC s'allume après le 1er client servi en entier ; son seul achat
-	-- pose la piste par le chemin serveur de la plaque SlopePad ; piste ouverte : chaque client paie × SlopePayFactor.
+	-- Lot 3, ordre décidé par le créateur le 17/12 : le joueur répare le téléski (boulon), le PC s'allume, il y pose
+	-- la 1re piste verte, OFFERTE (« Cadeau de Marcel »), par le chemin serveur de la plaque SlopePad ; seulement
+	-- alors le 1er client arrive. Un client rapporte StampCents + SkisCents, sans multiplicateur.
 	SlopePad: string, -- plaque du Réveil dont l'achat du PC reprend le chemin (PadService)
-	SlopePriceCents: number, -- prix de la piste verte au PC
-	SlopePayFactor: number, -- multiplicateur des clients une fois la piste ouverte (déduit de l'état, jamais stocké)
+	SlopePriceCents: number, -- prix de la 1re piste verte au PC : 0 = offerte
+	AfterSlopeArrivalSeconds: number, -- 1er client : ce délai après la pose de la piste (la mini-cinématique passe)
 	PcReachStuds: number, -- portée autour du PC
 	PcSideMeters: number, -- place du PC : à cette distance du tapis, du côté de la location…
 	PcBackMeters: number, -- … et d'autant en arrière du tapis (côté joueur)
@@ -76,13 +77,13 @@ local Config: HandsOnStartConfig = table.freeze({
 	LeavePastMeters = 12,
 	RackFrontMeters = 7,
 	SlopePad = "OpenSlope",
-	SlopePriceCents = 150,
-	SlopePayFactor = 2,
+	SlopePriceCents = 0,
+	AfterSlopeArrivalSeconds = 6,
 	PcReachStuds = 7,
 	PcSideMeters = 6,
 	PcBackMeters = 6,
 	LeaveSlopeMaxMeters = 20,
-	UnpaidObjectives = table.freeze({ "TraceSlope" }),
+	UnpaidObjectives = table.freeze({ "TraceSlope", "OpenStation" }),
 	CustomerRig = "Staff",
 })
 
@@ -102,8 +103,11 @@ assert(
 	positiveInteger(Config.CarryPairs) and Config.CarryPairsMax >= Config.CarryPairs,
 	"[Config.HandsOnStart] portée invalide"
 )
-assert(positiveInteger(Config.SlopePriceCents), "[Config.HandsOnStart] SlopePriceCents invalide")
-assert(positiveInteger(Config.SlopePayFactor), "[Config.HandsOnStart] SlopePayFactor invalide (entier : argent entier)")
+assert(
+	Config.SlopePriceCents >= 0 and Config.SlopePriceCents == math.floor(Config.SlopePriceCents),
+	"[Config.HandsOnStart] SlopePriceCents invalide (entier, 0 = offerte)"
+)
+assert(Config.AfterSlopeArrivalSeconds >= 0, "[Config.HandsOnStart] AfterSlopeArrivalSeconds invalide")
 assert(Config.PcReachStuds > 0 and Config.LeaveSlopeMaxMeters > 0, "[Config.HandsOnStart] PC invalide")
 assert(Config.PressMinSeconds > 0, "[Config.HandsOnStart] PressMinSeconds invalide")
 assert(Config.CounterReachStuds > 0 and Config.RackReachStuds > 0, "[Config.HandsOnStart] portées invalides")

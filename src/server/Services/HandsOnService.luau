@@ -12,12 +12,16 @@
 --   (signal HandsOnPress) vers `press`. L'invite est celle du jeu (UI/Refonte, offre de Controllers/HandsOnController ;
 --   le jeu n'a aucun ProximityPrompt). Anti-répétition (HandsOnRules.Press, PressMinSeconds) : un appui en double ne
 --   paie jamais deux fois. La place est celle que le SERVEUR voit, sans ligne de vue : la distance au tapis suffit.
--- - Lot 3, l'ordinateur (PC) : objet du décor en pièces simples près du tapis (place : HandsOnRules.Places), éteint
---   au départ, allumé par le serveur après le 1er client servi en entier (un projecteur, écran clair ; le « bzzt » est
---   joué par le client). Un appui au PC (même Remote CounterServe, place lue par le serveur) = l'achat de la piste
+-- - Lot 3, ordre du créateur (17/12) : le joueur RÉPARE le téléski (boulon : Services/HeritageCinematic, chemin
+--   existant, sans la cinématique « L'héritage » tant que l'interrupteur est allumé), le PC s'allume, il y pose la
+--   1re piste verte, OFFERTE, et seulement alors les clients arrivent. Les étapes se déduisent de l'état existant
+--   (« L'héritage » marquée = réparé ; une piste valide = ouverte) : rien de stocké, un profil qui revient reprend à
+--   la bonne étape. Piste posée : le téléski est accordé tout de suite (PadService.GrantLift, 0 €, chemin existant).
+--   L'ordinateur (PC) : objet du décor en pièces simples près du tapis (place : HandsOnRules.Places), éteint au
+--   départ, allumé par le serveur (un projecteur, écran clair ; le « bzzt » est joué par le client). Un appui au PC (même Remote CounterServe, place lue par le serveur) = l'achat de la piste
 --   verte, par le chemin de la 1re plaque du Réveil (PadService.BuyForPc : inscription avant l'argent, débit par le
 --   code existant, mêmes champs sauvegardés, AUCUNE clé nouvelle). « Piste ouverte » se déduit de SlopeService ;
---   ouverte, chaque client paie ×2 et repart vers elle. Écran et mise en scène : Controllers/HandsOnPcController.
+--   ouverte, les clients repartent vers elle. Écran et mise en scène : Controllers/HandsOnPcController.
 -- - Essai de caméra du geste (lot 2 D) : MET_Debug « HandsOnCamera » pose un attribut de session lu par
 --   Controllers/HandsOnCameraController (affichage seulement).
 -- - Journal : une ligne « [HandsOn] » à chaque étape (session, arrivée, client prêt, parti) et à chaque appui
@@ -49,6 +53,7 @@ local Shared = ReplicatedStorage.Shared
 local Format = require(Shared.Utilities.Format)
 local HandsOnRules = require(Shared.Utilities.HandsOnRules)
 local HandsOnStart = require(Shared.Config.HandsOnStart)
+local HeritageConfig = require(Shared.Config.HeritageCinematic)
 local NewStart = require(Shared.Config.NewStart)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local R15Rules = require(Shared.Utilities.R15Rules)
@@ -58,6 +63,9 @@ local CharacterRigService = require(script.Parent.CharacterRigService)
 local CounterService = require(script.Parent.CounterService)
 local EconomyService = require(script.Parent.EconomyService)
 local FeatureGate = require(script.Parent.FeatureGate)
+local CinematicService = require(script.Parent.CinematicService)
+local HeritageCinematic = require(script.Parent.HeritageCinematic)
+local LiftService = require(script.Parent.LiftService)
 local MovementService = require(script.Parent.MovementService)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PadService = require(script.Parent.PadService)
@@ -403,11 +411,21 @@ local function slopeOpen(player: Player): boolean
 	return #SlopeService.GetValidSlopes(player) > 0
 end
 
+-- « Téléski réparé » : déduit de l'état existant (« L'héritage » marquée par la réparation, ou une remontée déjà
+-- posée). Ancien plan (drapeau NewStart éteint) : pas de réparation jouée au départ, l'étape est sautée.
+local function repaired(player: Player): boolean
+	if not NewStartLayout.IsOn() or CinematicService.HasSeen(player, HeritageConfig.SeenId) then
+		return true
+	end
+	local lifts = LiftService.Describe(player)
+	return lifts ~= nil and #lifts > 0
+end
+
 local function publish(player: Player, session: Session)
 	local state = session.state
 	local counts = HandsOnRules.Count(state)
 	local open = slopeOpen(player)
-	local lit = HandsOnRules.PcLit(state, open)
+	local lit = HandsOnRules.PcLit(repaired(player), open)
 	if lit ~= session.pcShown then
 		session.pcShown = lit
 		if session.pcScreen then
@@ -667,6 +685,7 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 	local context: HandsOnRules.Context = {
 		slopeOpen = open,
 		balance = forcedBalance or EconomyService.GetBalance(player) or 0,
+		repaired = repaired(player),
 	}
 	local after, outcome = HandsOnRules.Press(session.state, os.clock(), where, context)
 	session.state = after -- état AVANT argent ; aucun yield jusqu'au crédit
@@ -675,12 +694,26 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 		local price = outcome.price or HandsOnStart.SlopePriceCents
 		local okCall, bought, refusal = pcall(PadService.BuyForPc, player, HandsOnStart.SlopePad, price)
 		if okCall and bought == true then
-			log(
-				player,
-				`achat au PC : {outcome.item}, -{price} ; piste ouverte, clients x{HandsOnStart.SlopePayFactor}`
-			)
+			log(player, `piste posée au PC : {outcome.item}, prix {price} ; les clients vont arriver`)
+			-- Téléski réparé : accordé maintenant que la piste existe (chemin existant, 0 €). Refusé : NewStartService
+			-- réessaie toutes les 2 s (son signal LiftGrantDue).
+			if NewStartLayout.IsOn() and CinematicService.HasSeen(player, HeritageConfig.SeenId) then
+				local okGrant, granted, whyNot = pcall(PadService.GrantLift, player)
+				if okGrant and granted then
+					log(player, "téléski accordé (0 €)")
+				else
+					local reason = if okGrant then tostring(whyNot) else tostring(granted)
+					log(player, `téléski pas encore accordé ({reason})`)
+				end
+			end
 			local current = sessions[player]
 			if current then
+				-- 1er client : peu après la pose (la mini-cinématique passe). Pendant la preuve : arrivées bloquées.
+				local opened = HandsOnRules.OpenArrivals(current.state, os.clock())
+				if proving[player] then
+					opened.nextArrivalAt = os.clock() + 3600
+				end
+				current.state = opened
 				current.buySeq += 1
 				player:SetAttribute(ATTR.BuySeq, current.buySeq)
 				publish(player, current)
@@ -730,9 +763,9 @@ end
 
 -- Preuve de la boucle entière sans joueur humain : mêmes règles, même `press`, même crédit ; seules la place du
 -- joueur et les arrivées sont imposées (la file est vidée d'abord, les arrivées normales reprennent à la fin).
--- Deux cas : 2 clients avec une portée de 2, puis 3 clients avec une portée de 2 (il en reste un à servir). Entre
--- les deux (lot 3) : PC éteint puis allumé, achat refusé sans argent, achat de la piste (VRAI achat sur ce profil
--- d'essai, par le chemin de la plaque), 2e achat refusé, puis clients payés x2. Piste déjà ouverte : achat sauté.
+-- Ordre du 17/12 : PC éteint, réparation du téléski (VRAIE réparation sur ce profil d'essai, chemin existant, sans
+-- cinématique), PC allumé, pose de la piste offerte (VRAIE pose, chemin de la plaque), téléski accordé, aucun argent
+-- jusque-là ; puis 2 clients, puis 3 clients avec une portée de 2. Étapes déjà faites sur le profil : sautées.
 -- Rend { ok, steps } et écrit une ligne « [HandsOn][Proof] » par étape.
 local function prove(player: Player): Reply
 	if sessions[player] == nil then
@@ -819,35 +852,79 @@ local function prove(player: Player): Reply
 	end
 
 	local session = sessions[player] :: Session
-	-- File vidée, aucune arrivée normale pendant la preuve. Le compteur de clients servis repart de zéro : le PC est
-	-- donc éteint au début, sauf si la piste est déjà ouverte sur ce profil.
+	local openAtStart = slopeOpen(player)
+	local repairedAtStart = repaired(player)
+	if not openAtStart then
+		note(#session.state.customers == 0, "aucun client avant la piste")
+	end
+	-- File vidée, aucune arrivée normale pendant la preuve.
 	removeFigures(session)
 	local fresh = HandsOnRules.New(os.clock())
 	fresh.nextArrivalAt = os.clock() + 3600
 	session.state = fresh
 	publish(player, session)
 	local stamp, skis = HandsOnStart.StampCents, HandsOnStart.SkisCents
-	local price, factor = HandsOnStart.SlopePriceCents, HandsOnStart.SlopePayFactor
+	local price = HandsOnStart.SlopePriceCents
 	local start = balance()
-	local openAtStart = slopeOpen(player)
-	local first = if openAtStart then factor else 1 -- multiplicateur du cas 1
 	local wanted = 0
 
+	-- 1. Réparer le téléski : le PC est éteint avant, allumé après ; aucun argent.
 	if openAtStart then
-		note(session.pcShown, "PC déjà allumé : la piste est déjà ouverte sur ce profil (achat non proposé)")
+		note(session.pcShown, "piste déjà ouverte sur ce profil : PC allumé, réparation et pose sautées")
+	elseif repairedAtStart then
+		note(session.pcShown, "téléski déjà réparé sur ce profil : PC allumé, réparation sautée")
 	else
-		note(not session.pcShown, "PC éteint avant le 1er client")
+		note(not session.pcShown, "PC éteint avant la réparation du téléski")
 		expect("appui au PC éteint", PC, "None", 0, "PcOff", 0)
 		task.wait(gap)
+		local had = balance()
+		local okRepair, done, why = pcall(HeritageCinematic.Repair, player)
+		local repairResult = if okRepair then tostring(why or "faite") else tostring(done)
+		note(okRepair and done == true, `réparation du téléski (boulon) -> {repairResult}`)
+		note(repaired(player), "téléski réparé (« L'héritage » marquée, sans cinématique lancée)")
+		note(balance() == had, `réparation : aucun argent ({balance() - had})`)
+		local current = sessions[player]
+		if current then
+			publish(player, current)
+		end
+		note(current ~= nil and current.pcShown, "PC allumé après la réparation")
 	end
 
+	-- 2. La 1re piste verte, offerte, au PC ; puis le téléski accordé ; toujours aucun argent.
+	if openAtStart then
+		expect("PC, piste déjà ouverte", PC, "None", 0, "Owned", 0)
+	else
+		task.wait(gap)
+		expect("pose de la piste verte offerte", PC, "Buy", 1, nil, -price)
+		wanted -= price
+		note(slopeOpen(player), "piste ouverte dans la station (état existant, chemin de la plaque)")
+		note(ObjectiveService.IsCompleted(player, "TraceSlope"), "objectif TraceSlope marqué réussi, sans prime")
+		task.wait(gap)
+		expect("2e appui au PC", PC, "None", 0, "Owned", 0)
+		if NewStartLayout.IsOn() then
+			local deadline = os.clock() + 6
+			local lifts = LiftService.Describe(player)
+			while (lifts == nil or #lifts == 0) and os.clock() < deadline do
+				task.wait(0.5)
+				lifts = LiftService.Describe(player)
+			end
+			note(lifts ~= nil and #lifts > 0, "téléski accordé après la pose de la piste (0 €)")
+		end
+		note(
+			balance() - start == wanted,
+			`avant le 1er client : solde changé de {balance() - start} (attendu {wanted})`
+		)
+	end
+	task.wait(gap)
+
+	-- 3. Les clients : 2, puis 3 avec une portée de 2.
 	if not arrive(2) then
 		note(false, "cas 1 : les 2 clients ne sont pas arrivés devant le guichet")
 	else
 		note(true, "cas 1 : 2 clients devant le guichet, chacun sa place, ils attendent leur tampon")
 		expect("appui de loin", FAR, "None", 0, "TooFar", 0)
 		task.wait(gap)
-		expect("UN tampon pour les 2", COUNTER, "Stamp", 2, nil, 2 * stamp * first)
+		expect("UN tampon pour les 2", COUNTER, "Stamp", 2, nil, 2 * stamp)
 		expect("double appui tout de suite", COUNTER, "None", 0, "TooSoon", 0)
 		task.wait(gap)
 		expect("guichet sans les skis", COUNTER, "None", 0, "NeedSkis", 0)
@@ -856,55 +933,29 @@ local function prove(player: Player): Reply
 		task.wait(gap)
 		expect("2e passage au râtelier", RACK, "None", 0, "Carrying", 0)
 		task.wait(gap)
-		expect("UN appui donne les 2 paires", COUNTER, "Give", 2, nil, 2 * skis * first)
+		expect("UN appui donne les 2 paires", COUNTER, "Give", 2, nil, 2 * skis)
 		task.wait(gap)
 		expect("guichet, clients partis", COUNTER, "None", 0, "NoCustomer", 0)
-		wanted += 2 * (stamp + skis) * first
-		note(empty(), "cas 1 : les 2 clients sont partis")
-	end
-
-	-- L'ordinateur : allumé après le 1er client servi ; un seul achat, la piste verte.
-	local lit = sessions[player]
-	note(lit ~= nil and lit.pcShown, "PC allumé après le 1er client servi en entier")
-	if openAtStart then
-		expect("PC, piste déjà ouverte", PC, "None", 0, "Owned", 0)
-	else
-		expect("achat sans assez d'argent", PC, "None", 0, "Funds", 0, price - 1)
-		task.wait(gap)
-		if balance() < price then
-			note(false, `solde de {balance()} : pas assez pour acheter la piste ({price}), achat non prouvé`)
-		else
-			expect("achat de la piste verte", PC, "Buy", 1, nil, -price)
-			wanted -= price
-			note(slopeOpen(player), "piste ouverte dans la station (état existant, chemin de la plaque)")
-			note(
-				ObjectiveService.IsCompleted(player, "TraceSlope"),
-				"objectif TraceSlope marqué réussi, sans prime (l'achat coûte son prix, rien d'autre)"
-			)
-			task.wait(gap)
-			expect("2e achat", PC, "None", 0, "Owned", 0)
-		end
+		wanted += 2 * (stamp + skis)
+		note(empty(), "cas 1 : les 2 clients sont partis vers la piste")
 	end
 	task.wait(gap)
-
-	local second = HandsOnRules.PayFactor(slopeOpen(player))
-	note(second == factor, `piste ouverte : les clients paient x{second} (attendu x{factor})`)
 	if not arrive(3) then
 		note(false, "cas 2 : les 3 clients ne sont pas arrivés devant le guichet")
 	else
 		note(true, "cas 2 : 3 clients devant le guichet")
-		expect("UN tampon pour les 3", COUNTER, "Stamp", 3, nil, 3 * stamp * second)
+		expect("UN tampon pour les 3", COUNTER, "Stamp", 3, nil, 3 * stamp)
 		task.wait(gap)
 		expect("râtelier, portée de 2", RACK, "Take", 2, nil, 0)
 		task.wait(gap)
-		expect("UN appui donne 2 paires", COUNTER, "Give", 2, nil, 2 * skis * second)
+		expect("UN appui donne 2 paires", COUNTER, "Give", 2, nil, 2 * skis)
 		task.wait(gap)
 		expect("il en reste un, sans paire", COUNTER, "None", 0, "NeedSkis", 0)
 		task.wait(gap)
 		expect("râtelier pour le dernier", RACK, "Take", 1, nil, 0)
 		task.wait(gap)
-		expect("la dernière paire", COUNTER, "Give", 1, nil, skis * second)
-		wanted += 3 * (stamp + skis) * second
+		expect("la dernière paire", COUNTER, "Give", 1, nil, skis)
+		wanted += 3 * (stamp + skis)
 		note(empty(), "cas 2 : les 3 clients sont partis vers la piste")
 	end
 
@@ -950,7 +1001,12 @@ local function step(player: Player, now: number)
 	end
 	-- Affichage seulement (prix grisé au PC) : l'achat relit le solde. Sans effet si la valeur ne change pas.
 	player:SetAttribute(ATTR.PcAfford, (EconomyService.GetBalance(player) or 0) >= HandsOnStart.SlopePriceCents)
-	local after, events = HandsOnRules.Tick(session.state, now)
+	local open = slopeOpen(player)
+	if HandsOnRules.PcLit(repaired(player), open) ~= session.pcShown then
+		publish(player, session) -- téléski réparé (ou piste posée ailleurs) : le PC s'allume
+	end
+	-- Aucun client tant que la piste n'est pas ouverte.
+	local after, events = HandsOnRules.Tick(session.state, now, open)
 	if events then
 		apply(player, session, after, events)
 	elseif session.state.carrying > 0 and (session.carry == nil or session.carry.Parent == nil) then
@@ -981,7 +1037,7 @@ function HandsOnService.GetDebug(player: Player): { [string]: any }?
 		served = state.served,
 		pcLit = session.pcShown,
 		slopeOpen = slopeOpen(player),
-		payFactor = HandsOnRules.PayFactor(slopeOpen(player)),
+		stage = HandsOnRules.Stage(repaired(player), slopeOpen(player)),
 		groupSize = HandsOnRules.GroupSize(os.clock() - state.startedAt),
 		nextArrivalIn = math.max(0, state.nextArrivalAt - os.clock()),
 		figures = figures,
@@ -994,7 +1050,7 @@ HandsOnService.Help = table.freeze({
 	"HandsOnStart [true|false] [cible]  (Studio + store de test : nouvelle boucle du début, pour ce joueur et cette session)",
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
 	'HandsOnCamera "A"|"C"|"Off" [cible]  (Studio : essai de caméra au coup de tampon ; A = première personne, C = par-dessus l\'épaule)',
-	"HandsOnProof [cible]  (Studio : joue la boucle sans joueur, 2 clients, achat de la piste au PC, puis 3 clients payés x2, ≈ 30 s ; ACHÈTE vraiment la piste sur le profil d'essai ; lignes [HandsOn][Proof], rend { ok, steps })",
+	"HandsOnProof [cible]  (Studio : joue le début sans joueur : réparation du téléski, piste offerte au PC, 2 puis 3 clients, ≈ 40 s ; RÉPARE et POSE vraiment sur le profil d'essai ; lignes [HandsOn][Proof], rend { ok, steps })",
 })
 
 function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) -> Player?, noPlayer: (unknown) -> Reply)
