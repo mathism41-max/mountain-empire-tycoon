@@ -1147,9 +1147,9 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	if onSummit(p, t) then
 		ArenaScene.TintWalls(scene, wallColor, 0)
 	else
-		-- Plafond 0,5 (autocritique du 16/12 : à 0,75 le bleu de la glace mélangé à l'or donnait un jaune-vert terne et
-		-- effaçait le relief de la grotte).
-		ArenaScene.TintWalls(scene, wallColor, math.min(0.5, tint * 1.6))
+		-- Couleur franche du palier (Play du 17/12 : à 0,5 de mélange, l'Épique paraissait Rare et le Légendaire terne) ;
+		-- ArenaScene.TintWalls garde la luminosité de la glace et prend la teinte de la rareté (pas de jaune-vert).
+		ArenaScene.TintWalls(scene, wallColor, math.min(0.9, tint * 2.2))
 		ArenaLight.SetCave(wallColor, tint, lit)
 	end
 	local lookGrade = (if scene.look == "Obsidian" then ChestArena.Looks.Obsidian else ChestArena.Looks.Ice).grade
@@ -1568,7 +1568,9 @@ local function drawStory(p: Playback, t: number, now: number, color: Color3)
 				ArenaAudio.Play("CounterTick", 1 + 0.05 * R.Rank(state.rarity))
 			end
 		end
-		local base = R.CycleColor(state.rarity, now, o.reduced)
+		-- Texte de la couleur de la rareté qu'il NOMME (rareté espérée pendant la montée) : jamais « Légendaire » écrit
+		-- en violet (Play du 17/12).
+		local base = R.CycleColor(state.teaser or state.rarity, now, o.reduced)
 		local tint = WHITE:Lerp(base, 1 - cfg.whiten)
 		local appear = window(t, tl.tensionEnd, tl.tensionEnd + 0.2)
 		if tl.mode == "Skip" or tl.mode == "Bug" then

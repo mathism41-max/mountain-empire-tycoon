@@ -1118,8 +1118,13 @@ function ArenaScene.TintWalls(s: Scene, color: Color3, mix: number)
 		return
 	end
 	s.wallKey = key
+	-- Cible : teinte et saturation de la rareté, luminosité de la pièce d'origine (le relief de la glace reste lisible) ;
+	-- un mélange direct bleu -> or passait par un jaune-vert terne (Play du 17/12).
+	local h, sat = color:ToHSV()
 	for _, w in s.walls do
-		w.part.Color = w.base:Lerp(color, k)
+		local _, _, v = w.base:ToHSV()
+		local target = Color3.fromHSV(h, math.max(sat, 0.55), math.clamp(v * 1.05, 0.25, 1))
+		w.part.Color = w.base:Lerp(target, k)
 	end
 end
 
