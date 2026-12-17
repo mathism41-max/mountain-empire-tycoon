@@ -53,13 +53,34 @@ remise des skis) ont été baissées de 5 à 7 dB.
 
 ## Billets (paiement), candidats à écouter
 
-`billets_ECOUTE.mp3` : les 3 variantes à la suite (`bills_v1.mp3`, `bills_v2.mp3`, `bills_v3.mp3`, 0,8 s chacune).
+Règle de Mathis du 17/12 : 3 variantes ou plus générées, **2 présentées**. Le tri est fait **sur des mesures, pas à
+l'oreille** (niveau, durée, saturation, silence).
+
+`billets_ECOUTE.mp3` : 2 variantes à la suite, **`bills_v2.mp3` puis `bills_v3.mp3`** (0,8 s chacune, remontées de
+4,8 dB dans le fichier d'écoute). Écartée : `bills_v1.mp3` (crête à -0,5 dB, presque au maximum, et le son le plus
+court : 0,24 s de silence à la fin ; le fichier est gardé).
+
+| Variante | Crête | Niveau moyen | Silence de fin |
+|---|---|---|---|
+| v1 (écartée) | -0,5 dB | -25,1 dB | 0,24 s |
+| v2 | -7,9 dB | -31,0 dB | 0,18 s |
+| v3 | -7,8 dB | -33,0 dB | 0,16 s |
+
 Consigne : « A few paper banknotes counted and flicked quickly then slapped on a wooden counter, crisp paper rustle,
 warm, satisfying, short, no coins ». Pas encore choisi : le paiement garde son son actuel en attendant.
 
-## Envoi sur Roblox
+## Envoi sur Roblox (17/12, 15 h 27 UTC, oui de Mathis pour ces 8 fichiers)
 
-Oui de Mathis le 17/12 (15 h 23 UTC) pour les 8 fichiers de `choisis/` seulement. Même méthode que les coffres : Open
-Cloud par Studio, sur le compte du créateur (comme `MET_Chest_Drop`), type Audio.
-**Pas encore envoyés** : Studio refuse le dossier tant qu'il n'est pas dans les dossiers d'envoi approuvés
-(Assistant Settings -> MCP Permissions). Identifiants à noter ici après l'envoi.
+Open Cloud par Studio (`/assets/v1/assets`), type Audio, sur le compte du créateur (comme `MET_Chest_Drop`).
+État à l'envoi : **modération « Reviewing »** pour les 8. Pas encore branchés dans le jeu.
+
+| Fichier (`choisis/`) | Nom sur Roblox | Asset ID |
+|---|---|---|
+| geste_tampon.ogg | MET_Geste_Tampon | 116102774450738 |
+| geste_skis_prise.ogg | MET_Geste_Skis_Prise | 131353521145789 |
+| geste_skis_remise.ogg | MET_Geste_Skis_Remise | 137426885033754 |
+| pc_allumage.ogg | MET_PC_Allumage | 72689795952689 |
+| carte_choix.ogg | MET_Carte_Choix | 98292291994029 |
+| pc_achat.ogg | MET_PC_Achat | 127482647396611 |
+| piste_sapin_tombe.ogg | MET_Piste_Sapin | 73618924213286 |
+| piste_ciseaux.ogg | MET_Piste_Ciseaux | 100155801047767 |
