@@ -943,6 +943,9 @@ local function tryOnboarding()
 		and not Notices.CardBusy()
 		and not messagesShown()
 		and (WelcomeRules.CarouselAllowed(player:GetAttribute(ATTR.WelcomeOver)) or replay)
+		-- Lot 2 de la nouvelle boucle du début (Lead, 2026-12-17) : boucle à la main active, le carrousel « Bienvenue »
+		-- (plaque, empreintes) ne s'ouvre pas tout seul par-dessus le guichet ; « Revoir » reste possible.
+		and (replay or not HandsOnController.IsOn())
 	-- Revoir demandé par le joueur : ce n'est pas une nouveauté, la file n'est pas consultée.
 	local granted = true
 	if free and not replay and not Onboarding.IsOpen() and Onboarding.IsPending() then
@@ -978,7 +981,9 @@ local function tickMarcel()
 		memory = MarcelRules.NewMemory(now, padsBought)
 		marcelMemory = memory
 	end
-	local awakening = RefonteView.Phase() == "Awakening"
+	-- Lot 2 de la nouvelle boucle du début (Lead, 2026-12-17) : boucle à la main active, les plaques du Réveil sont
+	-- cachées ; les répliques du Réveil (« Avance sur la plaque », file du guichet) se taisent.
+	local awakening = RefonteView.Phase() == "Awakening" and not HandsOnController.IsOn()
 	local cents = RefonteView.Number(ATTR.Cents)
 	local affordable, leaPadVisible = false, false
 	-- Nouveau début (DEC-137, docs/ui/NOUVEAU_DEBUT_INTERFACE.md §4) : répliques N1 à N10 (MarcelRules.NextNewStart).
