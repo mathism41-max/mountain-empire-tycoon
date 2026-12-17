@@ -76,7 +76,43 @@ local TEXT = table.freeze({
 	Leave = "Sortir",
 	Soon = "Bientôt",
 	Gift = "Cadeau de Marcel", -- prix 0 : la 1re piste est offerte
+	TabMap = "Carte",
+	TabTeam = "Équipe",
+	New = "Nouveau !",
+	LeaName = "Léa",
+	LeaJob = "Guichet",
+	Hire = "Embaucher",
+	HireHint = "Léa tamponne à ta place",
+	Train = "Améliorer",
+	TrainHint = "Léa tamponne plus vite",
+	Top = "Au maximum",
+	Unlocked = "Léa veut travailler ici !",
 })
+
+-- Phrases d'humeur de Léa (une à la fois, tirée à l'ouverture et à chaque achat). Provisoires.
+local MOODS_WAITING = table.freeze({
+	"J'ai déjà mon stylo.",
+	"Je tamponne très droit, promis.",
+	"Mon record : zéro forfait à l'envers.",
+})
+local MOODS_HIRED = table.freeze({
+	"3e café. Les flocons me parlent.",
+	"J'ai tamponné ma main. Deux fois.",
+	"Un client m'a dit merci. Suspect.",
+	"Je rêve en forfaits journée.",
+	"Le tampon et moi, c'est du sérieux.",
+})
+local ATTR_LEA = "HandsOnLea"
+local ATTR_LEA_LEVEL = "HandsOnLeaLevel"
+local ATTR_LEA_PRICE = "HandsOnLeaPrice"
+local ATTR_LEA_AFFORD = "HandsOnLeaAfford"
+local ATTR_LEA_SEQ = "HandsOnLeaSeq"
+local ATTR_TEAM_SEQ = "HandsOnTeamSeq"
+local COUNTER_TAG = "HandsOnCounter"
+local STAND_TAG = "HandsOnStand"
+local LEA_POST = "Tickets" -- même poste et même trait que Config/HandsOnStart (le serveur revérifie tout)
+local LEA_TRAIT = "Speed"
+local LEA_LEVELS = 5
 
 local C = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
@@ -98,6 +134,17 @@ type Screen = {
 	places: { [string]: Vector2 }, -- repères nommés (Counter, Rental)
 	confirm: TextButton,
 	leave: TextButton,
+	canvas: Frame,
+	tabs: Frame,
+	tabMap: TextButton,
+	tabTeam: TextButton,
+	badge: TextLabel,
+	team: Frame,
+	mood: TextLabel,
+	dots: { Frame },
+	teamButton: TextButton,
+	teamPrice: TextLabel,
+	teamHint: TextLabel,
 }
 
 local open = false
@@ -115,6 +162,10 @@ local context: InputContext? = nil
 local contextTried = false
 local lastSeq = 0
 local lastLit: boolean? = nil
+local tab: "Map" | "Team" = "Map"
+local teamSeen = false -- l'onglet Équipe a été ouvert dans cette session (pastille « Nouveau ! »)
+local lastTeamSeq = 0
+local moodText = ""
 
 local function attr(name: string): any
 	return player:GetAttribute(name)
@@ -304,9 +355,67 @@ local function mePoint(project: MapSketchRules.Project?): Vector2?
 	return if here then project(here) else nil
 end
 
+local function pickMood()
+	local list = if attr(ATTR_LEA) == "Hired" then MOODS_HIRED else MOODS_WAITING
+	local pick = list[math.random(1, #list)]
+	if pick == moodText and #list > 1 then
+		pick = list[(table.find(list, pick) :: number) % #list + 1]
+	end
+	moodText = pick
+end
+
+-- Onglet Équipe : la carte de Léa. UN seul bouton : l'embauche, puis le niveau suivant de son seul trait.
+local function refreshTeam(view: Screen, lea: unknown)
+	local hired = lea == "Hired"
+	local price = attr(ATTR_LEA_PRICE)
+	local level = attr(ATTR_LEA_LEVEL)
+	local afford = attr(ATTR_LEA_AFFORD) == true
+	local selling = typeof(price) == "number"
+	view.mood.Text = moodText
+	for index, dot in view.dots do
+		local on = hired and typeof(level) == "number" and index <= level
+		dot.BackgroundColor3 = if on then C.LevelFill else C.Paper
+		dot.Visible = hired
+	end
+	view.teamButton.Text = if not selling then TEXT.Top elseif hired then TEXT.Train else TEXT.Hire
+	view.teamButton.BackgroundColor3 = if selling and afford then C.LevelFill else C.LockedInk
+	view.teamButton.Selectable = selling
+	view.teamPrice.Text = if selling then Format.MoneyExact(price) else ""
+	view.teamPrice.TextColor3 = if afford then C.ForestInk else C.LockedInk
+	view.teamHint.Text = if not selling then "" elseif hired then TEXT.TrainHint else TEXT.HireHint
+	if not scene then
+		local wanted: GuiObject = if selling then view.teamButton else view.leave
+		if GuiService.SelectedObject ~= wanted then
+			GuiService.SelectedObject = wanted
+		end
+	end
+end
+
 local function refresh()
 	local view = screen
 	if view == nil then
+		return
+	end
+	-- Onglets : « Équipe » n'existe qu'avec Léa (débloquée ou embauchée).
+	local lea = attr(ATTR_LEA)
+	local teamOn = lea == "Ready" or lea == "Hired"
+	if not teamOn then
+		tab = "Map"
+	end
+	view.gui.Enabled = not scene
+	view.tabs.Visible = teamOn
+	view.tabMap.BackgroundColor3 = if tab == "Map" then C.Leather else C.LockedInk
+	view.tabTeam.BackgroundColor3 = if tab == "Team" then C.Leather else C.LockedInk
+	view.badge.Visible = teamOn and not teamSeen and lea == "Ready"
+	view.canvas.Visible = tab == "Map"
+	view.team.Visible = tab == "Team"
+	view.teamButton.Visible = tab == "Team"
+	view.teamPrice.Visible = tab == "Team"
+	view.teamHint.Visible = tab == "Team"
+	if tab == "Team" then
+		view.soon.Visible = false
+		view.confirm.Visible = false
+		refreshTeam(view, lea)
 		return
 	end
 	local offer = attr(ATTR_OFFER)
@@ -450,8 +559,124 @@ local function build(): Screen?
 	leave.Position = UDim2.fromScale(0.72, 0.8)
 	leave.Size = UDim2.fromScale(0.21, 0.11)
 
+	-- Onglets (L1 / R1 comme les menus du jeu ; Q au clavier), en haut de la colonne de droite.
+	local tabs = Instance.new("Frame")
+	tabs.Name = "Tabs"
+	tabs.BackgroundTransparency = 1
+	tabs.Position = UDim2.fromScale(0.68, 0.06)
+	tabs.Size = UDim2.fromScale(0.29, 0.1)
+	tabs.Visible = false
+	tabs.Parent = panel
+	local tabMap = button(tabs, "TabMap", TEXT.TabMap)
+	tabMap.Size = UDim2.fromScale(0.48, 1)
+	local tabTeam = button(tabs, "TabTeam", TEXT.TabTeam)
+	tabTeam.Position = UDim2.fromScale(0.52, 0)
+	tabTeam.Size = UDim2.fromScale(0.48, 1)
+	local badge = label(panel, "New", TEXT.New, F.Hand, C.RedInk)
+	badge.Position = UDim2.fromScale(0.78, 0.165)
+	badge.Size = UDim2.fromScale(0.19, 0.06)
+	badge.Rotation = -4
+	badge.Visible = false
+
+	-- Page Équipe : la carte de Léa (portrait en pièces simples, provisoire).
+	local team = Instance.new("Frame")
+	team.Name = "Team"
+	team.AnchorPoint = Vector2.new(0, 0.5)
+	team.Position = UDim2.fromScale(0.04, 0.5)
+	team.Size = UDim2.fromScale(0.6, 0.86)
+	team.BackgroundColor3 = C.Paper
+	team.BorderSizePixel = 0
+	team.Visible = false
+	team.Parent = panel
+	local cardEdge = Instance.new("UIStroke")
+	cardEdge.Color = C.Leather
+	cardEdge.Thickness = 2
+	cardEdge.Parent = team
+	local cardCorner = Instance.new("UICorner")
+	cardCorner.CornerRadius = UDim.new(0.04, 0)
+	cardCorner.Parent = team
+	local portrait = Instance.new("Frame")
+	portrait.Name = "Portrait"
+	portrait.Position = UDim2.fromScale(0.06, 0.08)
+	portrait.Size = UDim2.fromScale(0.3, 0.3)
+	portrait.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	portrait.BackgroundColor3 = Color3.fromHex("2F8F6B") -- la veste de Léa (même vert que son figurant)
+	portrait.BorderSizePixel = 0
+	portrait.ClipsDescendants = true
+	portrait.Parent = team
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = portrait
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.AnchorPoint = Vector2.new(0.5, 0)
+	face.Position = UDim2.fromScale(0.5, 0.16)
+	face.Size = UDim2.fromScale(0.46, 0.46)
+	face.BackgroundColor3 = Color3.fromHex("E8BE9E")
+	face.BorderSizePixel = 0
+	face.Parent = portrait
+	local faceRound = Instance.new("UICorner")
+	faceRound.CornerRadius = UDim.new(0.5, 0)
+	faceRound.Parent = face
+	local leaName = label(team, "Name", TEXT.LeaName, F.Hand, C.Ink)
+	leaName.Position = UDim2.fromScale(0.42, 0.08)
+	leaName.Size = UDim2.fromScale(0.52, 0.16)
+	leaName.TextXAlignment = Enum.TextXAlignment.Left
+	local leaJob = label(team, "Job", TEXT.LeaJob, F.BodyBold, C.InkSoft)
+	leaJob.Position = UDim2.fromScale(0.42, 0.25)
+	leaJob.Size = UDim2.fromScale(0.52, 0.09)
+	leaJob.TextXAlignment = Enum.TextXAlignment.Left
+	-- Son seul trait : cinq points qui se remplissent (aucun chiffre).
+	local dots: { Frame } = {}
+	for index = 1, LEA_LEVELS do
+		local dot = Instance.new("Frame")
+		dot.Name = `Level{index}`
+		dot.Position = UDim2.fromScale(0.42 + (index - 1) * 0.09, 0.39)
+		dot.Size = UDim2.fromScale(0.06, 0.06)
+		dot.SizeConstraint = Enum.SizeConstraint.RelativeXX
+		dot.BackgroundColor3 = C.Paper
+		dot.BorderSizePixel = 0
+		dot.Parent = team
+		local dotRound = Instance.new("UICorner")
+		dotRound.CornerRadius = UDim.new(0.5, 0)
+		dotRound.Parent = dot
+		local dotEdge = Instance.new("UIStroke")
+		dotEdge.Color = C.Leather
+		dotEdge.Thickness = 2
+		dotEdge.Parent = dot
+		dots[index] = dot
+	end
+	local mood = label(team, "Mood", "", F.Hand, C.InkSoft)
+	mood.Position = UDim2.fromScale(0.06, 0.62)
+	mood.Size = UDim2.fromScale(0.88, 0.3)
+	mood.TextWrapped = true
+	local teamButton = button(panel, "TeamButton", TEXT.Hire)
+	teamButton.Position = UDim2.fromScale(0.68, 0.4)
+	teamButton.Size = UDim2.fromScale(0.29, 0.14)
+	teamButton.Visible = false
+	local teamPrice = label(panel, "TeamPrice", "", F.BodyBold, C.ForestInk)
+	teamPrice.Position = UDim2.fromScale(0.68, 0.55)
+	teamPrice.Size = UDim2.fromScale(0.29, 0.07)
+	teamPrice.Visible = false
+	local teamHint = label(panel, "TeamHint", "", F.Body, C.InkSoft)
+	teamHint.Position = UDim2.fromScale(0.68, 0.63)
+	teamHint.Size = UDim2.fromScale(0.29, 0.1)
+	teamHint.TextWrapped = true
+	teamHint.Visible = false
+
 	gui.Parent = playerGui
 	return {
+		canvas = canvas,
+		tabs = tabs,
+		tabMap = tabMap,
+		tabTeam = tabTeam,
+		badge = badge,
+		team = team,
+		mood = mood,
+		dots = dots,
+		teamButton = teamButton,
+		teamPrice = teamPrice,
+		teamHint = teamHint,
 		gui = gui,
 		map = map,
 		slopeButton = slopeButton,
@@ -722,6 +947,54 @@ local function pressed(): boolean
 	return true
 end
 
+-- Change d'onglet (L1 / R1, Q, ou un appui sur l'onglet).
+local function setTab(wanted: ("Map" | "Team")?)
+	local lea = attr(ATTR_LEA)
+	if not open or scene or busy or (lea ~= "Ready" and lea ~= "Hired") then
+		return
+	end
+	local after: "Map" | "Team" = wanted or (if tab == "Map" then "Team" else "Map")
+	if after == tab then
+		return
+	end
+	tab = after
+	step = "Choose"
+	if tab == "Team" then
+		teamSeen = true
+		pickMood()
+	end
+	Feedback.Play("UiConfirm")
+	refresh()
+end
+
+-- Le seul bouton de la carte de Léa : l'intention part au serveur (poste et trait seulement, aucun prix), qui décide.
+local function teamAct()
+	local price = attr(ATTR_LEA_PRICE)
+	if typeof(price) ~= "number" then
+		return
+	end
+	if attr(ATTR_LEA_AFFORD) ~= true then
+		Feedback.Play("Refuse") -- prix grisé : refus, sans message
+		return
+	end
+	busy = true
+	local seqBefore = lastTeamSeq
+	if attr(ATTR_LEA) == "Hired" then
+		Net.FireServer(Network.Names.PostTrain, LEA_POST, LEA_TRAIT)
+	else
+		Net.FireServer(Network.Names.PostHire, LEA_POST)
+	end
+	task.delay(BUY_WAIT, function()
+		if busy and lastTeamSeq == seqBefore then
+			busy = false
+			if open then
+				Feedback.Play("Refuse")
+				refresh()
+			end
+		end
+	end)
+end
+
 -- Choisir puis valider (Croix, Carré, E, Entrée, ou les boutons).
 local function act(target: string?)
 	if not open or not pressed() then
@@ -732,6 +1005,10 @@ local function act(target: string?)
 		return
 	end
 	if busy then
+		return
+	end
+	if tab == "Team" then
+		teamAct()
 		return
 	end
 	if typeof(attr(ATTR_OFFER)) ~= "string" then
@@ -793,6 +1070,7 @@ local BINDINGS: { [string]: { string } } = {
 	-- Carré et E en plus : c'est le bouton « agir » du monde, celui qui vient d'ouvrir l'écran.
 	Act = { "ButtonA", "ButtonX", "E", "Return" },
 	Back = { "ButtonB", "X", "Backspace" },
+	Tab = { "ButtonL1", "ButtonR1", "Q" },
 }
 
 local function buildContext()
@@ -820,6 +1098,10 @@ local function buildContext()
 			action.Pressed:Connect(function()
 				if name == "Act" then
 					act(nil)
+				elseif name == "Tab" then
+					if pressed() then
+						setTab(nil)
+					end
 				else
 					back()
 				end
@@ -851,8 +1133,28 @@ function HandsOnPcController.Open()
 	screen = view
 	step = "Choose"
 	busy = false
+	-- Rien à vendre sur la Carte et Léa à voir : l'écran s'ouvre sur l'Équipe.
+	local lea = attr(ATTR_LEA)
+	tab = if typeof(attr(ATTR_OFFER)) ~= "string" and (lea == "Ready" or lea == "Hired") then "Team" else "Map"
+	if tab == "Team" then
+		teamSeen = true
+	end
+	pickMood()
 	lastPressAt = os.clock() -- l'appui qui ouvre ne choisit pas
 	view.gui.Enabled = false
+	view.tabMap.Activated:Connect(function()
+		if pressed() then
+			setTab("Map")
+		end
+	end)
+	view.tabTeam.Activated:Connect(function()
+		if pressed() then
+			setTab("Team")
+		end
+	end)
+	view.teamButton.Activated:Connect(function()
+		act(nil)
+	end)
 	view.slopeButton.Activated:Connect(function()
 		act("Slope")
 	end)
@@ -876,11 +1178,119 @@ function HandsOnPcController.Open()
 	end)
 end
 
+-- ===== Léa =====
+
+-- Achat d'équipe réussi (HandsOnTeamSeq) : son, nouvelle phrase ; à l'embauche, la caméra va voir Léa à son guichet
+-- (« chaque achat au PC se voit en ville »), puis revient à l'écran. Passable ; pas de mouvement si réduit.
+local function onTeam()
+	local seq = attr(ATTR_TEAM_SEQ)
+	if typeof(seq) ~= "number" then
+		lastTeamSeq = 0
+		return
+	end
+	local fresh = seq > lastTeamSeq
+	lastTeamSeq = seq
+	if not fresh then
+		return
+	end
+	busy = false
+	Feedback.Play("Purchase")
+	pickMood()
+	local hiredNow = attr(ATTR_LEA) == "Hired" and attr(ATTR_LEA_LEVEL) == 0
+	local counter, stand = CollectionService:GetTagged(COUNTER_TAG)[1], CollectionService:GetTagged(STAND_TAG)[1]
+	local view = screenView
+	if
+		hiredNow
+		and open
+		and cameraTaken
+		and view
+		and not scene
+		and not reduced()
+		and not cinematicsOff()
+		and counter
+		and stand
+		and counter:IsA("BasePart")
+		and stand:IsA("BasePart")
+	then
+		scene = true
+		skip = false
+		refresh()
+		task.spawn(function()
+			-- Du côté des clients, face à la fenêtre du guichet.
+			local away = (stand.Position - counter.Position) * Vector3.new(1, 0, 1)
+			local dir = if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis
+			local from = stand.Position + dir * 5 + Vector3.new(0, 2.5, 0)
+			print("[HandsOn] embauche : la caméra va voir Léa au guichet")
+			tweenCamera(CAM_SCENE, CFrame.lookAt(from, (counter.Position + stand.Position) / 2))
+			Feedback.Play("StationOpen")
+			local untilAt = os.clock() + 1.6
+			while not skip and os.clock() < untilAt do
+				task.wait()
+			end
+			tweenCamera(CAM_OUT, view)
+			scene = false
+			skip = false
+			if open then
+				refresh()
+			else
+				giveCamera()
+			end
+		end)
+		return
+	end
+	refresh()
+end
+
+-- « Léa veut travailler ici ! » : une ligne, une fois (HandsOnLeaSeq), en haut de l'écran ; fondu seulement.
+local lastLeaSeq = 0
+local function onUnlocked()
+	local seq = attr(ATTR_LEA_SEQ)
+	if typeof(seq) ~= "number" then
+		lastLeaSeq = 0
+		return
+	end
+	local fresh = seq > lastLeaSeq
+	lastLeaSeq = seq
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if not fresh or playerGui == nil then
+		return
+	end
+	print("[HandsOn] Léa débloquée : annonce à l'écran")
+	Feedback.Play("PadReady")
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "HandsOnLeaUnlocked"
+	gui.ResetOnSpawn = false
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.DisplayOrder = 55
+	local line = label(gui, "Line", TEXT.Unlocked, F.Hand, C.Ink)
+	line.AnchorPoint = Vector2.new(0.5, 0)
+	line.Position = UDim2.fromScale(0.5, 0.16)
+	line.Size = UDim2.fromScale(0.5, 0.09)
+	line.BackgroundColor3 = C.Paper
+	line.BackgroundTransparency = 1
+	line.TextTransparency = 1
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.3, 0)
+	corner.Parent = line
+	gui.Parent = playerGui
+	local fadeIn = TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	local fadeOut = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	TweenService:Create(line, fadeIn, { TextTransparency = 0, BackgroundTransparency = 0.05 }):Play()
+	task.delay(4, function()
+		local out = TweenService:Create(line, fadeOut, { TextTransparency = 1, BackgroundTransparency = 1 })
+		out:Play()
+		out.Completed:Wait()
+		gui:Destroy()
+	end)
+end
+
 function HandsOnPcController.Init() end
 
 function HandsOnPcController.Start()
 	player:GetAttributeChangedSignal(ATTR_BUY_SEQ):Connect(onBought)
-	for _, name in { ATTR_OFFER, ATTR_PRICE, ATTR_AFFORD } do
+	player:GetAttributeChangedSignal(ATTR_TEAM_SEQ):Connect(onTeam)
+	player:GetAttributeChangedSignal(ATTR_LEA_SEQ):Connect(onUnlocked)
+	for _, name in { ATTR_OFFER, ATTR_PRICE, ATTR_AFFORD, ATTR_LEA, ATTR_LEA_LEVEL, ATTR_LEA_PRICE, ATTR_LEA_AFFORD } do
 		player:GetAttributeChangedSignal(name):Connect(refresh)
 	end
 	player:GetAttributeChangedSignal(ATTR_PC):Connect(function()

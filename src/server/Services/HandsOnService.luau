@@ -908,9 +908,10 @@ local function team(
 	log(player, `équipe : {action} fait, -{price}`)
 	local current = sessions[player]
 	if current then
+		-- L'état de Léa est publié AVANT le compteur d'achats : le client le lit quand le compteur change.
+		publish(player, current)
 		current.teamSeq += 1
 		player:SetAttribute(ATTR.TeamSeq, current.teamSeq)
-		publish(player, current)
 	end
 	return true, nil, price
 end

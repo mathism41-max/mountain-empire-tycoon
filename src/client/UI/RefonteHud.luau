@@ -409,11 +409,21 @@ end
 
 -- ===== Niveau et XP =====
 
+-- Nouvelle boucle du début, lot 4 (Lead, 2026-12-17, Features.HandsOnStart éteint par défaut ; décision du créateur :
+-- ni XP ni flocons montrés avant l'arbre de compétences) : boucle active pour le joueur (attribut Player « HandsOn »
+-- de Services/HandsOnService, absent quand l'interrupteur est éteint), la jauge de niveau, les « +XP » et l'annonce de
+-- niveau ne s'affichent pas. Rien d'autre ne change ; l'XP elle-même n'est pas touchée.
+local HANDS_ON_ATTR = "HandsOn"
+
+local function handsOnLoop(): boolean
+	return player:GetAttribute(HANDS_ON_ATTR) == true
+end
+
 local function refreshLevel()
 	local level = RefonteView.Number(ATTR.Level)
 	-- DEC-110 C : la jauge de niveau reste cachée tant que le serveur n'a pas posé LevelVisible (3:30 de jeu ou fin de
 	-- l'accueil, Utilities/WelcomeRules.LevelVisible).
-	local shown = level > 0 and player:GetAttribute(ATTR.LevelVisible) == true
+	local shown = level > 0 and player:GetAttribute(ATTR.LevelVisible) == true and not handsOnLoop()
 	levelFrame.Visible = shown
 	if not shown then
 		lastLevel = level -- aucune fête de niveau rattrapée au moment où la jauge apparaît
@@ -1578,6 +1588,7 @@ function RefonteHud.Init(dependencies: Deps)
 		end,
 		[ATTR.Level] = refreshLevel,
 		[ATTR.LevelVisible] = refreshLevel, -- DEC-110 C : jauge cachée tant qu'il est absent
+		[HANDS_ON_ATTR] = refreshLevel, -- nouvelle boucle du début : jauge cachée tant qu'elle est active
 		[ATTR.Xp] = refreshLevel,
 		[ATTR.XpNeeded] = refreshLevel,
 		[ATTR.Stars] = refreshStars,
@@ -2160,6 +2171,9 @@ end
 function RefonteHud.LevelUp(level: number, points: number?)
 	refreshLevel()
 	lastLevel = math.max(lastLevel, level)
+	if handsOnLoop() then
+		return -- nouvelle boucle du début : aucune annonce de niveau ni de flocon
+	end
 	Feedback.Play("LevelUp", { gui = levelFrame })
 	-- Niveaux enchaînés pendant qu'un autre message est à l'écran : un seul « Niveau 5 ! +4 ❄ » (dernier niveau,
 	-- points cumulés).
