@@ -1,6 +1,6 @@
 --!strict
 -- ObjectivesBookService : menu Objectifs en chapitres (maquettes validées par le créateur le 2026-12-17) : Remote
--- ChapterClaim, calcul de la récompense d'un chapitre (argent en minutes de recette en direct, coffre de la station) et
+-- ChapterCollect, calcul de la récompense d'un chapitre (argent en minutes de recette en direct, coffre de la station) et
 -- dérogation Studio « ObjectivesBook ». Derrière Features.ObjectivesBook, ÉTEINT par défaut. Propriétaire : lead-luau-developer.
 --
 -- Garanties (skill roblox-security-review) :
@@ -11,7 +11,7 @@
 --   recette en direct (attributs IncomePerMinute × MultFactor posés par le serveur, ou la référence du hors ligne si
 --   elle est plus grande, comme le prix des coffres), arrondi à 10 € et rogné par le plafond des primes (StoryRules.BonusCap, 35 %).
 -- - Coffres : ChestService.GrantEarned (coffre de la station, EconomyShop.SingleChest.Kind), réserve vérifiée AVANT.
--- - Drapeau éteint : ChapterClaim répond "Unavailable" sans rien lire ni écrire.
+-- - Drapeau éteint : ChapterCollect répond "Unavailable" sans rien lire ni écrire.
 --
 -- API publique (serveur) :
 --   ObjectivesBookService.Register(commands, resolvePlayer, noPlayer) / ObjectivesBookService.Help   -- MET_Debug
@@ -43,6 +43,7 @@ local ObjectivesBookService = {}
 
 ObjectivesBookService.Help = table.freeze({
 	"ObjectivesBook [true|false] [cible]  (Studio + store de test : menu Objectifs en chapitres, pour ce joueur et cette session)",
+	"ObjectivesBookFinish [cible]  (Studio + store de test : réussit tous les objectifs du chapitre en cours, primes comprises, pour tester la réclamation)",
 })
 
 local function reply(player: Player, result: ClientContract.ActionResult)
@@ -82,15 +83,15 @@ local hooks: ObjectiveService.ChapterHooks = {
 	end,
 }
 
-local function onChapterClaim(player: Player, indexArg: unknown)
+local function onChapterCollect(player: Player, indexArg: unknown)
 	local index = indexArg :: number -- schéma vérifié par Net (validate)
 	local ok, refusal, cents, chests = ObjectiveService.ClaimChapter(player, index, hooks)
 	if not ok then
-		reply(player, { action = "ChapterClaim", ok = false, error = refusal, chapter = index })
+		reply(player, { action = "ChapterCollect", ok = false, error = refusal, chapter = index })
 		return
 	end
 	reply(player, {
-		action = "ChapterClaim",
+		action = "ChapterCollect",
 		ok = true,
 		chapter = index,
 		cents = if cents > 0 then cents else nil,
@@ -121,12 +122,38 @@ function ObjectivesBookService.Register(
 			claimed = player:GetAttribute(ATTR.ChaptersClaimed),
 		}
 	end
+	-- Vérif studio du 17/12 : la réclamation unique n'était pas testable en jeu sans finir le chapitre à la main. Passe
+	-- par ObjectiveService.Complete (mêmes garanties, primes versées une fois) ; n'y touche pas au repère du chapitre.
+	commands.ObjectivesBookFinish = function(target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		if not FeatureGate.OverridesAllowed() then
+			return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
+		end
+		local completed = ObjectiveService.GetCompleted(player)
+		if completed == nil then
+			return { ok = false, error = "NotLoaded" }
+		end
+		local index = ObjectivesBookRules.Current(completed)
+		local spec = ObjectivesBookRules.Chapter(index)
+		if index == nil or spec == nil then
+			return { ok = false, error = "Tous les chapitres sont réclamés" }
+		end
+		local results: { [string]: string } = {}
+		for _, id in spec.objectives do
+			local ok, refusal = ObjectiveService.Complete(player, id)
+			results[id] = if ok then "OK" else tostring(refusal)
+		end
+		return { ok = true, chapter = index, objectives = results }
+	end
 end
 
 function ObjectivesBookService.Init() end
 
 function ObjectivesBookService.Start()
-	Net.OnServerEvent(Network.Names.ChapterClaim, validate, onChapterClaim)
+	Net.OnServerEvent(Network.Names.ChapterCollect, validate, onChapterCollect)
 	FeatureGate.Changed:Connect(function(feature: FeatureGate.Feature, player: Player)
 		if feature == FEATURE and player.Parent == Players then
 			ObjectiveService.Republish(player)

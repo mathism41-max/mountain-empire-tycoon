@@ -1,6 +1,6 @@
 --!strict
 -- ObjectivesBookController : branche le carnet « Objectifs | Ma station » (UI/ObjectivesBookView) et la ligne
--- « Objectif : … » sous l'argent (UI/ObjectiveHudLine) sur les attributs du joueur, la Remote ChapterClaim et les quêtes
+-- « Objectif : … » sous l'argent (UI/ObjectiveHudLine) sur les attributs du joueur, la Remote ChapterCollect et les quêtes
 -- du jour (Controllers/QuestController). Maquettes validées par le créateur le 2026-12-17. Propriétaire : ui-ux (écrit à
 -- la demande du Studio Director ; relecture lead-luau-developer).
 --
@@ -11,7 +11,7 @@
 -- IsOpen ; signaux Opened / Closed relayés, donc le gel de UiController reste le même).
 --
 -- Règles :
--- - Intentions seulement : ChapterClaim envoie UN entier (numéro du chapitre), jamais un montant ; QuestController.Claim
+-- - Intentions seulement : ChapterCollect envoie UN entier (numéro du chapitre), jamais un montant ; QuestController.Claim
 --   pour les quêtes du jour. Montants et coffres affichés : ceux de la réponse du serveur.
 -- - « Nouveau ! » : en mémoire pour la SESSION seulement (la liste des guides vus, Utilities/GuideSeenRules.Ids, est
 --   fermée et partagée : y ajouter des identifiants est au Lead Luau). La ligne en cours au chargement et les chiffres
@@ -252,7 +252,7 @@ end
 
 local function onClaimChapter(index: number)
 	-- UN entier : le serveur revérifie tout (drapeau, chapitre en cours, objectifs réussis, pas déjà réclamé).
-	Net.FireServer(Network.Names.ChapterClaim, index)
+	Net.FireServer(Network.Names.ChapterCollect, index)
 end
 
 local function onClaimDaily(id: string)
@@ -289,7 +289,7 @@ local function goTo(objectiveId: string)
 end
 
 local function onResult(raw: unknown)
-	if typeof(raw) ~= "table" or (raw :: any).action ~= "ChapterClaim" then
+	if typeof(raw) ~= "table" or (raw :: any).action ~= "ChapterCollect" then
 		return
 	end
 	local result = raw :: any
@@ -299,7 +299,7 @@ local function onResult(raw: unknown)
 	if not wasOpen then
 		-- Carnet fermé avant la réponse : message à l'écran (file UI/Notices).
 		Notices.Toast(message, {
-			key = "ChapterClaim",
+			key = "ChapterCollect",
 			priority = Notices.Priority.Objective,
 			maxWait = 30,
 			kind = kind,

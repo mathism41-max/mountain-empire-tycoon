@@ -767,7 +767,7 @@ export type ActionKind =
 	| "ShopBuy"
 	| "AlbumCollect"
 	| "QuestCollect"
-	| "ChapterClaim" -- 2026-12-17 : chapter, cents, chest, chests (ObjectiveService)
+	| "ChapterCollect" -- 2026-12-17 : chapter, cents, chest, chests (ObjectiveService)
 	| "RaceCancel"
 	-- Motoneige du joueur (SnowmobileService ; refusées "Unavailable" tant que Config/Features.Snowmobile est éteint) :
 	| "SnowmobileStart"
@@ -857,7 +857,7 @@ export type ActionResult = {
 	item: string?, -- identifiant du catalogue de collection obtenu
 	page: number?, -- indice de page d'album
 	quest: string?, -- identifiant de quête (Config/Quests)
-	chapter: number?, -- ChapterClaim : numéro du chapitre réclamé (Config/ObjectivesBook.Chapters)
+	chapter: number?, -- ChapterCollect : numéro du chapitre réclamé (Config/ObjectivesBook.Chapters)
 	cents: number?, -- CENTIMES versés (prime d'une quête de la semaine)
 	chests: number?, -- coffres ajoutés au stock (genre : `chest`)
 	shards: number?, -- éclats donnés (page d'album, quête du jour)

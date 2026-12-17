@@ -165,7 +165,7 @@ export type ActionError =
 	| "Collaborator" -- réservé (station d'un autre joueur) : jamais renvoyé tant que les collaborateurs n'existent pas
 	| "NotOwned" -- objet de la Collection non possédé
 	| "WrongType" -- objet d'un autre type que l'emplacement
-	-- Menu Objectifs en chapitres (2026-12-17, ChapterClaim ; Utilities/ObjectivesBookRules.ClaimRefusal) :
+	-- Menu Objectifs en chapitres (2026-12-17, ChapterCollect ; Utilities/ObjectivesBookRules.ClaimRefusal) :
 	| "Unknown"
 	| "NotCurrent"
 	| "NotFinished"

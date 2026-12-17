@@ -503,6 +503,10 @@ function Parts.Tab(parent: Instance, text: string, iconKey: string, layoutOrder:
 		Text = "",
 		Size = UDim2.fromOffset(width, 44),
 		LayoutOrder = layoutOrder,
+		-- Vérif studio du 17/12 : clic souris sur « Ma station » sans effet (peut-être le clic simulé) : onglet
+		-- explicitement au-dessus de ses voisins et actif, pour que rien ne prenne le clic à sa place.
+		ZIndex = 25,
+		Active = true,
 	}, parent) :: TextButton
 	corner(button, px(14))
 	local gradient = make("UIGradient", { Name = "Gloss", Rotation = 90 }, button) :: UIGradient

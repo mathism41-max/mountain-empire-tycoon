@@ -3,7 +3,7 @@
 --
 -- Garanties (GDD v1.1 §5, critères 7 et 16 ; docs/TechnicalArchitecture.md §3) :
 -- - Complete(player, id) est appelé UNIQUEMENT par le serveur (services de jeu, outil MET_Debug en Studio).
---   AUCUNE Remote ne valide un objectif. Seule exception (2026-12-17, Features.ObjectivesBook) : la Remote ChapterClaim
+--   AUCUNE Remote ne valide un objectif. Seule exception (2026-12-17, Features.ObjectivesBook) : la Remote ChapterCollect
 --   (Services/ObjectivesBookService) DEMANDE la récompense d'un chapitre ; ClaimChapter revérifie tout côté serveur.
 -- - Seul service qui modifie profile.Data.objectivesCompleted. Vérification, marquage puis prime, dans le même
 --   pas SYNCHRONE (EconomyRules.CompleteObjective). E2-01 : l'objectif est marqué réussi AVANT le crédit et
@@ -84,7 +84,7 @@ local function publish(player: Player, completed: { [string]: number })
 	end
 end
 
--- Refus de ClaimChapter (ActionResult "ChapterClaim".error).
+-- Refus de ClaimChapter (ActionResult "ChapterCollect".error).
 export type ChapterRefusal =
 	"Unavailable"
 	| "NotLoaded"

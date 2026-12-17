@@ -389,7 +389,7 @@ end
 
 -- ===== Réclamation du chapitre =====
 
--- Message d'une réponse ActionResult « ChapterClaim » (montant et coffres venus du SERVEUR).
+-- Message d'une réponse ActionResult « ChapterCollect » (montant et coffres venus du SERVEUR).
 function R.ClaimMessage(result: any): (string, "Success" | "Error")
 	if typeof(result) ~= "table" then
 		return OB.ClaimErrors.Default, "Error"

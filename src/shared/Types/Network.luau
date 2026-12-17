@@ -99,7 +99,7 @@ export type RemoteName =
 	| "ShopBuy"
 	| "AlbumCollect"
 	| "QuestCollect"
-	| "ChapterClaim"
+	| "ChapterCollect"
 	| "RaceCancel"
 	| "ShopFunnel"
 	| "ShopShowcase"
@@ -825,8 +825,8 @@ local REMOTES: Catalog = {
 	-- Menu Objectifs en chapitres (maquettes validées par le créateur le 2026-12-17 ; Features.ObjectivesBook, ÉTEINT) :
 	-- client -> serveur, UN argument : le numéro du chapitre (entier 1..ObjectivesBookRules.MaxChapters) dont le joueur
 	-- réclame la récompense. Services/ObjectiveService revérifie tout (drapeau, chapitre en cours, objectifs réussis, pas
-	-- déjà réclamé) ; argent et coffre décidés par le serveur. Réponse : ActionResult "ChapterClaim".
-	ChapterClaim = {
+	-- déjà réclamé) ; argent et coffre décidés par le serveur. Réponse : ActionResult "ChapterCollect".
+	ChapterCollect = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 0.5 }),
@@ -1259,7 +1259,7 @@ local NAMES = table.freeze({
 	ShopBuy = "ShopBuy" :: RemoteName,
 	AlbumCollect = "AlbumCollect" :: RemoteName,
 	QuestCollect = "QuestCollect" :: RemoteName,
-	ChapterClaim = "ChapterClaim" :: RemoteName,
+	ChapterCollect = "ChapterCollect" :: RemoteName,
 	RaceCancel = "RaceCancel" :: RemoteName,
 	ShopFunnel = "ShopFunnel" :: RemoteName,
 	ShopShowcase = "ShopShowcase" :: RemoteName,

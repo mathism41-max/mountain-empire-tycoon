@@ -49,7 +49,7 @@ local MARKER_PREFIX = "ObjBookChapter"
 
 local ObjectivesBookRules = {}
 
-ObjectivesBookRules.MaxChapters = 8 -- borne du FORMAT (Remote ChapterClaim, attribut) ; la Config en a moins
+ObjectivesBookRules.MaxChapters = 8 -- borne du FORMAT (Remote ChapterCollect, attribut) ; la Config en a moins
 
 function ObjectivesBookRules.Count(): number
 	return math.min(#ObjectivesBook.Chapters, ObjectivesBookRules.MaxChapters)
