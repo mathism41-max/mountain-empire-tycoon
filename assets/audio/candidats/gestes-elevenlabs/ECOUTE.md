@@ -142,3 +142,11 @@ retiré (33 et 56 ms) et la crête ramenée vers -3 dB ; les bruts sont gardés.
 
 Limite : les 2 pops gardés durent 0,08 et 0,12 s, moins que les 0,15 à 0,4 s demandés. La consigne « bulle » a donné
 des séries de pops, pas un pop seul. Hauteur et nombre de coups : estimations grossières, pour comparer seulement.
+
+## Paiement : choix finaux de Mathis (17/12)
+
+- **Pop : `pop_v2.mp3` RETENU** (un par client qui paie). **Ka-ching : `kaching_v2.mp3` confirmé** (gros moments).
+- Préparés dans `choisis/`, comme les 8 autres (OGG Vorbis, mono, 48 kHz, crête vers -3 dB mesurée après encodage,
+  fondu d'entrée de 5 ms et de sortie de 30 ms) : `paiement_pop.ogg` (nom prévu sur Roblox : MET_Paiement_Pop, depuis
+  `popb_v2.mp3` sans son silence du début) et `paiement_kaching.ogg` (MET_Paiement_Kaching, baissé depuis -0,3 dB).
+- **Pas envoyés sur Roblox** (il faut le oui de Mathis pour ces 2 fichiers), pas branchés dans le jeu.
