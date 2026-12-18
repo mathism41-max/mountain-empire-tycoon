@@ -343,19 +343,19 @@ local BENCH_FAR = at("Bench", 1.4, 4.6, -9.5)
 local BENCH_NEAR = at("Bench", 1.1, 4.4, -8.0)
 local BENCH_LOOK = at("Bench", 0, 4.0, 0)
 
--- Plan large : recul lent au-dessus de l'entrée, la place au premier plan, la remontée et la piste au fond. Valeurs de
--- départ calculées, À RÉGLER À L'ŒIL (MET_Debug « HandsOnStation »).
+-- Plan large : depuis la place, sapin et chalets au premier plan, remontée et montagne au fond ; lent glissé vers
+-- l'avant. Réglé à l'œil dans Studio le 2026-12-18 (MET_Debug « HandsOnStation »).
 local STATION_VIEW: StationView = {
-	FromX = 34,
-	FromY = 60,
-	FromZ = 130,
-	ToX = 42,
-	ToY = 72,
-	ToZ = 156,
-	LookX = -4,
-	LookY = 14,
-	LookZ = -80,
-	Fov = 50,
+	FromX = 47,
+	FromY = 22,
+	FromZ = 22,
+	ToX = 41,
+	ToY = 18,
+	ToZ = 10,
+	LookX = -22,
+	LookY = 6,
+	LookZ = -90,
+	Fov = 55,
 	HoldAt = STATION_SECONDS / 2,
 }
 
