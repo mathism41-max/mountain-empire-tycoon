@@ -25,6 +25,18 @@ SOUNDS: dict[str, tuple[str, float, bool, float]] = {
     "wind": ("Soft winter mountain wind blowing steadily over a quiet snowy valley, gentle airy gusts, warm, calm, close and clearly audible, no whistling, no voices, no music, seamless loop", 12.0, True, 0.5),
     "key": ("Old heavy metal key placed in a palm, real metallic key jingle, one soft clear clink with a short warm ring, close, gentle, no click, no magic, no music", 1.0, False, 0.6),
     "step": ("Single footstep in fresh deep snow, soft crunchy compression, winter boot, close, dry, one step only", 0.6, False, 0.6),
+    # 2e passe (liste plan par plan validee par Mathis le 18/12) : le son suit l'image, rien d'exagere.
+    "life": ("Distant cheerful ski resort on a sunny morning, soft skis gliding on snow passing by, faint happy people far away, light and gentle, outdoors, no music, no clear words", 6.0, False, 0.5),
+    "night": ("Soft deep low airy breath of time passing, warm dark night drone slowly swelling, smooth, calm, no melody, no whistle, no impact, seamless loop", 8.0, True, 0.5),
+    "day": ("Soft light airy shimmer of morning air, bright gentle breath, smooth, calm, no melody, no bells, no whistle, seamless loop", 8.0, True, 0.5),
+    "hush": ("Near silence of a snowy mountain night, one thin distant thread of soft wind, very quiet, lonely, no whistling, no crackle, seamless loop", 8.0, True, 0.5),
+    "morning": ("Calm quiet winter morning air outdoors in the mountains, very soft open air ambience, peaceful, no birds, no wind gusts, no crackle, seamless loop", 10.0, True, 0.5),
+    "softstep": ("Single very soft muffled footstep in powder snow, padded, low, gentle, no crunch, no crackle, one step only", 0.5, False, 0.7),
+    "poof": ("Small clump of powder snow sliding off a wool coat and landing softly, gentle muffled poof, no crackle, no crunch", 0.9, False, 0.6),
+    "softkey": ("Small real metal key lightly chiming once as it lands in a hand, delicate warm clink with short soft ring, gentle, quiet, close, no click, no magic", 1.2, False, 0.6),
+    # 3e passe : « life » et « softkey » trop faibles ou trop aigus a la mesure.
+    "resort": ("Happy skiers chatting and laughing softly on a sunny ski slope, skis gliding on snow passing by from left to right, warm friendly ambience, clearly audible, full recording level, no music, no shouting, no wind", 6.0, False, 0.5),
+    "ironkey": ("Old heavy iron key gently dropped into an open palm, warm mid pitched metal clink, rounded, soft short ring, close recording, no high pitched tinkle, no jingle bells", 1.0, False, 0.6),
 }
 
 
