@@ -433,6 +433,37 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
+	test("pistes mixées : le bon morceau au bon instant, sans trou (2026-12-18)", function()
+		for _, rarity in ALL do
+			local tl = R.Timeline(rarity)
+			local c = tl.sequence == "C"
+			local set = ChestArena.Tracks[rarity]
+			True(set ~= nil and (set.summit ~= nil) == c, `{rarity} : morceaux`)
+			local first = if c then tl.shatterAt else tl.openAt
+			local part, at = R.TrackAt(tl, 0)
+			Equal(part, "climb", `{rarity} : la montée part à l'appui`)
+			Near(at, 0, 1e-9, `{rarity} : depuis le début`)
+			Equal((R.TrackAt(tl, first - 0.01)), "climb", `{rarity} : montée jusqu'au bout`)
+			local nextPart, nextAt = R.TrackAt(tl, first)
+			Equal(nextPart, if c then "summit" else "open", `{rarity} : morceau suivant`)
+			Near(nextAt, 0, 1e-9, `{rarity} : depuis son début`)
+			if c then
+				local door, doorAt = R.TrackAt(tl, tl.doorPick)
+				Equal(door, "open", `{rarity} : porte`)
+				Near(doorAt, 0, 1e-9, `{rarity} : piste de la porte au choix`)
+			end
+			-- Passer, lot : l'ouverture seule, l'impact sur l'image.
+			for name, short in { passer = R.SkipTimeline(rarity), lot = R.ChainTimeline(rarity, true) } :: any do
+				if short.openAt > 0 then
+					Equal((R.TrackAt(short, short.openAt - 0.01)), nil, `{rarity} {name} : rien avant`)
+				end
+				local open, openAt = R.TrackAt(short, short.openAt)
+				Equal(open, "open", `{rarity} {name} : ouverture`)
+				Near(openAt, if c then tl.openAt - tl.doorPick else 0, 1e-9, `{rarity} {name} : impact calé`)
+			end
+		end
+	end)
+
 	test("compteur : texte lisible « 1 sur 1 234 »", function()
 		Equal(R.FormatOneIn(1.43), "1 sur 1", "nombres ronds (17/12)")
 		Equal(R.FormatOneIn(4.6), "1 sur 5", "arrondi")

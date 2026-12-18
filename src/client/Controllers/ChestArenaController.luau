@@ -726,6 +726,7 @@ local function setup(p: Playback)
 		end
 	end
 	pcall(ArenaAudio.PrepareBurst, rarities)
+	pcall(ArenaAudio.PrepareTracks, rarities)
 	local dustOn = p.opts.effects ~= 2 and not p.opts.reduced
 	for _, e in scene.dust do
 		e.Rate = if p.opts.low then ChestArena.Particles.dustRate / 2 else ChestArena.Particles.dustRate
@@ -1614,7 +1615,14 @@ local function drawStory(p: Playback, t: number, now: number, color: Color3)
 		local label = R.CounterLabel(state)
 		if label ~= p.counterText then
 			p.counterText = label
-			if
+			-- Un clic à chaque changement du chiffre (créateur, 18/12), déclenché ici et jamais enregistré dans la piste.
+			local click = ChestArena.Click
+			if click.id ~= "" then
+				if now - p.lastTickAt >= click.gap then
+					p.lastTickAt = now
+					ArenaAudio.Click(state.progress or 1, state.climbing == nil)
+				end
+			elseif
 				now - p.lastTickAt >= cfg.tickGap
 				and (state.climbing ~= nil or state.variant ~= nil)
 				and not state.final
@@ -1715,6 +1723,11 @@ local function renderScene(p: Playback, scene: Scene, t: number, now: number, dt
 	placeHero(p, scene, view)
 	placeDoors(p, view, color, now)
 	-- Repères franchis (après le placement : les gerbes partent du coffre ou de la porte de cette image).
+	-- Piste mixée de la rareté, posée avant les repères : les sons par moment se taisent tant qu'elle est là.
+	if ArenaAudio.HasTracks(p.plan.rarity) then
+		local part, at = R.TrackAt(tl, t)
+		ArenaAudio.Track(p.plan.rarity, part, at)
+	end
 	local events = p.events
 	while p.cursor <= #events and events[p.cursor].at <= t do
 		local ev = events[p.cursor]

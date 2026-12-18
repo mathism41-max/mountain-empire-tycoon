@@ -159,6 +159,7 @@ export type CounterState = {
 	final: boolean,
 	climbing: string?,
 	variant: string?, -- décision du 17/12 : version tirée ("Frost" | "DiamondFrost") écrite devant le chiffre
+	progress: number?, -- avancement 0..1 de la montée en cours (hauteur du clic)
 }
 
 -- Repère son, particules ou vibration (signal Cue du contrôleur).

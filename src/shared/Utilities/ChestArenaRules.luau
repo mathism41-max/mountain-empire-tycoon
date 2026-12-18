@@ -412,6 +412,30 @@ function ChestArenaRules.Events(timeline: Timeline): { TimedEvent }
 	return events
 end
 
+-- Piste mixée à jouer à l'instant t et position dans cette piste (Config.Tracks). Déroulés courts : seulement l'ouverture.
+-- Un choix de porte rapide saute à la porte : sa piste part de son début, celle du sommet s'efface.
+function ChestArenaRules.TrackAt(timeline: Timeline, t: number): (("climb" | "summit" | "open")?, number)
+	local tl = timeline
+	local doors = ChestArenaRules.StoryFor(tl.rarity).sequence == "C"
+	if tl.mode == "Full" then
+		local first = if doors then tl.shatterAt else tl.openAt
+		local last = if doors then tl.doorPick else tl.openAt
+		if t < first then
+			return "climb", math.max(0, t)
+		elseif t < last then
+			return "summit", t - first
+		end
+		return "open", t - last
+	end
+	if t < tl.openAt then
+		return nil, 0
+	end
+	-- Piste de la porte : elle commence au choix, un peu avant que la porte s'ouvre.
+	local story = ChestArenaRules.StoryFor(tl.rarity)
+	local lead = if doors and story.doorPick then story.open - story.doorPick else 0
+	return "open", t - tl.openAt + lead
+end
+
 -- ===== « Passer », faux bug, portes =====
 
 export type SkipState = {
@@ -785,6 +809,7 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 	local value =
 		logLerp(previous, current, ChestArenaRules.Ease("OutCubic", (t - p[index].start) / math.max(climb, 1e-3)))
 	local climbing: string? = shown
+	local progress = ChestArenaRules.Ease("OutCubic", math.clamp((t - p[index].start) / math.max(climb, 1e-3), 0, 1))
 	local variant: string? = nil
 	if t >= from then
 		-- L'objet sort : on quitte le nom du palier pour la vraie chance de l'objet. Version
@@ -795,6 +820,7 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 		-- repart de 1 et grimpe jusqu'à la vraie chance : un nouveau compte, jamais une chute.
 		local start = 1
 		local k = window(t, from, tl.revealAt)
+		progress = ChestArenaRules.Ease("InOutSine", k)
 		if values.variant ~= nil then
 			if k < 0.5 then
 				value = logLerp(start, values.base, ChestArenaRules.Ease("InOutSine", k * 2))
@@ -817,6 +843,7 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 		final = t >= tl.revealAt,
 		climbing = climbing,
 		variant = variant,
+		progress = progress,
 	}
 end
 

@@ -432,6 +432,12 @@ export type ChestArenaConfig = {
 	-- Anciens jingles de l'objet (Pixabay, 11 et 12/12) joués pendant l'ouverture et la révélation. Éteints le
 	-- 2026-12-18 : le créateur les entendait par-dessus les nouveaux sons. Le calage de la scène ne change pas.
 	BurstJingle: boolean,
+	-- Une piste mixée par moment (créateur, 18/12) : `climb` de l'appui à l'ouverture, `open` l'ouverture et sa traîne,
+	-- `summit` (séquence C) de la grotte brisée au choix de la porte ; là, `climb` finit à la brisure et `open` part à la
+	-- porte. Ids vides : anciens sons par moment.
+	Tracks: { [string]: { climb: string, open: string, summit: string? } },
+	TrackVolume: number,
+	Click: { id: string, volume: number, openVolume: number, gap: number }, -- un clic à chaque changement du compteur
 	Haptics: { [string]: { Pulse } },
 	BurstHaptic: { [string]: { Pulse } },
 	HapticRamps: { [string]: HapticRamp },
@@ -1283,6 +1289,18 @@ local ChestArena: ChestArenaConfig = {
 		}),
 	}),
 	BurstJingle = false,
+	-- Fichiers prêts (assets/audio/candidats/coffres-final), pas encore envoyés sur Roblox : accord du créateur attendu.
+	Tracks = table.freeze({
+		Common = table.freeze({ climb = "", open = "" }),
+		Rare = table.freeze({ climb = "", open = "" }),
+		Epic = table.freeze({ climb = "", open = "" }),
+		Legendary = table.freeze({ climb = "", open = "" }),
+		Mythic = table.freeze({ climb = "", open = "" }),
+		Divine = table.freeze({ climb = "", summit = "", open = "" }),
+		Limited = table.freeze({ climb = "", summit = "", open = "" }), -- les mêmes que le Divin, en attendant les siennes
+	}),
+	TrackVolume = 0.8,
+	Click = table.freeze({ id = "", volume = 0.4, openVolume = 0.7, gap = 0.04 }),
 	BurstSoundFor = table.freeze({
 		Common = "Shimmering",
 		Rare = "Shimmering",
