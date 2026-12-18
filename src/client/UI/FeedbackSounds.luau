@@ -17,11 +17,16 @@ local TUNING: { [string]: Tuning } = {
 	PadReady = table.freeze({ volume = 0.6, pitch = 1.25 }), -- un peu plus aigu, plus léger
 	GuideHint = table.freeze({ volume = 0.4, pitch = 0.85 }), -- plus doux et plus grave
 	-- 2026-12-07 soir (accord du créateur : sons gratuits de la bibliothèque officielle, style doux et chaleureux).
-	Tick = table.freeze({ volume = 0.35, pitch = 1.6 }), -- même coup de bois que Refuse, petit et aigu
-	Refuse = table.freeze({ volume = 0.7, pitch = 0.75 }), -- coup de bois grave et mat
-	UiConfirm = table.freeze({ volume = 0.45, pitch = 1.1 }),
-	UiBack = table.freeze({ volume = 0.4, pitch = 0.9 }),
-	UiMove = table.freeze({ volume = 0.2, pitch = 1.2 }),
+	Tick = table.freeze({ volume = 0.35, pitch = 1.6 }), -- coup de bois petit et aigu
+	-- Famille « pop » de l'interface (2026-12-18) : fichiers déjà mixés entre eux, donc même volume final (≈ 0,6) pour tous
+	-- et hauteur d'origine ; `volume` compense seulement celui des profils de UI/Feedback.
+	Refuse = table.freeze({ volume = 1.1, pitch = 1.0 }),
+	UiConfirm = table.freeze({ volume = 1.2, pitch = 1.0 }),
+	UiBack = table.freeze({ volume = 1.35, pitch = 1.0 }),
+	UiMove = table.freeze({ volume = 2.0, pitch = 1.0 }),
+	UiTab = table.freeze({ volume = 1.2, pitch = 1.0 }),
+	UiOpen = table.freeze({ volume = 1.2, pitch = 1.0 }),
+	UiClose = table.freeze({ volume = 1.35, pitch = 1.0 }),
 	Coin = table.freeze({ volume = 0.5, pitch = 1.15 }),
 	StationOpen = table.freeze({ volume = 0.8, pitch = 1.0 }),
 	Star = table.freeze({ volume = 0.7, pitch = 1.0 }),
@@ -77,7 +82,7 @@ return table.freeze({
 	Tick = "rbxassetid://9126267420", -- fanion ou gare posé (étape locale), ≤ 0,15 s
 	Place = "rbxassetid://9119310905", -- pose offerte acceptée (toc feutré dans la neige), ≤ 0,4 s
 	Purchase = "rbxassetid://9116394545", -- pose payante acceptée (toc + petite caisse), ≤ 0,6 s
-	Refuse = "rbxassetid://9126267420", -- refus doux (deux notes graves descendantes), ≤ 0,4 s
+	Refuse = "rbxassetid://110431921109666", -- refus doux (maison, choisi par le créateur le 2026-12-18)
 	Remove = "rbxassetid://9119317909", -- démolition remboursée (souffle de poudreuse + pièces), ≤ 0,7 s
 	Upgrade = "rbxassetid://9126072453", -- amélioration (arpège montant de 3 notes), ≤ 0,8 s
 	Reward = "rbxassetid://9116394876", -- prime d'objectif (carillon 2 notes + pièces), ≤ 1 s
@@ -85,8 +90,8 @@ return table.freeze({
 	Gift = "rbxassetid://9125635297", -- cadeau reçu (grelots), ≤ 0,8 s
 	Coin = "rbxassetid://9113849011", -- revenu d'un client (petite pièce, très discret), ≤ 0,2 s
 	StationOpen = "rbxassetid://9114826593", -- station ouverte (cloche de remontée), ≤ 2 s
-	UiConfirm = "rbxassetid://9126073026", -- interface : valider, ≤ 0,1 s
-	UiBack = "rbxassetid://9119713923", -- interface : retour, ≤ 0,1 s
+	UiConfirm = "rbxassetid://113969847765041", -- valider : pop rond (maison, choisi par le créateur le 2026-12-18)
+	UiBack = "rbxassetid://134956494042520", -- retour : pop rond qui descend (maison, choisi par le créateur le 2026-12-18)
 	-- 2026-12-07 soir : toutes les clés vides remplies avec des sons GRATUITS du créateur « ProSoundEffects » (bibliothèque
 	-- officielle de Roblox, userId 7462895450), accord du créateur du jeu ; famille douce et chaleureuse (bois, neige,
 	-- carillons, grelots, pages). NON ÉCOUTÉS : à valider à l'oreille au prochain test PS5. Noms : Tick/Refuse « Wood Hit
@@ -119,10 +124,10 @@ return table.freeze({
 	DailyOpen = "rbxassetid://9118835414", -- fenêtre du cadeau : glissement de bois + grelots, ≤ 0,8 s
 	BoostGet = "rbxassetid://9116394756", -- boost reçu : scintillement montant, ≤ 0,6 s
 	GuideHint = "rbxassetid://9126073001", -- indice de guidage (ding repris, Tuning), ≤ 0,5 s
-	UiMove = "rbxassetid://9119713951", -- sélection déplacée : tic très léger, ≤ 0,05 s
-	UiTab = "rbxassetid://9117230665", -- onglet : page de carnet qui tourne, ≤ 0,3 s
-	UiOpen = "rbxassetid://9118835650", -- fenêtre ouverte : bois qui glisse, ≤ 0,3 s
-	UiClose = "rbxassetid://116892556547059", -- woosh (RibhavAgrawal, Pixabay), choisi par le créateur 2026-12-11 (assets/audio/choisis)
+	UiMove = "rbxassetid://77350383266823", -- sélection déplacée : tout petit pop (maison, choisi par le créateur le 2026-12-18)
+	UiTab = "rbxassetid://101055242176458", -- onglet : deux petits pops (maison, choisi par le créateur le 2026-12-18)
+	UiOpen = "rbxassetid://111746272182010", -- fenêtre ouverte : pops qui montent (maison, choisi par le créateur le 2026-12-18)
+	UiClose = "rbxassetid://119861601021171", -- fenêtre fermée : pops qui descendent (maison, choisi par le créateur le 2026-12-18)
 	-- DEC-097 : déblocage par rareté (UI/RarityReveal) ; PROVISOIRES, ids repris ci-dessus (Tuning les distingue).
 	RevealCommon = "rbxassetid://80485824887539", -- Shimmering Object (Pixabay), créateur 2026-12-11 (assets/audio/choisis)
 	RevealRare = "rbxassetid://80485824887539", -- Shimmering Object (Pixabay), créateur 2026-12-11 (assets/audio/choisis)
