@@ -1059,6 +1059,28 @@ Feedback.Events = table.freeze({
 	"HudPop",
 })
 
+-- Un geste = un seul son de menu (2026-12-18) : ouvrir, fermer ou changer d'onglet l'emporte sur le « valider » ou le
+-- « retour » du bouton pressé au même instant, quel que soit l'ordre des appels. L'effet visuel et la vibration restent.
+local MENU_MOVE = { UiOpen = true, UiClose = true, UiTab = true }
+local MENU_PRESS = { "UiConfirm", "UiBack", "UiMove" }
+local GESTURE_SECONDS = 0.06
+local lastMenuMove = -math.huge
+
+local function menuSoundHeard(key: string): boolean
+	local now = os.clock()
+	if MENU_MOVE[key] then
+		lastMenuMove = now
+		for _, press in MENU_PRESS do
+			local sound = sounds[press]
+			if sound and now - (lastPlayed[press] or -math.huge) < GESTURE_SECONDS then
+				sound:Stop()
+			end
+		end
+		return true
+	end
+	return table.find(MENU_PRESS, key) == nil or now - lastMenuMove >= GESTURE_SECONDS
+end
+
 -- Joue l'effet complet d'un événement. Nom inconnu ou appel trop rapproché (cooldown) : ignoré sans erreur.
 function Feedback.Play(eventName: EventName, context: Context?)
 	local profile = PROFILES[eventName]
@@ -1086,7 +1108,9 @@ function Feedback.Play(eventName: EventName, context: Context?)
 		heard = table.clone(profile)
 		heard.sound = other
 	end
-	pcall(playSound, heard, strength, pitch)
+	if menuSoundHeard(heard.sound) then
+		pcall(playSound, heard, strength, pitch)
+	end
 	pcall(playHaptic, profile, strength)
 end
 

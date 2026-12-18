@@ -1495,7 +1495,7 @@ local function switchTab(index: number)
 		scroll.CanvasPosition = Vector2.zero
 	end
 	updateSampler(settings)
-	Feedback.Play("UiConfirm", { gui = tabButtons[currentTab] })
+	Feedback.Play("UiTab", { gui = tabButtons[currentTab] })
 end
 
 local function requestReset()
@@ -2061,7 +2061,7 @@ function SettingsScreen.Open()
 		box.Position = UDim2.new(0.5, 0, 0.5, OPEN_OFFSET)
 		TweenService:Create(box, OPEN_TWEEN, { Position = UDim2.fromScale(0.5, 0.5) }):Play()
 	end
-	Feedback.Play("UiConfirm")
+	Feedback.Play("UiOpen")
 	-- Léger flou du jeu derrière (UI/MenuBlur, docs/ui/MENU_BLUR.md) ; rendu tout seul si l'écran disparaît.
 	MenuBlur.Hold("Settings", function(): boolean
 		return isOpen and MenuBlur.Shown(gui)
@@ -2089,7 +2089,7 @@ function SettingsScreen.Close()
 	gui.Enabled = false
 	MenuBlur.Release("Settings")
 	updateSampler(current())
-	Feedback.Play("UiBack")
+	Feedback.Play("UiClose")
 	SettingsScreen.Closed:Fire()
 end
 
