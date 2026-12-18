@@ -1106,7 +1106,7 @@ end
 -- chargés au premier usage ; pas chargés (modération) : les anciens sons restent.
 local function warmSounds()
 	if player:GetAttribute(ATTR_ON) == true then
-		for _, key in { "HandsPcOn", "HandsMapPick", "HandsPcBuy", "HandsKaching", "HandsTreeFall", "HandsRibbonCut" } do
+		for _, key in { "HandsPcOn", "HandsMapPick", "Purchase", "HandsKaching", "HandsTreeFall", "HandsRibbonCut" } do
 			Feedback.ToneReady(key, if key == "HandsMapPick" then "Interface" else "Effects")
 		end
 	end
@@ -1470,7 +1470,7 @@ end
 -- Son d'un achat du PC : « ka-ching » pour les gros (à partir du prix de Léa, HandsOnRules.Kaching), sinon le son
 -- d'achat habituel. Un seul son par achat ; ka-ching pas encore chargé (modération) : le son habituel.
 local function buySound(price: unknown): string
-	return if HandsOnRules.Kaching(price) and Feedback.ToneReady("HandsKaching") then "HandsKaching" else "HandsPcBuy"
+	return if HandsOnRules.Kaching(price) and Feedback.ToneReady("HandsKaching") then "HandsKaching" else "Purchase"
 end
 
 local pendingTeamPrice: number? = nil -- prix affiché au moment de l'appui sur le bouton de Léa

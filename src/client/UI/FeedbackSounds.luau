@@ -13,8 +13,6 @@ export type Tuning = { volume: number, pitch: number }
 -- 2026-12-07 (Studio Director) : PadAppear, PadReady et GuideHint reprennent le ding de PlaceBeauty100 (aucun son
 -- nouveau), réglés pour se distinguer ; NON ÉCOUTÉS en jeu (à valider à l'oreille par le propriétaire).
 local TUNING: { [string]: Tuning } = {
-	PadAppear = table.freeze({ volume = 0.8, pitch = 1.0 }), -- ding franc, hauteur d'origine
-	PadReady = table.freeze({ volume = 0.6, pitch = 1.25 }), -- un peu plus aigu, plus léger
 	GuideHint = table.freeze({ volume = 0.4, pitch = 0.85 }), -- plus doux et plus grave
 	-- 2026-12-07 soir (accord du créateur : sons gratuits de la bibliothèque officielle, style doux et chaleureux).
 	Tick = table.freeze({ volume = 0.35, pitch = 1.6 }), -- coup de bois petit et aigu
@@ -27,10 +25,15 @@ local TUNING: { [string]: Tuning } = {
 	UiTab = table.freeze({ volume = 1.2, pitch = 1.0 }),
 	UiOpen = table.freeze({ volume = 1.2, pitch = 1.0 }),
 	UiClose = table.freeze({ volume = 1.35, pitch = 1.0 }),
+	Purchase = table.freeze({ volume = 0.75, pitch = 1.0 }),
+	Place = table.freeze({ volume = 0.85, pitch = 1.0 }),
+	BuildRise = table.freeze({ volume = 0.75, pitch = 1.0 }),
+	Upgrade = table.freeze({ volume = 0.75, pitch = 1.0 }),
+	PadAppear = table.freeze({ volume = 0.85, pitch = 1.0 }),
+	PadReady = table.freeze({ volume = 1.2, pitch = 1.0 }),
 	Coin = table.freeze({ volume = 0.5, pitch = 1.15 }),
 	StationOpen = table.freeze({ volume = 0.8, pitch = 1.0 }),
 	Star = table.freeze({ volume = 0.7, pitch = 1.0 }),
-	BuildRise = table.freeze({ volume = 0.9, pitch = 0.95 }),
 	-- Gestes de la nouvelle boucle du début (2026-12-17) : fichiers mis au même niveau (crête vers -3 dB), NON ÉCOUTÉS
 	-- en jeu ; volumes à régler à l'oreille par le créateur.
 	HandsStamp = table.freeze({ volume = 0.8, pitch = 1.0 }),
@@ -80,11 +83,11 @@ local TUNING: { [string]: Tuning } = {
 return table.freeze({
 	Tuning = table.freeze(TUNING),
 	Tick = "rbxassetid://9126267420", -- fanion ou gare posé (étape locale), ≤ 0,15 s
-	Place = "rbxassetid://9119310905", -- pose offerte acceptée (toc feutré dans la neige), ≤ 0,4 s
-	Purchase = "rbxassetid://9116394545", -- pose payante acceptée (toc + petite caisse), ≤ 0,6 s
+	Place = "rbxassetid://78957197515852", -- objet posé : choc doux et pop (maison, choisi par le créateur le 2026-12-18)
+	Purchase = "rbxassetid://107223364215717", -- achat : deux pops qui montent (maison, choisi par le créateur le 2026-12-18)
 	Refuse = "rbxassetid://110431921109666", -- refus doux (maison, choisi par le créateur le 2026-12-18)
 	Remove = "rbxassetid://9119317909", -- démolition remboursée (souffle de poudreuse + pièces), ≤ 0,7 s
-	Upgrade = "rbxassetid://9126072453", -- amélioration (arpège montant de 3 notes), ≤ 0,8 s
+	Upgrade = "rbxassetid://120440249480556", -- amélioration : trois pops, le choc à 0,4 s (maison, choisi par le créateur le 2026-12-18)
 	Reward = "rbxassetid://9116394876", -- prime d'objectif (carillon 2 notes + pièces), ≤ 1 s
 	Star = "rbxassetid://9125644661", -- nouvelle étoile (cloches, courte fanfare), ≤ 1,5 s
 	Gift = "rbxassetid://9125635297", -- cadeau reçu (grelots), ≤ 0,8 s
@@ -113,10 +116,10 @@ return table.freeze({
 	-- LevelUp : provisoire, reprend le « Roblox_UI_Tonal_Stinger » déjà relevé (non écouté) en attendant la tâche A5.
 	LevelUp = "rbxassetid://94176440616491", -- Level-up (Sunovia, Pixabay), choisi par le créateur 2026-12-11 (assets/audio/choisis)
 	Serve = "rbxassetid://125077526834635", -- Cash Register Open (Universfield, Pixabay), choisi par le créateur 2026-12-11 (assets/audio/choisis)
-	PadAppear = "rbxassetid://9126073001", -- nouveau bouton au sol (ding repris, Tuning), ≤ 0,6 s
-	PadReady = "rbxassetid://9126073001", -- bouton abordable (ding repris, Tuning), ≤ 0,5 s
+	PadAppear = "rbxassetid://119363584982210", -- nouveau bouton au sol : pop puis note (maison, choisi par le créateur le 2026-12-18)
+	PadReady = "rbxassetid://137570107287411", -- bouton devenu abordable : une note ronde (maison, choisi par le créateur le 2026-12-18)
 	PadHold = "rbxassetid://9116393976", -- maintien sur un bouton > 50 € : ton qui monte, 0,5 s
-	BuildRise = "rbxassetid://9125964822", -- l'objet sort de la neige : 3 coups de marteau + neige + ding, ≤ 2,5 s
+	BuildRise = "rbxassetid://97511193786456", -- un bâtiment apparaît : choc et pops dès le départ (maison, choisi par le créateur le 2026-12-18)
 	Hire = "rbxassetid://9120918360", -- embauche : porte + petite fanfare de 3 notes, ≤ 1,2 s
 	BoostOn = "rbxassetid://9125805579", -- boost activé : souffle montant + scintillement, ≤ 0,8 s
 	BoostOff = "rbxassetid://9120709477", -- boost terminé : note descendante douce, ≤ 0,6 s

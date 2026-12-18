@@ -2460,8 +2460,8 @@ function BuildController.SetPointerBlocker(predicate: (Vector2) -> boolean)
 end
 
 -- Sensation de jeu d'un achat accepté (docs/ui/GAME_FEEL.md §6) ; les refus sont joués par le HUD (un seul endroit).
-local function playPurchase(cost: number?)
-	Feedback.Play("Purchase", { worldPosition = feedbackPoint(), text = Format.Money(-(cost or 0)) })
+local function playPurchase(cost: number?, sound: string?)
+	Feedback.Play("Purchase", { worldPosition = feedbackPoint(), text = Format.Money(-(cost or 0)), sound = sound })
 end
 
 local function onActionResult(payload: unknown)
@@ -2503,7 +2503,7 @@ local function onActionResult(payload: unknown)
 		Feedback.Play("Place", { worldPosition = feedbackPoint(), text = Strings.Feedback.Offered })
 	elseif result.ok and action == "BuildPlace" then
 		message(Strings.Placed(name, Format.Money(result.cost or 0)), "success")
-		playPurchase(result.cost)
+		playPurchase(result.cost, "Place")
 	elseif result.ok and action == "BuildPaint" then
 		-- Tranche B : texte et sensation définitifs de l'ui-ux (Strings, Feedback « Recolor » proposés).
 		message((Strings :: any).Painted or "Couleurs appliquées.", "success")

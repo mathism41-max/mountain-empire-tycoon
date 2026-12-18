@@ -1962,8 +1962,10 @@ function PadGuide.OnResult(result: any)
 		end
 		fresh.dirty = true
 		local cost = if typeof(result.cost) == "number" then result.cost else 0
+		-- Un geste = un son (2026-12-18) : l'objet est déjà là, son son part tout de suite ; la neige de 0,4 s est muette.
 		Feedback.Play("Purchase", {
 			worldPosition = position,
+			sound = "BuildRise",
 			text = if cost > 0 then `-{Format.Money(cost)}` else nil,
 		})
 		-- Nouveau début, lot 3 (DEC-141 point 3, planche 229) : la plaque achetée disparaît dans des étincelles
@@ -1986,7 +1988,7 @@ function PadGuide.OnResult(result: any)
 			end
 		end
 		task.delay(0.4, function()
-			Feedback.Play("BuildRise", { worldPosition = position })
+			Feedback.Play("BuildRise", { worldPosition = position, mute = true })
 		end)
 	else
 		Feedback.Play("Refuse")

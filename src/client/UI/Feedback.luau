@@ -81,6 +81,7 @@ export type Context = {
 	-- Clé de UI/FeedbackSounds jouée À LA PLACE du son de l'événement SI elle est déjà chargée (2026-12-17, gestes de la
 	-- boucle du début) ; pas chargée (modération en cours, réseau) ou vide : le son habituel de l'événement.
 	sound: string?,
+	mute: boolean?, -- visuel et vibration sans le son : un autre événement du même geste le joue déjà
 }
 
 export type VisualLevel = "Full" | "Reduced" | "Off"
@@ -1108,7 +1109,7 @@ function Feedback.Play(eventName: EventName, context: Context?)
 		heard = table.clone(profile)
 		heard.sound = other
 	end
-	if menuSoundHeard(heard.sound) then
+	if not (context and context.mute) and menuSoundHeard(heard.sound) then
 		pcall(playSound, heard, strength, pitch)
 	end
 	pcall(playHaptic, profile, strength)
