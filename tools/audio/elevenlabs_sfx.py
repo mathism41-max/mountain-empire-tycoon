@@ -67,6 +67,14 @@ MOMENTS: dict[str, tuple[str, float | None, bool, float]] = {
     "lay_sparkle": ("Delicate shower of tiny ice crystals glittering and falling in a frozen cave, fine high shimmering sparkles slowly fading out, spacious reverb, no music, no melody", 5.0, False, 0.6),
     "lay_land": ("Very heavy frozen iron-bound chest falls and slams onto thick ice, huge low thud, ice cracks spreading and small shards scattering, cave reverb, cinematic, no music", 2.5, False, 0.6),
     "lay_shake": ("One single violent jolt of a heavy iron chest on ice, low punchy knock with trembling ice fragments, close, cinematic, no music", 1.0, False, 0.6),
+    # Tout refait de zero (18/12, 17 h 51) : ni tic, ni retour en arriere ; chaque son = ce qu'on voit dans la grotte.
+    "new_fall": ("Huge heavy object plunging down a deep ice shaft, dense low air rushing past faster and faster, dark and weighty, cinematic sound design, no impact, no music", 1.2, False, 0.6),
+    "new_shift": ("A wave of frost energy sweeps across a huge ice cavern, deep soft thump at the start then thousands of ice crystals rapidly growing over the walls, rich layered cinematic sound design, no bell, no chime melody, no music", 2.0, False, 0.6),
+    "new_shift_big": ("Enormous surge of energy transforms a frozen cavern, powerful deep whump then thick ice surging and cracking outward with glittering debris, epic layered cinematic sound design, no bell, no melody, no music", 2.5, False, 0.6),
+    "new_tension": ("Thick glacier ice straining and creaking under growing pressure, low groans tightening and getting louder, cinematic, no music", 2.5, False, 0.6),
+    "new_dark": ("All the lights of a giant ice cavern slam off at once, one heavy deep thud, then the hall dies into cold hollow low air with a faint distant ice groan, cinematic, no reverse effect, no music", 2.0, False, 0.6),
+    "new_light": ("Blinding light erupts in a frozen cavern, huge powerful deep burst with roaring energy and bright ice shards, instant attack, cinematic layered sound design, no music, no melody", 2.5, False, 0.6),
+    "new_bed": ("Inside a vast frozen glacier cavern, deep smooth low drone of moving ice and slow distant wind, dark, immersive, seamless loop, no music", 10.0, True, 0.5),
     "diamond": ("Precious diamond ice reveal, brilliant crystal shimmer, deep resonant chime and sparkling glitter, rare and epic", 2.0, False, 0.5),
 }
 

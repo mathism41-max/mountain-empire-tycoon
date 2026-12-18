@@ -43,10 +43,18 @@ def endat(b,x,t,g,ln=None):
     e=np.abs(x).max(1); k=int(np.argmax(np.convolve(e,np.ones(2000)/2000,'same')))+int(.05*SR); x=x[:k]
     if ln: n=min(len(x),int(ln*SR)); x=x[-n:].copy(); x*=(np.linspace(0,1,n)**2)[:,None]
     m=min(int(.03*SR),len(x)); x[-m:]*=np.linspace(1,0,m)[:,None]; put(b,x,t-len(x)/SR,g)
-def swell(sec,p=1):                              # cristal a l'envers dans l'echo de la grotte : amene le moment suivant
-    x=norm(attack(load('lay_crystal_v1'),'peak')); x=speed(x,p)[:int(.6*SR)]
-    y=norm(np.pad(x,((0,SR),(0,0)))[:int(sec*SR)]*.2+verb(x,1.6,6000,1)[:int(sec*SR)])[::-1].copy()
-    return y*(np.linspace(0,1,len(y))**1.6)[:,None]
+def harm(x,g=-9): return band(np.tanh(norm(x)*3),120,1400)*db(g)   # la basse reste audible sur une tele
+def tension(): return norm(norm(band(load('new_tension_v1'),110,6000))+.5*norm(load('new_tension_v1')))
+def shift(i):                                    # changement de rarete : une vague de glace traverse la grotte
+    o=np.zeros((int(3*SR),2))
+    def a(x,g,at=0): k=int(at*SR); n=min(len(x),len(o)-k); o[k:k+n]+=x[:n]*db(g)
+    b=norm(attack(load('new_shift_v3'))); a(b,-7+i); a(harm(b),-7+i)
+    a(speed(norm(attack(load('new_shift_big_v1'))),1.08-.08*i),-6+.7*i)
+    if i>1: a(norm(attack(load('new_shift_big_v2'))),-9+i)
+    a(band(speed(norm(attack(load('lay_crystal_v3'),'peak')),.72-.05*i),300,9000),-13+i,.03)
+    n=int((1.1+.2*i)*SR); w=band(speed(norm(load('lay_sparkle_v2')),.55),700,7500)[int(.5*SR):][:n]; n=len(w)
+    p=np.linspace(.15,.85,n)*np.pi/2; m=w.mean(1)*np.sin(np.linspace(0,np.pi,n))**.7*1.4; a(np.stack([m*np.cos(p),m*np.sin(p)],1),-9+i,.05)
+    return o
 CF={
  'commun':dict(dur=10.2,drop=.975,hit=1.436,sh=((1.937,-15),(2.812,-12),(3.311,-9)),pal=((3.479,0),),op=5.187,sil=.42,rl=1.25,dark=None,
    boom=('lay_boom_v3',1.25,-8),cry=[('lay_crystal_v1',1.1,-6)],air=-15,hitg=-14,spk=[('lay_sparkle_v1',.75,-11,.1)],rev=(1.8,8000,.35),spl=2.6,master=.72),
@@ -56,28 +64,25 @@ def mk(name):
     global L
     v=CF[name]; L=int(v['dur']*SR); t=np.arange(L)/SR; op=v['op']; cut=op-v['sil']
     bed=np.zeros((L,2)); dry=np.zeros((L,2))
-    for n,g,on in (('cave_ambience_v2',-10,.8),('pulse_v1',-16,v['pal'][0][0])):
+    for n,g,on in (('new_bed_v2',-11,.8),('new_bed_v3',-15,v['hit'])):
         x=load(n); x=np.tile(x,(L//len(x)+1,1))[:L]; bed+=x*db(g)*np.clip((t-on)/.6,0,1)[:,None]
-    # grondement continu qui grossit du choc jusqu'a la coupure : c'est lui qui relie tout
-    r=band(load('lay_riser_energy_v2'),35,700); m=int(1.1*SR); g=norm(r[int(1.2*SR):int(1.2*SR)+m])
-    h=m//2; w=np.hanning(m)[:,None]; dr=np.zeros((L+m,2))
-    for k,i in enumerate(range(0,L,h)): z=g if k%2 else g[::-1]; dr[i:i+m]+=z*w
-    env=np.interp(t,[v['hit'],v['hit']+.4,cut],[0,.35,1])
-    bed+=dr[:L]*env[:,None]*db(-17)
+    # la grotte gronde de plus en plus du choc jusqu'a la coupure : c'est ce qui relie tout
+    bed*=np.interp(t,[v['hit'],v['hit']+.5,cut],[.5,.7,1.7])[:,None]
     if v['dark']:                                # lumiere coupee : tout retombe, presque rien, puis ca repart
         a,b=v['dark']; bed*=np.interp(t,[a-.1,a+.7,b-.5,b],[1,.16,.16,1])[:,None]
-        d=norm(load('lay_riser_energy_v1')); d=d[:int(2.4*SR)][::-1][:int(1.3*SR)].copy(); d=band(d,None,1200); d*=(np.linspace(1,0,len(d))**1.5)[:,None]; put(dry,d,a,-13)
-        endat(dry,speed(norm(load('lay_riser_energy_v3')),1),b,-13,.9)
-        put(dry,speed(norm(attack(load('lay_boom_v3'))),1.05),b,-8); put(dry,norm(attack(load('lay_crystal_v2'),'peak')),b,-12); put(dry,speed(load('palier_v1'),2**(6/12)),b,-5)
-    put(dry,norm(load('drop_v2')),v['drop'],-11)
+        d=norm(attack(load('new_dark_v1'))); put(dry,d,a,-5); put(dry,harm(d),a,-7); put(dry,band(speed(norm(attack(load('lay_shake_v2'))),.75),90,2500),a,-13)
+        x=tension()[:int(1.1*SR)]; put(dry,fade(x*np.linspace(.2,1,len(x))[:,None],.3),a+.35,-24)
+        put(dry,norm(attack(load('new_light_v1'))),b,-5); put(dry,norm(attack(load('new_light_v2'))),b,-9); put(dry,shift(3),b,-3)
+    x=norm(load('new_fall_v2'))[:int((v['hit']-v['drop']+.12)*SR)].copy(); x*=(np.linspace(.1,1,len(x))**1.3)[:,None]; put(dry,fade(x,.1),v['drop']-.08,-9)
     x=norm(attack(load('lay_land_v2'))); put(dry,x,v['hit'],-6); put(dry,norm(attack(load('lay_land_v1'))),v['hit'],-9)
     put(dry,fade(norm(attack(load('lay_crystal_v2'),'peak'))[:int(.8*SR)],.6),v['hit']+.02,-20)
     for i,(tt,g) in enumerate(v['sh']): put(dry,speed(norm(attack(load(('lay_shake_v1','lay_shake_v2','lay_shake_v1')[i]))),1+.05*i),tt,g)
     for i,(tt,p) in enumerate(v['pal']):
-        ln=min(.75,tt-v['sh'][0][0]); s=swell(ln,1+.08*i); put(dry,s,tt-len(s)/SR,-15+i)
-        put(dry,speed(load('palier_v1'),2**(p/12)),tt,-5); put(dry,speed(norm(attack(load('lay_boom_v3'))),1.3),tt,-17+i)
+        if i:
+            n=int(.9*SR); x=tension()[int(.1*SR):int(.1*SR)+n]*(np.linspace(0,1,n)**2)[:,None]; put(dry,fade(x,.05),tt-.9,-19+i)
+        put(dry,shift(i),tt,-5+.8*i)
     endat(dry,speed(norm(load('lay_riser_energy_v3')),1),cut,-9,v['rl']); endat(dry,speed(norm(load('lay_riser_ice_v2')),1),cut,-9,v['rl'])
-    s=swell(min(1,v['rl'])); put(dry,s,cut-len(s)/SR,-14)
+    n=int(min(v['rl'],1.5)*SR); x=tension()[:n]*(np.linspace(0,1,n)**2)[:,None]; put(dry,x,cut-len(x)/SR,-12)
     y=bed+dry+verb(dry,2.2,5000,.22)[:L]
     # silence : coupure nette de l'image du coffre, il ne reste qu'un fond d'air a peine audible
     gate=np.interp(t,[cut-.015,cut+.05,op-.001,op],[1,.012,.004,0]); y*=gate[:,None]*db(3.5 if v['dark'] else 0)
@@ -90,13 +95,13 @@ def mk(name):
     o=np.zeros((L,2)); put(o,hit,op); put(o,verb(band(hit,180),*v['rev']),op)
     for n,p,g,at in v['spk']:
         x=band(width(speed(norm(load(n)),p),1.5),900,8500)[:int(v['spl']*SR)]; x=fade(x,v['spl']*.6); put(o,x,op+at,g); put(o,verb(x,v['rev'][0],7000,.35),op+at,g)
-    c=load('cave_ambience_v2'); c=np.tile(c,(L//len(c)+1,1))[:L]; o+=c*db(-15)*np.clip((t-op-.8)/2,0,1)[:,None]
+    c=load('new_bed_v2'); c=np.tile(c,(L//len(c)+1,1))[:L]; o+=c*db(-15)*np.clip((t-op-.8)/2,0,1)[:,None]
     y=(y+o)*np.interp(t,[v['dur']-.9,v['dur']],[1,0])[:,None]
     pk=abs(y).max(); y=np.tanh(y/pk*1.5)/np.tanh(1.5)*v['master']
-    raw=f'{O}\\{name}.f32'; y.astype(np.float32).tofile(raw); out=f'{O}\\COFFRE_PISTE_{name.upper()}.mp4'
+    raw=f'{O}\\{name}.f32'; y.astype(np.float32).tofile(raw); out=f'{O}\\COFFRE_NEUF_{name.upper()}.mp4'
     subprocess.run([FF,'-y','-loglevel','error','-ss','0.55','-i',f'{O}\\{name}.mp4','-f','f32le','-ar',str(SR),'-ac','2','-ss','0.55','-i',raw,'-map','0:v','-map','1:a','-vf','scale=1280:-2,fps=30','-t',str(v['dur']-.55),'-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-b:a','224k','-movflags','+faststart',out],check=True)
     subprocess.run([FF,'-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','2','-i',raw,'-lavfi','aformat=channel_layouts=mono,asplit[a][b];[a]showspectrumpic=s=1400x220:legend=0:scale=log:fscale=log:start=30:stop=16000[x];[b]showwavespic=s=1400x110[w];[x]format=rgb24[x2];[w]format=rgb24[w2];[x2][w2]vstack','-frames:v','1',f'{O}\\p_{name}.png'],check=True)
     q=lambda a,c:round(20*np.log10(np.sqrt((y[int(a*SR):int(c*SR)]**2).mean())+1e-6),1)
-    print(name,'choc',q(v['hit'],v['hit']+.3),'palier',[q(a,a+.4) for a,_ in v['pal']],'montee',q(cut-.4,cut),'silence',q(cut+.08,op-.01),'impact',q(op,op+.4),'traine',q(op+1,op+2),q(op+3,op+4),'noir',q(v['dark'][0]+.8,v['dark'][1]-.4) if v['dark'] else '-')
+    print(name,'choc',q(v['hit'],v['hit']+.3),'palier',[float(q(a,a+.4)) for a,_ in v['pal']],'montee',q(cut-.4,cut),'silence',q(cut+.08,op-.01),'impact',q(op,op+.4),'traine',q(op+1,op+2),q(op+3,op+4),'noir',q(v['dark'][0]+.8,v['dark'][1]-.4) if v['dark'] else '-')
 for n in CF: mk(n)
 subprocess.run([FF,'-y','-loglevel','error','-i',O+r'\p_commun.png','-i',O+r'\p_legendaire.png','-filter_complex','vstack=inputs=2',O+r'\p.png'],check=True)
