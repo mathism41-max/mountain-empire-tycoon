@@ -1346,7 +1346,8 @@ function HudController.Start()
 		if player:GetAttribute(ATTR.StationOpen) == true and sawClosed then
 			sawClosed = false
 			openedUntil = os.clock() + OPENED_SECONDS
-			Feedback.Play("StationOpen", { gui = refs.StationState })
+			-- Muet (créateur, 18/12) : l'ancienne cloche doublait le son de la remontée qui sort du sol.
+			Feedback.Play("StationOpen", { gui = refs.StationState, mute = true })
 			task.delay(OPENED_SECONDS + 0.1, refreshBuild)
 		end
 		refreshWallet()

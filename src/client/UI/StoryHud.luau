@@ -620,7 +620,8 @@ function StoryHud.ShowFind(missionId: string, find: Find)
 		icon = "Notebook",
 	})
 	if result ~= "Dropped" then
-		Feedback.Play(if find.kind == "Money" then "StoryFindMoney" else "StoryFindSouvenir")
+		-- Muet (créateur, 18/12) : l'ancien carillon tombait pile sur le bâtiment qui sort du sol ; le message a déjà son pop.
+		Feedback.Play(if find.kind == "Money" then "StoryFindMoney" else "StoryFindSouvenir", { mute = true })
 	end
 end
 

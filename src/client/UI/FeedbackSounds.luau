@@ -29,6 +29,9 @@ local TUNING: { [string]: Tuning } = {
 	Upgrade = table.freeze({ volume = 0.75, pitch = 1.0 }),
 	PadAppear = table.freeze({ volume = 0.85, pitch = 1.0 }),
 	PadReady = table.freeze({ volume = 1.2, pitch = 1.0 }),
+	Star = table.freeze({ volume = 0.67, pitch = 1.0 }),
+	LevelUp = table.freeze({ volume = 0.67, pitch = 1.0 }),
+	JoyFanfare = table.freeze({ volume = 0.75, pitch = 1.0 }),
 	-- 9 sons gardés par le créateur (18/12 au soir) et leurs réutilisations : hauteur d'origine, même niveau que la famille.
 	Hire = table.freeze({ volume = 0.7, pitch = 1.0 }),
 	BoostOn = table.freeze({ volume = 0.75, pitch = 1.0 }),
@@ -45,7 +48,6 @@ local TUNING: { [string]: Tuning } = {
 	GroomDone = table.freeze({ volume = 0.7, pitch = 1.0 }),
 	Recolor = table.freeze({ volume = 1.0, pitch = 1.0 }),
 	StationOpen = table.freeze({ volume = 0.8, pitch = 1.0 }),
-	Star = table.freeze({ volume = 0.7, pitch = 1.0 }),
 	-- Gestes de la nouvelle boucle du début (2026-12-17) : fichiers mis au même niveau (crête vers -3 dB), NON ÉCOUTÉS
 	-- en jeu ; volumes à régler à l'oreille par le créateur.
 	HandsStamp = table.freeze({ volume = 0.8, pitch = 1.0 }),
@@ -78,7 +80,6 @@ local TUNING: { [string]: Tuning } = {
 	-- DEC-097 points 13 à 18 (docs/ui/SAC_ET_REVELATION.md) : PROVISOIRES, sons déjà présents à une autre hauteur.
 	RevealFrost = table.freeze({ volume = 0.8, pitch = 1.35 }), -- givre : scintillement plus aigu
 	RevealDiamond = table.freeze({ volume = 1.0, pitch = 1.3 }), -- diamant givré : carillon montant, cristallin
-	JoyFanfare = table.freeze({ volume = 0.8, pitch = 1.05 }), -- U6 : gros moment (fanfare courte)
 	-- DEC-097 point 23 (docs/ui/OUVERTURE_COFFRE.md §10) : PROVISOIRES, sons déjà présents à une autre hauteur.
 	ChestThud = table.freeze({ volume = 0.7, pitch = 0.8 }), -- le coffre sort de la neige et se pose
 	ChestClimb = table.freeze({ volume = 0.6, pitch = 1.0 }), -- la lumière du couvercle monte d'une rareté
@@ -99,7 +100,7 @@ return table.freeze({
 	Remove = "rbxassetid://123544598343694", -- démolir (maison, choisi par le créateur le 2026-12-18)
 	Upgrade = "rbxassetid://120440249480556", -- amélioration : trois pops, le choc à 0,4 s (maison, choisi par le créateur le 2026-12-18)
 	Reward = "rbxassetid://9116394876", -- prime d'objectif (carillon 2 notes + pièces), ≤ 1 s
-	Star = "rbxassetid://9125644661", -- nouvelle étoile (cloches, courte fanfare), ≤ 1,5 s
+	Star = "rbxassetid://113168118023757", -- nouvelle étoile : piano (maison, choisi par le créateur le 2026-12-18)
 	Gift = "rbxassetid://9125635297", -- cadeau reçu (grelots), ≤ 0,8 s
 	Coin = "rbxassetid://108696902270900", -- pièce (maison, choisi par le créateur le 2026-12-18)
 	StationOpen = "rbxassetid://9114826593", -- station ouverte (cloche de remontée), ≤ 2 s
@@ -124,7 +125,7 @@ return table.freeze({
 	-- Refonte (docs/ui/REFONTE_UI.md §11) : clés « neuves ». Choix à faire dans la bibliothèque gratuite de Roblox
 	-- (tâche A5, famille bois, neige, cloches, grelots) ; vide = silence, aucune erreur. Aucun envoi de son par l'ui-ux.
 	-- LevelUp : provisoire, reprend le « Roblox_UI_Tonal_Stinger » déjà relevé (non écouté) en attendant la tâche A5.
-	LevelUp = "rbxassetid://94176440616491", -- Level-up (Sunovia, Pixabay), choisi par le créateur 2026-12-11 (assets/audio/choisis)
+	LevelUp = "rbxassetid://104382282747052", -- niveau supérieur : cors de montagne (maison, choisi par le créateur le 2026-12-18)
 	Serve = "rbxassetid://125077526834635", -- Cash Register Open (Universfield, Pixabay), choisi par le créateur 2026-12-11 (assets/audio/choisis)
 	PadAppear = "rbxassetid://119363584982210", -- nouveau bouton au sol : pop puis note (maison, choisi par le créateur le 2026-12-18)
 	PadReady = "rbxassetid://137570107287411", -- bouton devenu abordable : une note ronde (maison, choisi par le créateur le 2026-12-18)
@@ -158,7 +159,7 @@ return table.freeze({
 	BagUse = "rbxassetid://115573814448588", -- objet du sac (maison, choisi par le créateur le 2026-12-18)
 	-- DEC-095 (UI/PurchaseJoy) :
 	JoyTick = "rbxassetid://132862832872546", -- niveau sans fin : même son que Tick (créateur, 2026-12-18 : réutiliser un son validé)
-	JoyFanfare = "rbxassetid://9125644661", -- Star : fanfare courte
+	JoyFanfare = "rbxassetid://125252706130977", -- très gros moment : orchestre et cloche (maison, choisi par le créateur le 2026-12-18)
 	-- DEC-097 point 23 (UI/ChestOpening, UI/ChestStrips, UI/FrostScreen) : PROVISOIRES, ids repris (Tuning).
 	ChestThud = "rbxassetid://9119310905", -- Place : toc feutré dans la neige
 	ChestClimb = "rbxassetid://9126073001", -- PlaceBeauty100 : ding (hauteur montante à chaque montée)
