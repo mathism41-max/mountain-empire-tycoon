@@ -1838,6 +1838,10 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 35. **Bâtiments qui jaillissent de la neige** (accord pour coder, 18/12 19 h 43) : achat et amélioration, rebond calé sur le son
    « bâtiment ». Vu en jeu dans Studio ; le créateur tranchera le 19/12. 24 autres sons refaits dans la famille des pops, en
    vidéo d'écoute seulement (`SONS_MOMENTS.mp4`), rien sur Roblox. Fiche du test PS5 : `docs/reports/test-ps5-2026-12-19.md`.
+36. **Tri des 24 sons de `SONS_MOMENTS.mp4`** (créateur, 18/12 20 h 14). Gardés : employé embauché, les 2 boosts, démolir, pièce,
+   objet du sac, annonce serveur, petit geste (poser un point), conseil. Tous les autres se ressemblent trop : à revoir, rien n'est
+   généré ce soir. Télésiège qui grince : ne pas le refaire, il jugera en jeu ; le bois qui craque est bizarre sur une remontée
+   en métal. Rien n'est envoyé sur Roblox avant son oui.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 
