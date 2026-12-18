@@ -13,9 +13,7 @@ export type Tuning = { volume: number, pitch: number }
 -- 2026-12-07 (Studio Director) : PadAppear, PadReady et GuideHint reprennent le ding de PlaceBeauty100 (aucun son
 -- nouveau), réglés pour se distinguer ; NON ÉCOUTÉS en jeu (à valider à l'oreille par le propriétaire).
 local TUNING: { [string]: Tuning } = {
-	GuideHint = table.freeze({ volume = 0.4, pitch = 0.85 }), -- plus doux et plus grave
 	-- 2026-12-07 soir (accord du créateur : sons gratuits de la bibliothèque officielle, style doux et chaleureux).
-	Tick = table.freeze({ volume = 0.35, pitch = 1.6 }), -- coup de bois petit et aigu
 	-- Famille « pop » de l'interface (2026-12-18) : fichiers déjà mixés entre eux, donc même volume final (≈ 0,6) pour tous
 	-- et hauteur d'origine ; `volume` compense seulement celui des profils de UI/Feedback.
 	Refuse = table.freeze({ volume = 1.1, pitch = 1.0 }),
@@ -31,7 +29,21 @@ local TUNING: { [string]: Tuning } = {
 	Upgrade = table.freeze({ volume = 0.75, pitch = 1.0 }),
 	PadAppear = table.freeze({ volume = 0.85, pitch = 1.0 }),
 	PadReady = table.freeze({ volume = 1.2, pitch = 1.0 }),
-	Coin = table.freeze({ volume = 0.5, pitch = 1.15 }),
+	-- 9 sons gardés par le créateur (18/12 au soir) et leurs réutilisations : hauteur d'origine, même niveau que la famille.
+	Hire = table.freeze({ volume = 0.7, pitch = 1.0 }),
+	BoostOn = table.freeze({ volume = 0.75, pitch = 1.0 }),
+	BoostOff = table.freeze({ volume = 1.0, pitch = 1.0 }),
+	Remove = table.freeze({ volume = 0.85, pitch = 1.0 }),
+	Coin = table.freeze({ volume = 1.4, pitch = 1.0 }),
+	BagUse = table.freeze({ volume = 1.2, pitch = 1.0 }),
+	BannerChime = table.freeze({ volume = 1.0, pitch = 1.0 }),
+	GuideHint = table.freeze({ volume = 1.2, pitch = 1.0 }),
+	Tick = table.freeze({ volume = 1.2, pitch = 1.0 }),
+	JoyTick = table.freeze({ volume = 1.0, pitch = 1.0 }),
+	BoostGet = table.freeze({ volume = 0.75, pitch = 1.0 }),
+	SkillUnlock = table.freeze({ volume = 0.75, pitch = 1.0 }),
+	GroomDone = table.freeze({ volume = 0.7, pitch = 1.0 }),
+	Recolor = table.freeze({ volume = 1.0, pitch = 1.0 }),
 	StationOpen = table.freeze({ volume = 0.8, pitch = 1.0 }),
 	Star = table.freeze({ volume = 0.7, pitch = 1.0 }),
 	-- Gestes de la nouvelle boucle du début (2026-12-17) : fichiers mis au même niveau (crête vers -3 dB), NON ÉCOUTÉS
@@ -66,9 +78,6 @@ local TUNING: { [string]: Tuning } = {
 	-- DEC-097 points 13 à 18 (docs/ui/SAC_ET_REVELATION.md) : PROVISOIRES, sons déjà présents à une autre hauteur.
 	RevealFrost = table.freeze({ volume = 0.8, pitch = 1.35 }), -- givre : scintillement plus aigu
 	RevealDiamond = table.freeze({ volume = 1.0, pitch = 1.3 }), -- diamant givré : carillon montant, cristallin
-	BannerChime = table.freeze({ volume = 0.45, pitch = 1.15 }), -- annonce sur le serveur : petit carillon doux
-	BagUse = table.freeze({ volume = 0.5, pitch = 1.25 }), -- place du sac utilisée : petit coup de bois clair
-	JoyTick = table.freeze({ volume = 0.35, pitch = 1.5 }), -- U1 : tic d'un niveau sans fin (monte d'un demi-ton)
 	JoyFanfare = table.freeze({ volume = 0.8, pitch = 1.05 }), -- U6 : gros moment (fanfare courte)
 	-- DEC-097 point 23 (docs/ui/OUVERTURE_COFFRE.md §10) : PROVISOIRES, sons déjà présents à une autre hauteur.
 	ChestThud = table.freeze({ volume = 0.7, pitch = 0.8 }), -- le coffre sort de la neige et se pose
@@ -82,16 +91,17 @@ local TUNING: { [string]: Tuning } = {
 
 return table.freeze({
 	Tuning = table.freeze(TUNING),
-	Tick = "rbxassetid://9126267420", -- fanion ou gare posé (étape locale), ≤ 0,15 s
+	Tick = "rbxassetid://132862832872546", -- petit geste, poser un point (maison, choisi par le créateur le 2026-12-18)
 	Place = "rbxassetid://78957197515852", -- objet posé : choc doux et pop (maison, choisi par le créateur le 2026-12-18)
 	Purchase = "rbxassetid://107223364215717", -- achat : deux pops qui montent (maison, choisi par le créateur le 2026-12-18)
 	Refuse = "rbxassetid://110431921109666", -- refus doux (maison, choisi par le créateur le 2026-12-18)
-	Remove = "rbxassetid://9119317909", -- démolition remboursée (souffle de poudreuse + pièces), ≤ 0,7 s
+	SnowSweep = "rbxassetid://9119317909", -- bâche qui glisse, neige balayée (ancien son de « Remove »)
+	Remove = "rbxassetid://123544598343694", -- démolir (maison, choisi par le créateur le 2026-12-18)
 	Upgrade = "rbxassetid://120440249480556", -- amélioration : trois pops, le choc à 0,4 s (maison, choisi par le créateur le 2026-12-18)
 	Reward = "rbxassetid://9116394876", -- prime d'objectif (carillon 2 notes + pièces), ≤ 1 s
 	Star = "rbxassetid://9125644661", -- nouvelle étoile (cloches, courte fanfare), ≤ 1,5 s
 	Gift = "rbxassetid://9125635297", -- cadeau reçu (grelots), ≤ 0,8 s
-	Coin = "rbxassetid://9113849011", -- revenu d'un client (petite pièce, très discret), ≤ 0,2 s
+	Coin = "rbxassetid://108696902270900", -- pièce (maison, choisi par le créateur le 2026-12-18)
 	StationOpen = "rbxassetid://9114826593", -- station ouverte (cloche de remontée), ≤ 2 s
 	UiConfirm = "rbxassetid://113969847765041", -- valider : pop rond (maison, choisi par le créateur le 2026-12-18)
 	UiBack = "rbxassetid://134956494042520", -- retour : pop rond qui descend (maison, choisi par le créateur le 2026-12-18)
@@ -108,8 +118,8 @@ return table.freeze({
 	-- Phase 3 : sons de la bibliothèque gratuite de Roblox (Creator Store, créateurs « Roblox » et « ProSoundEffects »,
 	-- prix 0), rien à importer. Identifiants relevés le 2026-12-06 par la recherche du Creator Store ; NON ÉCOUTÉS en jeu
 	-- (à valider à l'oreille par le propriétaire ; une chaîne vide coupe le son sans erreur).
-	GroomDone = "rbxassetid://15675043410", -- « Roblox_UI_Tonal_Stinger » (Roblox, ≈ 1 s) : piste damée
-	Recolor = "rbxassetid://17208402198", -- « Roblox GUI - Spraypaint » (Roblox, ≈ 1 s) : couleurs appliquées
+	GroomDone = "rbxassetid://95254394608563", -- piste damée : même son que BannerChime (créateur, 2026-12-18 : réutiliser un son validé)
+	Recolor = "rbxassetid://132862832872546", -- couleurs appliquées : même son que Tick (créateur, 2026-12-18 : réutiliser un son validé)
 	PlaceBeauty100 = "rbxassetid://9126073001", -- « Synth Sparkle Tone High Pitch Bell Tone Ding » (ProSoundEffects, ≈ 1 s)
 	-- Refonte (docs/ui/REFONTE_UI.md §11) : clés « neuves ». Choix à faire dans la bibliothèque gratuite de Roblox
 	-- (tâche A5, famille bois, neige, cloches, grelots) ; vide = silence, aucune erreur. Aucun envoi de son par l'ui-ux.
@@ -120,13 +130,13 @@ return table.freeze({
 	PadReady = "rbxassetid://137570107287411", -- bouton devenu abordable : une note ronde (maison, choisi par le créateur le 2026-12-18)
 	PadHold = "rbxassetid://9116393976", -- maintien sur un bouton > 50 € : ton qui monte, 0,5 s
 	BuildRise = "rbxassetid://97511193786456", -- un bâtiment apparaît : choc et pops dès le départ (maison, choisi par le créateur le 2026-12-18)
-	Hire = "rbxassetid://9120918360", -- embauche : porte + petite fanfare de 3 notes, ≤ 1,2 s
-	BoostOn = "rbxassetid://9125805579", -- boost activé : souffle montant + scintillement, ≤ 0,8 s
-	BoostOff = "rbxassetid://9120709477", -- boost terminé : note descendante douce, ≤ 0,6 s
-	SkillUnlock = "rbxassetid://9126076030", -- compétence : carillon de verre + souffle, ≤ 0,8 s
+	Hire = "rbxassetid://91172778421483", -- embauche (maison, choisi par le créateur le 2026-12-18)
+	BoostOn = "rbxassetid://128730608239575", -- boost activé (maison, choisi par le créateur le 2026-12-18)
+	BoostOff = "rbxassetid://105459338376615", -- boost terminé (maison, choisi par le créateur le 2026-12-18)
+	SkillUnlock = "rbxassetid://128730608239575", -- compétence : même son que BoostOn (créateur, 2026-12-18 : réutiliser un son validé)
 	DailyOpen = "rbxassetid://9118835414", -- fenêtre du cadeau : glissement de bois + grelots, ≤ 0,8 s
-	BoostGet = "rbxassetid://9116394756", -- boost reçu : scintillement montant, ≤ 0,6 s
-	GuideHint = "rbxassetid://9126073001", -- indice de guidage (ding repris, Tuning), ≤ 0,5 s
+	BoostGet = "rbxassetid://128730608239575", -- boost reçu : même son que BoostOn (créateur, 2026-12-18 : réutiliser un son validé)
+	GuideHint = "rbxassetid://91976547465916", -- petit conseil (maison, choisi par le créateur le 2026-12-18)
 	UiMove = "rbxassetid://77350383266823", -- sélection déplacée : tout petit pop (maison, choisi par le créateur le 2026-12-18)
 	UiTab = "rbxassetid://101055242176458", -- onglet : deux petits pops (maison, choisi par le créateur le 2026-12-18)
 	UiOpen = "rbxassetid://111746272182010", -- fenêtre ouverte : pops qui montent (maison, choisi par le créateur le 2026-12-18)
@@ -144,10 +154,10 @@ return table.freeze({
 	-- DEC-097 (UI/RarityReveal, UI/ServerBanner, UI/GadgetBag) : PROVISOIRES, ids repris ci-dessus (Tuning).
 	RevealFrost = "rbxassetid://9126073001", -- PlaceBeauty100 : scintillement, plus aigu
 	RevealDiamond = "rbxassetid://15675043410", -- LevelUp : carillon montant, plus aigu
-	BannerChime = "rbxassetid://9126073001", -- PlaceBeauty100 : ding doux
-	BagUse = "rbxassetid://9126267420", -- Tick : petit coup de bois
+	BannerChime = "rbxassetid://95254394608563", -- annonce sur le serveur (maison, choisi par le créateur le 2026-12-18)
+	BagUse = "rbxassetid://115573814448588", -- objet du sac (maison, choisi par le créateur le 2026-12-18)
 	-- DEC-095 (UI/PurchaseJoy) :
-	JoyTick = "rbxassetid://9126267420", -- Tick : petit coup de bois (hauteur montante)
+	JoyTick = "rbxassetid://132862832872546", -- niveau sans fin : même son que Tick (créateur, 2026-12-18 : réutiliser un son validé)
 	JoyFanfare = "rbxassetid://9125644661", -- Star : fanfare courte
 	-- DEC-097 point 23 (UI/ChestOpening, UI/ChestStrips, UI/FrostScreen) : PROVISOIRES, ids repris (Tuning).
 	ChestThud = "rbxassetid://9119310905", -- Place : toc feutré dans la neige

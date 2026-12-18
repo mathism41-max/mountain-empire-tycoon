@@ -1842,6 +1842,14 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    objet du sac, annonce serveur, petit geste (poser un point), conseil. Tous les autres se ressemblent trop : à revoir, rien n'est
    généré ce soir. Télésiège qui grince : ne pas le refaire, il jugera en jeu ; le bois qui craque est bizarre sur une remontée
    en métal. Rien n'est envoyé sur Roblox avant son oui.
+37. **Bâtiments qui rebondissent : gardés, avec de la neige** (créateur, 18/12 20 h 15). Une gerbe de poudreuse et de petites mottes
+    part des murs quand le bâtiment sort, puis un souffle au sol quand il retombe (`src/client/World/RiseSnow.luau`). Statut : vérifié en jeu (Studio).
+38. **Les 9 sons gardés au point 36 sont envoyés sur Roblox et branchés** (oui du créateur). Principe validé : **réutiliser un son validé pour
+    plusieurs moments proches** au lieu d'en recréer. Appliqué : boost reçu et compétence = boost activé ; niveau sans fin et couleurs = petit geste ;
+    piste damée = annonce du serveur. Sans le télésiège.
+39. **Étoile, niveau, très gros moment, cadeau : refaits**, un instrument différent chacun, sans pop (`quatre-final/SONS_QUATRE.mp4`). En attente de
+    l'écoute du créateur : rien sur Roblox, rien de branché.
+40. **Partie de test du créateur copiée puis remise à zéro** (oui du créateur), copie `backup_player_…_2026-12-18` dans la base `_DEV`. Parties des amis intactes.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 

@@ -4,6 +4,8 @@
 -- API :
 --   RiseRules.Offset(elapsed, height) -> number   -- décalage vertical (studs) ; 0 = à sa place
 --   RiseRules.Seconds                             -- durée totale (s)
+--   RiseRules.LandAt                              -- première retombée au sol (s) : 2e souffle de neige
+--   RiseRules.SnowCounts(length, reduced) -> (mottes, poudreuse)  -- particules pour un côté du bâtiment
 
 local RiseRules = {}
 
@@ -16,6 +18,7 @@ local HOP_MAX = 0.9 -- studs : le dessous du bâtiment reste caché
 local SECOND_HOP = 0.3 -- part du premier dépassement
 
 RiseRules.Seconds = SECONDS
+RiseRules.LandAt = LAND
 
 function RiseRules.Offset(elapsed: number, height: number): number
 	if elapsed >= SECONDS or height <= 0 then
@@ -31,6 +34,13 @@ function RiseRules.Offset(elapsed: number, height: number): number
 	end
 	local x = (elapsed - LAND) / (SECONDS - LAND)
 	return hop * SECOND_HOP * 4 * x * (1 - x)
+end
+
+-- Neige projetée le long d'un côté de `length` studs : bornée, trois fois moins en effets réduits.
+function RiseRules.SnowCounts(length: number, reduced: boolean): (number, number)
+	local side = math.clamp(length, 4, 40)
+	local factor = if reduced then 1 / 3 else 1
+	return math.ceil(side * 1.6 * factor), math.ceil(side * 1.1 * factor)
 end
 
 return table.freeze(RiseRules)

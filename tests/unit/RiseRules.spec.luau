@@ -35,4 +35,13 @@ return function(test: TestKit.TestFn)
 			previous = now
 		end
 	end)
+	test("neige : jamais zéro, bornée, moins en effets réduits", function()
+		for _, length in { 0, 12, 40, 500 } do
+			local flakes, powder = RiseRules.SnowCounts(length, false)
+			local fewFlakes, fewPowder = RiseRules.SnowCounts(length, true)
+			True(flakes <= 64 and powder <= 44, `côté {length} : {flakes}, {powder}`)
+			True(fewFlakes >= 1 and fewPowder >= 1 and fewFlakes < flakes and fewPowder < powder, `réduit {length}`)
+		end
+		True(RiseRules.LandAt > 0 and RiseRules.LandAt < RiseRules.Seconds, "retombée pendant le mouvement")
+	end)
 end

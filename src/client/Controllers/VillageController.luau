@@ -43,6 +43,7 @@ local RiseRules = require(Shared:WaitForChild("Utilities"):WaitForChild("RiseRul
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
+local RiseSnow = require(script.Parent.Parent.World.RiseSnow)
 
 local PATTR = ClientContract.PlayerAttributes
 local VALLEY_ATTR = ClientContract.ValleyAttributes
@@ -432,6 +433,13 @@ local function tryAppear(instance: Instance)
 	local rise = if instance:GetAttribute(VATTR.Appear) == "Drop" then nil else heightOf(instance)
 	local offset = if rise then RiseRules.Offset(0, rise) else Village.AppearDropStuds
 	local from = target + Vector3.new(0, offset, 0)
+	if rise then
+		-- Emprise mesurée à sa place, avant de l'enfouir ; sol = pivot (au sol par convention), sinon bas de la boîte.
+		local box, size = instance:GetBoundingBox()
+		local bottom = box.Position.Y - size.Y / 2
+		local ground = math.clamp(target.Position.Y, bottom, box.Position.Y)
+		RiseSnow.Play(box.Rotation + Vector3.new(box.Position.X, ground, box.Position.Z), size)
+	end
 	instance:PivotTo(from)
 	table.insert(appearing, { model = instance, target = target, from = from, rise = rise, startedAt = os.clock() })
 end

@@ -644,7 +644,7 @@ local function dropSign(kit: WakeKit, own: boolean, animate: boolean)
 		if animate then
 			local box = sign:GetBoundingBox()
 			puff(box.Position, 14)
-			tone(own, "Remove", 0.6, 1)
+			tone(own, "SnowSweep", 0.6, 1)
 			pulse(own, "Small", 0.35, 60)
 		end
 		sign:Destroy()
@@ -653,7 +653,7 @@ local function dropSign(kit: WakeKit, own: boolean, animate: boolean)
 	local start = sign:GetPivot()
 	local box, size = sign:GetBoundingBox()
 	puff(box.Position - Vector3.new(0, size.Y * 0.3, 0), 14)
-	tone(own, "Remove", 0.6, 0.9)
+	tone(own, "SnowSweep", 0.6, 0.9)
 	pulse(own, "Small", 0.35, 60)
 	task.spawn(function()
 		local t0 = os.clock()
@@ -681,7 +681,7 @@ local function playSignSnow(kit: WakeKit, own: boolean)
 			TweenService:Create(part, TweenInfo.new(0.45), { Transparency = 1 }):Play()
 		end
 	end
-	tone(own, "Remove", 0.5, 1.2)
+	tone(own, "SnowSweep", 0.5, 1.2)
 	pulse(own, "Small", 0.35, 60)
 end
 
