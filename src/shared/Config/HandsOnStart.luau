@@ -177,6 +177,9 @@ export type HandsOnStartConfig = {
 	PopGapSeconds: number,
 	PopMax: number, -- pops au plus par paiement
 	PopPitchStep: number,
+	-- Paiements qui s'enchaînent (créateur, 18/12) : moins de `gap` s d'écart, chaque « bop » monte de `semitones`, `max`
+	-- crans au plus ; la caisse s'efface un peu (`soften` par cran, `softenMax` crans).
+	PayCombo: { gap: number, max: number, semitones: number, soften: number, softenMax: number, variants: number },
 	KachingMinCents: number, -- « ka-ching » : achats du PC à partir de ce prix (embauche de Léa comprise)
 	ImpatientSeconds: number, -- un client qui attend plus longtemps tape du pied
 	StampSeconds: number, -- durée du geste « coup de tampon » joué par le code
@@ -396,6 +399,7 @@ local Config: HandsOnStartConfig = table.freeze({
 	PopGapSeconds = 0.2,
 	PopMax = 6,
 	PopPitchStep = 0.05,
+	PayCombo = table.freeze({ gap = 1.2, max = 9, semitones = 0.8, soften = 0.16, softenMax = 4, variants = 5 }),
 	KachingMinCents = 2_200, -- = LeaHireCents (contrôlé plus bas)
 	ImpatientSeconds = 8,
 	StampSeconds = 0.9,

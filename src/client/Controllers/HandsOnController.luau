@@ -106,7 +106,17 @@ end
 
 -- Sons des gestes (choisis par le créateur le 17/12, UI/FeedbackSounds) : demandés dès l'allumage pour être chargés
 -- au premier geste ; pas chargés (modération) : les anciens sons restent.
-local GESTURES = { "HandsStamp", "HandsSkisTake", "HandsPayPop" }
+local GESTURES = {
+	"HandsStamp",
+	"HandsSkisTake",
+	"HandsPayPop",
+	"HandsPayPop1",
+	"HandsPayPop2",
+	"HandsPayPop3",
+	"HandsPayPop4",
+	"HandsPayPop5",
+	"HandsRegister",
+}
 
 -- UI/RefonteHud chargé à la demande (module d'interface d'ui-ux, déjà requis par l'orchestrateur Refonte).
 local function hud(): any
@@ -169,6 +179,28 @@ local REGISTER_VOLUME = 0.45 -- bruit de caisse, en retrait derrière les pops
 local HIRE_QUIET_SECONDS = 2.5
 local hireQuietUntil = 0
 
+-- « Bop » d'un paiement : une variante au hasard, plus aiguë quand les paiements s'enchaînent (créateur, 18/12).
+local payCombo, payVariant, lastPayAt = 0, 0, -math.huge
+local payRandom = Random.new()
+
+local function payPop()
+	local now = os.clock()
+	payCombo = HandsOnRules.PayCombo(payCombo, now - lastPayAt)
+	lastPayAt = now
+	payVariant = HandsOnRules.PayVariant(payVariant, payRandom:NextNumber())
+	local key = `HandsPayPop{payVariant}`
+	local pitch = HandsOnRules.PayComboSound(payCombo)
+	pitch *= 1 + payRandom:NextNumber(-0.012, 0.012)
+	Feedback.Play("Serve", { pitch = pitch, sound = if Feedback.ToneReady(key) then key else "HandsPayPop" })
+end
+
+-- Caisse, en retrait derrière les pops, encore plus quand les paiements s'enchaînent.
+local function payRegister()
+	local _, soft = HandsOnRules.PayComboSound(payCombo)
+	local key = if Feedback.ToneReady("HandsRegister") then "HandsRegister" else "Serve"
+	Feedback.PlayTone(key, REGISTER_VOLUME * soft, 1 + payRandom:NextNumber(-0.015, 0.015))
+end
+
 -- Un coup de tampon (plusieurs si deux appuis arrivent dans la même image) : à chaque frappe, le « tac » un peu plus
 -- haut que le précédent, puis le pop et les billets de CE client. Instants : HandsOnCameraController.StampPlan.
 local function onStamp(seq: number, cents: number)
@@ -185,10 +217,9 @@ local function onStamp(seq: number, cents: number)
 			if not isOn() then
 				return
 			end
-			local pops = HandsOnRules.PopPlan(step)
-			Feedback.Play("Serve", { pitch = pops[#pops].pitch, sound = "HandsPayPop" })
+			payPop()
 			if finished and step == #plan.hits then
-				Feedback.PlayTone("Serve", REGISTER_VOLUME) -- bruit de caisse, en retrait : une fois, lot fini
+				payRegister() -- bruit de caisse, en retrait : une fois, lot fini
 			end
 			flyBills(cents)
 		end)
@@ -218,12 +249,12 @@ local function onPaid()
 				end
 				if not quiet then
 					for _, pop in HandsOnRules.PopPlan(count) do
-						task.delay(pop.delay, Feedback.Play, "Serve", { pitch = pop.pitch, sound = "HandsPayPop" })
+						task.delay(pop.delay, payPop)
 					end
 					-- Petit bruit de caisse avec le pop (demande du créateur, 17/12) : une fois par paiement du joueur,
 					-- en retrait. Pas pour Léa (elle encaisse sans arrêt).
 					if kind ~= "Lea" then
-						Feedback.PlayTone("Serve", REGISTER_VOLUME)
+						task.delay(0, payRegister) -- après le 1er pop : même cran d'enchaînement
 					end
 				end
 				flyBills(cents)

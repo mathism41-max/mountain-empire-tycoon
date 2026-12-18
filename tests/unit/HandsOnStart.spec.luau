@@ -1042,6 +1042,31 @@ return function(test: TestKit.TestFn)
 		True(C.PopGapSeconds >= 0.15 and C.PopGapSeconds <= 0.25, "rafale : chaque pop a le temps d'être entendu")
 	end)
 
+	test("paiements enchaînés : le bop monte, puis repart ; variantes jamais répétées (2026-12-18)", function()
+		local c = C.PayCombo
+		Equal(R.PayCombo(4, c.gap), 0, "trop tard : on repart de zéro")
+		Equal(R.PayCombo(0, math.huge), 0, "premier paiement")
+		local combo, before = 0, 0
+		for _ = 1, 20 do
+			combo = R.PayCombo(combo, 0.4)
+			local pitch, soft = R.PayComboSound(combo)
+			True(pitch >= before and pitch <= 2, "la hauteur monte, jamais au-delà d'une octave")
+			True(soft > 0.4 and soft < 1, "caisse en retrait, encore audible")
+			before = pitch
+		end
+		Equal(combo, c.max, "plafonné")
+		local first, full = R.PayComboSound(0)
+		Equal(first, 1)
+		Equal(full, 1)
+		for last = 0, c.variants do
+			for _, roll in { 0, 0.3, 0.6, 0.999, 1 } do
+				local pick = R.PayVariant(last, roll)
+				True(pick >= 1 and pick <= c.variants and pick % 1 == 0, "variante valide")
+				True(pick ~= last, "jamais deux fois de suite")
+			end
+		end
+	end)
+
 	test("finition : ka-ching seulement à partir du prix de Léa", function()
 		Equal(C.KachingMinCents, C.LeaHireCents)
 		Equal(R.Kaching(C.LeaHireCents), true, "l'embauche de Léa")

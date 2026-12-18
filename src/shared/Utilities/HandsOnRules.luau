@@ -944,6 +944,29 @@ function HandsOnRules.PopPlan(count: unknown): { Pop }
 	return plan
 end
 
+-- Cran d'un paiement qui suit le précédent de `since` secondes (0 : premier, ou trop tard).
+function HandsOnRules.PayCombo(combo: number, since: number): number
+	local c = HandsOnStart.PayCombo
+	return if since < c.gap then math.min(combo + 1, c.max) else 0
+end
+
+-- Hauteur du « bop » et volume de la caisse (0..1) à ce cran.
+function HandsOnRules.PayComboSound(combo: number): (number, number)
+	local c = HandsOnStart.PayCombo
+	local k = math.clamp(combo, 0, c.max)
+	return 2 ^ (k * c.semitones / 12), (1 - c.soften) ^ math.min(k, c.softenMax)
+end
+
+-- Variante du « bop » (1..variants), jamais deux fois la même de suite. `roll` : tirage 0..1.
+function HandsOnRules.PayVariant(last: number, roll: number): number
+	local n = HandsOnStart.PayCombo.variants
+	if last < 1 or last > n then
+		return math.min(math.floor(roll * n) + 1, n)
+	end
+	local pick = math.min(math.floor(roll * (n - 1)) + 1, n - 1)
+	return if pick >= last then pick + 1 else pick
+end
+
 -- « Ka-ching » : seulement pour un achat du PC au moins aussi cher que l'embauche de Léa (elle comprise).
 function HandsOnRules.Kaching(price: unknown): boolean
 	return finite(price) and (price :: number) >= HandsOnStart.KachingMinCents

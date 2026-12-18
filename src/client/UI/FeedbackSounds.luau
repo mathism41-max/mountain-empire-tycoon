@@ -33,6 +33,11 @@ local TUNING: { [string]: Tuning } = {
 	HandsSkisGive = table.freeze({ volume = 0.7, pitch = 1.0 }),
 	-- Sons du paiement choisis par le créateur le 17/12 (ElevenLabs) : NON ÉCOUTÉS en jeu, volumes à régler.
 	HandsPayPop = table.freeze({ volume = 0.8, pitch = 1.0 }),
+	HandsPayPop1 = table.freeze({ volume = 0.8, pitch = 1.0 }),
+	HandsPayPop2 = table.freeze({ volume = 0.8, pitch = 1.0 }),
+	HandsPayPop3 = table.freeze({ volume = 0.8, pitch = 1.0 }),
+	HandsPayPop4 = table.freeze({ volume = 0.8, pitch = 1.0 }),
+	HandsPayPop5 = table.freeze({ volume = 0.8, pitch = 1.0 }),
 	HandsKaching = table.freeze({ volume = 0.85, pitch = 1.0 }),
 	HandsPcOn = table.freeze({ volume = 0.7, pitch = 1.0 }),
 	HandsMapPick = table.freeze({ volume = 0.7, pitch = 1.0 }),
@@ -153,6 +158,14 @@ return table.freeze({
 	-- REFUSÉ au Play du 17/12 : plus joué par le geste (la clé reste tant que le nouveau son n'est pas choisi).
 	HandsSkisGive = "rbxassetid://137426885033754", -- MET_Geste_Skis_Remise (skis_give v2, 1,2 s)
 	HandsPayPop = "rbxassetid://71457701134877", -- MET_Paiement_Pop (pop v2, 0,43 s) : un par client payé
+	-- 5 variantes très proches du pop et caisse maison (validées par le créateur le 18/12) : fichiers prêts dans
+	-- assets/audio/candidats/coffres-final, ids vides tant qu'ils ne sont pas envoyés (repli : HandsPayPop et Serve).
+	HandsPayPop1 = "",
+	HandsPayPop2 = "",
+	HandsPayPop3 = "",
+	HandsPayPop4 = "",
+	HandsPayPop5 = "",
+	HandsRegister = "",
 	HandsKaching = "rbxassetid://99971271470114", -- MET_Paiement_Kaching (ka-ching v2, 0,88 s) : gros achats du PC
 	HandsPcOn = "rbxassetid://72689795952689", -- MET_PC_Allumage (pc_on v2, 0,8 s)
 	HandsMapPick = "rbxassetid://98292291994029", -- MET_Carte_Choix (map_pick v3, 0,48 s)
