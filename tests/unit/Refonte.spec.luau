@@ -484,7 +484,12 @@ return function(test: TestKit.TestFn)
 				Equal(spec.direction, "ToServer", name)
 				local rate = spec.rateLimit
 				assert(rate, `{name} sans débit`)
-				True(rate.capacity >= 1 and rate.capacity <= 6 and rate.refillPerSecond <= 4, `{name} : débit borné`)
+				-- CounterServe (DEC-192) : 1 appui = 1 forfait, une file de 6 tamponnée à toute vitesse doit passer.
+				local refillMax = if name == "CounterServe" then 8 else 4
+				True(
+					rate.capacity >= 1 and rate.capacity <= 6 and rate.refillPerSecond <= refillMax,
+					`{name} : débit borné`
+				)
 				Equal((Network.Names :: any)[name], name)
 				Equal(AlphaRequests.IsForbiddenName(name), false, `{name} : nom interdit (R3)`)
 				True(not AlphaRequests.IsAlphaRemote(name), `{name} déjà prise par l'alpha`)
