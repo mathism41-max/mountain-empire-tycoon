@@ -1771,3 +1771,9 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 5. **Pour la refonte de l'interface et de la vallée** (pas maintenant) : pistes vertes, chute des sapins, extérieur
    cubique de la planque, vrai modèle 3D de PC, râteliers éparpillés après l'achat de la location.
 6. **Idée à étudier plus tard** : acheter des murs pour agrandir la planque, chaque agrandissement donnant des meubles.
+7. **Suite du midi (validée par le créateur)** : la liste des sons plan par plan est validée ; une première vidéo avec les
+   sons lui a été envoyée, son avis est attendu. Le vieux téléski abîmé est visible dès le départ et revit au CLAC du boulon.
+   La cinématique commence par un plan large d'environ 4 s sur la station de Marcel finie et pleine de skieurs (à refaire
+   après la refonte de la vallée), avec quatre phrases : « La station de Marcel… autrefois pleine de vie. », « Les années
+   ont passé. Les skieurs ne sont jamais revenus. », « Aujourd'hui, quelqu'un arrive enfin. » et, dans une bulle de Marcel
+   quand il tend la clé, « Bon… à toi de la faire revivre. »
