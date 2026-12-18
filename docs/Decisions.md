@@ -1832,3 +1832,4 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 30. **Toujours un coffre Commun au départ (créateur, 18 h 35)**, même pour un coffre de glace ou un cadeau à plancher Rare :
    il s'embellit à chaque palier (`ChestLookFrom = "Common"`). Remplace « coffre de son plancher » (DEC-160).
 31. **Le Limité aura sa propre animation** (aujourd'hui celle du Divin) : à rediscuter avec lui, rien n'est codé.
+32. **20 sons envoyés sur Roblox** (créateur, 18/12 18:47 : « Oui, je suis d'accord. C'est parti. ») : pistes des ouvertures (le Limité reprend celles du Divin en attendant les siennes), clic du compteur, 5 bops, caisse. Branchés et vus en jeu (journal des lectures) ; ouverture rapide : seul le choc du coffre s'entend avant l'ouverture. Si une piste ne se charge pas, toute l'ouverture garde les anciens sons. Le jeu n'est pas publié ; écoute du créateur à faire.

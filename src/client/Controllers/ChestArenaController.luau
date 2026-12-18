@@ -172,6 +172,8 @@ type Playback = {
 	chestKey: string,
 	lastColorAt: number,
 	lastTickAt: number,
+	tracksFor: string?, -- rareté pour laquelle `tracks` a été décidé (une fois par coffre, jamais un mélange)
+	tracks: boolean,
 	counterText: string,
 	popAt: number,
 	door: number, -- porte sélectionnée (1..n)
@@ -1617,7 +1619,7 @@ local function drawStory(p: Playback, t: number, now: number, color: Color3)
 			p.counterText = label
 			-- Un clic à chaque changement du chiffre (créateur, 18/12), déclenché ici et jamais enregistré dans la piste.
 			local click = ChestArena.Click
-			if click.id ~= "" then
+			if ArenaAudio.ClickReady() then
 				if now - p.lastTickAt >= click.gap then
 					p.lastTickAt = now
 					ArenaAudio.Click(state.progress or 1, state.climbing == nil)
@@ -1724,7 +1726,15 @@ local function renderScene(p: Playback, scene: Scene, t: number, now: number, dt
 	placeDoors(p, view, color, now)
 	-- Repères franchis (après le placement : les gerbes partent du coffre ou de la porte de cette image).
 	-- Piste mixée de la rareté, posée avant les repères : les sons par moment se taisent tant qu'elle est là.
-	if ArenaAudio.HasTracks(p.plan.rarity) then
+	if p.tracksFor ~= p.plan.rarity then
+		p.tracksFor = p.plan.rarity
+		p.tracks = ArenaAudio.TracksReady(p.plan.rarity)
+		ArenaAudio.UseTracks(p.tracks)
+		if not p.tracks then
+			ArenaAudio.Track(p.plan.rarity, nil, 0)
+		end
+	end
+	if p.tracks then
 		local part, at = R.TrackAt(tl, t)
 		ArenaAudio.Track(p.plan.rarity, part, at)
 	end
@@ -2049,6 +2059,8 @@ function ChestArenaController.PlayBatch(requests: { ArenaRequest }, options: Are
 		chestKey = "",
 		lastColorAt = 0,
 		lastTickAt = 0,
+		tracksFor = nil,
+		tracks = false,
 		counterText = "",
 		popAt = -INF,
 		door = 1,
@@ -2152,6 +2164,7 @@ function ChestArenaController.Preload()
 	local ok, err = pcall(function()
 		ArenaFx.Get(ArenaScene.Get())
 		ArenaAudio.PrepareBurst({ "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Limited" })
+		ArenaAudio.PrepareTracks({ "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Limited" })
 	end)
 	if not ok then
 		warn(`[ChestArena] préchargement : {err}`)

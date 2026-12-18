@@ -96,10 +96,25 @@ end
 local TRACK_FADE = 0.15
 local CLICK_VOICES = 3 -- clics à 40 ms d'écart : chacun garde sa fin
 local TRACK_KEEP = { DoorMove = true, DiamondReveal = true, FrostReveal = true }
+-- Déroulés courts : avant l'ouverture (aucune piste), seul le choc du coffre au sol s'entend.
+local QUIET_KEEP = { ChestImpact = true, DoorMove = true, DiamondReveal = true, FrostReveal = true }
+local quiet = false
 local trackKey: string? = nil
 local trackStarted = false
 local fades: { [Sound]: Tween } = {}
 local clickVoice = 0
+
+local function muted(key: string): boolean
+	if trackKey ~= nil then
+		return not TRACK_KEEP[key]
+	end
+	return quiet and not QUIET_KEEP[key]
+end
+
+-- Cette ouverture joue les pistes mixées (vrai) ou les anciens sons par moment (faux) ; décidé une fois par coffre.
+function ArenaAudio.UseTracks(on: boolean)
+	quiet = on
+end
 
 local function trackId(rarity: string, part: string): string
 	local set = ChestArena.Tracks[rarity]
@@ -115,6 +130,33 @@ function ArenaAudio.HasTracks(rarity: string): boolean
 	end
 	for _, id in set :: any do
 		if id == "" then
+			return false
+		end
+	end
+	return true
+end
+
+-- Les pistes de cette rareté sont toutes chargées : sinon (réseau, modération) l'ouverture garde les anciens sons.
+function ArenaAudio.TracksReady(rarity: string): boolean
+	if not ArenaAudio.HasTracks(rarity) then
+		return false
+	end
+	for part, id in ChestArena.Tracks[rarity] :: any do
+		local ok, sound = pcall(soundFor, `Track_{rarity}_{part}`, id)
+		if not ok or not sound.IsLoaded then
+			return false
+		end
+	end
+	return true
+end
+
+function ArenaAudio.ClickReady(): boolean
+	if ChestArena.Click.id == "" then
+		return false
+	end
+	for voice = 1, CLICK_VOICES do
+		local ok, sound = pcall(soundFor, `Click_{voice}`, ChestArena.Click.id)
+		if not ok or not sound.IsLoaded then
 			return false
 		end
 	end
@@ -164,6 +206,9 @@ function ArenaAudio.Track(rarity: string, part: string?, at: number)
 			return
 		end
 		trackStarted = true
+		if at >= sound.TimeLength then
+			return -- piste déjà finie (fin de scène) : rien à rejouer
+		end
 		local tween = fades[sound]
 		if tween then
 			fades[sound] = nil
@@ -173,7 +218,7 @@ function ArenaAudio.Track(rarity: string, part: string?, at: number)
 		sound.PlaybackSpeed = 1
 		sound.Volume = ChestArena.TrackVolume * volumeScale(sound)
 		-- Départ à une image près : depuis le début (attaque entière) ; sinon on rattrape l'image.
-		sound.TimePosition = if at > 0.05 then math.min(at, sound.TimeLength) else 0
+		sound.TimePosition = if at > 0.05 then at else 0
 		sound:Play()
 	end)
 end
@@ -225,7 +270,7 @@ end
 -- Son d'un moment. `pitch` : facteur en plus (gamme qui monte) ; `rarity` : pour la clé « Reveal » (Reveal<Rareté>).
 function ArenaAudio.Play(key: string, pitch: number?, rarity: string?, volume: number?)
 	local spec = ChestArena.Sounds[key]
-	if spec == nil or (trackKey ~= nil and not TRACK_KEEP[key]) then
+	if spec == nil or muted(key) then
 		return
 	end
 	local p = math.clamp(spec.pitch * (pitch or 1), 0.5, 2)
@@ -251,7 +296,7 @@ end
 -- Boucle d'un moment (seulement avec un id : aucun son provisoire ne boucle). `level` 0 = arrêt.
 function ArenaAudio.Loop(key: string, level: number, pitch: number?)
 	local spec = ChestArena.Sounds[key]
-	if spec == nil or spec.id == "" or (trackKey ~= nil and level > 0) then
+	if spec == nil or spec.id == "" or (level > 0 and muted(key)) then
 		return
 	end
 	pcall(function()

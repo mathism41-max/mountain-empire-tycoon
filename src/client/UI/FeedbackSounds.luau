@@ -159,13 +159,13 @@ return table.freeze({
 	HandsSkisGive = "rbxassetid://137426885033754", -- MET_Geste_Skis_Remise (skis_give v2, 1,2 s)
 	HandsPayPop = "rbxassetid://71457701134877", -- MET_Paiement_Pop (pop v2, 0,43 s) : un par client payé
 	-- 5 variantes très proches du pop et caisse maison (validées par le créateur le 18/12) : fichiers prêts dans
-	-- assets/audio/candidats/coffres-final, ids vides tant qu'ils ne sont pas envoyés (repli : HandsPayPop et Serve).
-	HandsPayPop1 = "",
-	HandsPayPop2 = "",
-	HandsPayPop3 = "",
-	HandsPayPop4 = "",
-	HandsPayPop5 = "",
-	HandsRegister = "",
+	-- assets/audio/candidats/coffres-final, envoyés le 18/12 (pas chargés, modération : HandsPayPop et Serve).
+	HandsPayPop1 = "rbxassetid://73179400857923",
+	HandsPayPop2 = "rbxassetid://129763092222758",
+	HandsPayPop3 = "rbxassetid://87983689950491",
+	HandsPayPop4 = "rbxassetid://115488052121977",
+	HandsPayPop5 = "rbxassetid://74855951382166",
+	HandsRegister = "rbxassetid://131690066699045",
 	HandsKaching = "rbxassetid://99971271470114", -- MET_Paiement_Kaching (ka-ching v2, 0,88 s) : gros achats du PC
 	HandsPcOn = "rbxassetid://72689795952689", -- MET_PC_Allumage (pc_on v2, 0,8 s)
 	HandsMapPick = "rbxassetid://98292291994029", -- MET_Carte_Choix (map_pick v3, 0,48 s)

@@ -1289,18 +1289,27 @@ local ChestArena: ChestArenaConfig = {
 		}),
 	}),
 	BurstJingle = false,
-	-- Fichiers prêts (assets/audio/candidats/coffres-final), pas encore envoyés sur Roblox : accord du créateur attendu.
+	-- Fichiers : assets/audio/candidats/coffres-final, envoyés le 18/12 avec l'accord du créateur (modération en cours).
+	-- Une piste qui ne se charge pas : toute l'ouverture garde les anciens sons par moment.
 	Tracks = table.freeze({
-		Common = table.freeze({ climb = "", open = "" }),
-		Rare = table.freeze({ climb = "", open = "" }),
-		Epic = table.freeze({ climb = "", open = "" }),
-		Legendary = table.freeze({ climb = "", open = "" }),
-		Mythic = table.freeze({ climb = "", open = "" }),
-		Divine = table.freeze({ climb = "", summit = "", open = "" }),
-		Limited = table.freeze({ climb = "", summit = "", open = "" }), -- les mêmes que le Divin, en attendant les siennes
+		Common = table.freeze({ climb = "rbxassetid://110484704154863", open = "rbxassetid://71001018867397" }),
+		Rare = table.freeze({ climb = "rbxassetid://108319930315675", open = "rbxassetid://94026684285958" }),
+		Epic = table.freeze({ climb = "rbxassetid://136052894502383", open = "rbxassetid://133781962436151" }),
+		Legendary = table.freeze({ climb = "rbxassetid://70721131558618", open = "rbxassetid://136251073603440" }),
+		Mythic = table.freeze({ climb = "rbxassetid://130494250664651", open = "rbxassetid://92387189715104" }),
+		Divine = table.freeze({
+			climb = "rbxassetid://95447029416312",
+			summit = "rbxassetid://129185875785519",
+			open = "rbxassetid://71071249947356",
+		}),
+		Limited = table.freeze({
+			climb = "rbxassetid://95447029416312",
+			summit = "rbxassetid://129185875785519",
+			open = "rbxassetid://71071249947356",
+		}), -- les mêmes que le Divin, en attendant les siennes
 	}),
 	TrackVolume = 0.8,
-	Click = table.freeze({ id = "", volume = 0.4, openVolume = 0.7, gap = 0.04 }),
+	Click = table.freeze({ id = "rbxassetid://89579186702720", volume = 0.4, openVolume = 0.7, gap = 0.04 }),
 	BurstSoundFor = table.freeze({
 		Common = "Shimmering",
 		Rare = "Shimmering",
