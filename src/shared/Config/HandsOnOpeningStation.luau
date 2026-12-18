@@ -100,12 +100,7 @@ local HandsOnOpeningStation: StationConfig = deepFreeze({
 		item("Village/MET_Village_Cafe", -3, -4, 21, { shadow = true, skipNear = 8 }),
 	},
 	Dressing = {
-		item("Vegetation/MET_Tree_FirSnow_A", 60, 6, 0, { shadow = true }),
-		item("Vegetation/MET_Tree_FirSnow_A", -62, -12, 5, { shadow = true }),
-		item("Vegetation/MET_Tree_FirSnow_A", 84, -14, 9, { shadow = true }),
-		item("Vegetation/MET_Tree_FirSnow_A", -46, 10, 14, { shadow = true }),
 		item("Decor/MET_Decor_Lamp_A", 31, -52, 0),
-		item("Decor/MET_Decor_Lamp_A", 6, -50, 0),
 		item("Decor/MET_Decor_Lamp_A", 33, -72, 0),
 		-- Du monde sur la place (cadre réglé à l'œil le 18/12) : file au guichet, terrasse, petits groupes qui parlent.
 		item("Characters/MET_NPC_Tourist_A", 23, -42, 9),
@@ -121,9 +116,6 @@ local HandsOnOpeningStation: StationConfig = deepFreeze({
 		item("Characters/MET_NPC_Child_A", 15.6, -31, 13),
 		item("Characters/MET_NPC_Expert_A", 4, -22, 20),
 		item("Characters/MET_NPC_Tourist_A", 5.4, -21, 8),
-		-- Chalet dans l'arbre à sa vraie place (Config/NewStart, 2e site), au loin à gauche.
-		item("TreeChalet/MET_TreeChalet_A_Tree", 150, 120, 6),
-		item("TreeChalet/MET_TreeChalet_A_Cabin_Light", 150, 120, 6),
 	},
 	Lift = {
 		bottom = Vector2.new(20, -16),
@@ -143,7 +135,7 @@ local HandsOnOpeningStation: StationConfig = deepFreeze({
 	Slope = {
 		models = SKIERS,
 		path = { Vector2.new(18, 300), Vector2.new(-40, 200), Vector2.new(-20, 100), Vector2.new(4, 8) }, -- piste conseillée
-		count = 10,
+		count = 6,
 		speed = 11,
 		from = 60,
 		to = 235,

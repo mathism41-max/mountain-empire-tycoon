@@ -5,7 +5,8 @@
 -- vont pas à une scène calme, et la file UI/Notices (bulles et voix de Marcel) est retenue pendant une cinématique.
 -- - Ligne : son bas est à 87 % de la hauteur, l'invite « Passer » commence à 90,5 % (bas droite) : jamais l'une sur
 --   l'autre ; au plus 80 % de la largeur ; 26 px à 720p, jamais moins de 22, × échelle d'interface du joueur.
--- - Bulle : BillboardGui à GAUCHE du visage (la main et la clé sont à droite du cadre au plan 5), taille en pixels,
+-- - Bulle : cadre de l'écran recalé à chaque image sur la tête (un BillboardGui rangé dans un ScreenGui n'est pas
+--   dessiné : bulle absente sur la vidéo du 2026-12-18), à GAUCHE du visage (la main et la clé sont à droite du cadre au plan 5), taille en pixels,
 --   réduite sur un écran étroit (4:3) pour ne jamais sortir ni mordre sur le visage.
 -- - Écran sous le noir de CinematicOverlay (DisplayOrder 20 < 21) : un passage la couvre comme l'image.
 -- - Réglage des sous-titres : aucun n'existe aujourd'hui ; la même clé que HeritagePlayer (`ui.subtitles` = 0) les
@@ -28,7 +29,8 @@ export type Phrases = {
 	lineStroke: UIStroke,
 	linePadding: UIPadding,
 	lineLimit: UISizeConstraint,
-	bubble: BillboardGui?,
+	bubble: Frame?,
+	head: BasePart?,
 	bubbleText: TextLabel?,
 	bubbleStroke: UIStroke?,
 	bubbleTail: Frame?,
@@ -122,6 +124,7 @@ function OpeningPhrases.New(language: string, scale: number, head: BasePart?): P
 		linePadding = linePadding,
 		lineLimit = limit,
 		bubble = nil,
+		head = head,
 		bubbleText = nil,
 		bubbleStroke = nil,
 		bubbleTail = nil,
@@ -129,13 +132,12 @@ function OpeningPhrases.New(language: string, scale: number, head: BasePart?): P
 		scale = scale,
 	}
 	if head then
-		local board = Instance.new("BillboardGui")
+		local board = Instance.new("Frame")
 		board.Name = "MarcelBubble"
-		board.Adornee = head
-		board.AlwaysOnTop = true
-		board.LightInfluence = 0
-		board.Enabled = false
-		board.Active = false
+		board.AnchorPoint = Vector2.new(1, 0.5) -- la pointe est au point visé, la bulle s'étend vers la gauche
+		board.BackgroundTransparency = 1
+		board.BorderSizePixel = 0
+		board.Visible = false
 		-- Pointe vers son visage : un petit carré tourné, en partie sous le cartouche.
 		local tail = Instance.new("Frame")
 		tail.Name = "Tail"
@@ -180,15 +182,16 @@ function OpeningPhrases.Render(phrases: Phrases, key: string?, alpha: number, bu
 	end
 	local board, label, stroke, tail = phrases.bubble, phrases.bubbleText, phrases.bubbleStroke, phrases.bubbleTail
 	if board and label and stroke and tail then
-		local shown = key ~= nil and bubble ~= nil and alpha > 0
-		board.Enabled = shown
-		if shown and key and bubble then
+		local head = phrases.head
+		local shown = key ~= nil and bubble ~= nil and alpha > 0 and camera ~= nil and head ~= nil
+		board.Visible = shown
+		if shown and key and bubble and camera and head then
 			label.Text = textOf(phrases, key)
 			-- Place libre à gauche du visage : son bord est à environ 0,39 hauteur d'écran du centre (plan 5).
 			local room = viewport.X / 2 - viewport.Y * 0.39 - 12
 			board.Size = UDim2.fromOffset(math.clamp(px * 11, 120, math.max(room, 120)), px * 4.2)
-			board.StudsOffset = bubble
-			board.SizeOffset = Vector2.new(-0.5, 0) -- la pointe est au point visé, la bulle s'étend vers la gauche
+			local at = camera:WorldToViewportPoint(head.Position + camera.CFrame:VectorToWorldSpace(bubble))
+			board.Position = UDim2.fromOffset(at.X, at.Y)
 			tail.BackgroundTransparency = 1 - alpha
 			setAlpha(label, stroke, alpha)
 		end
