@@ -1505,7 +1505,7 @@ local function onBought()
 		end
 		return
 	end
-	if open and cameraTaken and not scene and not reduced() and not cinematicsOff() then
+	if HandsOnStart.SlopeScene and open and cameraTaken and not scene and not reduced() and not cinematicsOff() then
 		scene = true
 		skip = false
 		refresh()

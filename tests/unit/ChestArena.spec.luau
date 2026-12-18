@@ -360,6 +360,42 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
+	test("compteur : aucune chute (2026-12-18) : il grimpe, finit avant l'ouverture, puis repart de 1", function()
+		for _, rarity in { "Common", "Rare", "Epic", "Legendary", "Mythic", "Divine" } do
+			for name, tl in
+				{
+					complet = R.Timeline(rarity),
+					rapide = R.ChainTimeline(rarity, true),
+					passer = R.SkipTimeline(rarity),
+				} :: { [string]: any }
+			do
+				for _, variant in { "", "Frost" } do
+					local req = if variant == ""
+						then request(rarity)
+						else request(rarity, { variant = variant, oneIn = 500000 })
+					local values = R.CounterValues(tl, req)
+					local from = if tl.sequence == "C" and tl.mode == "Full" then tl.riseEnd else tl.openAt
+					local where = `{rarity} {name} {variant}`
+					Near(R.CounterAt(tl, from, values).value, 1, 1e-6, `{where} : repart de 1 quand l'objet sort`)
+					if from > 0 then
+						local before = R.CounterAt(tl, from - 1e-4, values)
+						Near(before.value, values.next[#values.next], 1e-3, `{where} : montée finie avant l'ouverture`)
+					end
+					local previous, opened = 0, false
+					for i = 0, math.ceil(tl.revealAt * 60) do
+						local t = i / 60
+						if not opened and t >= from then
+							opened, previous = true, 0
+						end
+						local value = R.CounterAt(tl, t, values).value
+						True(value >= previous - 1e-6, `{where} : jamais en baisse ({string.format("%.2f", t)} s)`)
+						previous = value
+					end
+				end
+			end
+		end
+	end)
+
 	test("compteur : texte lisible « 1 sur 1 234 »", function()
 		Equal(R.FormatOneIn(1.43), "1 sur 1", "nombres ronds (17/12)")
 		Equal(R.FormatOneIn(4.6), "1 sur 5", "arrondi")

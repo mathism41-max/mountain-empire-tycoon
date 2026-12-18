@@ -97,8 +97,8 @@ export type HandsOnStartConfig = {
 	GreenCCents: number, -- 3e piste verte (C)
 	GreenCFactor: number, -- chaque client paie encore × ce facteur
 	GreenCAfterLeaLevel: number, -- proposée à partir de ce niveau du trait de Léa
-	-- Tracés PROVISOIRES des vertes B et C (mètres du plan de la vallée, du haut vers le bas) : un ruban au sol et un
-	-- trait sur la Carte, en session ; la vraie piste en 3D viendra dans un lot suivant.
+	-- Tracés PROVISOIRES des vertes B et C (mètres du plan de la vallée, du haut vers le bas) : neige damée et jalons
+	-- (même rendu que la vraie piste, Utilities/TrackModels) et un trait sur la Carte, en session.
 	GreenBPath: { Vector2 },
 	GreenCPath: { Vector2 },
 	-- Personnage du client (gabarit nommé de Config/CharacterRigs.Named) ; absent : pas de corps, le jeu continue.
@@ -196,6 +196,9 @@ export type HandsOnStartConfig = {
 	-- 1er skieur d'une piste achetée = le dernier client servi, s'il a été servi il y a au plus ce délai (sinon : les
 	-- skieurs ordinaires de la mini-cinématique). Servi, il attend en bas de la piste jusque-là.
 	FirstSkierKeepSeconds: number,
+	-- Mini-cinématique après la pose d'une piste (skieurs qui arrivent, sapins, ruban) et client gardé comme 1er skieur.
+	-- Éteinte le 2026-12-18 (choix du créateur) : refaite avec le PC, dans la vue 3D du dessus.
+	SlopeScene: boolean,
 	-- Planque du PC : UNE pièce en bois construite par le serveur, porte ouverte vers le tapis, bureau, écran, lampe.
 	-- Place du centre : comme StampPoint / GivePoint (`sideMeters` > 0 = du côté OPPOSÉ à la location, `backMeters` > 0 =
 	-- derrière le comptoir, côté employé). Remplace PcSideMeters / PcBackMeters (gardés, plus lus).
@@ -407,6 +410,7 @@ local Config: HandsOnStartConfig = table.freeze({
 	GreenAPath = table.freeze({ Vector2.new(14, 176), Vector2.new(-14, 120), Vector2.new(-10, 60), Vector2.new(6, 6) }),
 	LiftCorridorStuds = 20, -- 8 m de chaque côté de la ligne
 	FirstSkierKeepSeconds = 30,
+	SlopeScene = false,
 	-- Centre en (14,5 ; -30) au nouveau début : entre l'allée N3b (x ≤ 11) et l'allée N2 (x ≥ 17), 2 m derrière Léa
 	-- qui attend, à l'écart du chemin des clients servis ; porte vers le tapis.
 	PcRoom = table.freeze({

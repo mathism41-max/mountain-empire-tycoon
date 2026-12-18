@@ -199,7 +199,18 @@ local function shatter(random: Random, count: number, seconds: number)
 	end
 end
 
-function FrostScreen.Play(level: number, options: ChestOpeningRules.Options?): ChestOpeningRules.FrostPlan?
+-- `silent` (2026-12-18) : dans l'arène des coffres, l'image seule ; l'ancien craquement passait par-dessus les sons
+-- choisis (l'arène joue déjà FrostReveal / DiamondReveal).
+function FrostScreen.Play(
+	level: number,
+	options: ChestOpeningRules.Options?,
+	silent: boolean?
+): ChestOpeningRules.FrostPlan?
+	local function tone(key: string, volume: number, pitch: number)
+		if silent ~= true then
+			Feedback.PlayTone(key, volume, pitch)
+		end
+	end
 	local plan = ChestOpeningRules.FrostPlan(level, options)
 	if plan == nil or not build() then
 		return plan
@@ -224,7 +235,7 @@ function FrostScreen.Play(level: number, options: ChestOpeningRules.Options?): C
 	if p.cover >= 1 then
 		tween(sheet, p.freeze, { BackgroundTransparency = 0.35 })
 	end
-	Feedback.PlayTone(p.sound, if p.level == 2 then 0.8 else 0.6, 0.95)
+	tone(p.sound, if p.level == 2 then 0.8 else 0.6, 0.95)
 	-- 2. Craquements : les fissures partent d'un point d'impact près du centre.
 	if p.cracks > 0 then
 		local origin = Vector2.new(random:NextNumber(0.4, 0.6), random:NextNumber(0.4, 0.6))
@@ -233,7 +244,7 @@ function FrostScreen.Play(level: number, options: ChestOpeningRules.Options?): C
 				if token == mine then
 					crack(random, origin, 0.12)
 					if index % 2 == 1 then
-						Feedback.PlayTone(p.sound, 0.45, 1 + index * 0.05)
+						tone(p.sound, 0.45, 1 + index * 0.05)
 					end
 				end
 			end)
@@ -247,7 +258,7 @@ function FrostScreen.Play(level: number, options: ChestOpeningRules.Options?): C
 		if p.shatter then
 			local breakSound = p.breakSound
 			if breakSound then
-				Feedback.PlayTone(breakSound, 1, 1)
+				tone(breakSound, 1, 1)
 			end
 			if p.flash > 0 then
 				flash.BackgroundTransparency = 1 - p.flash

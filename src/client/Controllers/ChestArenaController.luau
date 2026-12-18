@@ -1601,7 +1601,11 @@ local function drawStory(p: Playback, t: number, now: number, color: Color3)
 		local label = R.CounterLabel(state)
 		if label ~= p.counterText then
 			p.counterText = label
-			if now - p.lastTickAt >= cfg.tickGap and not state.final then
+			if
+				now - p.lastTickAt >= cfg.tickGap
+				and (state.teaser ~= nil or state.variant ~= nil)
+				and not state.final
+			then
 				p.lastTickAt = now
 				ArenaAudio.Play("CounterTick", 1 + 0.05 * R.Rank(state.rarity))
 			end

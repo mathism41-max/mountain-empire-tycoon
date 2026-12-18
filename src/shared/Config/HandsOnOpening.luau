@@ -176,9 +176,18 @@ export type HandsOnOpeningConfig = {
 	SnowColor: Color3,
 	SnowfallRate: number, -- flocons / s pendant le défilement du temps
 	WindRate: number, -- flocons / s pendant le vent seul
-	-- Barbe (petite ellipsoïde locale, aucun asset) : couleur au départ, à mi-chemin (gris), à la fin (blanc) ; place
-	-- sous le centre de la tête (part de sa hauteur) et devant (part de sa profondeur).
-	Beard: { from: Color3, mid: Color3, to: Color3, size: Vector3, down: number, forward: number },
+	-- Barbe (touffes ovales locales, aucun asset) : couleur au départ, à mi-chemin (gris), à la fin (blanc cassé).
+	-- Touffes (2026-12-18, retour du créateur : une seule boule faisait un « pâté blanc ») : `side` et `down` = place en
+	-- parts de la largeur et de la hauteur de la tête, `size` en studs, `tilt` en degrés, `shade` = part de la couleur
+	-- (plus sombre sur les joues). `side` > 0 : posée des deux côtés. `down` et `forward` de la barbe : repli de place.
+	Beard: {
+		from: Color3,
+		mid: Color3,
+		to: Color3,
+		down: number,
+		forward: number,
+		tufts: { { side: number, down: number, size: Vector3, tilt: number, shade: number } },
+	},
 	-- Visage grincheux en pièces simples (le sourire de base du gabarit est caché ; aucun visage grincheux n'existe dans
 	-- le projet) : places en parts de la taille de la tête, tailles en studs ; sourcils et moustache de la couleur de la
 	-- barbe (grisonnent avec elle).
@@ -191,8 +200,10 @@ export type HandsOnOpeningConfig = {
 		brow: Vector3,
 		browUp: number,
 		browTilt: number, -- degrés : bout extérieur relevé (froncé)
-		moustache: Vector3,
+		moustache: Vector3, -- une moitié (deux moitiés tombantes)
 		moustacheDown: number,
+		moustacheSide: number, -- part de la largeur de la tête
+		moustacheTilt: number, -- degrés : bout extérieur baissé
 	},
 	HairColor: Color3, -- cheveux de Marcel dans la scène (gris-blanc ; texture de l'accessoire retirée)
 	MoonLight: number, -- éclat de la lumière froide sur Marcel au plus noir (plan 3)
@@ -551,10 +562,15 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 		-- 2e passe du 17/12 : grise au plan 1, blanche dès le plan 3 ; plus grande pour se voir.
 		from = Color3.fromHex("8C8A88"),
 		mid = Color3.fromHex("C4C2BE"),
-		to = Color3.fromHex("F4F4F0"),
-		size = Vector3.new(0.72, 0.52, 0.34),
+		to = Color3.fromHex("DEDBD3"),
 		down = 0.33,
 		forward = 0.4,
+		tufts = {
+			{ side = 0, down = 0.36, size = Vector3.new(0.42, 0.4, 0.26), tilt = 0, shade = 0.96 }, -- menton
+			{ side = 0, down = 0.46, size = Vector3.new(0.34, 0.3, 0.2), tilt = 0, shade = 1 }, -- pointe
+			{ side = 0.17, down = 0.33, size = Vector3.new(0.3, 0.36, 0.2), tilt = 24, shade = 0.9 }, -- mâchoire
+			{ side = 0.28, down = 0.22, size = Vector3.new(0.2, 0.46, 0.12), tilt = 16, shade = 0.88 }, -- joues
+		},
 	},
 	Face = {
 		surface = 0.5,
@@ -565,8 +581,10 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 		brow = Vector3.new(0.3, 0.08, 0.06),
 		browUp = 0.17,
 		browTilt = 16,
-		moustache = Vector3.new(0.55, 0.16, 0.14),
-		moustacheDown = 0.14,
+		moustache = Vector3.new(0.32, 0.12, 0.12),
+		moustacheDown = 0.15,
+		moustacheSide = 0.1,
+		moustacheTilt = 16,
 	},
 	MoonLight = 2.4,
 	HairColor = Color3.fromHex("C8C8C8"),

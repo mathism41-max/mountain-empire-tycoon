@@ -130,7 +130,9 @@ local function display(event: ServerBannerRules.Event)
 			Position = UDim2.new(0.5, 0, 0, y),
 		}):Play()
 	end
-	Feedback.PlayTone("BannerChime", 0.6, 1, "Interface")
+	if not Feedback.IsSceneMode() then -- ouverture d'un coffre : rien par-dessus ses sons (2026-12-18)
+		Feedback.PlayTone("BannerChime", 0.6, 1, "Interface")
+	end
 	task.delay(ServerBannerRules.ShowSeconds, function()
 		if token ~= mine then
 			return

@@ -104,6 +104,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local BuildGeometry = require(Shared.Utilities.BuildGeometry)
 local BuildingModels = require(Shared.Utilities.BuildingModels)
 local Format = require(Shared.Utilities.Format)
 local HandsOnCameraRules = require(Shared.Utilities.HandsOnCameraRules)
@@ -121,6 +122,7 @@ local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local PlayerData = require(Shared.Types.PlayerData)
 local R15Rules = require(Shared.Utilities.R15Rules)
 local SlopeRules = require(Shared.Utilities.SlopeRules)
+local TrackModels = require(Shared.Utilities.TrackModels)
 local World = require(Shared.Config.World)
 
 local CharacterRigService = require(script.Parent.CharacterRigService)
@@ -227,9 +229,7 @@ local PC_ON = Color3.fromHex("BFE3F2")
 local SKI_COLORS = { Color3.fromHex("C8372D"), Color3.fromHex("1B2A4E"), Color3.fromHex("E8B23A") }
 -- Skis neufs (achat du PC) : les paires du râtelier changent de couleur.
 local NEW_SKI_COLORS = { Color3.fromHex("19C3B1"), Color3.fromHex("F5F7FA"), Color3.fromHex("FF7A1A") }
-local RIBBON = Color3.fromHex("7BD88F") -- tracé provisoire des vertes B et C
-local RIBBON_WIDTH = 14 -- studs
-local RIBBON_STEP_METERS = 10
+local TRACK_STEP = 12 -- studs : échantillonnage du tracé des vertes B et C
 local LEA_LOOK = table.freeze({
 	skin = Color3.fromHex("E8BE9E"),
 	jacket = Color3.fromHex("2F8F6B"),
@@ -922,7 +922,8 @@ local function parkLastServed(session: Session, id: number): boolean
 	local last = session.lastServed
 	local figure = session.figures[id]
 	if
-		last == nil
+		not HandsOnStart.SlopeScene
+		or last == nil
 		or figure == nil
 		or HandsOnTrack.FirstSkier(last, os.clock(), HandsOnStart.FirstSkierKeepSeconds) ~= id
 	then
@@ -2111,37 +2112,45 @@ local function placeName(where: HandsOnRules.Where): string
 		else "loin"
 end
 
--- Tracé PROVISOIRE d'une piste (vertes B et C) : un ruban clair posé sur le sol, du haut vers le bas. Rend ses deux
--- bouts (monde) pour la mini-cinématique du client.
-local function buildRibbon(session: Session, name: string, path: { Vector2 }): (Vector3?, Vector3?)
-	local model = Instance.new("Model")
-	model.Name = name
-	local lift = Vector3.new(0, 0.4, 0)
-	local first: Vector3? = nil
-	local previous: Vector3? = nil
-	for i = 1, #path - 1 do
-		local a, b = path[i], path[i + 1]
-		local steps = math.max(1, math.ceil((b - a).Magnitude / RIBBON_STEP_METERS))
-		for k = if i == 1 then 0 else 1, steps do
-			local at = ValleyService.ToWorld(session.index, metersToStuds(a:Lerp(b, k / steps)))
-			if at then
-				if previous and (at - previous).Magnitude > 0.5 then
-					local strip = part(
-						model,
-						"Strip",
-						CFrame.lookAt((previous + at) / 2 + lift, at + lift),
-						Vector3.new(RIBBON_WIDTH, 0.3, (at - previous).Magnitude + 1),
-						RIBBON
-					)
-					strip.Transparency = 0.2
-				end
-				first = first or at
-				previous = at
-			end
-		end
+-- Piste achetée au PC (vertes B et C), du haut vers le bas : même rendu que la vraie piste (neige damée, bourrelets,
+-- jalons verts ; Utilities/TrackModels), en session. Remplace le bloc vert (retour du créateur, 2026-12-18). Rend ses
+-- deux bouts (monde) pour la mini-cinématique du client.
+local function buildTrack(session: Session, name: string, path: { Vector2 }): (Vector3?, Vector3?)
+	local index = session.index
+	local origin = ValleyService.GetOriginCFrame(index)
+	if origin == nil then
+		return nil, nil
 	end
+	local function heightAt(p: Vector2): number?
+		local ground = ValleyService.ToWorld(index, p)
+		return if ground then ground.Y else nil
+	end
+	local function heightsOf(list: { Vector2 }): { number }
+		local out: { number } = {}
+		local last = origin.Position.Y
+		for i, p in list do
+			last = heightAt(p) or last -- trou de terrain : la hauteur d'avant
+			out[i] = last
+		end
+		return out
+	end
+	local points: { Vector2 } = {}
+	for i, p in path do
+		points[i] = metersToStuds(p)
+	end
+	local samples = BuildGeometry.SamplePath(points, TRACK_STEP)
+	local model = TrackModels.CreateSlope(origin, {
+		samples = samples,
+		heights = heightsOf(samples),
+		points = points,
+		pointHeights = heightsOf(points),
+		difficulty = "Green",
+		width = World.SlopeMinWidth,
+		heightAt = heightAt,
+	})
+	model.Name = name
 	model.Parent = session.folder
-	return first, previous
+	return ValleyService.ToWorld(index, points[1]), ValleyService.ToWorld(index, points[#points])
 end
 
 -- L'achat se voit en ville (pièces simples provisoires, session seulement).
@@ -2150,8 +2159,8 @@ local function showPurchase(player: Player, session: Session, item: string, quie
 	local folder = session.folder
 	if item == "GreenB" or item == "GreenC" then
 		local path = if item == "GreenB" then HandsOnStart.GreenBPath else HandsOnStart.GreenCPath
-		local top, bottom = buildRibbon(session, item, path)
-		if not quiet then
+		local top, bottom = buildTrack(session, item, path)
+		if not quiet and HandsOnStart.SlopeScene then
 			-- Bouts de la piste achetée, pour la mini-cinématique du client (posés avant le compteur d'achats).
 			folder:SetAttribute("SceneTop", top)
 			folder:SetAttribute("SceneBottom", bottom)

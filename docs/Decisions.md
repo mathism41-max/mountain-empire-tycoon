@@ -1801,3 +1801,14 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 18. **Icônes du PC en pause (créateur, 18/12)** : l'écran du PC est encore l'ancienne interface, pas les boutons décidés. Les 3
    icônes (porter 4 paires, skis neufs, 2e râtelier) ne partent pas sur Roblox. Icônes et placement se reprennent avec lui
    pendant la refonte carnet cartoon ; plus rien sur l'interface d'ici là.
+19. **Play du début : 8/10 (créateur, 18/12 au soir)**. Il aime le boulon, les tampons, le rythme et la musique, et veut
+   d'autres petites animations comme celle du boulon. Les skieurs qui traversent les bâtiments du plan large attendent la vallée.
+20. **Pose de piste** : la mini-animation (skieurs qui arrivent, sapins, ruban) est éteinte (Config SlopeScene). La pose en vue
+   3D du dessus, sapins en vague et un premier skieur, se fera avec la refonte du PC. Les vertes B et C sont de vraies
+   pistes de neige à jalons, plus un bloc vert, et plus personne n'y est planté.
+21. **Barbe de Marcel** en touffes, moustache en deux moitiés (elle faisait « un gros pâté blanc »).
+22. **Coffres** : anciens sons Roblox débranchés pendant l'ouverture ; le compteur « 1 sur X » ne retombe plus, il repart de 1 à
+   l'ouverture ; « Version givrée ! » ne s'écrit plus sur le compteur. Les sons de l'ouverture sont à refaire :
+   proposition dans `docs/design/sons-ouverture-coffres.md`, rien n'est généré avant sa validation.
+23. **Creux avant Léa (créateur, 18/12)** : décidé mais gelé jusqu'à la refonte de la vallée. Une petite tâche à la pelle (tas
+   de neige devant la file, forfaits un peu plus chers 2 min) et une amélioration au PC vers 5 min (forfait plus cher).

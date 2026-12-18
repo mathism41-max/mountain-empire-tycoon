@@ -1,0 +1,40 @@
+# Sons de l'ouverture des coffres : état et proposition (2026-12-18)
+
+Statut : **proposition, en attente de la validation du créateur**. Rien n'est généré, rien n'est envoyé sur Roblox.
+
+Retour du créateur (18/12) : la transformation vers la rareté supérieure va bien ; l'ouverture est « horrible » : plusieurs
+sons en même temps, un coffre en bois qui grince, de petits effets posés au hasard.
+
+## Ce qui joue aujourd'hui (journal des sons en jeu, coffre Épique, 0 s = l'aspiration juste après l'appui)
+
+| Temps | Image | Son | Origine |
+|---|---|---|---|
+| 0,0 s | aspiration | WhooshIn | ElevenLabs, choisi le 17/12 |
+| 0,2 s | le coffre tombe | ChestDrop | ElevenLabs |
+| 0,4 s | la glace se fend | IceCrack | ElevenLabs |
+| 0,6 s | il touche le sol | ChestImpact | ElevenLabs |
+| 1,1 à 2,5 s | il tremble | ChestRattle, 5 fois | ElevenLabs |
+| 2,7 / 4,2 / 6,0 s | changement de rareté | Palier (+ CounterTick au même instant) | ElevenLabs |
+| 3,9 / 5,6 s | juste avant un changement | Hold (souffle) | ElevenLabs |
+| 7,6 s | avant l'ouverture | Level Up 08 (Commun et Rare : Shimmering, 1,3 s avant) | Pixabay, choisi les 11 et 12/12 |
+| 8,4 s | le couvercle s'ouvre | LidBurst (généré avec « grincement puis éclat magique, étincelles ») | ElevenLabs |
+| 8,4 s | l'objet monte | ItemRise (scintillement) | ElevenLabs |
+| environ 11 s | l'objet est montré | rien, ou FrostReveal / DiamondReveal (version givrée) | ElevenLabs |
+
+Boucles en fond : grotte et battement grave.
+
+**Cause** : à l'ouverture, trois sons se superposent (jingle encore en cours, couvercle, montée de l'objet), et celui du
+couvercle contient déjà à lui seul un grincement, un éclat et des étincelles.
+
+## Proposition : un moment = un son
+
+| Moment | Son proposé | Ce qu'on enlève |
+|---|---|---|
+| 1. Arrivée | un souffle de chute qui finit en un seul gros choc sur la glace | aspiration, craquement |
+| 2. Tremblement | 3 coups sourds au lieu de 5, de plus en plus forts | 2 coups |
+| 3. Changement de rareté | **inchangé** | le tic du compteur au même instant |
+| 4. Juste avant l'ouverture | un court silence (environ 0,4 s), tout se coupe | jingle Pixabay, souffle |
+| 5. Ouverture | **un seul son** : un éclat net et lumineux, sans bois ni grincement, dont la fin accompagne la montée de l'objet | couvercle, montée de l'objet |
+| 6. Objet montré | une petite signature par rareté, de plus en plus riche ; version givrée : elle remplace la signature | FrostReveal ajouté par-dessus |
+
+Méthode : 3 versions du son d'ouverture posées sur la vidéo, écoute du créateur, puis envoi seulement avec son oui.

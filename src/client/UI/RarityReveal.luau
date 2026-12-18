@@ -55,6 +55,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local ChestArena = require(game:GetService("ReplicatedStorage").Shared.Config.ChestArena)
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local ChestOpeningRules = require(script.Parent:WaitForChild("ChestOpeningRules"))
@@ -567,7 +568,12 @@ local function layout()
 		-- Arène : titre en haut de la zone sûre, carte et boutons en bas, l'objet 3D reste visible au milieu.
 		local h = availH / fit
 		cardY = h / 2 - BUTTONS_H - BUTTONS_GAP - half
-		shout.Position = UDim2.fromOffset(0, -h / 2 + SHOUT_H)
+		-- Le titre reste AU-DESSUS du compteur « 1 sur X » (2026-12-18 : « Version givrée ! » s'écrivait sur le chiffre).
+		local camera = workspace.CurrentCamera
+		local viewH = if camera then camera.ViewportSize.Y else screenSize.Y
+		local inset = GuiService:GetGuiInset()
+		local counterTop = ChestArena.Counter.finalY * viewH - inset.Y - center.AbsolutePosition.Y
+		shout.Position = UDim2.fromOffset(0, math.min(-h / 2 + SHOUT_H, counterTop / (uiScale * fit)))
 	else
 		cardY = -total / 2 + SHOUT_H + SHOUT_GAP + half
 		shout.Position = UDim2.fromOffset(0, cardY - half - SHOUT_GAP)
@@ -790,7 +796,7 @@ local function doBurst(p: RarityRevealRules.Plan)
 	frostBurst(p)
 	if p.frost > 0 then
 		-- Givré : l'écran gèle et craque ; diamant givré : la glace couvre tout l'écran et éclate (UI/FrostScreen).
-		local frostPlan = FrostScreen.Play(p.frost, frostOptions)
+		local frostPlan = FrostScreen.Play(p.frost, frostOptions, arenaMode)
 		if engraveText then
 			engraveFrom = os.clock() + (if frostPlan and frostPlan.engraveAt >= 0 then frostPlan.engraveAt else 0.4)
 			engraveFor = if frostPlan then frostPlan.engrave else 0.6

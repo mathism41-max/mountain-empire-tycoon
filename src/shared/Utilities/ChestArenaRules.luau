@@ -755,12 +755,13 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 	end
 	local p = tl.paliers
 	local current = values.next[index] or values.paliers[index] or 1
-	local previous = if index > 1 then values.next[index - 1] or 1 else current
-	local nextStart = if p[index + 1] then p[index + 1].start else INF
+	local from = if tl.sequence == "C" and tl.mode == "Full" then tl.riseEnd else tl.openAt
+	-- 2026-12-18 : le 1er palier grimpe depuis 1 (il restait figé) et le dernier finit de grimper avant l'ouverture.
+	local previous = if index > 1 then values.next[index - 1] or 1 else 1
+	local nextStart = if p[index + 1] then p[index + 1].start else from
 	local climb = math.min(ChestArena.Counter.climb, (nextStart - p[index].start) * 0.8)
 	local value =
 		logLerp(previous, current, ChestArenaRules.Ease("OutCubic", (t - p[index].start) / math.max(climb, 1e-3)))
-	local from = if tl.sequence == "C" and tl.mode == "Full" then tl.riseEnd else tl.openAt
 	local teaser: string? = values.nextRarity[index]
 	local variant: string? = nil
 	if t >= from then
@@ -768,7 +769,9 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 		-- givrée ou diamant (décision du 17/12) : 1re moitié jusqu'à la chance de l'objet, 2e moitié jusqu'à celle de
 		-- l'objet EXACT, le nom de la version écrit devant (dernier palier).
 		teaser = nil
-		local start = values.paliers[index] or 1
+		-- 2026-12-18 (retour du créateur) : le compteur retombait d'un coup (« Rare : 1 sur 40 ? » puis « 1 sur 10 »). Il
+		-- repart de 1 et grimpe jusqu'à la vraie chance : un nouveau compte, jamais une chute.
+		local start = 1
 		local k = window(t, from, tl.revealAt)
 		if values.variant ~= nil then
 			if k < 0.5 then

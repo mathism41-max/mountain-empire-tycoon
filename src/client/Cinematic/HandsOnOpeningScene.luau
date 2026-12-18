@@ -418,11 +418,13 @@ end
 
 -- ===== Construction =====
 
+type Tuft = { part: Part, side: number, down: number, tilt: number, shade: number, depth: number? }
+
 type Dressing = {
 	shoulderSnow: { Part },
 	lapSnow: Part,
-	beard: Part,
-	moustache: Part,
+	beard: { Tuft }, -- touffes de la barbe (Config Beard.tufts)
+	moustache: { Part }, -- deux moitiés
 	eyes: { Part },
 	brows: { Part },
 	-- Profondeur réelle de la tête (studs depuis son centre vers l'avant) relevée par rayon aux hauteurs du visage :
@@ -432,9 +434,9 @@ type Dressing = {
 
 -- Relève la surface avant de la tête à la hauteur `y` (studs, repère de la tête) : rayon de l'avant vers le centre, sur
 -- la tête seule (CanQuery ouvert le temps du rayon). nil si rien n'est touché.
-local function measureDepth(head: BasePart, front: number, y: number): number?
+local function measureDepth(head: BasePart, front: number, y: number, x: number?): number?
 	local hs = head.Size
-	local origin = head.CFrame * Vector3.new(0, y, front * hs.Z * 1.5)
+	local origin = head.CFrame * Vector3.new(x or 0, y, front * hs.Z * 1.5)
 	local direction = head.CFrame:VectorToWorldSpace(Vector3.new(0, 0, -front * hs.Z * 1.5))
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -450,7 +452,7 @@ local function measureDepth(head: BasePart, front: number, y: number): number?
 	return if depth > 0.05 then depth else nil
 end
 
--- Petite barbe (ellipsoïde, aucun cube) posée sur le menton, et neige des épaules et des genoux : suivent les pièces
+-- Barbe en touffes (ovales, aucun cube) posées sur la surface du visage, et neige des épaules et des genoux : suivent les pièces
 -- de Marcel (posées par le moteur depuis ses articulations). Plus de neige sur la tête (Play du 17/12 : elle flottait).
 local function placeDressing(s: Seated, d: Dressing, snow: number, beard: number)
 	local avatar = s.pose.rig.avatar
@@ -464,20 +466,25 @@ local function placeDressing(s: Seated, d: Dressing, snow: number, beard: number
 		local function surfaceAt(key: string): number
 			return front * (depths[key] or hs.Z * face.surface)
 		end
-		local chin = depths.chin
-		local beardZ = if chin then chin - CFG.Beard.size.Z * 0.2 else hs.Z * CFG.Beard.forward
-		d.beard.CFrame = head.CFrame * CFrame.new(0, -hs.Y * CFG.Beard.down, front * beardZ)
 		local from, mid, to = CFG.Beard.from, CFG.Beard.mid, CFG.Beard.to
 		local hair = Color3.new(
 			R.Lerp3(from.R, mid.R, to.R, beard),
 			R.Lerp3(from.G, mid.G, to.G, beard),
 			R.Lerp3(from.B, mid.B, to.B, beard)
 		)
-		d.beard.Color = hair
+		for _, tuft in d.beard do
+			local depth = tuft.depth or depths.chin or hs.Z * CFG.Beard.forward
+			tuft.part.CFrame = head.CFrame
+				* CFrame.new(tuft.side * hs.X, -hs.Y * tuft.down, front * (depth - tuft.part.Size.Z * 0.15))
+				* CFrame.Angles(0, 0, math.rad(tuft.tilt))
+			tuft.part.Color = Color3.new(hair.R * tuft.shade, hair.G * tuft.shade, hair.B * tuft.shade)
+		end
 		-- Visage grincheux (pièces simples, le sourire de base est caché) : yeux, sourcils froncés, moustache.
-		d.moustache.Color = hair
-		d.moustache.CFrame = head.CFrame * CFrame.new(0, -hs.Y * face.moustacheDown, surfaceAt("moustache"))
 		for index, side in { -1, 1 } do
+			d.moustache[index].Color = hair
+			d.moustache[index].CFrame = head.CFrame
+				* CFrame.new(side * hs.X * face.moustacheSide, -hs.Y * face.moustacheDown, surfaceAt("moustache"))
+				* CFrame.Angles(0, 0, math.rad(-side * face.moustacheTilt))
 			local x = side * hs.X * face.eyeSide
 			d.eyes[index].CFrame = head.CFrame * CFrame.new(x, hs.Y * face.eyeUp, surfaceAt("eye"))
 			d.brows[index].Color = hair
@@ -685,30 +692,41 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	end
 
 	-- Marcel assis (clip « Sit » des visiteurs), dans sa tenue de Config/CharacterRigs (cheveux Pal Hair gardés) ;
-	-- petite barbe en ellipsoïde sur le menton.
+	-- barbe en touffes ovales (menton, mâchoire, joues) et moustache en deux moitiés.
 	pose.rig.holder.Parent = folder
 	R15Rig.PlaceSeated(pose.rig, bench * CFrame.new(0, CFG.SeatTop, CFG.SeatBack) * pose.turn)
-	local beardPart =
-		part(folder, "Beard", CFG.Beard.size, CFrame.identity, CFG.Beard.from, Enum.Material.SmoothPlastic)
-	beardPart.CastShadow = false
-	local beardMesh = Instance.new("SpecialMesh")
-	beardMesh.MeshType = Enum.MeshType.Sphere
-	beardMesh.Parent = beardPart
+	local function oval(name: string, size: Vector3): Part
+		local p = part(folder, name, size, CFrame.identity, CFG.Beard.from, Enum.Material.SmoothPlastic)
+		p.CastShadow = false
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		return p
+	end
+	local beardTufts: { Tuft } = {}
+	for _, spec in CFG.Beard.tufts do
+		for _, way in if spec.side > 0 then { -1, 1 } else { 1 } do
+			table.insert(beardTufts, {
+				part = oval("Beard", spec.size),
+				side = spec.side * way,
+				down = spec.down,
+				tilt = spec.tilt * way,
+				shade = spec.shade,
+			})
+		end
+	end
 	local dressing: Dressing = {
 		shoulderSnow = {
 			part(folder, "Snow", Vector3.new(0.5, 0.05, 1), CFrame.identity, CFG.SnowColor, Enum.Material.Snow),
 			part(folder, "Snow", Vector3.new(0.5, 0.05, 1), CFrame.identity, CFG.SnowColor, Enum.Material.Snow),
 		},
 		lapSnow = part(folder, "Snow", Vector3.new(2, 0.05, 1), CFrame.identity, CFG.SnowColor, Enum.Material.Snow),
-		beard = beardPart,
-		moustache = part(folder, "Moustache", CFG.Face.moustache, CFrame.identity, CFG.Beard.from),
+		beard = beardTufts,
+		moustache = { oval("Moustache", CFG.Face.moustache), oval("Moustache", CFG.Face.moustache) },
 		eyes = {},
 		brows = {},
 		depths = {},
 	}
-	local moustacheMesh = Instance.new("SpecialMesh")
-	moustacheMesh.MeshType = Enum.MeshType.Sphere
-	moustacheMesh.Parent = dressing.moustache
 	for _ = 1, 2 do
 		local eye = part(folder, "Eye", Vector3.one * CFG.Face.eye, CFrame.identity, CFG.Face.eyeColor)
 		eye.Shape = Enum.PartType.Ball
@@ -748,6 +766,10 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 				dressing.depths[key] = depth
 				table.insert(measured, string.format("%s %.2f", key, depth))
 			end
+		end
+		for _, tuft in dressing.beard do
+			-- Sous le menton, le rayon passe à côté de la tête : la touffe prend la profondeur du menton (placeDressing).
+			tuft.depth = measureDepth(head, front, -hs.Y * tuft.down, tuft.side * hs.X)
 		end
 		table.sort(measured)
 		print(

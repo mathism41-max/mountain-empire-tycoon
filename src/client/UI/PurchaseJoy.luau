@@ -209,6 +209,9 @@ end
 local function tick()
 	local semitones, kept = PurchaseJoyRules.TicStep(recentBuys, os.clock())
 	recentBuys = kept
+	if Feedback.IsSceneMode() then
+		return -- ouverture d'un coffre : rien par-dessus ses sons (2026-12-18)
+	end
 	Feedback.PlayTone("JoyTick", 0.6, PurchaseJoyRules.Pitch(semitones))
 	Feedback.PlayPulses(TICK_PULSE, 1)
 end
@@ -223,7 +226,12 @@ local function runBanners()
 	task.spawn(function()
 		while #banners > 0 do
 			-- Jamais pendant une cinématique ni pendant un déblocage de rareté ; au moins 3 s d'écart.
-			while Feedback.IsSuppressed() or RarityReveal.IsOpen() or os.clock() - lastBanner < BANNER_GAP do
+			while
+				Feedback.IsSuppressed()
+				or Feedback.IsSceneMode()
+				or RarityReveal.IsOpen()
+				or os.clock() - lastBanner < BANNER_GAP
+			do
 				task.wait(0.25)
 			end
 			local banner = table.remove(banners, 1) :: Banner
