@@ -218,8 +218,10 @@ local Features: FeaturesConfig = table.freeze({
 	-- proposée ni vendue, la beauté disparaît de l'écran (carte d'accueil, bannières de palier, colonne de Ma station,
 	-- points du catalogue). Les achats d'apparence déjà faits restent sauvegardés ; rien n'est effacé. false : DEC-056.
 	FinalLooks = true,
-	-- 2026-12-17 : nouvelle boucle du début, lot 1 (un client seul). ÉTEINT ; Studio : MET_Debug « HandsOnStart true ».
-	HandsOnStart = false,
+	-- 2026-12-17 : nouvelle boucle du début, lot 1 (un client seul). ALLUMÉ le
+	-- 2026-12-18 (accord du créateur) pour les PARTIES NEUVES seulement (PlayerData.handsOnBorn, Services/FeatureGate) :
+	-- une partie d'avant garde l'ancien début. Studio, partie d'avant : MET_Debug « HandsOnStart true ».
+	HandsOnStart = true,
 })
 
 return Features

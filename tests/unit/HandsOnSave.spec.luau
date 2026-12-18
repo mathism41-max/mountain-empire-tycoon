@@ -139,6 +139,36 @@ return function(test: TestKit.TestFn)
 		Nil(diff(json(PlayerData.Encode(data)), old, "disque"), "la partie existante repart identique sur disque")
 	end)
 
+	test("HandsOnSave : marque « nouveau début », parties neuves seulement", function()
+		True(S.IsNewGame(true, false, 0), "jamais jouée, drapeau allumé")
+		True(not S.IsNewGame(false, false, 0), "drapeau éteint")
+		True(not S.IsNewGame(true, true, 0), "solde de départ déjà reçu")
+		True(not S.IsNewGame(true, false, 1), "déjà une session : partie existante")
+		True(not S.IsNewGame(true, true, 12), "partie d'un testeur")
+		local base = json(PlayerData.Encode(PlayerData.Default(NOW)))
+		Nil(base.ns, "aucune clé sans la marque")
+		local old = PlayerData.Migrate(json(base), NOW)
+		assert(old, "profil attendu")
+		Equal(old.handsOnBorn, false, "partie d'avant : ancien début")
+		old.handsOnBorn = true
+		local written = json(PlayerData.Encode(old))
+		Equal(written.ns, 1)
+		local back, _, _, corrections = PlayerData.Migrate(json(written), NOW)
+		assert(back, "profil relu")
+		Equal(back.handsOnBorn, true, "gardée à la reconnexion")
+		Equal(#corrections, 0)
+		Equal(back.cents, old.cents, "aucun argent")
+		written.ns = nil
+		Nil(diff(written, base, "disque"), "rien d'autre ne change")
+		for _, raw in { true, 2, "1", {} } :: { any } do
+			local broken = json(base)
+			broken.ns = raw
+			local repaired = PlayerData.Migrate(broken, NOW)
+			assert(repaired, "profil réparé")
+			Equal(repaired.handsOnBorn, false, "valeur illisible : ancien début")
+		end
+	end)
+
 	test("HandsOnSave : aller-retour écriture puis relecture, seul `ho` change", function()
 		local fresh = PlayerData.Default(NOW)
 		local base = json(PlayerData.Encode(fresh))

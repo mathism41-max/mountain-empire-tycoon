@@ -222,6 +222,10 @@ export type PlayerData = {
 	-- à 0 sans correction ; un serveur plus ancien l'ignore. Propriétaire : HandsOnService (interrupteur
 	-- Features.HandsOnStart allumé seulement ; éteint : gardé tel quel, lu par personne).
 	handsOn: number,
+	-- Partie née avec le nouveau début (accord du créateur du 2026-12-18 : parties neuves seulement ; HandsOnSave).
+	-- Clé disque `ns`, écrite seulement si vrai. Champ FACULTATIF, même schéma. Propriétaire : PlayerDataService (posée
+	-- au premier chargement), lue par FeatureGate.
+	handsOnBorn: boolean,
 }
 
 -- Forme sur disque : identique sauf la station, codée par StationCodec.
@@ -283,6 +287,7 @@ export type EncodedPlayerData = {
 	rc: { [string]: number }?, -- DEC-148 (CommunityRules.Encode) : absent = valeurs par défaut
 	gd: { number }?, -- DEC-157 (GuideSeenRules.Encode) : absent = aucun guide vu
 	ho: number?, -- lot 5 de la boucle du début (HandsOnSave.Encode) : absent = rien acheté
+	ns: number?, -- partie née avec le nouveau début (HandsOnSave.EncodeMark) : absent = non
 }
 
 -- Verrou de session posé par le serveur qui détient le profil.
@@ -1090,6 +1095,7 @@ function PlayerData.Default(now: number): PlayerData
 		reach = CommunityRules.Defaults(),
 		guides = GuideSeenRules.New(),
 		handsOn = 0,
+		handsOnBorn = false,
 	}
 end
 
@@ -1357,6 +1363,10 @@ local function reconcile(
 			corrected = handsOn,
 		})
 	end
+	local handsOnBorn, handsOnBornFixed = HandsOnSave.DecodeMark(raw.ns)
+	if handsOnBornFixed > 0 then
+		table.insert(corrections, { field = "handsOnBorn", original = tostring(raw.ns), corrected = handsOnBorn })
+	end
 	-- v23 / v24 : bilan de la conversion du catalogue v7 (champ transitoire de toCatalogV7, jamais sauvegardé).
 	local catalogV7 = raw._catalogV7
 	if typeof(catalogV7) == "table" then
@@ -1568,6 +1578,7 @@ local function reconcile(
 		reach = reach,
 		guides = guides,
 		handsOn = handsOn,
+		handsOnBorn = handsOnBorn,
 	}
 	return data, dropped, corrections
 end
@@ -1734,6 +1745,7 @@ function PlayerData.Encode(data: PlayerData): (EncodedPlayerData, number, { stri
 		rc = CommunityRules.Encode(data.reach),
 		gd = GuideSeenRules.Encode(data.guides),
 		ho = HandsOnSave.Encode(data.handsOn),
+		ns = HandsOnSave.EncodeMark(data.handsOnBorn),
 	},
 		dropped,
 		nonFinite

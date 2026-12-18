@@ -76,7 +76,7 @@ end
 
 return function(test: TestKit.TestFn)
 	test("interrupteur éteint par défaut, valeurs provisoires", function()
-		Equal((Features :: any).HandsOnStart, false, "Features.HandsOnStart éteint")
+		Equal((Features :: any).HandsOnStart, true, "allumé, pour les parties neuves seulement (FeatureGate)")
 		Equal(C.Provisional, true, "valeurs à recaler sur l'économie du 15/12")
 		Equal(C.StampCents, 25)
 		Equal(C.SkisCents, 35)

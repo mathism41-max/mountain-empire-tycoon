@@ -1441,7 +1441,7 @@ local function playArrival()
 	local seen = CinematicRules.DecodeSeen(player:GetAttribute(ATTR.CinematicsSeen))
 	local first = seen.Arrival == nil
 	local setting = SettingsController.Get().cinematics
-	-- Nouveau début (Features.HandsOnStart, ÉTEINT par défaut) : « Marcel sur son banc » au premier lancement.
+	-- Nouveau début (Features.HandsOnStart, parties neuves seulement) : « Marcel sur son banc » au premier lancement.
 	-- Interrupteur éteint dans la Config : aucune attente, aucun changement.
 	local handsOn = player:GetAttribute(HANDS_ON_ATTR) == true
 	if not handsOn and HandsOnOpeningRules.WaitForLoop(first, Features.HandsOnStart) then

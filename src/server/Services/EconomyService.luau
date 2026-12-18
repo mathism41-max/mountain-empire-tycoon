@@ -597,7 +597,8 @@ function EconomyService.ResetProfileForDebug(player: Player): boolean
 	end
 	local data = profile.Data
 	local before = data.cents
-	data.cents = HandsOnRules.StartingGrant(false, Features.HandsOnStart, Economy.StartingBalance) or 0
+	data.handsOnBorn = Features.HandsOnStart -- remise à neuf : même règle qu'une partie neuve
+	data.cents = HandsOnRules.StartingGrant(false, data.handsOnBorn, Economy.StartingBalance) or 0
 	data.startingBalanceGranted = true
 	data.stats.totalEarned = 0
 	data.stats.totalSpent = 0
@@ -727,10 +728,13 @@ local function onProfileLoaded(player: Player, profile: PlayerDataService.Profil
 		return
 	end
 	local data = profile.Data
-	-- Montant du départ : Economy.StartingBalance, ou 0 quand la nouvelle boucle est le début par défaut
-	-- (Features.HandsOnStart de la Config, éteint aujourd'hui : rien ne change). nil : déjà versé, profil intact.
-	local starting =
-		HandsOnRules.StartingGrant(data.startingBalanceGranted, Features.HandsOnStart, Economy.StartingBalance)
+	-- Montant du départ : Economy.StartingBalance, ou 0 pour une partie née avec le nouveau début (data.handsOnBorn).
+	-- nil : déjà versé, profil intact.
+	local starting = HandsOnRules.StartingGrant(
+		data.startingBalanceGranted,
+		Features.HandsOnStart and data.handsOnBorn,
+		Economy.StartingBalance
+	)
 	if starting ~= nil then
 		-- Drapeau posé dans le même pas synchrone que le crédit : solde et drapeau partent dans le même instantané.
 		data.startingBalanceGranted = true

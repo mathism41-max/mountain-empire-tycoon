@@ -1795,3 +1795,6 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    scène, puis baisse peu à peu quand le joueur reprend la main (Config HandsOnOpening.Theme, 15 min au plus, réglable).
 15. **Petits bruits très bas sous le piano** (station vivante, vent, nuit, pas, clé) : une seule piste calée sur l'image.
 16. **Belle clé de serrage** : importée dans MET_Sandbox avec l'accord du créateur, vue en jeu. Accord du créateur pour envoyer 8 sons (piano 6A, thème, petits bruits, 5 sons du boulon).
+17. **Nouveau début seulement sur les parties neuves (créateur, 18/12)** : une partie d'avant garde l'ancien début et son
+   argent, rien n'est remis à zéro. Marque facultative dans la sauvegarde (`handsOnBorn`, clé `ns`), même schéma. Vérifié
+   en jeu : partie neuve, reconnexion, ancienne partie à 383 € inchangée. Rien n'est publié.

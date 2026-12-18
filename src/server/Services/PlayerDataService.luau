@@ -110,6 +110,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local ClientContract = require(Shared.Types.ClientContract)
 local Deployment = require(Shared.Config.Deployment)
+local Features = require(Shared.Config.Features)
+local HandsOnSave = require(Shared.Utilities.HandsOnSave)
 local Limits = require(Shared.Config.Limits)
 local MultPrices = require(Shared.Utilities.MultPrices)
 local AlphaSave = require(Shared.Utilities.AlphaSave)
@@ -840,6 +842,12 @@ local function loadProfile(player: Player)
 				else
 					print(note)
 				end
+			end
+			-- Nouveau début : seulement les parties neuves, marquées ici avant les écouteurs de ProfileLoaded. La marque part
+			-- dans le même instantané que le solde de départ (EconomyService).
+			if HandsOnSave.IsNewGame(Features.HandsOnStart, data.startingBalanceGranted, data.stats.sessionCount) then
+				data.handsOnBorn = true
+				print(`[PlayerData] partie neuve de {userId} : nouveau début`)
 			end
 			data.stats.sessionCount += 1
 			local profile: Profile = { Player = player, UserId = userId, SessionId = sessionId, Data = data }

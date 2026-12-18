@@ -13,7 +13,14 @@
 -- - Aucun argent ici : relire ce champ ne crédite ni ne débite rien. Seul Services/HandsOnService l'écrit, et
 --   seulement interrupteur Features.HandsOnStart allumé ; éteint, le champ reste tel quel et personne ne le lit.
 --
+-- - Marque « partie née avec le nouveau début » (accord du créateur du 2026-12-18 : parties neuves seulement ; champ
+--   facultatif `handsOnBorn`, clé disque `ns` = 1, absente sinon) : posée UNE fois par Services/PlayerDataService au tout
+--   premier chargement, jamais ajoutée après. Une partie d'avant n'a pas la clé : elle garde l'ancien début.
+--
 -- API :
+--   HandsOnSave.IsNewGame(flagOn, granted, sessions): boolean -- partie à marquer ? (avant d'ajouter la session)
+--   HandsOnSave.DecodeMark(raw): (boolean, number)   -- (marque, nombre de corrections)
+--   HandsOnSave.EncodeMark(mark): number?            -- 1 ou nil
 --   HandsOnSave.Order, HandsOnSave.MaxSteps
 --   HandsOnSave.Decode(raw): (number, number)        -- (étapes, nombre de corrections)
 --   HandsOnSave.Encode(steps): number?               -- forme disque ; nil si rien acheté
@@ -78,6 +85,25 @@ function HandsOnSave.Bought(steps: unknown): { [string]: boolean }
 		bought[HandsOnSave.Order[index]] = true
 	end
 	return bought
+end
+
+-- Partie neuve : jamais reçu son solde de départ ET aucune session comptée. Le doute profite à la partie existante.
+function HandsOnSave.IsNewGame(flagOn: boolean, granted: boolean, sessions: number): boolean
+	return flagOn == true and granted == false and sessions == 0
+end
+
+function HandsOnSave.DecodeMark(raw: unknown): (boolean, number)
+	if raw == nil then
+		return false, 0
+	end
+	if raw == 1 then
+		return true, 0
+	end
+	return false, 1
+end
+
+function HandsOnSave.EncodeMark(mark: unknown): number?
+	return if mark == true then 1 else nil
 end
 
 return table.freeze(HandsOnSave)
