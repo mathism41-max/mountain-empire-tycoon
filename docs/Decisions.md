@@ -1835,6 +1835,9 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 32. **20 sons envoyés sur Roblox** (créateur, 18/12 18:47 : « Oui, je suis d'accord. C'est parti. ») : pistes des ouvertures (le Limité reprend celles du Divin en attendant les siennes), clic du compteur, 5 bops, caisse. Branchés et vus en jeu (journal des lectures) ; ouverture rapide : seul le choc du coffre s'entend avant l'ouverture. Si une piste ne se charge pas, toute l'ouverture garde les anciens sons. Le jeu n'est pas publié ; écoute du créateur à faire.
 33. **7 sons d'interface** (créateur, 18/12 19 h 26 : « C'est parfait. Nickel, tu peux envoyer les sons. ») : bouger, valider, retour, onglet, ouvrir, fermer, refus, tous dans la famille du bop. Le bruit de papier est retiré (il grésillait). Un seul son par geste. Envoyés, branchés, vus en jeu ; jeu non publié. **Ce style est la référence pour les autres sons du jeu.**
 34. **6 sons d'achat et de construction** (créateur, 18/12 19 h 39 : « Je valide tous les sons, c'est super. ») : acheter, poser, bâtiment, améliorer, nouveau bouton au sol, bouton abordable. Envoyés et branchés ; un seul son par geste (l'achat d'un bâtiment au sol ne joue que « bâtiment »). Le PC joue « acheter » pour les petits achats, le ka-ching reste pour les gros. Jeu non publié.
+35. **Bâtiments qui jaillissent de la neige** (accord pour coder, 18/12 19 h 43) : achat et amélioration, rebond calé sur le son
+   « bâtiment ». Vu en jeu dans Studio ; le créateur tranchera le 19/12. 24 autres sons refaits dans la famille des pops, en
+   vidéo d'écoute seulement (`SONS_MOMENTS.mp4`), rien sur Roblox. Fiche du test PS5 : `docs/reports/test-ps5-2026-12-19.md`.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 
