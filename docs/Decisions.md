@@ -1798,3 +1798,6 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 17. **Nouveau début seulement sur les parties neuves (créateur, 18/12)** : une partie d'avant garde l'ancien début et son
    argent, rien n'est remis à zéro. Marque facultative dans la sauvegarde (`handsOnBorn`, clé `ns`), même schéma. Vérifié
    en jeu : partie neuve, reconnexion, ancienne partie à 383 € inchangée. Rien n'est publié.
+18. **Icônes du PC en pause (créateur, 18/12)** : l'écran du PC est encore l'ancienne interface, pas les boutons décidés. Les 3
+   icônes (porter 4 paires, skis neufs, 2e râtelier) ne partent pas sur Roblox. Icônes et placement se reprennent avec lui
+   pendant la refonte carnet cartoon ; plus rien sur l'interface d'ici là.
