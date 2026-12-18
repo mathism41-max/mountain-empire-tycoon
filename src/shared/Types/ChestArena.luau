@@ -69,6 +69,7 @@ export type ArenaOptions = {
 	transition: boolean?, -- défaut true : l'arène dessine son écran noir et sa ligne de glace
 	lowQuality: boolean?, -- mode performance : lumières d'ambiance coupées, particules réduites
 	revealSound: boolean?, -- défaut true ; false si l'interface joue déjà le son de révélation
+	story: boolean?, -- Studio seulement (MET_DebugArena « :story ») : scénarios Mythique et Divin, même drapeau éteint
 	forceBug: boolean?, -- Studio seulement (MET_DebugArena « :bug ») : force le faux bug, même coffre payant
 }
 

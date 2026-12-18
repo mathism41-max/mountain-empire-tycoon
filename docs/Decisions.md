@@ -1851,9 +1851,17 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
     l'écoute du créateur : rien sur Roblox, rien de branché.
 40. **Partie de test du créateur copiée puis remise à zéro** (oui du créateur), copie `backup_player_…_2026-12-18` dans la base `_DEV`. Parties des amis intactes.
 41. **Étoile, niveau et très gros moment validés** (créateur, 18/12 20 h 48), envoyés sur Roblox et branchés. Cadeau refait, **version B choisie**
-    (« cordes pincées et grelots », `quatre-final/cadeau_B.ogg`) : pas encore envoyée.
+    (« cordes pincées et grelots », `quatre-final/cadeau_B.ogg`) : envoyée et branchée le soir même (oui du créateur), vérifiée en jeu (Studio).
 42. **Visuel des bâtiments validé, ancien son retiré.** C'était le carillon de la trouvaille d'histoire (`StoryFindSouvenir`), joué à la même seconde que
     la location ; la vieille cloche « station ouverte » doublait aussi la remontée. Les deux messages restent, sans ces sons. Vérifié en jeu (Studio).
+
+43. **Scénarios Mythique et Divin codés, ÉTEINTS** (`Features.ChestStories = false`) en attendant que le créateur voie les vidéos. Tirage, chances,
+    durées et sons inchangés ; le Limité garde la version Divin. Vu en jeu (Studio). Code : `ChestStoryRules`, `ArenaStory`, `ChestCracks`.
+44. **Moment Fête ×2 codé, ÉTEINT** (`Features.PartyMoment = false`). L'argent ne change pas : la somme de fin est seulement mesurée par le serveur
+    (recette versée moins ce qu'elle aurait été sans la Fête). Une Fête reprise après une reconnexion garde l'ancien message, sans somme.
+    Reste à faire : vague de guirlandes (avec la nouvelle vallée), musique de la Fête (à lui faire écouter d'abord), sons propres aux 3 scénarios.
+45. **Pour plus tard (créateur, 18/12 20 h 48) : tous les bâtiments dans le même style que la location.** Le café fait encore « ancien ». À traiter avec la
+    refonte de la vallée ; vérifier à ce moment s'il a un niveau de beauté supérieur.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 

@@ -58,8 +58,10 @@ local Config = Shared:WaitForChild("Config")
 local Utilities = Shared:WaitForChild("Utilities")
 local Catalog = require(Config:WaitForChild("Catalog"))
 local ChestArena = require(Config:WaitForChild("ChestArena"))
+local Features = require(Config:WaitForChild("Features"))
 local InputActions = require(Config:WaitForChild("InputActions"))
 local ChestArenaRules = require(Utilities:WaitForChild("ChestArenaRules"))
+local ChestStoryRules = require(Utilities:WaitForChild("ChestStoryRules"))
 local CinematicRules = require(Utilities:WaitForChild("CinematicRules"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 local Types = require(Shared:WaitForChild("Types"):WaitForChild("ChestArena"))
@@ -71,6 +73,7 @@ local ArenaFx = require(ArenaFolder:WaitForChild("ArenaFx"))
 local ArenaLight = require(ArenaFolder:WaitForChild("ArenaLight"))
 local ArenaOverlay = require(ArenaFolder:WaitForChild("ArenaOverlay"))
 local ArenaScene = require(ArenaFolder:WaitForChild("ArenaScene"))
+local ArenaStory = require(ArenaFolder:WaitForChild("ArenaStory"))
 local ChestAura = require(ArenaFolder:WaitForChild("ChestAura"))
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
 local Strings = require(Client:WaitForChild("UI"):WaitForChild("Strings"))
@@ -110,6 +113,7 @@ type Resolved = {
 	transition: boolean,
 	low: boolean,
 	forceBug: boolean,
+	story: boolean, -- scénarios Mythique et Divin du 18/12 (Features.ChestStories)
 }
 
 type Saved = {
@@ -142,6 +146,7 @@ type Playback = {
 	opts: Resolved,
 	plan: ChestPlan,
 	timeline: Timeline,
+	story: ChestStoryRules.Story,
 	counter: ChestArenaRules.CounterValues,
 	events: { TimedEvent },
 	cursor: number,
@@ -203,6 +208,7 @@ local DOOR_PRIORITY = 3000 -- au-dessus de tous les contextes du jeu (Config/Inp
 local INF = math.huge
 local BLACK = Color3.new(0, 0, 0)
 local WHITE = Color3.new(1, 1, 1)
+local SKY_IN_CRACKS = Color3.fromHex("8FC4FF") -- scénario Divin : le ciel se voit dans les fissures
 
 local ChestArenaController = {}
 
@@ -249,6 +255,7 @@ local function resolve(options: ArenaOptions?): Resolved
 		transition = o.transition ~= false,
 		low = flag(o.lowQuality, settings ~= nil and settings.perf == true),
 		forceBug = o.forceBug == true and RunService:IsStudio(), -- essai Studio seulement (MET_DebugArena « :bug »)
+		story = Features.ChestStories or (o.story == true and RunService:IsStudio()), -- « :story » : essai Studio
 	}
 end
 
@@ -657,6 +664,7 @@ end
 -- Déroulé courant : repères, compteur, curseur.
 local function useTimeline(p: Playback, timeline: Timeline)
 	p.timeline = timeline
+	p.story = ChestStoryRules.Of(timeline, p.opts.story)
 	p.counter = R.CounterValues(timeline, p.plan.request)
 	p.events = R.Events(timeline)
 	p.cursor = 1
@@ -691,7 +699,7 @@ local function prepareSummit(p: Playback, scene: Scene)
 	if p.timeline.sequence ~= "C" or p.timeline.mode ~= "Full" then
 		return
 	end
-	local summit = ArenaScene.Summit(scene)
+	local summit = ArenaScene.Summit(scene, p.story == "Divine")
 	p.summit = summit
 	for _, door in summit.doors do
 		ArenaScene.PoseDoor(door, 0, 0, 0, ChestArena.Neutral, 0, 0)
@@ -746,6 +754,8 @@ local function setup(p: Playback)
 		p.ambientBase[light] = light.Brightness
 	end
 	prepareSummit(p, scene)
+	ArenaStory.Reset(scene)
+	ArenaStory.Prepare(scene, p.summit, p.story)
 	takeOver(p, camera)
 	ArenaScene.Show(scene, camera)
 	ArenaLight.Begin(p.opts.low)
@@ -762,6 +772,7 @@ local function switchToSkip(p: Playback, now: number)
 	local fx = p.fx
 	if scene and fx then
 		ArenaFx.Reset(fx, scene)
+		ArenaStory.Reset(scene)
 		ArenaFx.MoveTo(fx, scene.markers.ChestSpot)
 		-- La fin seule se joue dans la grotte : retour à son éclairage, sommet rangé.
 		pcall(ArenaLight.SetSky, false)
@@ -823,6 +834,9 @@ local function itemPath(p: Playback, scene: Scene): (Vector3, Vector3, Vector3)
 		local center = ArenaScene.DoorCenter(door).Position
 		local summit = p.summit :: Summit
 		local toward = summit.spot:PointToWorldSpace(ChestArena.Summit.camDoors)
+		if p.story == "Divine" then
+			toward = Vector3.new(center.X, toward.Y, toward.Z) -- bien en face de la porte choisie
+		end
 		return center + Vector3.new(0, 0, 0.5), center + Vector3.new(0, 0.2, -4), toward
 	end
 	local spot: CFrame = scene.markers.ChestSpot
@@ -1004,6 +1018,9 @@ local function poseChest(p: Playback, scene: Scene, t: number, color: Color3)
 	else
 		local pose = R.TrunkPose(tr, t, o.reduced, p.pose)
 		pose.py += R.ChestLift(tl, t, o.reduced)
+		if p.story == "Mythic" then
+			pose.py += ChestStoryRules.ChestLift(tl, t, o.reduced)
+		end
 		local previous = p.prevChest
 		if previous and previous ~= chest and tr.swap > 0 and t < tr.swap then
 			local body = scene.markers.ChestSpot * CFrame.new(0, pose.py, 0)
@@ -1038,6 +1055,9 @@ local function poseChest(p: Playback, scene: Scene, t: number, color: Color3)
 		level = 0
 	end
 	level *= 1 - R.DimLevel(tl, t, o.reduceFlashes)
+	if p.story == "Mythic" then
+		level *= 1 - ChestStoryRules.Blackout(tl, t)
+	end
 	local reveal = R.RevealLevel(tl, t)
 	local glow = if palier > 0 then color else ChestArena.Neutral
 	if reveal > 0 then
@@ -1100,8 +1120,13 @@ local function placeDoors(p: Playback, t: number, color: Color3, now: number)
 	if p.opts.reduced then
 		rise = if t >= tl.doorsAt then 1 else 0
 	end
+	local told = p.story == "Divine"
 	for index, door in summit.doors do
 		local selected = index == (p.doorPicked or p.door)
+		if told and not p.opts.reduced then
+			-- Une par une ; après le choix, les deux autres s'enfoncent dans la neige.
+			rise = ChestStoryRules.DoorRise(tl, t, index, spec.doorRise, p.doorPicked ~= nil and p.doorPicked ~= index)
+		end
 		local opened = p.doorPicked == index
 		local open = if opened then ease("OutBack", window(t, tl.openAt, tl.openAt + spec.doorOpenSeconds)) else 0
 		local pulse = if selected
@@ -1121,7 +1146,11 @@ local function placeDoors(p: Playback, t: number, color: Color3, now: number)
 			pop,
 			color,
 			glow,
-			if opened then window(t, tl.openAt, tl.openAt + 0.4) else 0
+			-- Scénario : la porte regardée laisse passer un filet de lumière neutre (les trois sont pareilles).
+			if opened
+				then math.max(if told then 0.25 else 0, window(t, tl.openAt, tl.openAt + 0.4))
+				elseif told and selected and p.doorPicked == nil then 0.25
+				else 0
 		)
 	end
 end
@@ -1136,6 +1165,15 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	local level = R.LightLevel(tl, t, soft)
 	local dim = R.DimLevel(tl, t, soft)
 	local tint = R.TintLevel(tl, t, soft)
+	-- Scénario Mythique : noir autour de la braise, puis pénombre où seules les fissures éclairent.
+	local black, gloom = 0, 0
+	if p.story == "Mythic" then
+		black = math.floor(ChestStoryRules.Blackout(tl, t) * 20 + 0.5) / 20
+		gloom = math.floor(ChestStoryRules.Gloom(tl, t) * 20 + 0.5) / 20
+		level *= 1 - 0.85 * gloom
+		tint *= 1 - 0.3 * gloom
+		dim = math.max(dim, 0.97 * black)
+	end
 	local lit = level * (1 - dim)
 	local arrived = if index == 0 then 0 elseif index == 1 then ease("Smooth", blend) else 1 -- 1er palier atteint
 	local chest = p.chest
@@ -1146,18 +1184,19 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	local white = ease("OutCubic", math.min(1, R.SecretWhite(tl, t) * 2))
 	local vivid = arrived * (1 - white)
 	local cycling = index > 0 and ChestArena.Cycles[R.ShownRarity(tl, index, t) :: string] ~= nil
-	local key = color:ToHex()
+	local neon = color:Lerp(BLACK, math.max(0.94 * black, 0.5 * gloom))
+	local key = neon:ToHex()
 	if key ~= p.colorKey and (blend < 1 or not cycling or now - p.lastColorAt >= CYCLE_GAP) then
 		p.colorKey = key
 		p.lastColorAt = now
-		ArenaScene.SetRarityColor(scene, color)
+		ArenaScene.SetRarityColor(scene, neon)
 	end
 	-- Révélation : noir autour de l'objet (lumières d'ambiance baissées pendant qu'il monte).
 	local around = 1 - 0.6 * R.RiseAt(tl, t)
 	for light, base in p.lightBase do
 		light.Brightness = base * (0.2 + 1.1 * lit) * (0.5 + 0.5 * around)
 	end
-	local ambient = (0.35 + 0.65 * level) * math.clamp(1 - 1.4 * tint, 0.25, 1) * (1 - dim) * around
+	local ambient = (0.35 + 0.65 * level) * math.clamp(1 - 1.4 * tint, 0.25, 1) * (1 - dim) * around * (1 - 0.8 * gloom)
 	for light, base in p.ambientBase do
 		light.Brightness = base * ambient
 	end
@@ -1168,7 +1207,7 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	else
 		-- Couleur franche du palier (Play du 17/12 : à 0,5 de mélange, l'Épique paraissait Rare et le Légendaire terne) ;
 		-- ArenaScene.TintWalls garde la luminosité de la glace et prend la teinte de la rareté (pas de jaune-vert).
-		ArenaScene.TintWalls(scene, wallColor, math.min(0.9, tint * 2.2) * (1 - white))
+		ArenaScene.TintWalls(scene, wallColor, math.min(0.9, tint * 2.2) * (1 - white) * (1 - 0.5 * gloom))
 		ArenaLight.SetCave(wallColor, tint * (1 - white), lit, 1 - vivid)
 	end
 	local lookGrade = (if scene.look == "Obsidian" then ChestArena.Looks.Obsidian else ChestArena.Looks.Ice).grade
@@ -1178,7 +1217,7 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 		scene.grade.Saturation = ChestArena.Lighting.GradeSaturation
 	else
 		scene.grade.TintColor = lookGrade:Lerp(color, tint * 0.6 * (1 - white))
-		scene.grade.Brightness = -0.35 * dim
+		scene.grade.Brightness = -0.35 * dim - 0.1 * gloom
 		-- 2026-12-18 (retour du créateur) : la glace bleue d'avant le 1er palier se lisait « Rare » sur un coffre Commun.
 		-- Blanc de glace, presque sans couleur, jusqu'au Commun ; la couleur arrive avec le 1er palier.
 		local L = ChestArena.Lighting
@@ -1192,7 +1231,7 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	else
 		local fade = 1 - ease("Smooth", window(t, tl.openAt, tl.openAt + 0.6))
 		scene.keyLight.Color = WHITE:Lerp(color, 0.25)
-		scene.keyLight.Brightness = (0.8 + 0.7 * level) * (1 - 0.55 * dim) * fade
+		scene.keyLight.Brightness = (0.8 + 0.7 * level) * (1 - 0.55 * dim) * fade * (1 - 0.8 * black)
 	end
 	-- Lumière par en dessous : sous le coffre pendant la montée, sous l'objet ensuite (intensité fixe, jamais une bulle).
 	if t >= tl.openAt then
@@ -1205,7 +1244,7 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	else
 		scene.fxPart.CFrame = scene.markers.ChestSpot * CFrame.new(0, 0.4, -1.4)
 		scene.flash.Color = if index > 0 then color else ChestArena.Neutral
-		scene.flash.Brightness = if index > 0 then 0.6 + 2.2 * lit else 0.35 * (1 - dim)
+		scene.flash.Brightness = if index > 0 then (0.6 + 2.2 * lit) * (1 - black) else 0.35 * (1 - dim)
 	end
 	-- Neige soufflée pendant la montée (plus forte à chaque palier) ; étincelles du sol pendant que la lumière monte.
 	local rank = if index > 0 then R.Rank(tl.paliers[index].rarity) else 0
@@ -1651,6 +1690,9 @@ local function drawStory(p: Playback, t: number, now: number, color: Color3)
 				"OutCubic",
 				window(t, p.popAt, p.popAt + cfg.popSeconds * (if state.final then 2 else 1))
 			))
+		if p.story == "Divine" then
+			appear *= ChestStoryRules.CounterAlpha(tl, t)
+		end
 		local alpha = appear * (if t >= tl.falseEnd and t < tl.falseEndUntil then 0.55 else 1)
 		ArenaOverlay.SetCounter(label, tint, alpha, y, height, pop)
 	else
@@ -1661,14 +1703,18 @@ local function drawStory(p: Playback, t: number, now: number, color: Color3)
 	local cracking = tl.shatterAt < INF and t >= crackFrom and t < tl.shatterAt
 	ArenaOverlay.SetCracks(
 		if cracking then ease("OutCubic", window(t, crackFrom, tl.shatterAt)) else 0,
-		color,
+		if p.story == "Divine" then SKY_IN_CRACKS else color,
 		if cracking then 1 else 0,
-		p.plan.seed
+		p.plan.seed,
+		if p.story == "Divine" then 3.5 else 1
 	)
 	local shatter = if tl.shatterAt < INF then window(t, tl.shatterAt, tl.shatterAt + 0.9) else 0
-	ArenaOverlay.SetShatter(shatter, color, p.plan.seed, o.reduced)
+	ArenaOverlay.SetShatter(shatter, color, p.plan.seed, o.reduced, p.story == "Divine")
 	-- Portes : titre, aide, zones à toucher, pendant le choix seulement.
 	local choosing = p.stage == "Scene" and p.summit ~= nil and p.doorPicked == nil and R.CanPickDoor(tl, t)
+	if choosing and p.story == "Divine" and not p.opts.reduced then
+		choosing = ChestStoryRules.DoorsReady(tl, t, ChestArena.Summit.doorRise, ChestArena.Doors.count)
+	end
 	local camera = Workspace.CurrentCamera
 	if choosing and camera then
 		setDoorInput(true)
@@ -1724,6 +1770,26 @@ local function renderScene(p: Playback, scene: Scene, t: number, now: number, dt
 	poseChest(p, scene, view, color)
 	placeHero(p, scene, view)
 	placeDoors(p, view, color, now)
+	if p.story ~= "None" then
+		local fx = p.fx
+		if fx and p.story == "Mythic" then
+			-- « Tout se fige » juste avant l'ouverture : la neige et les étincelles s'arrêtent avec les éclats.
+			ArenaFx.SetTimeScale(fx, if ChestStoryRules.IsFrozen(tl, t) then 0 else 1)
+		end
+		ArenaStory.Step({
+			scene = scene,
+			summit = p.summit,
+			timeline = tl,
+			story = p.story,
+			t = view,
+			clock = p.fxClock,
+			color = color,
+			item = itemPoint(p, scene, view),
+			reduced = p.opts.reduced,
+			effects = p.opts.effects,
+			low = p.opts.low,
+		})
+	end
 	-- Repères franchis (après le placement : les gerbes partent du coffre ou de la porte de cette image).
 	-- Piste mixée de la rareté, posée avant les repères : les sons par moment se taisent tant qu'elle est là.
 	if p.tracksFor ~= p.plan.rarity then
@@ -1798,6 +1864,7 @@ local function nextChest(p: Playback, now: number)
 	end
 	ArenaScene.HideHero(scene)
 	ArenaFx.Reset(fx, scene)
+	ArenaStory.Reset(scene)
 	pcall(ArenaAudio.StopAll)
 	local camera = Workspace.CurrentCamera
 	p.swapFrom = if camera then camera.CFrame else nil
@@ -2286,6 +2353,8 @@ local function debugCommand(raw: string)
 			options.holdAtReveal = true
 		elseif flag == "bug" then
 			options.forceBug = true
+		elseif flag == "story" then
+			options.story = true
 		elseif flag == "free" then
 			base.free = true
 		elseif flag == "obsidian" then

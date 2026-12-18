@@ -365,7 +365,8 @@ function ArenaOverlay.SetCounter(label: string, color: Color3, alpha: number, y:
 end
 
 -- Fissures qui traversent l'écran depuis le centre (progress 0..1 : longueur), couleur du palier, alpha.
-function ArenaOverlay.SetCracks(progress: number, color: Color3, alpha: number, seed: number)
+-- thick : grosseur (scénario Divin : on voit le ciel dans les fissures ; elles s'élargissent en avançant).
+function ArenaOverlay.SetCracks(progress: number, color: Color3, alpha: number, seed: number, thick: number?)
 	local o = ArenaOverlay.Get()
 	if o == nil then
 		return
@@ -399,7 +400,7 @@ function ArenaOverlay.SetCracks(progress: number, color: Color3, alpha: number, 
 			local dir, len = seg.dir, seg.len
 			local c = seg.from + dir * (len / 2)
 			crack.Position = UDim2.fromOffset(c.X, c.Y)
-			crack.Size = UDim2.fromOffset(len, if k == 1 then 4 else 3)
+			crack.Size = UDim2.fromOffset(len + 2, (if k == 1 then 4 else 3) * (1 + ((thick or 1) - 1) * progress))
 			crack.Rotation = math.deg(math.atan2(dir.Y, dir.X))
 			crack.BackgroundColor3 = color
 			crack.BackgroundTransparency = 1 - a
@@ -409,7 +410,8 @@ end
 
 -- La grotte se brise : plaques de glace qui s'envolent vers les bords (progress 0..1), bord de la couleur.
 -- reduced : elles s'effacent sur place.
-function ArenaOverlay.SetShatter(progress: number, color: Color3, seed: number, reduced: boolean)
+-- fall (scénario Divin) : les morceaux tombent vers le bas, on comprend qu'on est en hauteur.
+function ArenaOverlay.SetShatter(progress: number, color: Color3, seed: number, reduced: boolean, fall: boolean?)
 	local o = ArenaOverlay.Get()
 	if o == nil then
 		return
@@ -424,7 +426,14 @@ function ArenaOverlay.SetShatter(progress: number, color: Color3, seed: number, 
 		local start = 0.08 + rng:NextNumber() * 0.25
 		local travel = if reduced then 0 else (0.5 + rng:NextNumber() * 0.4) * (k ^ 1.5)
 		local r = start + travel
-		piece.Position = UDim2.fromScale(0.5 + math.cos(angle) * r * 0.6, 0.5 + math.sin(angle) * r)
+		if fall == true and not reduced then
+			local spread = start + 0.18
+			local drop = (0.9 + rng:NextNumber() * 0.6) * k ^ 2
+			piece.Position =
+				UDim2.fromScale(0.5 + math.cos(angle) * spread * 1.4, 0.5 + math.sin(angle) * spread + drop)
+		else
+			piece.Position = UDim2.fromScale(0.5 + math.cos(angle) * r * 0.6, 0.5 + math.sin(angle) * r)
+		end
 		piece.Rotation = (rng:NextNumber() * 90) + (if reduced then 0 else 220 * k * (index % 2 * 2 - 1))
 		local size = 0.05 + rng:NextNumber() * 0.08
 		piece.Size = UDim2.fromScale(size, size * (0.6 + rng:NextNumber() * 0.6))

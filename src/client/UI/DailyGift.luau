@@ -65,6 +65,7 @@ local DailyGiftRules = require(script.Parent:WaitForChild("DailyGiftRules"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
+local PartyState = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("PartyState"))
 local MenuRules = require(script.Parent:WaitForChild("MenuRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
@@ -1044,6 +1045,9 @@ end
 -- Boost du cadeau activé tout de suite par le serveur (réserve pleine, QA 2 S3-12) : même effet que « Utiliser » sur
 -- la tuile du HUD, message « Boost activé : … » (Strings.Refonte.Daily.Activated) au lieu d'un boost rangé.
 local function activated(kind: string)
+	if kind == "Party" and PartyState.IsOn() then
+		return -- Controllers/PartyMomentController s'en charge
+	end
 	Feedback.Play("BoostOn", { gui = Components.call(deps.hud, "TileGui", kind) })
 	local text = (D.Activated :: any)[kind]
 	if typeof(text) == "string" then
@@ -1065,9 +1069,12 @@ function DailyGift.OnResult(result: any)
 	if result.action == "BoostActivate" then
 		if result.ok then
 			local kind = if typeof(result.boost) == "string" then result.boost else "Party"
-			Feedback.Play("BoostOn", { gui = Components.call(deps.hud, "TileGui", kind) })
+			local moment = kind == "Party" and PartyState.IsOn()
+			if not moment then
+				Feedback.Play("BoostOn", { gui = Components.call(deps.hud, "TileGui", kind) })
+			end
 			local text = (Strings.Refonte.Hud.BoostOn :: any)[kind]
-			if typeof(text) == "string" then
+			if typeof(text) == "string" and not moment then
 				Components.call(deps.hud, "Toast", text)
 			end
 		else
@@ -1109,7 +1116,7 @@ function DailyGift.OnResult(result: any)
 	local outcome = DailyGiftRules.BoostOutcome(gift, "Party")
 	if outcome == "Activated" then
 		activated("Party")
-	elseif outcome == "Started" then
+	elseif outcome == "Started" and not PartyState.IsOn() then
 		-- CALENDRIER_CADEAUX §11 (option A) : la Fête est déjà lancée par le serveur (pas dans la réserve) : même effet
 		-- et même message que « Utiliser », sur la tuile de la Fête du HUD ; la ligne « Fête ×2 » affiche « En cours ».
 		Feedback.Play("BoostOn", { gui = Components.call(deps.hud, "TileGui", "Party") })

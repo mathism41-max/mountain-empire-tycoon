@@ -1,6 +1,6 @@
 # Scénario image par image : le moment Fête ×2
 
-Date : 2026-12-18 (nuit) · Statut : **généré**, document seulement. Rien n'est codé, aucun son n'est créé. À trancher avec Mathis (§7).
+Date : 2026-12-18 (nuit) · Statut : **généré**, tranché avec Mathis (§7), puis codé et vu en jeu (Studio) le même soir, éteint (`Features.PartyMoment`) jusqu'à son avis. Pas faits : guirlandes (nouvelle vallée), musique et sons.
 Base : DEC-187 point 1 (« la Fête doit se sentir : effets, sons, animations »), DEC-192 point 24 (une piste par moment, jamais un son sans image), DEC-191 (économie gelée).
 
 ## 1. Ce qui se passe aujourd'hui (lu dans le code)
@@ -86,7 +86,7 @@ Finir sur une bonne nouvelle est plus agréable que « Fête terminée ». **Cet
 - **Musique : B.** Une version plus joyeuse du piano 6 pendant la Fête. Rien n'est créé : à lui faire écouter avant tout envoi.
 - **Somme gagnée : A.** Seulement à la fin.
 
-Les questions ci-dessous sont gardées pour mémoire. Statut : décidé, pas codé.
+Les questions ci-dessous sont gardées pour mémoire. Statut : décidé, codé, éteint.
 
 ## 7. Questions pour Mathis
 

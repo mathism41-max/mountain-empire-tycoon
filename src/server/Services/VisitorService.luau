@@ -1014,6 +1014,8 @@ local function tickSim(sim: Sim, steps: number, realSecond: boolean?): StepRepor
 		)
 	then
 		countAnomaly("creditRefused", player, `recette de {Format.Money(earned)} refusée (plafond ?)`)
+	elseif earned > 0 then
+		BoostService.NotePartyCredit(player, earned, CustomerSpend.PartyShare)
 	end
 	-- DEC-085 (spec §8.1, « mesurer d'abord ») : recette perdue pendant un damage (remontées arrêtées), mesure seule.
 	if realSecond == true then
@@ -1501,6 +1503,8 @@ function VisitorService.ServeTicket(player: Player): number?
 		end)
 	then
 		countAnomaly("creditRefused", player, `encaissement de {Format.Money(cashed)} refusé (plafond ?)`)
+	elseif cashed > 0 then
+		BoostService.NotePartyCredit(player, cashed, CustomerSpend.PartyShare)
 	end
 	announceSmallSales(sim, report)
 	publishAttributes(sim)

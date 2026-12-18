@@ -156,6 +156,8 @@ export type FeaturesConfig = {
 	MultiplicativeBuys: boolean,
 	FinalLooks: boolean,
 	HandsOnStart: boolean,
+	ChestStories: boolean,
+	PartyMoment: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -222,6 +224,12 @@ local Features: FeaturesConfig = table.freeze({
 	-- 2026-12-18 (accord du créateur) pour les PARTIES NEUVES seulement (PlayerData.handsOnBorn, Services/FeatureGate) :
 	-- une partie d'avant garde l'ancien début. Studio, partie d'avant : MET_Debug « HandsOnStart true ».
 	HandsOnStart = true,
+	-- 2026-12-18 (nuit) : scénarios validés par le créateur (SCENARIO_MYTHIQUE_DIVIN), ÉTEINTS jusqu'à ce qu'il les ait
+	-- vus en vidéo puis en Play. Essai Studio sans les allumer : MET_DebugArena « Mythic:story » ou « Divine:story ».
+	ChestStories = false,
+	-- 2026-12-18 (nuit) : moment Fête ×2 validé sur papier (SCENARIO_FETE_X2), ÉTEINT jusqu'à ce que le créateur l'ait vu.
+	-- L'argent est le même dans les deux cas. Essai Studio : attribut MET_DebugParty = true sur le joueur.
+	PartyMoment = false,
 })
 
 return Features

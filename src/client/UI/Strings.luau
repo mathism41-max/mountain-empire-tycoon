@@ -6333,6 +6333,14 @@ function Strings.ChestBonusReveal(result: any, english: boolean?): string?
 	return Strings.Fill(S.Reveal, { label = label })
 end
 
+-- Moment « Fête ×2 » (docs/design/SCENARIO_FETE_X2.md ; Controllers/PartyMomentController).
+Strings.PartyMoment = deepFreeze({
+	Title = "FÊTE ×2",
+	Added = "+{time}",
+	Earned = "La Fête t'a rapporté {amount}",
+	English = { Title = "PARTY ×2", Added = "+{time}", Earned = "The party earned you {amount}" },
+})
+
 -- Carte des 6 heures (ui-ux, 2026-12-11) : quêtes du jour branchées dans le journal (UI/DailyQuestsBook, onglet « Du
 -- jour » d'UI/StoryJournal), soirs orangés et violets (UI/EveningBadge, DEC-105, docs/design/SOIREES.md), Fête du
 -- 1er cadeau offerte à l'ouverture du carnet de Steve (UI/DailyGift, UI/Refonte ; CALENDRIER_CADEAUX §11.2 option C).

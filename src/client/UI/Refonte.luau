@@ -132,6 +132,7 @@ local GuideCard = require(script.Parent:WaitForChild("GuideCard"))
 local OfflineCard = require(script.Parent:WaitForChild("OfflineCard"))
 local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
+local PartyState = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("PartyState"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local SpotlightBridge = require(script.Parent:WaitForChild("SpotlightBridge"))
@@ -764,7 +765,18 @@ local function onProgress(event: any)
 	elseif kind == "BoostEnded" and typeof(event.boost) == "string" then
 		Feedback.Play("BoostOff")
 		local text = (S.Hud.BoostEnded :: any)[event.boost]
-		if typeof(text) == "string" then
+		-- Moment Fête ×2 : finir sur ce qu'elle a vraiment rapporté (somme du serveur ; absente après une reconnexion).
+		local showEarned = PartyState.showEarned
+		local earned = event.cents
+		if
+			event.boost == "Party"
+			and showEarned
+			and PartyState.IsOn()
+			and typeof(earned) == "number"
+			and earned >= 1
+		then
+			showEarned(earned)
+		elseif typeof(text) == "string" then
 			RefonteHud.Info(text, `BoostEnded:{event.boost}`, Notices.Priority.Progress, 15)
 		end
 	elseif kind == "Milestone" and typeof(event.cents) == "number" then
@@ -801,14 +813,14 @@ local function onProgress(event: any)
 		-- (cinématique du carnet) : le message attend son tour dans la file (60 s au plus).
 		local NP = Strings.NotebookParty
 		local seconds = if typeof(event.count) == "number" and event.count == event.count then event.count else 0
-		if seconds > 0 then
-			Feedback.Play("BoostOn", { gui = RefonteHud.TileGui("Gift") })
+		if seconds > 0 and not PartyState.IsOn() then
+			Feedback.Play("BoostOn", { gui = RefonteHud.BalanceGui() }) -- la tuile du cadeau est cachée
 			local time = if seconds >= 60 then `{math.floor(seconds / 60 + 0.5)} min` else `{math.floor(seconds)} s`
 			RefonteHud.Info(Strings.Fill(NP.Started, { time = time }), "NotebookParty", Notices.Priority.Star, 60)
-		elseif event.points == 1 then
+		elseif seconds <= 0 and event.points == 1 then
 			Feedback.Play("BoostGet", { gui = RefonteHud.TileGui("Gift") })
 			RefonteHud.Info(NP.Stored, "NotebookParty", Notices.Priority.Star, 60)
-		else
+		elseif seconds <= 0 then
 			RefonteHud.Info(NP.Lost, "NotebookParty", Notices.Priority.Progress, 60, "Error")
 		end
 	elseif kind == "FreeBuildUnlocked" then

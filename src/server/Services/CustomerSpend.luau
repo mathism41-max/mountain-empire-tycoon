@@ -117,6 +117,22 @@ function CustomerSpend.Factor(player: Player): number
 		* CustomerSpend.NewStartFactor()
 end
 
+-- Fête ×2 : recette avec elle / sans elle (>= 1), limite de cumul de l'affiche et du soir comprise (sans Fête, ce
+-- facteur temporaire est moins réduit). Mesure seulement (BoostService.NotePartyCredit), jamais un crédit.
+function CustomerSpend.PartyShare(player: Player): number
+	local with = BoostService.GetSpendMultiplier(player)
+	local without = BoostService.GetSpendMultiplier(player, true)
+	if with <= without or without <= 0 then
+		return 1
+	end
+	local radio = SpendRules.Permanent(CustomerSpend.OwnsRadio(player))
+	local raw = SpendRules.Temporary(CustomerSpend.PosterActive(player), EveningService.KindFor(player))
+	local function total(group: number): number
+		return group * SpendRules.Factor(radio, SpendRules.CapTemporary(raw, group))
+	end
+	return math.max(total(with) / total(without), 1)
+end
+
 -- Achats multiplicatifs (lot 2) : facteur de recette du profil (>= 1) ; 1 drapeau éteint.
 function CustomerSpend.MultFactor(player: Player): number
 	return EconomyService.GetMultFactor(player)

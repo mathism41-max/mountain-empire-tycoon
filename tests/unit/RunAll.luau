@@ -34,6 +34,7 @@ end
 local EXPECTED_SPECS = {
 	"AfterChalet.spec",
 	"AlphaSocle.spec",
+	"PartyMoment.spec", -- 2026-12-18 : moment Fête ×2, scénarios Mythique et Divin
 	"RiseRules.spec", -- 2026-12-18 : sortie de neige des bâtiments achetés
 	"AutoServe.spec", -- 2026-12-14 : DEC-179, encaissement automatique (zone, cadence, 5 s après 150 s immobile)
 	"AntiCheat.spec", -- 2026-12-11 : audit anti-triche des Remotes (SEC-02 Coup de feu, SEC-03 inondation, SEC-04 arguments, SEC-07)

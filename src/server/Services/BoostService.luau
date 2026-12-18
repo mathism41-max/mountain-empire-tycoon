@@ -64,6 +64,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local BoostRules = require(Shared.Utilities.BoostRules)
+local PartyMomentRules = require(Shared.Utilities.PartyMomentRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local Net = require(Shared.Net)
@@ -105,6 +106,8 @@ local rushArrivalGuards = 0
 local lastRushPurge = 0
 -- SEC-02 : OfflineService.GetArrivalDepartedAt (OfflineService requiert déjà BoostService : pas de require ici).
 local arrivalProvider: ((Player) -> number?)? = nil
+
+local partyGains: { [Player]: number } = {} -- NotePartyCredit
 
 local function boostsOf(player: Player): (BoostData?, any)
 	local profile = PlayerDataService.GetProfile(player)
@@ -217,10 +220,24 @@ local function publishRush(player: Player)
 end
 
 local function store(player: Player, data: any, boosts: BoostData)
+	local now = os.time()
+	local before = data.boosts
+	if boosts.partyEndsAt > now and (before == nil or before.partyEndsAt <= now) then
+		partyGains[player] = 0
+	end
 	data.boosts = boosts
 	PlayerDataService.MarkDirty(player)
 	publish(player, boosts)
 	MovementService.SetSpeedBoost(player, BoostRules.IsActive(boosts, "Speed", os.time()))
+end
+
+-- Ce que la Fête en cours a rapporté (mesure seulement, en mémoire) : différence entre la recette versée et ce qu'elle
+-- aurait été sans la Fête. Une Fête reprise après une reconnexion n'est pas comptée (la somme serait incomplète).
+function BoostService.NotePartyCredit(player: Player, cents: number, shareOf: (Player) -> number)
+	local total = partyGains[player]
+	if total ~= nil then
+		partyGains[player] = total + PartyMomentRules.GainPart(cents, shareOf(player))
+	end
 end
 
 -- 2026-12-08 (menu admin du créateur, AdminService seulement) : lance une Fête tout de suite, sans réserve ni plafond
@@ -550,7 +567,15 @@ local function tick()
 		for kind in Refonte.BoostKinds do
 			local active = BoostRules.IsActive(boosts, kind, now)
 			if seen[kind] and not active then
-				Net.FireClient(Network.Names.ProgressEvent, player, { kind = "BoostEnded", boost = kind })
+				local gain = if kind == "Party" then partyGains[player] else nil
+				if kind == "Party" then
+					partyGains[player] = nil
+				end
+				Net.FireClient(Network.Names.ProgressEvent, player, {
+					kind = "BoostEnded",
+					boost = kind,
+					cents = if gain and gain >= 1 then math.floor(gain) else nil,
+				})
 				publish(player, boosts)
 			end
 			seen[kind] = active
@@ -615,6 +640,7 @@ function BoostService.Start()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastActive[player] = nil
+		partyGains[player] = nil
 		forgetRush(player) -- SEC-02 : état gardé par UserId
 	end)
 	task.spawn(function()

@@ -1,6 +1,6 @@
 # Scénario image par image : ouvertures Mythique et Divin
 
-Date : 2026-12-18 (nuit) · Statut : **généré**, document seulement, pour la séance de samedi. Rien n'est codé.
+Date : 2026-12-18 (nuit) · Statut : **généré**, puis codé et vu en jeu (Studio) le même soir, éteint (`Features.ChestStories`) jusqu'à l'avis de Mathis. Sons du scénario : pas faits.
 Base : durées et étapes réelles de `Config/ChestArena`, DEC-188 à DEC-192. Les chances et le « 1 sur N » ne changent pas (DEC-192 point 28).
 
 ## 1. Ce qu'on garde
@@ -71,7 +71,7 @@ Le joueur peut choisir avant 30 s : tout ce qui suit part de son choix, pas d'un
 - **Divin, l'aurore : oui, « c'est super ».** Couleurs voulues : « une aurore un peu dorée, arc-en-ciel ». Cela remplace toute autre couleur d'aurore écrite plus haut.
 - **L'ombre de montagne au sommet : gardée, mais le fond est à revoir.** « Là on dirait un petit peu un fond cubique. » Le nouveau fond reste à trancher avec lui (lui montrer des images).
 
-Les questions ci-dessous sont gardées pour mémoire. Statut : décidé, pas codé.
+Les questions ci-dessous sont gardées pour mémoire. Statut : décidé, codé, éteint.
 
 ## 6. Questions pour Mathis
 

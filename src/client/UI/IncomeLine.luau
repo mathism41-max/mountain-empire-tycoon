@@ -50,6 +50,9 @@ local HandsOnRules =
 local IncomeLineRules = require(script.Parent:WaitForChild("IncomeLineRules"))
 local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
+local PartyMomentRules =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("PartyMomentRules"))
+local PartyState = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("PartyState"))
 
 local K = CarnetTheme.Colors
 local Z = CarnetTheme.Sizes
@@ -64,6 +67,7 @@ local BADGE_SHIFT = 34 -- px : le « +Y €/s » qui flotte part plus à droite 
 local BOOST_KEY = (ClientContract.PlayerAttributes :: any).WelcomeBoost
 local BOOST_ATTR: string? = if typeof(BOOST_KEY) == "string" then BOOST_KEY else nil
 local FLOAT_TEXT = 24
+local COUNTDOWN_INK = Color3.fromHex("FF8A78") -- rouge clair, lisible sur le cuir
 local GAIN_TINT = Color3.fromHex("DCEFC6") -- papier teinté de vert (retour à K.Paper en fondu)
 local GAIN_INK = K.LevelFill -- vert plus vif pendant la hausse (gros texte : 3,9:1 sur le papier), retour à ForestInk
 
@@ -290,15 +294,20 @@ local function refreshBoost()
 		local raw = if BOOST_ATTR then player:GetAttribute(BOOST_ATTR) else nil
 		text = IncomeLineRules.BoostText(raw)
 	end
-	if text == "" then
+	local countdown: number? = nil
+	if PartyState.IsActive() then
+		countdown = PartyMomentRules.Countdown(player:GetAttribute(ATTR.PartyEndsAt), workspace:GetServerTimeNow())
+	end
+	if text == "" or (PartyState.holdBadge and PartyState.IsActive()) then
 		chip.Visible = false
 		return
 	end
+	chip.TextColor3 = if countdown then COUNTDOWN_INK else K.Gold
 	local appearing = not chip.Visible
 	chip.Text = text
 	chip.Visible = true
-	if appearing and not Motion.IsCalm() then
-		chipScale.Scale = 0.6
+	if (appearing or countdown) and not Motion.IsCalm() then
+		chipScale.Scale = if appearing then 0.6 else 0.85
 		TweenService:Create(chipScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Scale = 1,
 		}):Play()
@@ -502,6 +511,20 @@ function IncomeLine.Mount(plate: GuiObject)
 			end
 		end
 	end)
+end
+
+-- Moment Fête ×2 (Controllers/PartyMomentController) : badge relu tout de suite, et rebond quand du temps s'ajoute.
+function IncomeLine.RefreshBadge()
+	refreshBoost()
+end
+
+function IncomeLine.BounceBadge()
+	local scale = badgePop
+	if scale and not Motion.IsCalm() then
+		scale.Scale = 1.35
+		TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+			:Play()
+	end
 end
 
 function IncomeLine.Gui(): GuiObject?

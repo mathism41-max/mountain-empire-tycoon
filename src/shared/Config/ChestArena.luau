@@ -447,6 +447,15 @@ export type ChestArenaConfig = {
 	Sky: SkyLighting,
 	Reveal: RevealFraming,
 	RevealLight: RevealLightSpec,
+	SkyStory: {
+		DawnClock: number,
+		NightClock: number,
+		NightBrightness: number,
+		DawnAmbient: Color3,
+		NightAmbient: Color3,
+		NightHaze: Color3,
+	},
+	SummitPeaks: { { model: string, at: Vector3, width: number, yaw: number } },
 	SkinOverrides: { [string]: SkinOverride },
 	ChestFinishes: { [string]: { [string]: SkinOverride } },
 	HudKeep: { string },
@@ -1172,6 +1181,12 @@ local ChestArena: ChestArenaConfig = {
 		lookUp = 2,
 		fov = 50,
 	}),
+	-- Scénario Divin (18/12) : montagnes du sommet (modèles du kit d'horizon). at : depuis le coffre, Y depuis les nuages.
+	SummitPeaks = table.freeze({
+		table.freeze({ model = "MET_Horizon_Peak_E", at = Vector3.new(-190, -25, 330), width = 260, yaw = 170 }),
+		table.freeze({ model = "MET_Horizon_Peak_D", at = Vector3.new(210, -30, 380), width = 300, yaw = 150 }),
+		table.freeze({ model = "MET_Horizon_Peak_B", at = Vector3.new(15, -30, 450), width = 330, yaw = 200 }),
+	}),
 	Doors = table.freeze({ count = 3, autoSeconds = 6, pickPush = 0.5 }),
 	FakeBug = table.freeze({
 		-- Coupé : le résultat du serveur ne dit pas encore si le coffre est gratuit (rapport du Lead, 2026-12-16).
@@ -1396,6 +1411,15 @@ local ChestArena: ChestArenaConfig = {
 		AtmosphereDecay = Color3.fromHex("8FA9D6"),
 	}),
 	Reveal = table.freeze({ ScreenHeight = 0.36, AboveCenter = 0.04, MinItemStuds = 0.6 }),
+	-- Scénario Divin (18/12) : avant l'aube et nuit d'aurore, mélangées à Sky (ArenaLight.SetSkyBlend).
+	SkyStory = table.freeze({
+		DawnClock = 5.75,
+		NightClock = 4.6,
+		NightBrightness = 0.9,
+		DawnAmbient = Color3.fromHex("7E90B8"),
+		NightAmbient = Color3.fromHex("4A5788"),
+		NightHaze = Color3.fromHex("2B3560"),
+	}),
 	RevealLight = table.freeze({
 		color = hexColor("FFE6CC"),
 		brightness = 1.4,

@@ -294,6 +294,40 @@ function ArenaLight.SetSky(on: boolean)
 	end
 end
 
+-- Scénario Divin (18/12) : au sommet, `sunrise` 0 (avant l'aube) -> 1 (matin de Config.Sky), puis `night` 0 -> 1 (nuit
+-- d'aurore). Écrit seulement au changement ; sans effet hors du sommet. End et SetSky(false) rendent tout pareil.
+function ArenaLight.SetSkyBlend(sunrise: number, night: number)
+	if not holding or not sky then
+		return
+	end
+	local s = math.clamp(math.floor(sunrise * 100 + 0.5) / 100, 0, 1)
+	local n = math.clamp(math.floor(night * 100 + 0.5) / 100, 0, 1)
+	local key = `sky|{s}|{n}`
+	if key == caveKey then
+		return
+	end
+	caveKey = key
+	local cfg = ChestArena.Sky
+	local alt = ChestArena.SkyStory
+	local day = alt.DawnClock + (cfg.ClockTime - alt.DawnClock) * s
+	local light = 0.55 + 0.45 * s
+	Lighting.ClockTime = day + (alt.NightClock - day) * n
+	Lighting.Brightness = cfg.Brightness * light + (alt.NightBrightness - cfg.Brightness * light) * n
+	Lighting.Ambient = cfg.Ambient:Lerp(alt.NightAmbient, n)
+	Lighting.OutdoorAmbient = cfg.OutdoorAmbient:Lerp(alt.DawnAmbient, 1 - s):Lerp(alt.NightAmbient, n)
+	Lighting.ColorShift_Top = cfg.ColorShiftTop:Lerp(alt.NightAmbient, n)
+	local atm = atmosphere
+	if atm and atm.Parent then
+		pcall(function()
+			atm.Color = cfg.AtmosphereColor:Lerp(alt.NightHaze, n)
+			atm.Decay = cfg.AtmosphereDecay:Lerp(alt.NightHaze, n)
+			atm.Haze = cfg.AtmosphereHaze * (1 - 0.7 * n)
+			atm.Density = cfg.AtmosphereDensity * (1 - 0.35 * n)
+			atm.Glare = cfg.AtmosphereGlare * (1 - n)
+		end)
+	end
+end
+
 -- Rend l'éclairage du monde. Chaque étape sous pcall : rien ne reste bloqué. Sans effet si rien n'est posé.
 function ArenaLight.End()
 	if not holding then

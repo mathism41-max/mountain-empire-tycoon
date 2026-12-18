@@ -665,6 +665,11 @@ function Spotlight.SetDevice(value: RefonteKit.Device)
 	end
 end
 
+-- Aide en grand (voile et « Compris ») : faux une fois réduite à la petite flèche.
+function Spotlight.IsOpen(): boolean
+	return current ~= nil and skipButton ~= nil and skipButton.Visible
+end
+
 function Spotlight.Current(): string?
 	return current
 end

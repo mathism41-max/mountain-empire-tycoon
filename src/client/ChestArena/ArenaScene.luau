@@ -1524,7 +1524,99 @@ local function buildDoor(parent: Instance, base: CFrame, index: number): Door
 	}
 end
 
-local function buildSummit(s: Scene): Summit
+-- Scénario Divin : vraies montagnes du kit d'horizon (déjà dans le jeu) à la place des pyramides.
+local function realPeaks(root: Instance, at: (number, number, number) -> CFrame): boolean
+	local kit = ReplicatedStorage:FindFirstChild(ChestArena.Assets.Root)
+	local horizon = if kit then kit:FindFirstChild("Horizon") else nil
+	if horizon == nil then
+		return false
+	end
+	local made = false
+	for _, spec in ChestArena.SummitPeaks do
+		local template = horizon:FindFirstChild(spec.model)
+		if template and template:IsA("Model") then
+			local peak = template:Clone()
+			local _, size = peak:GetBoundingBox()
+			peak:ScaleTo(peak:GetScale() * spec.width / math.max(size.X, size.Z, 1))
+			for _, d in peak:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide = false
+					d.CanQuery = false
+					d.CanTouch = false
+					d.CastShadow = false
+				end
+			end
+			peak:PivotTo(
+				at(spec.at.X, ChestArena.Summit.cloudY + spec.at.Y, spec.at.Z) * CFrame.Angles(0, math.rad(spec.yaw), 0)
+			)
+			peak.Parent = root
+			made = true
+		end
+	end
+	return made
+end
+
+-- Boule aplatie : une Part « Ball » garde son plus petit côté ; le SpecialMesh suit la taille demandée.
+local function flatBall(props: { [string]: any }, parent: Instance): BasePart
+	local p = part(props, parent)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+-- Le sommet lui-même : une montagne du kit, très aplatie, et des bosses de neige qui se fondent (plus d'étages ronds).
+local function realGround(root: Instance, at: (number, number, number) -> CFrame): boolean
+	local kit = ReplicatedStorage:FindFirstChild(ChestArena.Assets.Root)
+	local horizon = if kit then kit:FindFirstChild("Horizon") else nil
+	local template = if horizon then horizon:FindFirstChild("MET_Horizon_Peak_B") else nil
+	if template == nil or not template:IsA("Model") then
+		return false
+	end
+	local frame, size = template:GetBoundingBox()
+	local want = Vector3.new(280, -ChestArena.Summit.cloudY + 6, 280)
+	local k = want / size
+	for _, d in template:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local p = d:Clone()
+			local rel = frame:ToObjectSpace(d.CFrame)
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Size = d.Size * k
+			p.CFrame = at(0, -2.5 - want.Y / 2, 4) * (rel.Rotation + rel.Position * k)
+			p.Parent = root
+		end
+	end
+	local rng = Random.new(77)
+	local function mound(x: number, z: number, width: number, height: number, top: number)
+		flatBall({
+			Name = "Mound",
+			Size = Vector3.new(width, height, width),
+			CFrame = at(x, top - height / 2, z),
+			Material = Enum.Material.Snow,
+			Color = SNOW,
+		}, root)
+	end
+	mound(0, 3, 74, 13, 0.1)
+	for index = 1, 9 do
+		local angle = (index + rng:NextNumber(-0.3, 0.3)) / 9 * 2 * math.pi
+		local radius = rng:NextNumber(24, 38)
+		mound(
+			math.sin(angle) * radius,
+			4 + math.cos(angle) * radius,
+			rng:NextNumber(26, 44),
+			rng:NextNumber(9, 15),
+			-3.2 - (radius - 24) * 0.22
+		)
+	end
+	return true
+end
+
+local function buildSummit(s: Scene, real: boolean?): Summit
 	local spec = ChestArena.Summit
 	local root = Instance.new("Model")
 	root.Name = "MET_ChestArena_Summit"
@@ -1535,10 +1627,13 @@ local function buildSummit(s: Scene): Summit
 	end
 	-- Pic : plateau de neige, puis des anneaux de roche de plus en plus larges jusque dans les nuages (Play du 16/12 :
 	-- plus de blocs cubiques, le sommet doit dépasser nettement de la mer de nuages).
-	local plateau = cylinder("Plateau", at(0, -1.5, 3), 30, 3, root)
-	plateau.Material = Enum.Material.Snow
-	plateau.Color = SNOW
-	local tiers = spec.peakTiers
+	local ground = real == true and realGround(root, at)
+	local tiers = if ground then 0 else spec.peakTiers
+	if not ground then
+		local plateau = cylinder("Plateau", at(0, -1.5, 3), 30, 3, root)
+		plateau.Material = Enum.Material.Snow
+		plateau.Color = SNOW
+	end
 	for index = 1, tiers do
 		local k = index / tiers
 		local top = -3 - (index - 1) * (-spec.cloudY - 3) / tiers
@@ -1579,10 +1674,10 @@ local function buildSummit(s: Scene): Summit
 			local where = center + offset
 			table.insert(
 				puffs,
-				part({
+				(if real == true then flatBall else part)({
 					Name = `CloudPuff{index}_{bump}`,
-					Shape = Enum.PartType.Ball,
-					Size = Vector3.new(size, size * 0.6, size),
+					Shape = if real == true then Enum.PartType.Block else Enum.PartType.Ball,
+					Size = Vector3.new(size, size * (if real == true then 0.42 else 0.6), size),
 					CFrame = at(where.X, spec.cloudY - size * 0.05, where.Z),
 					Material = Enum.Material.SmoothPlastic,
 					Color = shade,
@@ -1590,9 +1685,11 @@ local function buildSummit(s: Scene): Summit
 			)
 		end
 	end
-	farPeak(root, at(-170, spec.cloudY - 20, 340).Position, 80, 0.4)
-	farPeak(root, at(200, spec.cloudY - 25, 400).Position, 110, -0.3)
-	farPeak(root, at(20, spec.cloudY - 30, 500).Position, 150, 0.1)
+	if not (real == true and realPeaks(root, at)) then
+		farPeak(root, at(-170, spec.cloudY - 20, 340).Position, 80, 0.4)
+		farPeak(root, at(200, spec.cloudY - 25, 400).Position, 110, -0.3)
+		farPeak(root, at(20, spec.cloudY - 30, 500).Position, 150, 0.1)
+	end
 	-- Volutes au ras des nuages (budget : Rate × durée de vie ≈ 30 particules).
 	local layer = part({
 		Name = "CloudLayer",
@@ -1627,7 +1724,7 @@ local function buildSummit(s: Scene): Summit
 	local count = math.clamp(math.floor(ChestArena.Doors.count), 2, 3)
 	for index = 1, count do
 		local x = ((count + 1) / 2 - index) * spec.doorSpacing
-		table.insert(doors, buildDoor(root, at(x, 0, spec.doorDepth), index))
+		table.insert(doors, buildDoor(root, at(x, if ground then -0.3 else 0, spec.doorDepth), index))
 	end
 	root.WorldPivot = spot
 	root.Parent = s.root
@@ -1635,12 +1732,12 @@ local function buildSummit(s: Scene): Summit
 end
 
 -- Sommet de la scène (construit à la première demande de l'ouverture, détruit par Hide).
-function ArenaScene.Summit(s: Scene): Summit
+function ArenaScene.Summit(s: Scene, real: boolean?): Summit
 	local existing = s.summit
 	if existing and existing.root.Parent ~= nil then
 		return existing
 	end
-	local made = buildSummit(s)
+	local made = buildSummit(s, real)
 	s.summit = made
 	return made
 end

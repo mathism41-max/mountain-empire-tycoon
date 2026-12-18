@@ -111,6 +111,7 @@ local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("St
 local NpcBubbleRules = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("NpcBubbleRules"))
 local Spotlight = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Spotlight"))
 local SubtitleBar = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("SubtitleBar"))
+local PartyState = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("PartyState"))
 local ChairLiftController = require(script.Parent:WaitForChild("ChairLiftController"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
@@ -818,6 +819,7 @@ local function newCoin(): Coin
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.GothamBold
 	label.TextScaled = true
+	label.RichText = true -- « ×2 » doré pendant la Fête
 	-- Vert billet (Theme.Colors.Money, 2026-12-09) avec un contour bleu nuit : lisible sur la neige comme sur le ciel.
 	label.TextColor3 = Color3.fromHex("4CC765")
 	label.TextStrokeColor3 = Color3.fromHex("0E1830")
@@ -859,6 +861,11 @@ local function visibleMax(r15: boolean, skiers: number): number
 end
 
 -- ===== Géométrie de la station =====
+
+-- Moment Fête ×2 : chez soi seulement.
+local function ownValley(): any
+	return Players.LocalPlayer:GetAttribute(ClientContract.PlayerAttributes.ValleyIndex)
+end
 
 local function readGeometry(index: number): Geometry?
 	local map = Workspace:FindFirstChild(World.MapName)
@@ -1001,7 +1008,10 @@ local function spawnCoin(geo: Geometry, at: Vector2?, cents: number, exact: bool
 			coin.base = ground + Vector3.new(0, 7.6, 0)
 			coin.part.CFrame = CFrame.new(coin.base)
 			coin.part.Parent = folder
-			coin.label.Text = `+{Format.Money(cents)}`
+			-- Fête : la somme de la bulle est le prix normal ; le « ×2 » doré dit qu'il est doublé.
+			coin.label.Text = if not exact and PartyState.IsActive() and geo.valley == ownValley()
+				then `+{Format.Money(cents)} <font color="#FFC83D">×2</font>`
+				else `+{Format.Money(cents)}`
 			coin.label.TextTransparency = 0
 			coin.gui.Enabled = true
 			return
@@ -1586,6 +1596,16 @@ local function update(dt: number)
 			if tipReply.cents > 0 and not tipReply.coinShown then
 				tipReply.coinShown = true
 				spawnCoin(geo, p, tipReply.cents, true)
+			end
+		end
+		-- Moment Fête ×2 : sauts de joie (au lancement, puis 1 skieur servi sur 5), bras levé à pied.
+		local hop = if geo.valley == ownValley()
+			then PartyState.Hop(visitor.id, QUEUE_STAGES[visitor.stage] == true)
+			else 0
+		if hop > 0 and not reducedMotion then
+			posed += Vector3.new(0, hop, 0)
+			if gestures and not onSkis then
+				gesture, gestureProgress = "Wave", 0.5
 			end
 		end
 		showFigure(figure)
