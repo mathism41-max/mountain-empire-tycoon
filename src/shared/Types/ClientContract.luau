@@ -565,6 +565,8 @@ local BuildingAttributes = table.freeze({
 	-- DEC-056 (paliers visuels) : version du modèle 1..3 (1 blocs, 2 bois et détails, 3 réaliste) ; absent pour un genre
 	-- sans versions (location). Affichage seulement (« Ma station »).
 	LookVersion = "LookVersion",
+	-- Sortie de neige (RiseRules) : workspace:GetServerTimeNow() de l'achat ou du nouveau modèle ; absent au chargement.
+	AppearAt = "AppearAt", -- number
 })
 
 -- Attributs du Model de la piste posée (Station/Slope_<id>, SlopeService, jalon 4). Lecture seule côté client :

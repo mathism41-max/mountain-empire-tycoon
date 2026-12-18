@@ -145,6 +145,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local PadRules = require(Shared.Utilities.PadRules)
@@ -236,7 +237,8 @@ local function lookVersion(player: Player, record: BuildingRecord): number?
 	return LookRules.BuildingVersion(profile.Data.upgrades, record.kind, record.id)
 end
 
-local function spawnModel(player: Player, index: number, record: BuildingRecord): Model?
+-- `bought` : vient d'être acheté ou amélioré ; les clients le font sortir de la neige (BATTR.AppearAt).
+local function spawnModel(player: Player, index: number, record: BuildingRecord, bought: boolean?): Model?
 	local folder = ValleyService.GetStationFolder(index)
 	local origin = ValleyService.GetOriginCFrame(index)
 	local p = Vector2.new(record.x, record.z)
@@ -293,6 +295,9 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord)
 	end
 	BuildingModels.AddLevelBadge(model, record.level)
 	BuildingModels.ApplyColors(model, record.colors)
+	if bought then
+		model:SetAttribute(BATTR.AppearAt, Workspace:GetServerTimeNow())
+	end
 	model.Parent = folder
 	return model
 end
@@ -300,13 +305,13 @@ end
 -- 2026-12-07 : modèle propre au nouveau niveau (location niv. 2, Config/Buildings `levelAssets`) : nouveau modèle
 -- monté, attributs et tags posés par d'autres services (HeritageId…) recopiés, puis l'ancien détruit. Échec : on
 -- garde l'ancien (niveau et badge mis à jour par l'appelant).
-local function replaceModel(player: Player, index: number, record: BuildingRecord, old: Model): Model
-	local fresh = spawnModel(player, index, record)
+local function replaceModel(player: Player, index: number, record: BuildingRecord, old: Model, bought: boolean?): Model
+	local fresh = spawnModel(player, index, record, bought)
 	if fresh == nil then
 		return old
 	end
 	for name, value in old:GetAttributes() do
-		if fresh:GetAttribute(name) == nil then
+		if fresh:GetAttribute(name) == nil and name ~= BATTR.AppearAt then
 			fresh:SetAttribute(name, value)
 		end
 	end
@@ -508,7 +513,7 @@ local function place(
 		cleared = hooks.placed(player, record, replaces)
 	end
 	if present then
-		local model = spawnModel(player, index, record)
+		local model = spawnModel(player, index, record, spec.category == "Service")
 		if model then
 			state.models[record.id] = model
 		else
@@ -754,7 +759,7 @@ local function placeAtSpot(
 			hooks.placed(player, record, nil)
 		end
 		clearAvatars(index, spot)
-		local model = spawnModel(player, index, record)
+		local model = spawnModel(player, index, record, true)
 		if model then
 			state.models[record.id] = model
 		else
@@ -1081,7 +1086,7 @@ local function upgrade(
 	end
 	local model = state.models[record.id]
 	if model and BuildingModels.AssetPathFor(record.kind, record.level, version) ~= assetBefore then
-		model = replaceModel(player, index, record, model)
+		model = replaceModel(player, index, record, model, true)
 		state.models[record.id] = model
 	end
 	if model then
@@ -1220,7 +1225,7 @@ function ConstructionService.RefreshLook(player: Player, id: number): (boolean, 
 	if ConstructionService.IsLookBusy(player, id) then
 		return false, "Busy"
 	end
-	local fresh = replaceModel(player, index, record, old)
+	local fresh = replaceModel(player, index, record, old, true)
 	state.models[id] = fresh
 	fresh:SetAttribute(BATTR.LookVersion, lookVersion(player, record))
 	return fresh ~= old, nil

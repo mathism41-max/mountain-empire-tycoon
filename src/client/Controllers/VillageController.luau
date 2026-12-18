@@ -39,6 +39,7 @@ local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("Client
 local ValleyTemplate = require(Shared:WaitForChild("Config"):WaitForChild("ValleyTemplate"))
 local V1Look = require(Shared:WaitForChild("Config"):WaitForChild("V1Look"))
 local Village = require(Shared:WaitForChild("Config"):WaitForChild("Village"))
+local RiseRules = require(Shared:WaitForChild("Utilities"):WaitForChild("RiseRules"))
 local Signal = require(Shared:WaitForChild("Utilities"):WaitForChild("Signal"))
 local VillageRules = require(Shared:WaitForChild("Utilities"):WaitForChild("VillageRules"))
 local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
@@ -46,6 +47,7 @@ local World = require(Shared:WaitForChild("Config"):WaitForChild("World"))
 local PATTR = ClientContract.PlayerAttributes
 local VALLEY_ATTR = ClientContract.ValleyAttributes
 local VATTR = ClientContract.VillageAttributes
+local BATTR = ClientContract.BuildingAttributes
 local TRAIN = Village.Train
 local S = World.StudsPerMeter
 local SCULPT = ValleyTemplate.Sculpt
@@ -88,7 +90,8 @@ type Train = {
 	lastDistance: number,
 	stopped: boolean,
 }
-type Appearing = { model: Model, target: CFrame, from: CFrame, startedAt: number }
+-- `rise` : hauteur du modèle qui sort de la neige (RiseRules) ; nil : il descend (« Drop »).
+type Appearing = { model: Model, target: CFrame, from: CFrame, rise: number?, startedAt: number }
 
 local VillageController = {}
 
@@ -417,7 +420,7 @@ local function tryAppear(instance: Instance)
 	if not instance:IsA("Model") then
 		return
 	end
-	local at = instance:GetAttribute(VATTR.AppearAt)
+	local at = instance:GetAttribute(VATTR.AppearAt) or instance:GetAttribute(BATTR.AppearAt)
 	if typeof(at) ~= "number" or at <= 0 then
 		return
 	end
@@ -426,20 +429,25 @@ local function tryAppear(instance: Instance)
 		return
 	end
 	local target = instance:GetPivot()
-	local offset = if instance:GetAttribute(VATTR.Appear) == "Drop"
-		then Village.AppearDropStuds
-		else -heightOf(instance)
+	local rise = if instance:GetAttribute(VATTR.Appear) == "Drop" then nil else heightOf(instance)
+	local offset = if rise then RiseRules.Offset(0, rise) else Village.AppearDropStuds
 	local from = target + Vector3.new(0, offset, 0)
 	instance:PivotTo(from)
-	table.insert(appearing, { model = instance, target = target, from = from, startedAt = os.clock() })
+	table.insert(appearing, { model = instance, target = target, from = from, rise = rise, startedAt = os.clock() })
 end
 
 local function stepAppearing()
 	for k = #appearing, 1, -1 do
 		local entry = appearing[k]
-		local alpha = math.clamp((os.clock() - entry.startedAt) / Village.AppearSeconds, 0, 1)
+		local elapsed = os.clock() - entry.startedAt
+		local alpha = math.clamp(elapsed / Village.AppearSeconds, 0, 1)
 		if entry.model.Parent == nil then
 			table.remove(appearing, k)
+		elseif entry.rise then
+			entry.model:PivotTo(entry.target + Vector3.new(0, RiseRules.Offset(elapsed, entry.rise), 0))
+			if elapsed >= RiseRules.Seconds then
+				table.remove(appearing, k)
+			end
 		else
 			local eased = 1 - (1 - alpha) * (1 - alpha) -- ralentit à l'arrivée
 			entry.model:PivotTo(entry.from:Lerp(entry.target, eased))
@@ -462,7 +470,11 @@ local function watchValley(model: Instance)
 		if
 			instance:IsA("Model")
 			and parent
-			and (parent.Name == Village.FolderName or parent.Name == V1Look.FolderName)
+			and (
+				parent.Name == Village.FolderName
+				or parent.Name == V1Look.FolderName
+				or instance:GetAttribute(BATTR.AppearAt) ~= nil -- bâtiment acheté (ConstructionService)
+			)
 		then
 			tryAppear(instance)
 		end
