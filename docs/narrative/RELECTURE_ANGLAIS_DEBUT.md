@@ -17,7 +17,7 @@ Lu : `UI/Strings.luau`, `UI/OpeningPhrases`, `Controllers/HandsOnController`, `H
 | Ouverture, phrase 3 | Today, someone finally arrives. | **Today, someone is finally here.** | plus naturel, et plus fort |
 | Ouverture, bulle de Marcel | Well… your turn to bring it back to life. | **Well… it's up to you to bring it back to life.** | « your turn » fait penser à un jeu de société |
 | Boulon | Tight! | **Nice and tight!** | « Tight! » seul se comprend mal |
-| Boulon | Press to repair | **Tap to repair** | le geste est un appui répété ou court ; « Hold » reste pour l'appui long |
+| Boulon | Press to repair | **Tap to repair** | texte de l'option « appui simple au lieu de maintenir » ; « Tap » s'oppose mieux à « Hold » |
 | Aide, plaque | Step on the plate | **Step on the pad** | ailleurs on dit déjà « pad » ; « plate » est une assiette |
 | Prise en main, carte 4 | Follow the blue footprints to the plate. | **Follow the blue footprints to the pad.** | même raison |
 | Prise en main, carte 2 | Fill the pips. Each pip means… | **Fill the dots. Each dot means…** | un enfant ne connaît pas « pip » |
