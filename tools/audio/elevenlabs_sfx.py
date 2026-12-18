@@ -84,6 +84,9 @@ MOMENTS: dict[str, tuple[str, float | None, bool, float]] = {
     # Caisse du paiement, version maison (accord du createur, 17 h 56) : meme caractere que l'ancienne (ouverture de caisse).
     "new_cash": ("Vintage cash register drawer popping open once, quick mechanical clack with a small bright bell ding and a light rattle of coins, dry, close, satisfying, game sound", 1.2, False, 0.6),
     "new_cash2": ("Old heavy mechanical cash register: solid key clunk, then the wooden drawer slides open with a warm metallic rattle and coins settling, mid-range, rounded, close, dry, no bright ringing bell", 1.4, False, 0.6),
+    # Passage d'une rarete a l'autre (retour du createur, 18/12 : trop aigu, doit monter d'un cran a chaque rarete).
+    "tier_glass": ("One single large thick glass bowl struck softly with a felt mallet, warm round mellow low-mid note, clear steady pitch, smooth fade, no high frequencies, no sparkle, no melody", 2.0, False, 0.6),
+    "tier_ice": ("Deep hollow block of ice struck once with a soft mallet inside a cave, warm round resonant low note, clear steady pitch, gentle attack, dark tone, no sparkle, no music", 2.0, False, 0.6),
     "diamond": ("Precious diamond ice reveal, brilliant crystal shimmer, deep resonant chime and sparkling glitter, rare and epic", 2.0, False, 0.5),
 }
 

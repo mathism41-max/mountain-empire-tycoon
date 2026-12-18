@@ -45,15 +45,16 @@ def endat(b,x,t,g,ln=None):
     m=min(int(.03*SR),len(x)); x[-m:]*=np.linspace(1,0,m)[:,None]; put(b,x,t-len(x)/SR,g)
 def harm(x,g=-9): return band(np.tanh(norm(x)*3),120,1400)*db(g)   # la basse reste audible sur une tele
 def tension(): return norm(norm(band(load('new_tension_v1'),110,6000))+.5*norm(load('new_tension_v1')))
-def shift(i):                                    # changement de rarete : une vague de glace traverse la grotte
+GAMME=(0,2,4,7,9,12)                            # demi-tons : un cran plus haut a chaque rarete (commun .. divin)
+def shift(i):                                    # changement de rarete (18/12) : choc grave, puis une note de verre ronde
     o=np.zeros((int(3*SR),2))
     def a(x,g,at=0): k=int(at*SR); n=min(len(x),len(o)-k); o[k:k+n]+=x[:n]*db(g)
-    b=norm(attack(load('new_shift_v3'))); a(b,-7+i); a(harm(b),-7+i)
-    a(speed(norm(attack(load('new_shift_big_v1'))),1.08-.08*i),-6+.7*i)
-    if i>1: a(norm(attack(load('new_shift_big_v2'))),-9+i)
-    a(band(speed(norm(attack(load('lay_crystal_v3'),'peak')),.72-.05*i),300,9000),-13+i,.03)
-    n=int((1.1+.2*i)*SR); w=band(speed(norm(load('lay_sparkle_v2')),.55),700,7500)[int(.5*SR):][:n]; n=len(w)
-    p=np.linspace(.15,.85,n)*np.pi/2; m=w.mean(1)*np.sin(np.linspace(0,np.pi,n))**.7*1.4; a(np.stack([m*np.cos(p),m*np.sin(p)],1),-9+i,.05)
+    b=norm(attack(load('new_shift_v3'))); a(b,-7+i); a(harm(b),-9+i)
+    a(band(speed(norm(attack(load('new_shift_big_v1'))),1.0),None,1800),-9+.7*i)
+    if i>1: a(band(norm(attack(load('new_shift_big_v2'))),None,1800),-10+i)
+    p=.74*2**(GAMME[min(i,5)]/12)                # 400 Hz au commun, 800 Hz au divin : plus d'eclats de cristal aigus
+    a(band(speed(norm(attack(load('tier_glass_v2'))),p),None,2500),-4+.4*i,.01)
+    a(width(band(speed(norm(attack(load('tier_glass_v3'))),p*.4981),None,2500),1.4),-11+.4*i,.02)
     return o
 CF={
  'commun':dict(dur=10.2,drop=.975,hit=1.436,sh=((1.937,-15),(2.812,-12),(3.311,-9)),pal=((3.479,0),),op=5.187,sil=.42,rl=1.25,dark=None,
@@ -80,22 +81,22 @@ def ticks(name):
             t=t0+k/24; x=min(1,max(0,(t-t0)/(t1-t0))); x=1-(1-x)**3 if ease=='out' else .5-.5*np.cos(np.pi*x)
             n=int(a*(b/a)**x+.5)
             if n!=last and t-prev>=.04:
-                if last is not None: out.append((t,x))
+                if last is not None: out.append((t,x,rang))
                 prev=t
             last=n
-    V=[10,40,129,375,1200,5000]; a=1
+    V=[10,40,129,375,1200,5000]; a=1; rang=-1
     P=[p for p,_ in v['pal']]+([v['dark'][1]] if v['dark'] else [])
     W=V[:5]+[25000 if name=='limite' else 5000]
     for i,p in enumerate(P):
-
-        nx=P[i+1] if i+1<len(P) else v['op']
+        rang=i; nx=P[i+1] if i+1<len(P) else v['op']
         climb(a,W[i],p,p+min(.6,(nx-p)*.8),'out',False); a=W[i]
     fin=dict(commun=10,rare=40,epic=129,legendaire=375,mythique=1200,divin=5000,limite=25000)[name]
     st=v.get('op2'); st=st+4.5 if st else v['op']; en=dict(commun=1.8,rare=2.4,epic=2.8,legendaire=3.2,mythique=3.6).get(name)
-    climb(1,fin,st,v['reveal'] if en is None else st+en,'io',True); return out
+    rang=-1; climb(1,fin,st,v['reveal'] if en is None else st+en,'io',True); return out
 def clicks(name):
     o=np.zeros((L,2)); c=norm(band(attack(load('new_click_v2'),'peak'),900,9000))[:int(.07*SR)]; c=norm(fade(c.copy(),.05))
-    for t,x in ticks(name): put(o,speed(c,2**((-3+8*x)/12)),t,CLICK+(5 if t>CF[name]['op'] else 0))
+    # montee : clics plus graves, qui montent avec la rarete (18/12) ; compteur final inchange
+    for t,x,r in ticks(name): put(o,speed(c,2**((-3+8*x if r<0 else -12+GAMME[r]*.75+2*x)/12)),t,CLICK+(5 if r<0 else -3))
     return o
 CLICK=-12
 def blast(o,v,op):                              # l'impact : choc, grave, glace, air, puis la trainee
@@ -134,7 +135,7 @@ def mix(name):                                   # la piste seule, sans les clic
         a,b=v['dark']; bed*=np.interp(t,[a-.1,a+.7,b-.5,b],[1,.16,.16,1])[:,None]
         d=norm(attack(load('new_dark_v1'))); put(dry,d,a,-5); put(dry,harm(d),a,-7); put(dry,band(speed(norm(attack(load('lay_shake_v2'))),.75),90,2500),a,-13)
         x=tension()[:int(1.1*SR)]; put(dry,fade(x*np.linspace(.2,1,len(x))[:,None],.3),a+.35,-24)
-        put(dry,norm(attack(load('new_light_v1'))),b,-5); put(dry,norm(attack(load('new_light_v2'))),b,-9); put(dry,shift(3),b,-3)
+        put(dry,band(norm(attack(load('new_light_v1'))),None,2200),b,-6); put(dry,band(norm(attack(load('new_light_v2'))),None,2200),b,-10); put(dry,shift(len(v['pal'])),b,-3)
     x=norm(load('new_fall_v2'))[:int((v['hit']-v['drop']+.12)*SR)].copy(); x*=(np.linspace(.1,1,len(x))**1.3)[:,None]; put(dry,fade(x,.1),v['drop']-.08,-9)
     x=norm(attack(load('lay_land_v2'))); put(dry,x,v['hit'],-6); put(dry,norm(attack(load('lay_land_v1'))),v['hit'],-9)
     put(dry,fade(norm(attack(load('lay_crystal_v2'),'peak'))[:int(.8*SR)],.6),v['hit']+.02,-20)
