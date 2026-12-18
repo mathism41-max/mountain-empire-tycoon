@@ -200,12 +200,14 @@ export type HandsOnOpeningConfig = {
 	GameMusicFade: number, -- s : retour de la musique du jeu après la scène
 	-- Horloge : heures défilées pendant le plan 1 (48 = jour, nuit, jour, nuit, jour), accélération progressive ;
 	-- « réduire les mouvements » : ReducedLapseHours (un seul tour, plus doux).
-	LapseHours: number,
-	ReducedLapseHours: number,
-	SkyClock: { from: number, to: number }, -- plan du ciel : la nuit tombe
-	NightClock: number, -- plan 3
+	LapseDays: number, -- jours qui passent avant la dernière nuit
+	ReducedLapseDays: number,
+	-- Dernière nuit : UNE course continue (demande du créateur, 18/12 : ni saut de lune, ni jour d'un coup). Heures à la
+	-- fin du défilement, au creux de la nuit, et quand le joueur arrive (le soleil se lève avec lui) ; puis l'horloge
+	-- rejoint l'heure du joueur, atteinte à DawnSeconds après son arrivée (Utilities/HandsOnOpeningRules).
+	NightHours: { dusk: number, deep: number, dawn: number },
+	DawnSeconds: number,
 	DarkGrade: Grade,
-	SkyDark: number, -- part de DarkGrade à la fin du plan du ciel (les lumières s'éteignent)
 	-- Skieurs de la station vivante derrière Marcel (vrais R15 des visiteurs, clip Ski) : nombre, zone (repère Bench,
 	-- studs : z derrière Marcel), vitesse de traversée en temps accéléré.
 	Skiers: { count: number, nearZ: number, farZ: number, halfWidth: number, speed: number },
@@ -571,17 +573,16 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	ShoulderSnowWidth = 0.45,
 	ShoulderSnowBack = 0.1,
 	GameMusicFade = 4.5,
-	LapseHours = 48,
-	ReducedLapseHours = 24,
-	SkyClock = { from = 19, to = 23 },
-	NightClock = 0.5,
+	LapseDays = 3,
+	ReducedLapseDays = 2,
+	NightHours = { dusk = -2, deep = 1.5, dawn = 6 },
+	DawnSeconds = 3.25,
 	DarkGrade = {
 		brightness = -0.1, -- 4e passe : au plus un fondu léger
 		contrast = 0.08,
 		saturation = -0.45,
 		tint = Color3.fromRGB(170, 190, 230),
 	},
-	SkyDark = 0.6,
 	Skiers = { count = 4, nearZ = 26, farZ = 44, halfWidth = 40, speed = 30 },
 	WalkDistance = 11,
 	HeadDown = -28,

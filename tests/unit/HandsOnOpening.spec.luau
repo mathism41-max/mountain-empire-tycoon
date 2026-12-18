@@ -121,23 +121,32 @@ return function(test: TestKit.TestFn)
 		Near(R.Clock(0, present, false), present, 1e-6, "plan large en plein jour")
 		Equal(R.Clock(1, 22, false), CFG.StationClock, "plein jour même si le joueur arrive la nuit")
 		Near(R.Clock(B.StationTo, 10, false), 10, 1e-6, "Marcel : heure du joueur")
-		Near(R.Clock(B.PresentAt, present, false), present, 1e-6, "retour au présent")
+		Near(R.Clock(B.PresentAt, present, false), CFG.NightHours.dawn, 1e-6, "l'aube arrive avec le joueur")
+		Near(R.Clock(B.PresentAt + CFG.DawnSeconds, present, false), present, 1e-6, "retour au présent")
 		Near(R.Clock(B.End, present, false), present, 1e-6)
 		True(math.abs(R.Clock((B.LapseFrom + B.LapseTo) / 2, present, false) - present) > 0.5, "le temps défile")
-		Near(R.Clock(B.NightFrom + 0.5, present, false), CFG.NightClock, 1e-6, "nuit du vent seul")
-		Near(
-			R.Clock(B.LapseTo - 1e-6, present, true),
-			(present + CFG.ReducedLapseHours) % 24,
-			0.05,
-			"réduit : un tour"
-		)
+		Equal(R.Nightness(R.Clock(B.NightFrom + 0.5, present, false)), 1, "nuit du vent seul")
+		-- Une seule course, vers l'avant et sans saut, quelle que soit l'heure du joueur.
+		for _, hour in { 0.5, 5, 6.5, 8, 13, 18, 22, 23.9 } do
+			for _, reduced in { false, true } do
+				local before, dark = R.Clock(B.StationTo, hour, reduced), R.Dark(B.StationTo)
+				for t = B.StationTo, B.End, 1 / 60 do
+					local now = R.Clock(t, hour, reduced)
+					local step = (now - before + 12) % 24 - 12
+					True(step > -1e-6 and step < 0.4, string.format("pas de saut d'horloge (%.1f h, %.2f s)", hour, t))
+					True(math.abs(R.Dark(t) - dark) < 0.05, "pas de saut de lumière")
+					before, dark = now, R.Dark(t)
+				end
+				Near(before, hour, 1e-6, "fin : l'heure du joueur")
+			end
+		end
 		for step = 0, math.ceil(B.End * 4) do
 			local clock = R.Clock(step * 0.25, present, false)
 			True(clock >= 0 and clock < 24, "horloge dans 0..24")
 		end
 		Equal(R.Dark(0), 0, "pas de nuit au départ")
-		Equal(R.Dark(B.NightFrom + 0.5), 1, "presque noir pendant le vent")
-		Equal(R.Dark(B.PresentAt), 0, "plus rien au présent")
+		Near(R.Dark(B.NightFrom + 0.5), 1, 1e-6, "presque noir pendant le vent")
+		Equal(R.Dark(B.HeadShotAt), 0, "plus rien au présent")
 		Near(R.Clock(B.End, 0 / 0, false), 13, 1e-6, "horloge illisible : midi passé")
 	end)
 

@@ -1037,13 +1037,15 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		night.Contrast = grade.contrast * dark
 		night.Saturation = grade.saturation * dark
 		night.TintColor = Color3.new(1, 1, 1):Lerp(grade.tint, dark)
-		local nightTime = if clock < 6.5 or clock > 18.5 then 1 else 0
+		local nightTime = R.Nightness(clock) -- fondu : jamais de saut de lumière
 		local lift = math.max(dark, 0.6 * nightTime)
 		local nightLight = CFG.NightLight
 		Lighting.Ambient = savedAmbient:Lerp(nightLight.ambient, lift)
 		Lighting.OutdoorAmbient = savedOutdoor:Lerp(nightLight.outdoor, lift)
 		Lighting.ExposureCompensation = savedExposure + nightLight.exposure * lift
-		fillLight.Brightness = if t < B.PresentAt then CFG.MoonLight * math.max(0.45 * nightTime, dark) else 0
+		-- La lumière froide sur Marcel s'en va avec la nuit, avant la fin de la scène même si le joueur est arrivé de nuit.
+		local moon = if t < B.PresentAt then math.max(0.45 * nightTime, dark) else dark
+		fillLight.Brightness = CFG.MoonLight * moon
 		-- Neige.
 		local rate, gusty = R.Snowfall(t)
 		snowfall.Rate = if reduced then rate * 0.5 else rate

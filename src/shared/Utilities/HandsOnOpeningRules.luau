@@ -209,38 +209,59 @@ end
 
 -- ===== Lumière =====
 
--- ClockTime local : présent, puis défilement accéléré (jour, nuit, jour…), la nuit qui tombe (plan du ciel), nuit
--- noire (vent seul), retour au présent.
+-- Cubique d'Hermite : de (t0, h0) à (t1, h1), vitesses v0 et v1 (heures / s) aux deux bouts.
+local function glide(t: number, t0: number, t1: number, h0: number, h1: number, v0: number, v1: number): number
+	local u = progress(t, t0, t1)
+	local u2, u3 = u * u, u * u * u
+	local span = t1 - t0
+	return (2 * u3 - 3 * u2 + 1) * h0 + (u3 - 2 * u2 + u) * span * v0 + (-2 * u3 + 3 * u2) * h1 + (u3 - u2) * span * v1
+end
+
+local DUSK_SPEED, DEEP_SPEED, DAWN_SPEED = 1.2, 1.6, 2.2 -- heures par seconde
+
+-- ClockTime local : heure du joueur, puis les jours défilent (accélère, puis ralentit dans la dernière nuit), la lune
+-- passe, l'aube se lève à l'arrivée du joueur et l'horloge se pose sur l'heure du joueur. Une seule course, toujours
+-- vers l'avant, sans saut : la lumière de la fin est celle du jeu.
 function HandsOnOpeningRules.Clock(t: number, present: number, reduced: boolean): number
 	if HandsOnOpeningRules.InStation(t) then
 		return CFG.StationClock % 24 -- plan large : toujours en plein jour
 	end
 	local base = if present == present then present % 24 else 13
-	if t < B.LapseFrom or t >= B.PresentAt then
+	local dawnTo = B.PresentAt + CFG.DawnSeconds
+	if t < B.LapseFrom or t >= dawnTo then
 		return base
 	end
+	local midnight = 24 * (if reduced then CFG.ReducedLapseDays else CFG.LapseDays)
+	local hours = CFG.NightHours
+	local dusk, deep, dawn = midnight + hours.dusk, midnight + hours.deep, midnight + hours.dawn
+	local deepAt = (B.LapseTo + B.PresentAt) / 2
+	-- Heure du joueur avant l'aube : le jour passe encore une fois (jamais en arrière).
+	local goal = midnight + base + (if base <= hours.dawn then 24 else 0)
+	local dawnSpeed = math.min(DAWN_SPEED, 2.5 * (goal - dawn) / CFG.DawnSeconds)
+	local clock
 	if t < B.LapseTo then
-		local u = progress(t, B.LapseFrom, B.LapseTo)
-		local hours = if reduced then CFG.ReducedLapseHours else CFG.LapseHours
-		return (base + hours * u * u) % 24 -- accélère
+		clock = glide(t, B.LapseFrom, B.LapseTo, base, dusk, 0, DUSK_SPEED)
+	elseif t < deepAt then
+		clock = glide(t, B.LapseTo, deepAt, dusk, deep, DUSK_SPEED, DEEP_SPEED)
+	elseif t < B.PresentAt then
+		clock = glide(t, deepAt, B.PresentAt, deep, dawn, DEEP_SPEED, dawnSpeed)
+	else
+		clock = glide(t, B.PresentAt, dawnTo, dawn, goal, dawnSpeed, 0)
 	end
-	if t < B.NightFrom then
-		local u = progress(t, B.SkyFrom, B.NightFrom)
-		return lerp(CFG.SkyClock.from, CFG.SkyClock.to, u) % 24
-	end
-	return CFG.NightClock % 24
+	return clock % 24
 end
 
--- Étalonnage « nuit » (Config DarkGrade) : rien jusqu'au plan du ciel, les lumières s'éteignent (jusqu'à SkyDark),
--- presque noir pendant le vent seul, rien au présent.
+-- Part de nuit (0 à 1) d'une heure : le crépuscule et l'aube sont des fondus (lumière ambiante, lumière sur Marcel).
+function HandsOnOpeningRules.Nightness(clock: number): number
+	return math.max(1 - smooth(progress(clock, 5.5, 7.5)), smooth(progress(clock, 17, 19)))
+end
+
+-- Étalonnage « nuit » (Config DarkGrade) : monte avec la dernière nuit, presque noir pendant le vent seul, puis
+-- s'efface avec l'aube (fini une seconde après l'arrivée du joueur).
 function HandsOnOpeningRules.Dark(t: number): number
-	if t < B.SkyFrom or t >= B.PresentAt then
-		return 0
-	end
-	if t < B.NightFrom then
-		return CFG.SkyDark * smooth(progress(t, B.SkyFrom, B.NightFrom))
-	end
-	return 1
+	local rise = smooth(progress(t, B.LapseTo - 0.5, B.NightFrom + 0.5))
+	local fall = smooth(progress(t, B.PresentAt - 1.5, B.PresentAt + 1))
+	return rise * (1 - fall)
 end
 
 -- ===== Neige =====
