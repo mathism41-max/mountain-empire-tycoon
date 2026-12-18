@@ -97,6 +97,14 @@ Lu : `UI/Strings.luau`, `UI/OpeningPhrases`, `Controllers/HandsOnController`, `H
 
 Autres retards à reprendre avec les écrans concernés : les compteurs de skieurs de « Ma station » n'existent qu'en français.
 
+## Réponses de Mathis (2026-12-18, 19 h 38)
+
+- **La station est à qui : pas encore tranché.** Son idée : Marcel devient notre grand-père et on oublie Steve. Étude dans `docs/narrative/ETUDE_STEVE_MARCEL.md`. Ne rien traduire ni changer avant sa confirmation.
+- **L'anglais : après la refonte de la vallée et des menus.**
+- **La monnaie : « $ » en anglais**, « € » en français. Cela remplace la recommandation écrite plus bas. Affichage seulement : les montants ne changent pas.
+
+Les questions ci-dessous sont gardées pour mémoire.
+
 ## 5. Questions pour Mathis
 
 1. **La station est à qui ?** L'ouverture dit « la station de **Marcel** », mais la clé, le carnet, l'arbre et la suite disent « la station de **Steve** ». Un nouveau joueur peut s'y perdre, en français aussi. Recommandé : Marcel la garde, Steve l'a créée, et une seule phrase le dit tôt. À décider avant de traduire.

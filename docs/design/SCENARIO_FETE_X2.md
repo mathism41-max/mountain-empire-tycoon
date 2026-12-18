@@ -80,6 +80,14 @@ Finir sur une bonne nouvelle est plus agréable que « Fête terminée ». **Cet
 
 **Pour dire « c'est bon »** : un testeur qui n'a rien lu dit tout seul « il y a une fête, je gagne plus » ; aucun ralentissement sur PS5 ; l'argent gagné est identique avant et après le changement.
 
+## Réponses de Mathis (2026-12-18, 19 h 38)
+
+- **Caméra : A.** Elle reste avec le joueur.
+- **Musique : B.** Une version plus joyeuse du piano 6 pendant la Fête. Rien n'est créé : à lui faire écouter avant tout envoi.
+- **Somme gagnée : A.** Seulement à la fin.
+
+Les questions ci-dessous sont gardées pour mémoire. Statut : décidé, pas codé.
+
 ## 7. Questions pour Mathis
 
 1. **La caméra.** A : elle reste avec le joueur (**recommandé** : il ne perd pas la main, et la Fête revient souvent). B : la toute première Fête montre la station d'en haut pendant 3 s, les suivantes non.

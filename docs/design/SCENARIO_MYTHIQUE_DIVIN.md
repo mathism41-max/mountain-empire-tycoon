@@ -65,6 +65,14 @@ Le joueur peut choisir avant 30 s : tout ce qui suit part de son choix, pas d'un
 
 **Ordre pour samedi** : 1) Mythique, fissures et moment figé ; 2) Divin, aurore ; 3) Divin, sommet ; 4) sons ; 5) Play coffres complet. Si la journée est courte, 1 et 2 suffisent pour sentir la différence.
 
+## Réponses de Mathis (2026-12-18, 19 h 38)
+
+- **Mythique « la glace prend feu » : oui.**
+- **Divin, l'aurore : oui, « c'est super ».** Couleurs voulues : « une aurore un peu dorée, arc-en-ciel ». Cela remplace toute autre couleur d'aurore écrite plus haut.
+- **L'ombre de montagne au sommet : gardée, mais le fond est à revoir.** « Là on dirait un petit peu un fond cubique. » Le nouveau fond reste à trancher avec lui (lui montrer des images).
+
+Les questions ci-dessous sont gardées pour mémoire. Statut : décidé, pas codé.
+
 ## 6. Questions pour Mathis
 
 1. Mythique « la glace prend feu » : l'image te plaît, ou tu vois autre chose ?
