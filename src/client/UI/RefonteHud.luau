@@ -462,8 +462,9 @@ local function refreshBoard()
 	local total = RefonteView.Number(ATTR.PadsTotal)
 	local bought = RefonteView.Number(ATTR.PadsBought)
 	local awakening = RefonteView.Phase() == "Awakening" and total > 0
-	board.Visible = awakening and visible
 	nextChip.Visible = nextChip.Visible and awakening
+	-- Avant le 1er achat il n'y a que le prochain achat à montrer : sans lui, pas de pastille vide (vu en jeu, 18/12).
+	board.Visible = awakening and visible and (bought > 0 or nextChip.Visible)
 	if goalChip then
 		goalChip.Visible = (goalInfo ~= nil or storyGoal ~= nil) and visible and not board.Visible
 	end
@@ -1391,6 +1392,7 @@ local function build(playerGui: Instance)
 	}, nextChip)
 	nextIcon = Icons.Make(nextChip, "Star", { Size = UDim2.fromOffset(22, 22), LayoutOrder = 2 })
 	nextText = lineText(nextChip, "Text", 3, nil)
+	nextChip:GetPropertyChangedSignal("Visible"):Connect(refreshBoard)
 
 	-- Ligne d'objectif long (grand chalet au sommet, objectif de l'histoire) : même ligne fine, à la place du Réveil,
 	-- jamais en même temps (titre manuscrit or, petite barre, détail).
