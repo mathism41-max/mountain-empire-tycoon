@@ -418,7 +418,7 @@ export type ChestArenaConfig = {
 	RevealHoldMax: number,
 	-- « Réduire les mouvements » : la caméra change de plan derrière un fondu au noir de `fade` s (jamais de coupe sèche).
 	ReducedCut: { fade: number },
-	ChestLookFrom: "Winner" | "Kind",
+	ChestLookFrom: "Common" | "Winner" | "Kind",
 	KindChest: { [string]: string },
 	KindChestDefault: string,
 	Particles: { reducedFactor: number, lowFactor: number, dustRate: number, maxBurst: number, maxAlive: number },
@@ -1198,7 +1198,9 @@ local ChestArena: ChestArenaConfig = {
 	RevealHold = 3,
 	RevealHoldMax = 120,
 	ReducedCut = table.freeze({ fade = 0.2 }),
-	ChestLookFrom = "Kind",
+	-- 2026-12-18 (créateur) : on commence toujours par un coffre Commun, qui s'embellit à chaque palier (même coffre de
+	-- glace ou cadeau à plancher Rare). "Kind" : coffre selon le genre ouvert (KindChest).
+	ChestLookFrom = "Common",
 	-- Coffre posé selon le genre ouvert (le coffre unique de DEC-188 est le genre Pine : bois). Coffre de glace du cadeau
 	-- du jour : coffre de son plancher.
 	KindChest = table.freeze({ Pine = "Common", Alpine = "Rare", Summit = "Epic", Glow = "Legendary" }),

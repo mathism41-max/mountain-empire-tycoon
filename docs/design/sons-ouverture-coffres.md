@@ -61,7 +61,7 @@ Méthode : 3 versions du son d'ouverture posées sur la vidéo, écoute du créa
   plus douce pendant l'enchaînement (`tools/audio/bop_paiement.py`).
 
 ### À faire après son oui
-1. Choix du « 1 sur X » dès l'Épique : s'il change la durée de l'ouverture, remixer les pistes.
+1. Divin et Limité : la rareté n'arrive plus qu'à la porte (durées inchangées) ; revérifier le mixage à l'image.
 2. Exporter les pistes sans clic, les envoyer, une piste par ouverture.
 3. Prévoir le saut, les modes court et rapide, les lots, le faux bug, les versions givrée et diamant, et le choix de porte
    (moment variable : piste coupée en morceaux).

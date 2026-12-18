@@ -1024,10 +1024,10 @@ local function poseChest(p: Playback, scene: Scene, t: number, color: Color3)
 	end
 	local palier = R.PalierAt(tl, t)
 	if palier > 0 then
-		level = 0.3 + 0.08 * R.Rank(tl.paliers[palier].rarity)
+		level = 0.3 + 0.08 * R.Rank(R.ShownRarity(tl, palier, t))
 	end
 	-- Le coffre s'embellit à chaque palier (Mathis, 17/12) : finition de la rareté atteinte (écrite seulement au changement).
-	ArenaScene.ChestFinish(chest, if palier > 0 then tl.paliers[palier].rarity else "Common")
+	ArenaScene.ChestFinish(chest, R.ShownRarity(tl, palier, t) or "Common")
 	if t >= tr.lid then
 		level = 1
 	end
@@ -1139,7 +1139,10 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	if chest then
 		ArenaScene.StartFill(chest, if onSummit(p, t) then 0 else (1 - arrived) * (1 - dim))
 	end
-	local cycling = index > 0 and ChestArena.Cycles[tl.paliers[index].rarity] ~= nil
+	-- Rareté secrète : la glace blanchit vite en se fissurant (du rouge au bleu, elle passait par un violet « Épique »).
+	local white = ease("OutCubic", math.min(1, R.SecretWhite(tl, t) * 2))
+	local vivid = arrived * (1 - white)
+	local cycling = index > 0 and ChestArena.Cycles[R.ShownRarity(tl, index, t) :: string] ~= nil
 	local key = color:ToHex()
 	if key ~= p.colorKey and (blend < 1 or not cycling or now - p.lastColorAt >= CYCLE_GAP) then
 		p.colorKey = key
@@ -1162,8 +1165,8 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	else
 		-- Couleur franche du palier (Play du 17/12 : à 0,5 de mélange, l'Épique paraissait Rare et le Légendaire terne) ;
 		-- ArenaScene.TintWalls garde la luminosité de la glace et prend la teinte de la rareté (pas de jaune-vert).
-		ArenaScene.TintWalls(scene, wallColor, math.min(0.9, tint * 2.2))
-		ArenaLight.SetCave(wallColor, tint, lit, 1 - arrived)
+		ArenaScene.TintWalls(scene, wallColor, math.min(0.9, tint * 2.2) * (1 - white))
+		ArenaLight.SetCave(wallColor, tint * (1 - white), lit, 1 - vivid)
 	end
 	local lookGrade = (if scene.look == "Obsidian" then ChestArena.Looks.Obsidian else ChestArena.Looks.Ice).grade
 	if onSummit(p, t) then
@@ -1171,12 +1174,12 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 		scene.grade.Brightness = 0
 		scene.grade.Saturation = ChestArena.Lighting.GradeSaturation
 	else
-		scene.grade.TintColor = lookGrade:Lerp(color, tint * 0.6)
+		scene.grade.TintColor = lookGrade:Lerp(color, tint * 0.6 * (1 - white))
 		scene.grade.Brightness = -0.35 * dim
 		-- 2026-12-18 (retour du créateur) : la glace bleue d'avant le 1er palier se lisait « Rare » sur un coffre Commun.
 		-- Blanc de glace, presque sans couleur, jusqu'au Commun ; la couleur arrive avec le 1er palier.
 		local L = ChestArena.Lighting
-		scene.grade.Saturation = L.NeutralSaturation + (L.GradeSaturation - L.NeutralSaturation) * arrived
+		scene.grade.Saturation = L.NeutralSaturation + (L.GradeSaturation - L.NeutralSaturation) * vivid
 	end
 	ArenaAudio.Duck(1 - 0.85 * dim)
 	-- Lumière douce devant le coffre : on le voit dès la chute (Play du 16/12 : coffre noir), un peu plus à chaque
@@ -1335,8 +1338,8 @@ local function onEvent(p: Playback, scene: Scene, ev: TimedEvent, t: number)
 		ArenaAudio.Loop("Pulse", 0)
 		ArenaAudio.Loop("CaveAmbience", 0)
 		addShake(p, t, 0.4, 0.3, 6)
-		local color = R.CycleColor(plan.rarity, os.clock(), o.reduced)
-		emit(p, "Shards", burstPoint(p, scene), color, ChestArena.Shatter.shards)
+		-- Éclats de glace blancs : la rareté reste secrète jusqu'à la porte.
+		emit(p, "Shards", burstPoint(p, scene), ChestArena.Neutral, ChestArena.Shatter.shards)
 	elseif name == "Summit" then
 		pcall(ArenaLight.SetSky, true)
 		ArenaAudio.Loop("SummitWind", 1)

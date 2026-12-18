@@ -208,7 +208,7 @@ return function(test: TestKit.TestFn)
 			for index, p in tl.paliers do
 				local settled = p.start + ChestArena.ClimbLight.softBlend + 0.01
 				local nextStart = if tl.paliers[index + 1] then tl.paliers[index + 1].start else INF
-				if settled < nextStart then
+				if settled < nextStart and p.secret ~= true then -- palier secret : testé à part
 					local expected = R.CycleColor(p.rarity, 0, true)
 					sameColor(R.PalierColor(tl, settled, 0, false, true), expected, `{rarity} : palier {p.rarity}`)
 					sameColor(
@@ -398,6 +398,38 @@ return function(test: TestKit.TestFn)
 					end
 				end
 			end
+		end
+	end)
+
+	test("Divin et Limité : rien n'est révélé avant l'ouverture de la porte (2026-12-18)", function()
+		for _, rarity in { "Divine", "Limited" } do
+			local tl = R.Timeline(rarity)
+			local values = R.CounterValues(tl, request(rarity))
+			local secretValue = values.paliers[#values.paliers]
+			for i = 0, math.ceil(tl.openAt * 30) - 1 do
+				local t = i / 30
+				local where = `{rarity} ({string.format("%.2f", t)} s)`
+				local shown = R.ShownRarity(tl, (R.PalierAt(tl, t)), t)
+				True(shown ~= rarity, `{where} : rareté jamais montrée`)
+				local state = R.CounterAt(tl, t, values)
+				True(state.rarity ~= rarity and state.climbing ~= rarity, `{where} : jamais nommée`)
+				True(state.value < secretValue, `{where} : chiffre jamais montré`)
+			end
+			for _, ev in R.Events(tl) do
+				True(ev.at >= tl.openAt or ev.rarity ~= rarity, `{rarity} : repère {ev.name} neutre`)
+			end
+			sameColor(R.PalierColor(tl, tl.summitAt, 0, false, true), ChestArena.Neutral, `{rarity} : sommet neutre`)
+			sameColor(
+				R.PalierColor(tl, tl.openAt - 0.01, 0, false, true),
+				ChestArena.Neutral,
+				`{rarity} : portes neutres`
+			)
+			sameColor(
+				R.PalierColor(tl, tl.revealAt, 0, false, true),
+				R.CycleColor(rarity, 0, true),
+				`{rarity} : vraie couleur après la porte`
+			)
+			Equal(R.CounterAt(tl, tl.revealAt, values).rarity, rarity, `{rarity} : nommée à la fin`)
 		end
 	end)
 
@@ -708,7 +740,7 @@ return function(test: TestKit.TestFn)
 			for _, rarity in ALL do
 				for kind, expected in ChestArena.KindChest do
 					Equal(
-						R.ChestRarity({ winner = { rarity = rarity }, kind = kind } :: any),
+						R.ChestRarity({ winner = { rarity = rarity }, kind = kind } :: any, "Kind"),
 						expected,
 						`{kind} gagne {rarity} : même coffre quelle que soit la rareté gagnée`
 					)
@@ -979,7 +1011,7 @@ return function(test: TestKit.TestFn)
 				Equal(ChestArena.KindChest[kind], expected, `boutique : {kind} = {expected}`)
 				for _, rarity in ALL do
 					Equal(
-						R.ChestRarity({ winner = { rarity = rarity }, kind = kind } :: any),
+						R.ChestRarity({ winner = { rarity = rarity }, kind = kind } :: any, "Kind"),
 						expected,
 						`{kind} gagne {rarity}`
 					)
@@ -987,16 +1019,36 @@ return function(test: TestKit.TestFn)
 			end
 			-- Coffre de Marcel (EarlyMoments.Chest.IceFloor) et coffres de glace des cadeaux (FirstGiftIce) : leur plancher.
 			local marcel = EarlyMoments.Chest.IceFloor
-			Equal(R.ChestRarity({ winner = { rarity = "Divine" }, ice = marcel } :: any), marcel, "coffre de Marcel")
+			Equal(
+				R.ChestRarity({ winner = { rarity = "Divine" }, ice = marcel } :: any, "Kind"),
+				marcel,
+				"coffre de Marcel"
+			)
 			for n = 2, 3 do
 				local floor = EconomyShop.FirstGiftIce[n]
 				if floor then
-					Equal(R.ChestRarity({ winner = { rarity = "Mythic" }, ice = floor } :: any), floor, `cadeau {n}`)
+					Equal(
+						R.ChestRarity({ winner = { rarity = "Mythic" }, ice = floor } :: any, "Kind"),
+						floor,
+						`cadeau {n}`
+					)
 				end
 			end
 			Equal(R.ChestRarity({ winner = { rarity = "Divine" } } :: any), "Common", "sans coffre acheté : Commun")
-			Equal(R.ChestRarity({ winner = { rarity = "Divine" }, kind = "Inconnu" } :: any), "Common", "genre inconnu")
+			Equal(
+				R.ChestRarity({ winner = { rarity = "Divine" }, kind = "Inconnu" } :: any, "Kind"),
+				"Common",
+				"genre inconnu"
+			)
 			Equal(ChestArena.KindChestDefault, "Common")
+			-- 2026-12-18 (créateur) : réglage en vigueur, on commence toujours par un coffre Commun.
+			for _, rarity in ALL do
+				Equal(
+					R.ChestRarity({ winner = { rarity = rarity }, kind = "Alpine", ice = marcel } :: any),
+					"Common",
+					`{rarity} : coffre Commun au départ`
+				)
+			end
 		end
 	)
 

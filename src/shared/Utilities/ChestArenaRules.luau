@@ -301,6 +301,10 @@ function ChestArenaRules.Timeline(rarity: string?, mode: TimelineOptions?): Time
 	for index, r in ChestArenaRules.ClimbOf(id) do
 		table.insert(paliers, { rarity = r :: any, start = d + s.paliers[index], hold = s.holds[index] })
 	end
+	-- 2026-12-18 (retour du créateur : « zéro suspense ») : Divin et Limité ne se montrent qu'à l'ouverture de la porte.
+	if s.sequence == "C" and #paliers > 1 then
+		paliers[#paliers].secret = true
+	end
 	local openAt = d + s.open
 	-- C : le coffre reste fermé (il s'enfonce dans les nuages quand les portes sortent) ; c'est la porte qui s'ouvre.
 	local lid = if s.sequence == "C" then INF else openAt
@@ -374,12 +378,17 @@ function ChestArenaRules.Events(timeline: Timeline): { TimedEvent }
 		if p.hold > 0 then
 			add(p.start - p.hold, "Hold", index, p.rarity)
 		end
-		add(p.start, "Palier", index, p.rarity)
+		add(p.start, "Palier", index, ChestArenaRules.ShownRarity(tl, index, p.start))
 	end
 	if tl.falseEnd < INF then
 		local last = tl.paliers[#tl.paliers]
 		add(tl.falseEnd, "FalseEnd")
-		add(tl.falseEndUntil, "Restart", #tl.paliers, if last then last.rarity else nil)
+		add(
+			tl.falseEndUntil,
+			"Restart",
+			#tl.paliers,
+			if last then ChestArenaRules.ShownRarity(tl, #tl.paliers, tl.falseEndUntil) else nil
+		)
 	end
 	if tl.shatterAt < INF then
 		add(tl.shatterAt - ChestArena.Shatter.crackSeconds, "Cracks")
@@ -511,6 +520,26 @@ function ChestArenaRules.CycleColor(rarity: string?, t: number, reducedMotion: b
 	return colors[i]:Lerp(colors[j], x - math.floor(x))
 end
 
+-- Rareté MONTRÉE pour le palier `index` à l'instant t (couleur, nom, finition du coffre) : un palier secret garde celle
+-- du palier d'avant jusqu'à l'ouverture de la porte. 0 : aucune (nil).
+function ChestArenaRules.ShownRarity(timeline: Timeline, index: number, t: number): string?
+	local p = timeline.paliers[index]
+	if p == nil then
+		return nil
+	end
+	local before = timeline.paliers[index - 1]
+	return if p.secret == true and before ~= nil and t < timeline.openAt then before.rarity else p.rarity
+end
+
+-- Blanchiment de la grotte qui se fissure (0..1), quand le dernier palier est secret : 0 pour les autres raretés.
+function ChestArenaRules.SecretWhite(timeline: Timeline, t: number): number
+	local last = timeline.paliers[#timeline.paliers]
+	if last == nil or last.secret ~= true or t >= timeline.openAt then
+		return 0
+	end
+	return window(t, timeline.shatterAt - ChestArena.Shatter.crackSeconds, timeline.shatterAt)
+end
+
 -- Couleur de la grotte : blanc de glace avant le 1er palier, puis la couleur de chaque palier (fondu court ;
 -- « Réduire les flashs » : fondu lent).
 function ChestArenaRules.PalierColor(
@@ -525,6 +554,20 @@ function ChestArenaRules.PalierColor(
 		return ChestArena.Neutral
 	end
 	local p = timeline.paliers
+	if p[index].secret == true then
+		-- Palier secret : la couleur d'avant, puis un blanc de glace neutre quand la grotte se fissure (sommet, portes) ; la
+		-- vraie couleur arrive avec l'ouverture de la porte.
+		local shown = ChestArenaRules.CycleColor(ChestArenaRules.ShownRarity(timeline, index, t), clock, reduced)
+		if t < timeline.openAt then
+			return shown:Lerp(
+				ChestArena.Neutral,
+				ChestArenaRules.Ease("Smooth", ChestArenaRules.SecretWhite(timeline, t))
+			)
+		end
+		local c = ChestArena.ClimbLight
+		local opened = window(t, timeline.openAt, timeline.openAt + (if soft == true then c.softBlend else c.blend))
+		return ChestArena.Neutral:Lerp(shown, ChestArenaRules.Ease("Smooth", opened))
+	end
 	local current = ChestArenaRules.CycleColor(p[index].rarity, clock, reduced)
 	local previous = if index > 1
 		then ChestArenaRules.CycleColor(p[index - 1].rarity, clock, reduced)
@@ -731,7 +774,9 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 		return { value = 1, rarity = nil, visible = false, final = false }
 	end
 	local p = tl.paliers
-	local current = values.paliers[index] or 1
+	local shown = ChestArenaRules.ShownRarity(tl, index, t) :: string
+	-- Palier secret : le chiffre reste celui du palier d'avant.
+	local current = values.paliers[if shown ~= p[index].rarity then index - 1 else index] or 1
 	local from = if tl.sequence == "C" and tl.mode == "Full" then tl.riseEnd else tl.openAt
 	-- 2026-12-18 : le 1er palier grimpe depuis 1 (il restait figé) et le dernier finit de grimper avant l'ouverture.
 	local previous = if index > 1 then values.paliers[index - 1] or 1 else 1
@@ -739,7 +784,7 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 	local climb = math.min(ChestArena.Counter.climb, (nextStart - p[index].start) * 0.8)
 	local value =
 		logLerp(previous, current, ChestArenaRules.Ease("OutCubic", (t - p[index].start) / math.max(climb, 1e-3)))
-	local climbing: string? = p[index].rarity
+	local climbing: string? = shown
 	local variant: string? = nil
 	if t >= from then
 		-- L'objet sort : on quitte le nom du palier pour la vraie chance de l'objet. Version
@@ -767,7 +812,7 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 	local hidden = (t >= tl.shatterAt and t < tl.riseEnd) or (t >= tl.bugAt and t < tl.openAt)
 	return {
 		value = if t >= tl.revealAt then values.final else value,
-		rarity = p[index].rarity,
+		rarity = shown,
 		visible = not hidden,
 		final = t >= tl.revealAt,
 		climbing = climbing,
@@ -1051,13 +1096,16 @@ end
 
 -- ===== Coffre et grotte =====
 
--- Rareté du coffre posé : demandée, sinon selon Config.ChestLookFrom (ou `from`). "Kind" : plancher du coffre de glace,
+-- Rareté du coffre posé : demandée, sinon selon Config.ChestLookFrom (ou `from`). "Common" : toujours le coffre Commun. "Kind" : plancher du coffre de glace,
 -- ou Config.KindChest[genre], sinon KindChestDefault : JAMAIS la rareté gagnée (le coffre n'annonce rien).
-function ChestArenaRules.ChestRarity(request: ArenaRequest, from: ("Winner" | "Kind")?): string
+function ChestArenaRules.ChestRarity(request: ArenaRequest, from: ("Common" | "Winner" | "Kind")?): string
 	if ChestArenaRules.IsRarity(request.chestRarity) then
 		return request.chestRarity :: string
 	end
 	local mode = from or ChestArena.ChestLookFrom
+	if mode == "Common" then
+		return "Common"
+	end
 	if mode == "Kind" then
 		if ChestArenaRules.IsRarity(request.ice) then
 			return request.ice :: string

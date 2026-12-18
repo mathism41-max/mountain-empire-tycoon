@@ -99,7 +99,8 @@ export type PhaseSpan = { phase: ArenaPhase, start: number, duration: number }
 
 -- Un palier de la montée : la grotte prend la couleur de `rarity` à `start` ; `hold` = souffle retenu juste avant
 -- (lumières qui baissent, 0 si aucun). Jamais de palier au-dessus de la rareté gagnée.
-export type Palier = { rarity: CosmeticRarity, start: number, hold: number }
+-- `secret` : séquence C, dernier palier caché jusqu'à l'ouverture de la porte (ChestArenaRules.ShownRarity).
+export type Palier = { rarity: CosmeticRarity, start: number, hold: number, secret: boolean? }
 
 -- Instants du début (communs à toutes les raretés pour un même mode) et du coffre. Secondes depuis l'appui.
 export type TrunkTimes = {

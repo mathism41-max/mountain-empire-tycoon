@@ -1819,10 +1819,16 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 25. **Clic du compteur (créateur)** : un petit clic à chaque changement du chiffre. En jeu, il sera déclenché par le code à
    chaque changement (au moins 40 ms entre deux clics), pas enregistré dans la piste. Pas encore branché.
 26. **Bop de paiement et caisse (créateur)** : petites variantes très proches, note qui monte quand les paiements
-   s'enchaînent, caisse refaite maison « en gardant le même caractère ». Vidéo envoyée, son avis est attendu.
+   s'enchaînent, caisse refaite maison « en gardant le même caractère ». **Validés à l'écoute** (18 h 35) ; envoi sur Roblox avec son oui.
 27. **Ordre des raretés (créateur, 17 h 07)** : toujours Commun, Rare, Épique, Légendaire, Mythique, Divin, arrêt à la rareté
    gagnée. Le compteur nomme le palier atteint, jamais une rareté au-dessus du gain : remplace l'annonce de la rareté
    suivante (17/12). Grotte grise avant le Commun. Vérifié en jeu ; 2752 tests réussis.
-28. **« 1 sur X » plus impressionnant dès l'Épique (créateur)** : Commun et Rare gardent le chiffre simple. Trois façons
-   animées proposées (chiffre géant, une lumière parmi X, bloc de glace), choix attendu, rien n'est codé. Les chances
-   affichées restent les vraies (économie gelée, DEC-191).
+28. **« 1 sur X » : rien ne change (créateur, 18 h 40)**. Il voulait de plus gros chiffres (1 sur 5 millions), pas une mise en
+   scène. Les chances et le « 1 sur N » restent tels quels ; il tranchera plus tard avec des tests. Les vraies chances
+   restent affichées. Idée en réserve : de vraies variantes extrêmement rares, annoncées au serveur.
+29. **Suspense du Divin et du Limité (créateur, 18 h 35)** : rien n'est révélé avant la porte. La montée s'arrête sur
+   « Mythique », la grotte blanchit et se brise, portes neutres ; la rareté et son chiffre n'arrivent qu'à l'ouverture de la
+   porte. Vérifié en jeu.
+30. **Toujours un coffre Commun au départ (créateur, 18 h 35)**, même pour un coffre de glace ou un cadeau à plancher Rare :
+   il s'embellit à chaque palier (`ChestLookFrom = "Common"`). Remplace « coffre de son plancher » (DEC-160).
+31. **Le Limité aura sa propre animation** (aujourd'hui celle du Divin) : à rediscuter avec lui, rien n'est codé.
