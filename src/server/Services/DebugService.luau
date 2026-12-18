@@ -576,7 +576,7 @@ COMMANDS.Help = function(): Reply
 			"AlphaGate [nom] [arguments...] [cible]",
 			"ResetProfile [cible]",
 			"NewStart [true|false|nil] [reset=false] [cible]  (Studio + store _DEV : nouveau début pour la session ; reset = profil neuf, profil d'essai seulement)",
-			"TrialProfile [true|false|nil] [cible]  (Studio + store _DEV : profil d'essai neuf au Play suivant, vrai profil jamais touché)",
+			"TrialProfile [true|false|numéro|nil] [cible]  (Studio + store _DEV : essai neuf, ou ancien essai retrouvé par son numéro, au Play suivant ; vrai profil jamais touché)",
 			"Refonte [cible]",
 			"Level <n> [cible]",
 			"ServeTicket [n] [cible]",
@@ -1778,22 +1778,24 @@ COMMANDS.TrialProfile = function(on: unknown, target: unknown): Reply
 		info.ok = true
 		return info
 	end
-	if typeof(on) ~= "boolean" then
-		return { ok = false, error = "TrialProfile <true|false|nil> [cible]" }
+	local reopen: number? = if typeof(on) == "number" then on else nil
+	if typeof(on) ~= "boolean" and reopen == nil then
+		return { ok = false, error = "TrialProfile <true|false|numéro|nil> [cible]" }
 	end
 	local wasTrial = PlayerDataService.IsTrial(player)
-	local done, err = PlayerDataService.SetTrialForDebug(player, on)
+	local done, err = PlayerDataService.SetTrialForDebug(player, reopen ~= nil or on == true, reopen)
 	if not done then
 		return { ok = false, error = err, trial = wasTrial }
 	end
-	local kicked = on or wasTrial
+	local kicked = reopen ~= nil or on == true or wasTrial
 	return {
 		ok = true,
-		on = on,
+		on = reopen ~= nil or on == true,
 		kicked = kicked,
 		text = if kicked
-			then "déconnecté : arrête Play puis relance-le (" .. (if on
-				then "profil d'essai neuf)"
+			then "déconnecté : arrête Play puis relance-le (" .. (if reopen ~= nil
+				then `essai n° {reopen} retrouvé)`
+				elseif on then "profil d'essai neuf)"
 				else "vrai profil)")
 			else "déjà sur le vrai profil",
 		realKey = TrialProfileRules.RealKey(player.UserId),

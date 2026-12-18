@@ -27,6 +27,7 @@ TrialProfileRules.MaxGeneration = 1_000_000
 
 TrialProfileRules.KickEnter = "Profil d'essai prêt (neuf, séparé de ton vrai profil). "
 	.. "Arrête Play puis relance-le pour jouer dessus."
+TrialProfileRules.KickReopen = "Ancien essai prêt. Arrête Play puis relance-le pour le retrouver."
 TrialProfileRules.KickExit = "Profil d'essai fermé. Ton vrai profil est intact : arrête Play puis relance-le "
 	.. "pour le retrouver."
 
@@ -34,6 +35,7 @@ export type Marker = {
 	on: boolean,
 	n: number, -- numéro du dernier essai ouvert (clé trial_<UserId>_<n>)
 	at: number, -- os.time() de la dernière écriture
+	top: number?, -- plus grand numéro déjà ouvert (absent : n) ; posé par un retour à un ancien essai
 }
 
 -- Contexte d'une décision (lu par l'appelant au moment de la commande).
@@ -72,6 +74,16 @@ function TrialProfileRules.ParseMarker(value: unknown): Marker
 	if typeof(at) == "number" and at == at and at >= 0 and at < math.huge then
 		marker.at = at
 	end
+	local top = raw.top
+	if
+		typeof(top) == "number"
+		and top == top
+		and top > marker.n
+		and top <= TrialProfileRules.MaxGeneration
+		and math.floor(top) == top
+	then
+		marker.top = top
+	end
 	marker.on = raw.on == true and marker.n > 0
 	return marker
 end
@@ -80,11 +92,22 @@ end
 -- garde le numéro (le prochain essai ne réutilise pas une ancienne clé).
 function TrialProfileRules.NextMarker(current: unknown, on: boolean, now: number): Marker
 	local previous = TrialProfileRules.ParseMarker(current)
-	local n = previous.n
-	if on then
-		n = if n >= TrialProfileRules.MaxGeneration then 1 else n + 1
+	if not on then
+		return { on = false, n = previous.n, at = now, top = previous.top }
 	end
-	return { on = on, n = n, at = now }
+	local last = previous.top or previous.n
+	return { on = true, n = if last >= TrialProfileRules.MaxGeneration then 1 else last + 1, at = now }
+end
+
+-- « TrialProfile », <numéro> (2026-12-18, accord du créateur) : rouvre un essai DÉJÀ ouvert (1 .. plus grand numéro). Le
+-- plus grand numéro est gardé dans `top` : le prochain essai neuf prend toujours une clé jamais utilisée. nil : refusé.
+function TrialProfileRules.ReopenMarker(current: unknown, n: number, now: number): Marker?
+	local previous = TrialProfileRules.ParseMarker(current)
+	local last = previous.top or previous.n
+	if n ~= n or n < 1 or n > last or math.floor(n) ~= n then
+		return nil
+	end
+	return { on = true, n = n, at = now, top = if last > n then last else nil }
 end
 
 -- Clé à charger pour ce joueur. Le repère n'est suivi QU'EN Studio ET sur un store de test ou en mémoire : ailleurs (place

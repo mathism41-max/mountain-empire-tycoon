@@ -1514,7 +1514,8 @@ end
 -- déconnecte le joueur si la clé du prochain chargement change (allumer : toujours ; éteindre : si un essai est en
 -- cours). Le départ sauvegarde la session EN COURS sur SA clé et relâche son verrou (chemin habituel). Échec de
 -- l'écriture du repère : rien ne change, aucune déconnexion. Yield.
-function PlayerDataService.SetTrialForDebug(player: Player, on: boolean): (boolean, string?)
+-- `reopen` (avec on = true) : numéro d'un essai déjà ouvert à retrouver au lieu d'un neuf.
+function PlayerDataService.SetTrialForDebug(player: Player, on: boolean, reopen: number?): (boolean, string?)
 	local allowed, refusal = TrialProfileRules.CheckSwitch(PlayerDataService.TrialContext(player))
 	if not allowed then
 		return false, refusal
@@ -1525,11 +1526,19 @@ function PlayerDataService.SetTrialForDebug(player: Player, on: boolean): (boole
 		`repère d'essai {TrialProfileRules.MarkerKey(userId)}`,
 		TrialProfileRules.MarkerKey(userId),
 		function(current: unknown)
-			local marker = TrialProfileRules.NextMarker(current, on, os.time())
+			local marker = if reopen ~= nil
+				then TrialProfileRules.ReopenMarker(current, reopen, os.time())
+				else TrialProfileRules.NextMarker(current, on, os.time())
 			written = marker
+			if marker == nil then
+				return nil -- numéro jamais ouvert : rien n'est écrit
+			end
 			return marker, { userId }
 		end
 	)
+	if ok and written == nil and reopen ~= nil then
+		return false, `essai n° {reopen} jamais ouvert : rien n'a changé`
+	end
 	if not ok or written == nil then
 		return false, `repère d'essai non écrit ({err or "?"}) : rien n'a changé`
 	end
@@ -1540,7 +1549,12 @@ function PlayerDataService.SetTrialForDebug(player: Player, on: boolean): (boole
 			.. (if on then `(prochain chargement : {TrialProfileRules.TrialKey(userId, marker.n)})` else "")
 	)
 	if on or wasTrial then
-		player:Kick(if on then TrialProfileRules.KickEnter else TrialProfileRules.KickExit)
+		player:Kick(
+			if reopen ~= nil
+				then TrialProfileRules.KickReopen
+				elseif on then TrialProfileRules.KickEnter
+				else TrialProfileRules.KickExit
+		)
 	end
 	return true, nil
 end
