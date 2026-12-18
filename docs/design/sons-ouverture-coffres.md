@@ -1,6 +1,6 @@
 # Sons de l'ouverture des coffres : état et proposition (2026-12-18)
 
-Statut : **proposition, en attente de la validation du créateur**. Rien n'est généré, rien n'est envoyé sur Roblox.
+Statut : **les 6 moments sont validés ; pistes des 7 raretés générées, rien n'est envoyé sur Roblox ni branché en jeu**.
 
 Retour du créateur (18/12) : la transformation vers la rareté supérieure va bien ; l'ouverture est « horrible » : plusieurs
 sons en même temps, un coffre en bois qui grince, de petits effets posés au hasard.
@@ -50,3 +50,19 @@ Méthode : 3 versions du son d'ouverture posées sur la vidéo, écoute du créa
 - Essais à écouter : Commun et Légendaire (`tools/audio/coffre_piste_neuve.py`). Statut : généré, rien sur Roblox.
 - Ensuite : le petit « pop » de paiement (variantes proches, note qui monte quand les paiements s'enchaînent), à écouter
   sur vidéo avant tout envoi.
+
+## Suite du 2026-12-18 (après 16 h 53)
+
+- Commun et Légendaire : « 10 sur 10 ». Rare, Épique, Mythique, Divin et Limitée générés avec la même méthode.
+- Clic du compteur calé sur chaque changement du chiffre. Il est dans les vidéos pour l'écoute ; en jeu il sera joué par le
+  code (au moins 40 ms entre deux clics), donc les pistes à envoyer seront exportées **sans** clic.
+- Les vidéos envoyées montrent encore l'ancien texte du compteur (rareté suivante annoncée), corrigé depuis dans le jeu.
+- Bop de paiement : 5 variantes, +0,8 demi-ton par paiement enchaîné (moins de 1,2 s d'écart, 9 au plus), caisse maison
+  plus douce pendant l'enchaînement (`tools/audio/bop_paiement.py`).
+
+### À faire après son oui
+1. Choix du « 1 sur X » dès l'Épique : s'il change la durée de l'ouverture, remixer les pistes.
+2. Exporter les pistes sans clic, les envoyer, une piste par ouverture.
+3. Prévoir le saut, les modes court et rapide, les lots, le faux bug, les versions givrée et diamant, et le choix de porte
+   (moment variable : piste coupée en morceaux).
+4. Clic par le code, bop et caisse, puis Play et tests complets.

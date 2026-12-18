@@ -1812,3 +1812,17 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    proposition dans `docs/design/sons-ouverture-coffres.md`, rien n'est généré avant sa validation.
 23. **Creux avant Léa (créateur, 18/12)** : décidé mais gelé jusqu'à la refonte de la vallée. Une petite tâche à la pelle (tas
    de neige devant la file, forfaits un peu plus chers 2 min) et une amélioration au PC vers 5 min (forfait plus cher).
+24. **Sons : tout est repris de zéro (créateur, 18/12 au soir)**, sauf ce qui est validé (cinématique 6A et ses petits bruits,
+   boulon, piano et sa boucle). Règle pour tout le jeu : une piste mixée par moment, jamais un son sans quelque chose à
+   l'écran, aucune musique pendant l'ouverture d'un coffre. Pistes Commun et Légendaire notées 10/10. Les 7 raretés sont
+   générées ; rien n'est envoyé sur Roblox avant son oui.
+25. **Clic du compteur (créateur)** : un petit clic à chaque changement du chiffre. En jeu, il sera déclenché par le code à
+   chaque changement (au moins 40 ms entre deux clics), pas enregistré dans la piste. Pas encore branché.
+26. **Bop de paiement et caisse (créateur)** : petites variantes très proches, note qui monte quand les paiements
+   s'enchaînent, caisse refaite maison « en gardant le même caractère ». Vidéo envoyée, son avis est attendu.
+27. **Ordre des raretés (créateur, 17 h 07)** : toujours Commun, Rare, Épique, Légendaire, Mythique, Divin, arrêt à la rareté
+   gagnée. Le compteur nomme le palier atteint, jamais une rareté au-dessus du gain : remplace l'annonce de la rareté
+   suivante (17/12). Grotte grise avant le Commun. Vérifié en jeu ; 2752 tests réussis.
+28. **« 1 sur X » plus impressionnant dès l'Épique (créateur)** : Commun et Rare gardent le chiffre simple. Trois façons
+   animées proposées (chiffre géant, une lumière parmi X, bloc de glace), choix attendu, rien n'est codé. Les chances
+   affichées restent les vraies (économie gelée, DEC-191).
