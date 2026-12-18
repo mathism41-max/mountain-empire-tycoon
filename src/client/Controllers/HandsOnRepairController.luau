@@ -6,7 +6,7 @@
 --   « L'héritage » : ce plan d'environ 4 s la remplace à ce moment-là. Boucle éteinte : ce contrôleur ne fait rien.
 -- - Le plan (skill motion-design) : la caméra vient de trois quarts devant le personnage (Cubic Out, 0,4 s) puis
 --   s'approche lentement (Sine InOut) ; le personnage joue l'animation existante « Player_TightenBolt » (4 s,
---   Config/HeritageCinematic.Animations), une clé plate en pièces simples dans la main droite ; trois « clac »
+--   Config/HeritageCinematic.Animations), la clé dorée de Marcel (HandsOn/GoldenKey) dans la main droite ; trois « clac »
 --   (+1,0 s, +1,8 s, +2,6 s : son qui monte, petite vibration, quelques étincelles), puis le dernier tour (+3,3 s :
 --   gerbe d'étincelles, son d'amélioration, vibration forte) ; puis la caméra cadre le téléski (Cubic Out, 0,5 s) et
 --   les lanternes, retenues jusque-là (HeritageBoltController.SetLampsGate / ReleaseLamps), s'allument une à une
@@ -16,8 +16,8 @@
 --   la vibration et une gerbe d'étincelles seulement). Jamais pendant une autre caméra scriptée.
 -- - Journal : « [HandsOn] réparation +t s : … » à chaque temps fort (captures du studio).
 -- - La clé en main dès le départ (décision du créateur : elle saute dans la main à la fin de la cinématique
---   d'ouverture ; version simple) : tant que la réparation attend (attribut Player HeritageBoltPending), la clé en
---   pièces simples est dans la main droite, avec un petit éclat et un son à l'apparition. Elle revient après une
+--   d'ouverture ; version simple) : tant que la réparation attend (attribut Player HeritageBoltPending), la clé
+--   dorée de Marcel est dans la main droite, avec un petit éclat et un son à l'apparition. Elle revient après une
 --   réapparition du personnage ; le plan de la réparation prend la sienne.
 -- - Ouverture du nouveau début « Marcel sur son banc » (2026-12-17, client/Cinematic/HandsOnOpeningScene) : si la clé
 --   y a sauté dans la main de la copie de l'avatar (CinematicController.HandsOnKeyLanded), la vraie clé est posée dès la
@@ -110,25 +110,12 @@ local function hold(untilAt: number)
 	end
 end
 
--- Clé plate en pièces simples, soudée à la main droite ; rend le modèle (à détruire) et le point de la mâchoire.
-local function wrench(hand: BasePart): (Model, BasePart)
-	local model = Instance.new("Model")
-	model.Name = "HandsOnWrench"
-	local steel = Color3.fromHex("AEB4BA")
-	local grip = hand.CFrame * CFrame.new(0, -0.3, -0.9) * CFrame.Angles(math.rad(90), 0, 0)
-	local handle = SceneKit.Part(model, "Handle", Vector3.new(0.22, 1.9, 0.12), steel, grip)
-	local head = SceneKit.Part(model, "Head", Vector3.new(0.55, 0.45, 0.14), steel, grip * CFrame.new(0, 1.1, 0))
-	for _, piece in { handle, head } do
-		piece.Anchored = false
-		piece.Massless = true
-		piece.Material = Enum.Material.Metal
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = hand
-		weld.Part1 = piece
-		weld.Parent = piece
-	end
-	model.Parent = hand.Parent
-	return model, head
+-- La clé dorée de Marcel (HandsOn/GoldenKey, même taille et même prise que dans l'ouverture), soudée à la main droite ;
+-- rend le modèle (à détruire) et le bout de la clé (étincelles). Créateur, Play du 18/12 : une SEULE clé partout.
+local function goldenKey(hand: BasePart): (Model, BasePart)
+	local key = GoldenKey.New(hand.Parent, HandsOnOpening.KeyScale)
+	GoldenKey.WeldTo(key, hand)
+	return key.model, key.parts[#key.parts]
 end
 
 -- La clé dans la main tant que la réparation attend (boucle allumée seulement).
@@ -170,14 +157,7 @@ local function refreshHandKey()
 	if hand == nil or not hand:IsA("BasePart") then
 		return
 	end
-	if handed then
-		-- Raccord exact avec l'ouverture : la même clé dorée (HandsOn/GoldenKey), à la même prise.
-		local key = GoldenKey.New(hand.Parent, HandsOnOpening.KeyScale)
-		GoldenKey.WeldTo(key, hand)
-		handKey = key.model
-	else
-		handKey = (wrench(hand))
-	end
+	handKey = (goldenKey(hand))
 	if not handed then
 		sparks(hand.Position, 14)
 		Feedback.PlayTone("Tick", 0.6, 1.4)
@@ -244,7 +224,7 @@ local function play()
 				warn(`[HandsOnRepair] animation de serrage non chargée : {result}`)
 			end
 		end
-		local made, jaw = wrench(hand)
+		local made, jaw = goldenKey(hand)
 		tool = made
 		-- Trois quarts devant, à hauteur de poitrine, puis une lente approche.
 		local focus = root.Position + Vector3.new(0, 0.6, 0)
