@@ -1088,6 +1088,31 @@ function ArenaScene.ChestFinish(r: ChestRig, rarity: string)
 	end
 end
 
+-- Éclaircie du coffre avant le 1er palier (`level` 0..1) : un voile de couleur bois, qui ne dépend d'aucune lampe (elles
+-- mettent 2 à 3 s à s'afficher en arrivant : coffre presque noir, 2026-12-18). Éteinte et détachée à 0.
+function ArenaScene.StartFill(r: ChestRig, level: number)
+	local h = r.model:FindFirstChild("MET_StartFill") :: Highlight?
+	if level <= 0 then
+		if h and h.Enabled then
+			h.Enabled = false
+		end
+		return
+	end
+	if h == nil then
+		local made = Instance.new("Highlight")
+		made.Name = "MET_StartFill"
+		made.DepthMode = Enum.HighlightDepthMode.Occluded
+		made.FillColor = ChestArena.Lighting.StartFillColor
+		made.OutlineTransparency = 1
+		made.Adornee = r.model
+		made.Parent = r.model
+		h = made
+	end
+	local fill = h :: Highlight
+	fill.Enabled = true
+	fill.FillTransparency = 1 - ChestArena.Lighting.StartFill * math.clamp(level, 0, 1)
+end
+
 -- Lueur du coffre : éteinte (level 0) ou allumée de la couleur donnée (level 0..1 de MET_OpenBrightness).
 function ArenaScene.LightChest(r: ChestRig, color: Color3?, level: number)
 	local on = color ~= nil and level > 0

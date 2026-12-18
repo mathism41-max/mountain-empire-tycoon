@@ -176,6 +176,8 @@ export type ArenaLighting = {
 	GradeContrast: number,
 	GradeSaturation: number,
 	StartAmbient: Color3, -- ambiance avant le 1er palier (les lampes tardent à s'afficher en arrivant)
+	StartFillColor: Color3, -- voile clair du coffre avant le 1er palier, et sa force (0..1)
+	StartFill: number,
 	NeutralSaturation: number, -- avant le 1er palier : glace blanche, aucune couleur de rareté
 	-- Lumières de rareté (HaloLight, PedestalLight, lumières MET_RarityColor de l'Art) : part de leur intensité d'origine.
 	RarityLightScale: number,
@@ -1342,6 +1344,8 @@ local ChestArena: ChestArenaConfig = {
 		GradeContrast = 0.18,
 		GradeSaturation = 0.28,
 		StartAmbient = Color3.fromHex("9AA6B6"),
+		StartFillColor = Color3.fromHex("D9A066"),
+		StartFill = 0.3,
 		NeutralSaturation = -0.7,
 		RarityLightScale = 0.55,
 		RarityNeonScale = 0.78,

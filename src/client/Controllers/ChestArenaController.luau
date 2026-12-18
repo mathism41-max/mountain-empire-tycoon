@@ -1135,6 +1135,10 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	local tint = R.TintLevel(tl, t, soft)
 	local lit = level * (1 - dim)
 	local arrived = if index == 0 then 0 elseif index == 1 then ease("Smooth", blend) else 1 -- 1er palier atteint
+	local chest = p.chest
+	if chest then
+		ArenaScene.StartFill(chest, if onSummit(p, t) then 0 else (1 - arrived) * (1 - dim))
+	end
 	local cycling = index > 0 and ChestArena.Cycles[tl.paliers[index].rarity] ~= nil
 	local key = color:ToHex()
 	if key ~= p.colorKey and (blend < 1 or not cycling or now - p.lastColorAt >= CYCLE_GAP) then
