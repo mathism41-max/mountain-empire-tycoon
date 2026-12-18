@@ -99,7 +99,7 @@ Autres retards à reprendre avec les écrans concernés : les compteurs de skieu
 
 ## Réponses de Mathis (2026-12-18, 19 h 38)
 
-- **La station est à qui : pas encore tranché.** Son idée : Marcel devient notre grand-père et on oublie Steve. Étude dans `docs/narrative/ETUDE_STEVE_MARCEL.md`. Ne rien traduire ni changer avant sa confirmation.
+- **La station est à Marcel, le grand-père ; Steve disparaît** (confirmé à 19 h 40, DEC-193). Les propositions anglaises qui citent Steve sont à refaire pendant la refonte.
 - **L'anglais : après la refonte de la vallée et des menus.**
 - **La monnaie : « $ » en anglais**, « € » en français. Cela remplace la recommandation écrite plus bas. Affichage seulement : les montants ne changent pas.
 

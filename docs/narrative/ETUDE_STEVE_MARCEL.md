@@ -1,6 +1,6 @@
 # Étude : et si Marcel était le grand-père ?
 
-Date : 2026-12-18 · Statut : **généré**, document seulement. **Rien n'est décidé ni changé.** Idée de Mathis : « Marcel, ça soit lui notre grand-père, non ? Et on oublie Steve. C'est plus simple et plus compréhensible pour le joueur. »
+Date : 2026-12-18 · Statut : **généré**, document seulement. **Confirmé par Mathis le 18/12 (DEC-193)**, textes du jeu pas encore changés. Idée de Mathis : « Marcel, ça soit lui notre grand-père, non ? Et on oublie Steve. C'est plus simple et plus compréhensible pour le joueur. »
 
 ## 1. Le problème
 
