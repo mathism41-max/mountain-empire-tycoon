@@ -54,6 +54,19 @@ MOMENTS: dict[str, tuple[str, float | None, bool, float]] = {
     "hold": ("Soft held breath, tense silence with faint icy shimmer rising, suspense before a reveal", 1.2, False, 0.5),
     "item_rise": ("Magical object rising out of a chest, soft upward sparkling shimmer whoosh, light", 1.2, False, 0.5),
     "frost": ("Frost spreading fast over glass, crisp icy crystallization crackle with a bright chime, magical", 1.5, False, 0.5),
+    # Ouverture du 18/12 (retour de Mathis : un seul eclat net, sans bois ni grincement) : 3 caracteres.
+    "open_net": ("One single clean bright burst of magical light, crystalline glass hit, instant attack, smooth airy fading tail, no creak, no wood, no melody", 3.0, False, 0.6),
+    "open_profond": ("One single deep soft cinematic boom with a bright icy shimmer on top, instant attack, long smooth fading tail, no creak, no wood, no melody", 3.0, False, 0.6),
+    "open_chaud": ("One single warm magical bloom, bright shining chord struck once, instant attack, gentle glowing tail fading out, rewarding, no creak, no wood, no melody", 3.0, False, 0.6),
+    # Couches de l'ouverture (18/12, Mathis : bruitages seulement, aucune musique ; riche, glace, basse). Mixees ensuite.
+    "lay_riser_ice": ("Cinematic tension riser, icy wind and grinding frozen crystals accelerating upward, rising pitch and intensity, cuts off abruptly at the peak, sound design, no music, no melody", 2.5, False, 0.6),
+    "lay_riser_energy": ("Cinematic riser, deep rumble building into bright glassy energy, trembling faster and faster, stops dead at the peak, sound design, no music, no melody", 2.5, False, 0.6),
+    "lay_boom": ("Massive cinematic sub bass impact, huge punchy low end, instant attack, long deep decaying tail, trailer sound design, no music", 3.0, False, 0.6),
+    "lay_crystal": ("Giant pure ice crystal bursting open, instant bright glassy crack with hundreds of tiny resonant shards, wide stereo, detailed high quality sound design, no music", 2.0, False, 0.6),
+    "lay_air": ("Short powerful shockwave of freezing air, blast outward then soft airy fade, cinematic sound design, instant attack, no music", 2.0, False, 0.6),
+    "lay_sparkle": ("Delicate shower of tiny ice crystals glittering and falling in a frozen cave, fine high shimmering sparkles slowly fading out, spacious reverb, no music, no melody", 5.0, False, 0.6),
+    "lay_land": ("Very heavy frozen iron-bound chest falls and slams onto thick ice, huge low thud, ice cracks spreading and small shards scattering, cave reverb, cinematic, no music", 2.5, False, 0.6),
+    "lay_shake": ("One single violent jolt of a heavy iron chest on ice, low punchy knock with trembling ice fragments, close, cinematic, no music", 1.0, False, 0.6),
     "diamond": ("Precious diamond ice reveal, brilliant crystal shimmer, deep resonant chime and sparkling glitter, rare and epic", 2.0, False, 0.5),
 }
 

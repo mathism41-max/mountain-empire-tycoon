@@ -38,3 +38,15 @@ couvercle contient déjà à lui seul un grincement, un éclat et des étincelle
 | 6. Objet montré | une petite signature par rareté, de plus en plus riche ; version givrée : elle remplace la signature | FrostReveal ajouté par-dessus |
 
 Méthode : 3 versions du son d'ouverture posées sur la vidéo, écoute du créateur, puis envoi seulement avec son oui.
+
+## Décisions du créateur du 2026-12-18 (soir)
+
+- Les 6 moments sont validés. **Aucune musique** pendant l'ouverture : seulement des bruitages.
+- Les sons font « banque de sons », « comme si on appuyait sur un bouton » : on passe à **une seule piste continue par
+  ouverture**, calée sur l'image (montée, silence d'environ 0,5 s, un seul impact avec de la basse, étincelles de glace).
+- On garde seulement le son de changement de rareté (Palier).
+- Règle pour tout le jeu : une piste mixée par moment, jamais un son sans quelque chose à l'écran.
+- Anciens jingles débranchés (`Config.ChestArena.BurstJingle = false`), vérifié au journal des sons sur une vraie ouverture.
+- Essais à écouter : Commun et Légendaire (`tools/audio/coffre_piste_continue.py`). Statut : généré, rien sur Roblox.
+- Ensuite : le petit « pop » de paiement (variantes proches, note qui monte quand les paiements s'enchaînent), à écouter
+  sur vidéo avant tout envoi.
