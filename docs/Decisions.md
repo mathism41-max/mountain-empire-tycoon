@@ -1758,3 +1758,16 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    fin 1 h 21 (moyen), 17 min 53 k €/s.
 3. **Affichage** : les cartes et plaques montrent seulement « +X €/s » (qui ne baisse jamais), plus le %.
 4. **Économie gelée** jusqu'à la refonte de la vallée : seulement les vrais bugs, plus de réglages.
+
+## DEC-192 — Retours du Play du nouveau début : clé, tampon, sons (2026-12-18, midi, choix du créateur)
+
+1. **Note du créateur : 7/10** « si je me dis que c'est une bêta ». Il aime Marcel, les skieurs et la planque meublée.
+2. **Une seule clé** : la clé dorée que Marcel donne est aussi celle que le joueur tient en main.
+3. **Tampon : 1 clic = 1 forfait**, avec un petit « tac » qui monte à chaque coup. Avec 3 clients, 3 clics, puis ils
+   prennent leurs 3 forfaits d'un coup. Remplace « un appui tamponne tous ceux qui attendent » (17/12). Prix inchangés.
+4. **Sons de la cinématique d'ouverture** : calés sur ce qu'on voit (jour, nuit, réveil, clé), jamais exagérés ; pas
+   seulement du vent, aucun craquement de pas désagréable. MIX_A, B et C refusés. Liste plan par plan envoyée au
+   créateur, en attente de sa validation ; rien n'est généré ni envoyé sur Roblox avant.
+5. **Pour la refonte de l'interface et de la vallée** (pas maintenant) : pistes vertes, chute des sapins, extérieur
+   cubique de la planque, vrai modèle 3D de PC, râteliers éparpillés après l'achat de la location.
+6. **Idée à étudier plus tard** : acheter des murs pour agrandir la planque, chaque agrandissement donnant des meubles.
