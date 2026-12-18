@@ -72,11 +72,8 @@ local CinematicRules = require(Shared.Utilities.CinematicRules)
 local CrewRules = require(Shared.Utilities.CrewRules)
 local Buildings = require(Shared.Config.Buildings)
 local ClientContract = require(Shared.Types.ClientContract)
-local Economy = require(Shared.Config.Economy)
 local EconomyProgression = require(Shared.Config.EconomyProgression)
 local EconomyRules = require(Shared.Utilities.EconomyRules)
-local HandsOnStart = require(Shared.Config.HandsOnStart)
-local HandsOnTrack = require(Shared.Utilities.HandsOnTrack)
 local LiftRules = require(Shared.Utilities.LiftRules)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -92,6 +89,7 @@ local PadRules = require(Shared.Utilities.PadRules)
 local QuestRules = require(Shared.Utilities.QuestRules)
 local Refonte = require(Shared.Types.Refonte)
 local RefonteRequests = require(Shared.Utilities.RefonteRequests)
+local RepairLiftRules = require(Shared.Utilities.RepairLiftRules)
 local SlopeRules = require(Shared.Utilities.SlopeRules)
 local SummitRules = require(Shared.Utilities.SummitRules)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
@@ -638,14 +636,8 @@ local function build(player: Player, data: any, spec: PadSpec): (boolean, any)
 				for index, point in slope.points do
 					inMeters[index] = point / s
 				end
-				fixedTop = HandsOnTrack.LiftTop(
-					inMeters,
-					fixedBottom,
-					fixedTop,
-					HandsOnStart.LiftTopShare,
-					Economy.Lift.MinLength,
-					Economy.Slope.StationReach - 1 -- 1 m de marge : les gares sont arrondies à la pose
-				)
+				-- Même règle que le décor abîmé montré avant la réparation (Services/RepairLiftService).
+				_, fixedTop = RepairLiftRules.LineMeters(inMeters, fixedBottom, fixedTop)
 			end
 			bottom, top = fixedBottom * World.StudsPerMeter, fixedTop * World.StudsPerMeter
 		else

@@ -335,6 +335,9 @@ local function chooseKind(): string?
 	-- (« Tamponner », « Prendre des skis », « Donner les skis ») passe d'abord, et l'invite « Tenir le guichet » /
 	-- « Encaisser » n'est plus proposée (le serveur n'encaisse plus tout seul pour lui). Éteint : rien ne change.
 	local handsOn = HandsOnController.IsOn()
+	if handsOn and Components.call(deps.bolt, "GetTightenOffer") ~= nil then
+		return "Bolt" -- Lead, 2026-12-18 : réparation du téléski en 3 appuis (HandsOnRepairController)
+	end
 	if handsOn and HandsOnController.GetOffer() then
 		return "HandsOn"
 	end
@@ -406,7 +409,16 @@ local function refreshPrompt()
 		-- cible donne son point d'ancrage (UI/WorldPrompt.AnchorAbove) et son identité ; sans point (sommet), l'invite
 		-- reste en bas de l'écran.
 		local handsOnOffer = if kind == "HandsOn" then HandsOnController.GetOffer() else nil
-		if handsOnOffer then
+		local boltOffer = if kind == "Bolt" then Components.call(deps.bolt, "GetTightenOffer") else nil
+		if boltOffer then
+			RefonteHud.SetPrompt({
+				verb = boltOffer.verb,
+				ready = boltOffer.ready,
+				onPress = Refonte.Interact,
+				id = boltOffer.id,
+				anchor = boltOffer.anchor,
+			})
+		elseif handsOnOffer then
 			RefonteHud.SetPrompt({
 				verb = handsOnOffer.verb,
 				ready = handsOnOffer.ready,
@@ -1867,7 +1879,9 @@ end
 -- Action Interact (Carré / E) : encaisser > acheter le bouton > emplacement > sommet > améliorer le bâtiment.
 function Refonte.Interact()
 	local kind = chooseKind()
-	if kind == "HandsOn" then
+	if kind == "Bolt" then
+		Components.call(deps.bolt, "ActivateTighten")
+	elseif kind == "HandsOn" then
 		HandsOnController.Activate()
 	elseif kind == "Serve" then
 		CounterPrompt.Activate()

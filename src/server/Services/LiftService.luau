@@ -70,6 +70,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local PadRules = require(Shared.Utilities.PadRules)
+local CinematicRules = require(Shared.Utilities.CinematicRules)
 local ClientContract = require(Shared.Types.ClientContract)
 local ConstructionRules = require(Shared.Utilities.ConstructionRules)
 local DomainRules = require(Shared.Utilities.DomainRules)
@@ -104,6 +105,7 @@ local TrackModels = require(Shared.Utilities.TrackModels)
 local UpgradeRules = require(Shared.Utilities.UpgradeRules)
 
 local EconomyService = require(script.Parent.EconomyService)
+local FeatureGate = require(script.Parent.FeatureGate)
 local ObjectiveService = require(script.Parent.ObjectiveService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local StationService = require(script.Parent.StationService)
@@ -235,17 +237,28 @@ local function heritageWanted(player: Player, record: LiftRecord): boolean
 		return true
 	end
 	local onboarding = (data :: any).onboarding
-	return HeritageLiftRules.IsRestored(data.cinematicsSeen, if onboarding then onboarding.pads else nil)
+	if HeritageLiftRules.IsRestored(data.cinematicsSeen, if onboarding then onboarding.pads else nil) then
+		return true
+	end
+	-- Boucle du début (Features.HandsOnStart, 2026-12-18) : le joueur a serré le boulon lui-même AVANT que le téléski lui
+	-- soit accordé (aucune plaque TBar6) : son téléski garde l'allure restaurée du décor (Services/RepairLiftService),
+	-- sans saut visible. Apparence seulement.
+	return NewStartLayout.IsOn()
+		and FeatureGate.IsOn("HandsOnStart", player)
+		and typeof(data.cinematicsSeen) == "table"
+		and CinematicRules.IsSeenValue((data.cinematicsSeen :: any)[HeritageLiftRules.SeenId])
 end
 
-local function spawnModel(player: Player, index: number, record: LiftRecord, metrics: LiftMetrics): Model?
-	local folder = ValleyService.GetStationFolder(index)
-	local origin = ValleyService.GetOriginCFrame(index)
-	if folder == nil or origin == nil then
-		return nil
-	end
+-- Modèle d'une ligne (gares, pylônes, câbles, perches), non parenté : celui d'une vraie remontée et celui du décor.
+local function buildModel(
+	index: number,
+	origin: CFrame,
+	line: { bottom: Vector2, top: Vector2, kind: string },
+	metrics: LiftMetrics,
+	heritage: boolean,
+	look: number?
+): Model
 	local heightAt = heightFn(index)
-	local heritage = heritageWanted(player, record)
 	local pylonHeights: { number } = {}
 	for position, pylon in metrics.pylons do
 		-- Terrain manquant sous un pylône (improbable : la ligne a été vérifiée) : interpolation des gares.
@@ -255,24 +268,36 @@ local function spawnModel(player: Player, index: number, record: LiftRecord, met
 	end
 	-- Critère 19c (R3) : sol le plus bas sous les 4 coins de chaque socle -> fondation jusqu'au sol (jamais de
 	-- gare qui flotte en pente). Les mesures de jeu (longueur, dénivelé, liaison) restent prises au centre.
-	local along = record.top - record.bottom
-	local sizes = TrackModels.StationSizesFor(record.kind)
-	local bottomLow = BuildGeometry.HeightRange(LiftRules.StationSamples(record.bottom, along, sizes.Bottom), heightAt)
-	local topLow = BuildGeometry.HeightRange(LiftRules.StationSamples(record.top, along, sizes.Top), heightAt)
-	local model = TrackModels.CreateLift(origin, {
-		bottom = record.bottom,
-		top = record.top,
+	local along = line.top - line.bottom
+	local sizes = TrackModels.StationSizesFor(line.kind)
+	local bottomLow = BuildGeometry.HeightRange(LiftRules.StationSamples(line.bottom, along, sizes.Bottom), heightAt)
+	local topLow = BuildGeometry.HeightRange(LiftRules.StationSamples(line.top, along, sizes.Top), heightAt)
+	return TrackModels.CreateLift(origin, {
+		bottom = line.bottom,
+		top = line.top,
 		bottomHeight = metrics.bottomHeight,
 		topHeight = metrics.topHeight,
 		pylons = metrics.pylons,
 		pylonHeights = pylonHeights,
 		bottomLow = bottomLow,
 		topLow = topLow,
-		chair = record.kind == "Chair",
-		look = if record.kind == "Chair" then chairLook(player, record) else nil,
+		chair = line.kind == "Chair",
+		look = look,
 		heritage = heritage,
 		heightAt = if heritage then heightAt else nil,
 	})
+end
+
+local function spawnModel(player: Player, index: number, record: LiftRecord, metrics: LiftMetrics): Model?
+	local folder = ValleyService.GetStationFolder(index)
+	local origin = ValleyService.GetOriginCFrame(index)
+	if folder == nil or origin == nil then
+		return nil
+	end
+	local heritage = heritageWanted(player, record)
+	local look = if record.kind == "Chair" then chairLook(player, record) else nil
+	local along = record.top - record.bottom
+	local model = buildModel(index, origin, record, metrics, heritage, look)
 	model.Name = `Lift_{record.id}`
 	if heritage then
 		model:SetAttribute(LATTR.HeritageRestored, true)
@@ -752,6 +777,25 @@ function LiftService.RefreshHeritage(player: Player, preview: boolean?): (boolea
 		end)
 	end
 	return false, why
+end
+
+-- Décor (boucle du début, Services/RepairLiftService) : le téléski restauré TEL QU'IL SERA posé sur cette ligne (studs,
+-- plan local), non parenté. Ni fiche, ni sauvegarde, ni attribut LiftId : aucun système ne le prend pour un téléski.
+function LiftService.BuildDecor(index: number, bottom: Vector2, top: Vector2): Model?
+	local origin = ValleyService.GetOriginCFrame(index)
+	if origin == nil then
+		return nil
+	end
+	local _, _, metrics = LiftRules.Evaluate({
+		zones = ValleyService.GetZones(index, "Lift"),
+		liftCount = 0,
+		slopes = {},
+		heightAt = heightFn(index),
+	}, bottom, top, false)
+	if metrics == nil then
+		return nil
+	end
+	return buildModel(index, origin, { bottom = metrics.bottom, top = metrics.top, kind = "TBar" }, metrics, true, nil)
 end
 
 -- Modèle d'une remontée de SA station (nil si absent ou vallée non reconstruite).

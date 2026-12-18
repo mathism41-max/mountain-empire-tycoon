@@ -30,6 +30,9 @@
 --   HeritageBoltController.SetKeyGate(gate) / RepairFromKey()  -- 15/12 : la clé de Steve d'abord, puis réparation
 --   HeritageBoltController.GetBoltSpot(): Vector3?  -- 2026-12-10 : pied de la gare aval tant que la réparation attend
 --     (nil sinon) ; pour le guidage au sol (UI/PadGuide, par les dépendances de Refonte : `bolt`).
+-- - Nouvelle boucle du début (attribut Player HandsOn, 2026-12-18) : ni grand bouton, ni repère, ni maintien. Le geste en
+--   3 appuis (Controllers/HandsOnRepairController) s'enregistre ici (SetTighten) et l'invite du jeu le lit par Refonte
+--   (GetTightenOffer / ActivateTighten) ; il allume aussi les lampes lui-même (PlayRepairLamps).
 -- Studio : MET_Debug « HeritageBolt » / « HeritageBoltReset ».
 
 local Players = game:GetService("Players")
@@ -76,6 +79,7 @@ local POLL = 0.2
 local GLOW_NAME = "MET_BoltGlow"
 local GLOW_COLOR = Color3.fromHex("FFB65C") -- lanterne chaude (= TrackModels.HERITAGE_WARM)
 local GLOW_MAX_SECONDS = 20
+local LAMP_OFF = Color3.fromHex("2B2D30") -- tête d'une lampe pas encore allumée
 local SPARK_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 
 local player = Players.LocalPlayer
@@ -96,9 +100,15 @@ local lastRumble = 0
 local fovBase: number? = nil
 local fovSet: number? = nil
 local lampsRunning = false
-local lampsGate: (() -> boolean)? = nil
-local heldLamps: number? = nil
-local LAMPS_HELD_MAX = 8 -- s : lanternes retenues au plus (secours)
+local ATTR_HANDS_ON = "HandsOn" -- même nom que Services/HandsOnService
+
+export type TightenOffer = { id: string, verb: string, ready: boolean, anchor: Vector3 }
+export type Tighten = { getOffer: () -> TightenOffer?, activate: () -> () }
+local tighten: Tighten? = nil -- geste de la nouvelle boucle du début (Controllers/HandsOnRepairController)
+
+local function handsOn(): boolean
+	return player:GetAttribute(ATTR_HANDS_ON) == true
+end
 
 -- ===== Monde : sa station, le téléski de Steve, sa gare aval =====
 
@@ -371,6 +381,13 @@ local function poll()
 		applyOffer(nil, nil)
 		return
 	end
+	if handsOn() then
+		-- Boucle du début : le geste en 3 appuis remplace le maintien ; seul le pied de la gare sert (pas au sol).
+		local _, ground = boltBottom()
+		boltSpot = ground or boltSpot
+		applyOffer(nil, nil)
+		return
+	end
 	-- Garde de la glisse (QA M1) : pas de grand bouton (donc pas de R2 capté) en pleine descente.
 	local free = readFree() and EquipRules.CanSwitch(SkiController.GetMode(), SkiController.GetSpeed())
 	local distance: number? = nil
@@ -437,7 +454,7 @@ local function lampHead(lamp: Model): BasePart?
 	return lamp:FindFirstChildWhichIsA("BasePart", true)
 end
 
-local function lightLamp(lamp: Model, index: number, glows: { PointLight })
+local function lightLamp(lamp: Model, index: number, glows: { PointLight }, silent: boolean?)
 	local head = lampHead(lamp)
 	if head == nil then
 		return
@@ -453,7 +470,9 @@ local function lightLamp(lamp: Model, index: number, glows: { PointLight })
 	TweenService
 		:Create(glow, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 2.2 })
 		:Play()
-	Feedback.PlayTone("PadAppear", 0.7, HeritageBoltRules.LampPitch(index))
+	if not silent then
+		Feedback.PlayTone("PadAppear", 0.7, HeritageBoltRules.LampPitch(index))
+	end
 	Feedback.PlayPulses({ { motor = "Small", intensity = 0.35, ms = 40 } }, 1)
 	local level = Feedback.VisualOptions().visualEffects
 	if level ~= "Off" then
@@ -558,24 +577,79 @@ function HeritageBoltController.GetBoltSpot(): Vector3?
 	return keyWaiting() or boltSpot
 end
 
--- Pied de la gare aval du téléski, que la réparation attende ou non (plan de la réparation de la nouvelle boucle).
+-- Pied de la gare aval du téléski, que la réparation attende ou non (geste de la nouvelle boucle du début).
 function HeritageBoltController.GetLiftSpot(): Vector3?
 	local ok, _, ground = pcall(boltBottom)
 	return if ok then ground else nil
 end
 
--- Lanternes retenues : `gate` dit (à l'annonce du serveur) si un plan les garde pour plus tard ; ReleaseLamps les
--- allume (une fois ; sans effet s'il n'y en a pas en attente).
-function HeritageBoltController.SetLampsGate(gate: (() -> boolean)?)
-	lampsGate = gate
+-- Station du joueur (dossier) et repère de sa vallée, nil tant qu'elle n'est pas là.
+function HeritageBoltController.GetStation(): (Instance?, CFrame?)
+	local valley = valleyModel()
+	local station = if valley then valley:FindFirstChild(World.StationName) else nil
+	local origin = if valley then valley:GetAttribute(VATTR.OriginCFrame) else nil
+	return station, if typeof(origin) == "CFrame" then origin else nil
 end
 
-function HeritageBoltController.ReleaseLamps()
-	local count = heldLamps
-	if count ~= nil then
-		heldLamps = nil
-		task.spawn(playLamps, count)
+-- Vrai téléski de Steve, s'il existe.
+function HeritageBoltController.GetLiftModel(): Model?
+	local model = heritageLift()
+	return model
+end
+
+-- Geste de la nouvelle boucle du début : enregistré par Controllers/HandsOnRepairController, lu par UI/Refonte.
+function HeritageBoltController.SetTighten(gesture: Tighten?)
+	tighten = gesture
+end
+
+function HeritageBoltController.GetTightenOffer(): TightenOffer?
+	local gesture = tighten
+	return if gesture and handsOn() then gesture.getOffer() else nil
+end
+
+function HeritageBoltController.ActivateTighten()
+	local gesture = tighten
+	if gesture and handsOn() then
+		gesture.activate()
 	end
+end
+
+-- Lampes du téléski réparé (décor ou vrai) : éteintes tout de suite chez ce joueur, puis allumées une à une aux instants
+-- `times` (s). `silent` : pas de note par lampe (un son de la Config joue à la place).
+function HeritageBoltController.PlayRepairLamps(model: Model, timesOf: (count: number) -> { number }, silent: boolean)
+	if lampsRunning then
+		return
+	end
+	lampsRunning = true
+	local lamps = lampsOf(model)
+	local dark: { { part: BasePart, color: Color3 }? } = {}
+	for index, lamp in lamps do
+		local head = lampHead(lamp)
+		if head and head.Material == Enum.Material.Neon then
+			dark[index] = { part = head, color = head.Color }
+			head.Material = Enum.Material.SmoothPlastic
+			head.Color = LAMP_OFF
+		end
+	end
+	local started = os.clock()
+	local glows: { PointLight } = {}
+	for index, at in timesOf(#lamps) do
+		local rest = at - (os.clock() - started)
+		if rest > 0 then
+			task.wait(rest)
+		end
+		local lamp = lamps[index]
+		local before = dark[index]
+		if before and before.part.Parent then
+			before.part.Material = Enum.Material.Neon
+			before.part.Color = before.color
+		end
+		if lamp and lamp.Parent then
+			pcall(lightLamp, lamp, index, glows, silent)
+		end
+	end
+	lampsRunning = false
+	task.delay(GLOW_MAX_SECONDS, fadeGlows, glows)
 end
 
 -- Position de la clé de Steve tant qu'elle reste à trouver ou qu'on l'inspecte (Controllers/StartKitController), nil
@@ -642,17 +716,7 @@ function HeritageBoltController.Start()
 		resetHold()
 		applyOffer(nil, nil)
 		local lamps = if typeof(count) == "number" and count == count then count else 0
-		-- Nouvelle boucle du début : le plan de la réparation retient les lanternes jusqu'à son dernier tour
-		-- (SetLampsGate / ReleaseLamps) ; sans nouvelle de lui, elles s'allument seules après LAMPS_HELD_MAX.
-		local gate = lampsGate
-		local okGate, held = false, false
-		if gate then
-			okGate, held = pcall(gate)
-		end
-		if okGate and held == true then
-			heldLamps = lamps
-			task.delay(LAMPS_HELD_MAX, HeritageBoltController.ReleaseLamps)
-		else
+		if not handsOn() then -- boucle du début : lampes jouées par le geste (PlayRepairLamps)
 			task.spawn(playLamps, lamps)
 		end
 	end)

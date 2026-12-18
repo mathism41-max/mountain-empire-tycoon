@@ -387,6 +387,7 @@ local WornV7Service = require(script.Parent.WornV7Service)
 local ChairRideService = require(script.Parent.ChairRideService)
 local CompanionService = require(script.Parent.CompanionService)
 local RaceService = require(script.Parent.RaceService)
+local RepairLiftService = require(script.Parent.RepairLiftService)
 local RegionPolicyService = require(script.Parent.RegionPolicyService)
 local RobuxShopService = require(script.Parent.RobuxShopService)
 local TelemetryService = require(script.Parent.TelemetryService)
@@ -3644,6 +3645,8 @@ ExperimentService.Register(COMMANDS, resolvePlayer, noPlayer)
 MeasureDebug.Register(COMMANDS, resolvePlayer, noPlayer)
 -- 2026-12-17 : nouvelle boucle du début, lot 1 (HandsOnStart, HandsOnPress ; Studio et store de test).
 HandsOnService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- 2026-12-18 : réparation du téléski du début, cadres de caméra réglés à l'œil (RepairView).
+RepairLiftService.Register(COMMANDS, resolvePlayer, noPlayer)
 -- 2026-12-18 : plan large de l'ouverture (« La station de Marcel… »), figé et réglé À L'ŒIL comme « HandsOnView ».
 --   HandsOnStation(true) puis HandsOnOpening() : la scène s'arrête sur le plan large ; false : elle continue ;
 --   HandsOnStation("Réglage", nombre) : change le cadre aussitôt ; "Reset" : Config ; () : valeurs à recopier dans
@@ -3697,6 +3700,9 @@ do
 		local reply = help(...)
 		if typeof(reply.commands) == "table" then
 			for _, line in HandsOnService.Help do
+				table.insert(reply.commands, line)
+			end
+			for _, line in RepairLiftService.Help do
 				table.insert(reply.commands, line)
 			end
 			table.insert(reply.commands, STATION_VIEW_HELP)
