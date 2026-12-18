@@ -1401,6 +1401,16 @@ function Refonte.Init(dependencies: Deps)
 	-- Carte 4 du carrousel (bandeau bas) : les vraies empreintes se montrent derrière la fenêtre.
 	local guideDeps = table.clone(common)
 	guideDeps.isBlocked = function(): boolean
+		-- Boucle du début, vue fixe tenue par le jeu (tampon, PC, boulon) : la pastille de guidage se posait sur le
+		-- forfait pendant qu'on le tamponne (Play du 18/12). Elle revient avec la caméra du joueur.
+		local camera = workspace.CurrentCamera
+		if
+			Players.LocalPlayer:GetAttribute("HandsOn") == true
+			and camera ~= nil
+			and camera.CameraType == Enum.CameraType.Scriptable
+		then
+			return true
+		end
 		return blockedCache and not Onboarding.IsBanner()
 	end
 	-- Une seule consigne (2e essai du 2026-12-10) : Marcel dit « au comptoir » -> le bandeau dit « Encaisser ».
