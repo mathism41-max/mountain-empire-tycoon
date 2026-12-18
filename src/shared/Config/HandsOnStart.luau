@@ -29,7 +29,10 @@ export type HandsOnStartConfig = {
 	FirstArrivalSeconds: number, -- délai du tout premier client après l'allumage
 	WalkInSeconds: number, -- marche d'arrivée jusqu'au guichet
 	WalkOutSeconds: number, -- départ vers la piste
-	PressMinSeconds: number, -- anti-répétition : deux appuis acceptés sont séparés d'au moins ce délai
+	PressMinSeconds: number, -- anti-répétition (skis, PC) : deux appuis acceptés sont séparés d'au moins ce délai
+	-- Tampon (décision du créateur du 18/12) : 1 appui = 1 forfait. Les clients déjà tamponnés attendent la fin de leur
+	-- lot (ceux qui attendaient au 1er coup) ; sans nouveau coup pendant ce délai, ils sont libérés.
+	StampLotIdleSeconds: number,
 	-- Portées (studs, à plat, position du personnage vue par le SERVEUR).
 	CounterReachStuds: number, -- autour du point « tampon » (StampPoint), DERRIÈRE le comptoir seulement
 	GiveReachStuds: number, -- autour du point « remise des skis » (GivePoint) : le groupe de clients qui attendent
@@ -131,6 +134,13 @@ export type HandsOnStartConfig = {
 	-- repart) et vue fixe du comptoir pendant cette scène (Utilities/HandsOnCameraRules).
 	StampSceneSeconds: number,
 	StampSceneImpact: number, -- part de la scène où le tampon frappe (0..1)
+	-- Coups suivants du même lot : la frappe vient StampHitLeadSeconds après l'appui, jamais à moins de
+	-- StampHitGapSeconds de la précédente (clics rapides : les frappes s'enchaînent, aucune n'est perdue).
+	StampHitLeadSeconds: number,
+	StampHitGapSeconds: number,
+	-- Le « tac » monte à chaque coup du lot (1, puis + StampPitchStep par coup, StampPitchMax au plus).
+	StampPitchStep: number,
+	StampPitchMax: number,
 	-- Vue fixe du tampon, par rapport à l'ancre du plateau (HandsOnTray : sur le dessus, à TrayInsetStuds du bord côté
 	-- employé). Réglable en direct par MET_Debug « HandsOnView » (les nombres seulement).
 	StampView: {
@@ -142,7 +152,8 @@ export type HandsOnStartConfig = {
 		InSeconds: number, -- entrée : fondu au noir, la caméra est posée d'un coup (aucun trajet à travers la cabane)
 		OutSeconds: number, -- sortie : pareil, retour à la caméra d'avant
 		SettleMaxSeconds: number, -- attente au plus que le joueur soit en place
-		MaxSeconds: number, -- délai de sécurité : la caméra est rendue quoi qu'il arrive
+		MaxSeconds: number, -- délai de sécurité (au moins, à chaque coup) : la caméra est rendue quoi qu'il arrive
+		LeaveStuds: number, -- en plein lot, le joueur à plus que cela du plateau (à plat) : la vue est rendue
 		HideRadiusStuds: number, -- pièces du guichet cachées pour le joueur pendant la vue : autour de l'ancre…
 		HideParts: { string }, -- … celles dont le nom finit ainsi (vitre teintée ; montants et traverses)
 	},
@@ -226,6 +237,7 @@ local Config: HandsOnStartConfig = table.freeze({
 	WalkInSeconds = 4,
 	WalkOutSeconds = 5,
 	PressMinSeconds = 0.3,
+	StampLotIdleSeconds = 3,
 	CounterReachStuds = 8,
 	GiveReachStuds = 5,
 	-- 4 studs entre deux clients : à 2,5 studs leurs bras se touchaient (Play du studio du 17/12).
@@ -323,6 +335,10 @@ local Config: HandsOnStartConfig = table.freeze({
 	PlayerHandoverSpeed = 1.8,
 	StampSceneSeconds = 1.2,
 	StampSceneImpact = 0.45,
+	StampHitLeadSeconds = 0.15,
+	StampHitGapSeconds = 0.18,
+	StampPitchStep = 0.08,
+	StampPitchMax = 1.4,
 	-- Guichet MET_Building_Counter_L1 (mesures du studio, 17/12) : une cabane. Plateau profond de 1,5 stud à 2,85 du
 	-- sol ; au-dessus, une fente de 0,75 puis une vitre teintée avec un montant au milieu. L'œil est DANS la cabane,
 	-- à hauteur d'yeux, à l'aplomb du joueur ; la vitre et les montants sont cachés pour lui le temps de la vue.
@@ -338,6 +354,7 @@ local Config: HandsOnStartConfig = table.freeze({
 		OutSeconds = 0.25,
 		SettleMaxSeconds = 0.7,
 		MaxSeconds = 3,
+		LeaveStuds = 4,
 		HideRadiusStuds = 14,
 		-- Vitre ; montants, traverses et poteaux ; parois (le mur de côté prenait le tiers de l'image).
 		-- Bord du toit (neige), enseigne et lanterne : ils entrent dans le champ si l'œil monte au-dessus de 5,4.
@@ -466,6 +483,16 @@ assert(
 	Config.StampSceneSeconds > 0 and Config.StampSceneImpact > 0 and Config.StampSceneImpact < 1,
 	"[Config.HandsOnStart] scène du tampon invalide"
 )
+assert(Config.StampLotIdleSeconds > 0, "[Config.HandsOnStart] StampLotIdleSeconds invalide")
+assert(
+	Config.StampHitLeadSeconds > 0 and Config.StampHitGapSeconds >= Config.StampHitLeadSeconds,
+	"[Config.HandsOnStart] coups suivants du tampon invalides (0 < avance <= écart)"
+)
+assert(
+	Config.StampPitchStep >= 0 and Config.StampPitchMax >= 1 and Config.StampPitchMax <= 2,
+	"[Config.HandsOnStart] hauteur du tampon invalide"
+)
+assert(Config.StampView.LeaveStuds > 0, "[Config.HandsOnStart] LeaveStuds invalide")
 assert(
 	Config.StampView.MaxSeconds
 		> Config.StampView.SettleMaxSeconds

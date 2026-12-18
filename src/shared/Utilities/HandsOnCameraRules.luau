@@ -5,6 +5,10 @@
 --   FIXE calculée d'après le COMPTOIR, jamais d'après le personnage (caché pour le joueur pendant la vue) : dans la
 --   cabane du guichet, à hauteur d'yeux, plongeante ; le plateau dans le bas de l'écran, le client en face. Vecteur
 --   « haut » : toujours la verticale (Controllers/HandsOnCameraController).
+-- - Lot de tampons (décision du créateur du 18/12 : 1 appui = 1 forfait) : la vue s'ouvre au 1er coup et reste ouverte
+--   jusqu'au dernier (aucun aller-retour). Chaque appui ajoute UNE frappe au plan (Hit), même pendant l'entrée de la
+--   vue ou juste après la frappe d'avant : elles s'enchaînent, aucune n'est perdue. Le lot fini autrement (abandonné,
+--   Léa) : Close.
 -- - Un seul propriétaire de caméra à la fois (tampon, écran du PC) ; rien pendant une cinématique.
 -- - Tests : tests/unit/HandsOnStart.spec.
 --
@@ -14,9 +18,14 @@
 --   HandsOnCameraRules.CanRelease(owner, name, scriptable, busy): (boolean, boolean) -- (lâche, rend le type Custom)
 --   HandsOnCameraRules.View(tray, forward, groundY, values?): (Vector3, Vector3)?  -- (œil, point regardé) ; nil : invalide
 --   HandsOnCameraRules.TuneKeys, TuneAttribute(key), Default(key), Value(key, override)  -- réglages d'essai
---   HandsOnCameraRules.Plan(now, settleAt, view): Plan  -- instants de la vue et de la scène du tampon
+--   HandsOnCameraRules.Plan(now, settleAt, view, left?, placed?): Plan  -- 1er coup d'un lot : instants de la vue et de
+--     la scène ; `left` : coups qui restent dans le lot (absent : 0) ; `placed` : la vue est déjà posée
+--   HandsOnCameraRules.Hit(plan, now, count, left): Plan  -- coup(s) suivant(s) du même lot
+--   HandsOnCameraRules.Close(plan, now): Plan           -- lot fini sans nouveau coup (même plan s'il est déjà fini)
+--   HandsOnCameraRules.LeftCounter(plan, distance): boolean -- en plein lot, le joueur s'est éloigné du plateau
 --   HandsOnCameraRules.ShouldEnd(now, plan, alive, on): boolean
 
+local HandsOnPoses = require(script.Parent.HandsOnPoses)
 local HandsOnStart = require(script.Parent.Parent.Config.HandsOnStart)
 
 local HandsOnCameraRules = {}
@@ -29,7 +38,10 @@ export type Plan = {
 	view: boolean, -- la vue du comptoir est prise
 	viewAt: number, -- la caméra part vers la vue (le joueur est en place)
 	sceneAt: number, -- la scène des objets commence (la caméra est posée)
-	impactAt: number, -- le tampon frappe : sons, encre, choc
+	hits: { number }, -- heure de chaque frappe du lot, dans l'ordre : sons, encre, choc
+	impactAt: number, -- la dernière frappe du plan
+	open: boolean, -- il reste des coups dans le lot : la vue attend
+	leaveAt: number?, -- les forfaits repartent vers les clients (nil tant que le lot est ouvert)
 	backAt: number, -- la caméra repart vers celle du joueur
 	endAt: number, -- tout est rendu
 	limitAt: number, -- délai de sécurité : tout est rendu quoi qu'il arrive
@@ -169,26 +181,79 @@ function HandsOnCameraRules.View(
 	return eye, eye + look * 4
 end
 
--- Instants d'un coup de tampon. `settleAt` : le joueur est en place contre le comptoir (jamais de vue pendant son
+-- Lot ouvert : la vue attend le coup suivant un peu plus longtemps que le serveur (StampLotIdleSeconds), qui dit
+-- lui-même quand le lot est fini ; ce délai ne sert que si sa réponse se perd.
+local OPEN_MARGIN = 1
+
+-- Fin du plan d'après sa dernière frappe. Écrit dans `plan` (toujours une table neuve de l'appelant).
+local function finish(plan: Plan, now: number, left: number): Plan
+	local v = HandsOnStart.StampView
+	plan.impactAt = plan.hits[#plan.hits]
+	plan.open = left > 0
+	if plan.open then
+		plan.leaveAt = nil
+		plan.backAt = math.max(plan.impactAt, now + HandsOnStart.StampLotIdleSeconds) + OPEN_MARGIN
+	else
+		local leaveAt = math.max(plan.impactAt + HandsOnPoses.StampLeaveDelay, now)
+		plan.leaveAt = leaveAt
+		plan.backAt = leaveAt + HandsOnPoses.StampLeaveSeconds
+	end
+	plan.endAt = if plan.view then plan.backAt + v.OutSeconds else plan.backAt
+	plan.limitAt = math.max(now + v.MaxSeconds, plan.endAt + 0.5)
+	return plan
+end
+
+-- Instants du 1er coup de tampon d'un lot. `settleAt` : le joueur est en place contre le comptoir (jamais de vue pendant son
 -- déplacement). Sans vue (`view` faux) : la scène des objets part dès que le joueur est en place.
-function HandsOnCameraRules.Plan(now: number, settleAt: unknown, view: boolean): Plan
+-- `placed` : un lot en suit un autre, la vue est encore posée (aucune entrée, le joueur est déjà en place).
+function HandsOnCameraRules.Plan(now: number, settleAt: unknown, view: boolean, left: number?, placed: boolean?): Plan
 	local v = HandsOnStart.StampView
 	local start = now
-	if finite(settleAt) then
+	if finite(settleAt) and not placed then
 		start = math.clamp(settleAt :: number, now, now + v.SettleMaxSeconds)
 	end
-	local sceneAt = if view then start + v.InSeconds else start
-	local backAt = sceneAt + HandsOnStart.StampSceneSeconds
-	local endAt = if view then backAt + v.OutSeconds else backAt
-	return {
+	local sceneAt = if view and not placed then start + v.InSeconds else start
+	local impactAt = sceneAt + HandsOnStart.StampSceneSeconds * HandsOnStart.StampSceneImpact
+	local plan: Plan = {
 		view = view,
 		viewAt = start,
 		sceneAt = sceneAt,
-		impactAt = sceneAt + HandsOnStart.StampSceneSeconds * HandsOnStart.StampSceneImpact,
-		backAt = backAt,
-		endAt = endAt,
-		limitAt = now + v.MaxSeconds,
+		hits = { impactAt },
+		impactAt = impactAt,
+		open = false,
+		leaveAt = nil,
+		backAt = impactAt,
+		endAt = impactAt,
+		limitAt = impactAt,
 	}
+	return finish(plan, now, left or 0)
+end
+
+-- `count` coups de plus dans le même lot (1 d'ordinaire ; plus si deux appuis arrivent dans la même image). Chaque
+-- frappe vient vite après l'appui, et jamais collée à la précédente. Le plan d'entrée n'est pas modifié.
+function HandsOnCameraRules.Hit(plan: Plan, now: number, count: number, left: number): Plan
+	local after = table.clone(plan)
+	after.hits = table.clone(plan.hits)
+	for _ = 1, math.max(math.floor(count), 1) do
+		local last = after.hits[#after.hits]
+		table.insert(
+			after.hits,
+			math.max(now + HandsOnStart.StampHitLeadSeconds, last + HandsOnStart.StampHitGapSeconds)
+		)
+	end
+	return finish(after, now, left)
+end
+
+function HandsOnCameraRules.Close(plan: Plan, now: number): Plan
+	if not plan.open then
+		return plan
+	end
+	return finish(table.clone(plan), now, 0)
+end
+
+-- En plein lot seulement (au dernier coup, la vue se ferme d'elle-même). Distance inconnue : non.
+function HandsOnCameraRules.LeftCounter(plan: Plan, distance: unknown): boolean
+	return plan.open and finite(distance) and (distance :: number) > HandsOnStart.StampView.LeaveStuds
 end
 
 -- La vue doit-elle être rendue TOUT DE SUITE ? Joueur mort ou sans personnage, boucle éteinte, délai de sécurité.

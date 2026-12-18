@@ -7,6 +7,11 @@
 --   du comptoir qui bougent (Controllers/HandsOnGestureController). La vue ne part qu'une fois le joueur EN PLACE
 --   (jamais pendant son déplacement), vecteur « haut » toujours vertical ; entrée et sortie par un fondu au noir
 --   très court, caméra posée d'un coup (aucun trajet à travers la cabane), retour à la caméra d'avant. La remise des skis reste en vue normale, caméra libre.
+-- - Un lot de tampons (18/12 : 1 appui = 1 forfait, Services/HandsOnService) se joue dans UNE seule vue : ouverte au 1er
+--   coup, elle reste posée jusqu'au dernier (attributs HandsOnLotStep / HandsOnLotLeft), sans jamais bloquer ni retarder
+--   un appui : le clic part au serveur tout de suite, la frappe s'ajoute au plan (HandsOnCameraRules.Hit). Lot fini
+--   autrement (abandonné, Léa) : le serveur remet HandsOnLotLeft à 0, la vue se ferme. Joueur qui s'éloigne du plateau
+--   en plein lot : la vue est rendue tout de suite.
 -- - UN SEUL point de sortie (endView) rend tout : type et sujet de la caméra, champ, personnage visible. Il est
 --   appelé à la fin, et tout de suite si : joueur mort ou sans personnage, boucle éteinte, caméra reprise par un
 --   autre, écran du PC ou menu qui s'ouvre (dans la même image), délai de sécurité (Config StampView.MaxSeconds).
@@ -27,8 +32,10 @@
 --   HandsOnCameraController.Release(owner: string)
 --   HandsOnCameraController.Owns(owner: string): boolean
 --   HandsOnCameraController.SetSettle(at: number)      -- le joueur sera en place à cette heure (os.clock)
---   HandsOnCameraController.StampPlan(seq: number): HandsOnCameraRules.Plan  -- instants du tampon n° seq ; le
---     1er appel pour un numéro lance la vue ; les suivants rendent le même plan (scène, sons, billets s'y calent)
+--   HandsOnCameraController.StampPlan(seq: number): (HandsOnCameraRules.Plan, number)  -- plan du lot après le coup
+--     n° seq, et rang (dans plan.hits) de la 1re frappe que CE coup ajoute. Le 1er appel pour un numéro lance (ou
+--     prolonge) la vue ; les suivants rendent la même chose (scène, sons, billets s'y calent)
+--   HandsOnCameraController.CurrentPlan(): HandsOnCameraRules.Plan?  -- plan du lot en cours, tel qu'il est maintenant
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -60,6 +67,8 @@ local ATTR_MODE = "HandsOnCamera"
 local ATTR_HOLD = "HandsOnViewHold" -- essai MET_Debug « HandsOnView » : la vue du tampon reste figée
 local ATTR_PAID_SEQ = "HandsOnPaidSeq"
 local ATTR_PAID_KIND = "HandsOnPaidKind"
+local ATTR_LOT_STEP = "HandsOnLotStep" -- rang du dernier coup dans son lot
+local ATTR_LOT_LEFT = "HandsOnLotLeft" -- coups qui restent dans le lot (0 : aucun lot en cours)
 local HIDE_TAG = "HandsOnViewHide" -- pièces du guichet à cacher pour le joueur pendant la vue (posé par le serveur)
 local STAND_TAG = "HandsOnStand"
 local TRAY_TAG = "HandsOnTray" -- plateau du comptoir (LookVector = de l'employé vers le client)
@@ -86,6 +95,7 @@ local VIEW_STEP = "HandsOnStampView"
 local RESCUE_WATCH = 8 -- s après une réapparition : surveillance du filet de sécurité
 local RELEASE_WATCH = 120 -- s : surveillance au plus d'une caméra lâchée pendant qu'une cinématique s'annonce
 local FADE_OUT = 0.12 -- s : le noir se lève
+local LOT_END_GRACE = 0.1 -- s : « plus aucun coup » arrive juste avant le coup qui finit le lot
 local EYE_HEIGHT = 1.6 -- studs au-dessus de la racine du personnage
 
 local playing = false
@@ -430,7 +440,9 @@ local viewToken = 0
 local baseFov: number? = nil -- champ de la caméra du joueur, lu avant la 1re vue
 local settleAt = 0
 local planSeq = -1
-local plan: HandsOnCameraRules.Plan? = nil
+local plan: HandsOnCameraRules.Plan? = nil -- plan du lot en cours (scène, sons)
+local planFirst = 1 -- 1re frappe ajoutée par le dernier coup
+local viewPlan: HandsOnCameraRules.Plan? = nil -- plan suivi par la vue (nil : aucune vue, ni posée ni à venir)
 
 -- SEUL point de sortie de la vue : arrête tout et rend la caméra et le personnage tels qu'ils étaient. Sans effet si
 -- aucune vue n'est en cours.
@@ -438,6 +450,7 @@ endView = function()
 	viewToken += 1
 	local current = view
 	view = nil
+	viewPlan = nil
 	if current == nil then
 		return
 	end
@@ -556,6 +569,15 @@ local function hideBooth(): { BasePart }
 	return hidden
 end
 
+local function flatToTray(character: Model): number?
+	local tray = ownTagged(TRAY_TAG)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if tray == nil or root == nil or not root:IsA("BasePart") then
+		return nil
+	end
+	return ((root.Position - tray.Position) * Vector3.new(1, 0, 1)).Magnitude
+end
+
 local function waitUntil(at: number, token: number): boolean
 	while os.clock() < at do
 		task.wait()
@@ -569,6 +591,7 @@ end
 local function runView(current: HandsOnCameraRules.Plan)
 	endView()
 	endPunch()
+	viewPlan = current
 	local token = viewToken
 	if not waitUntil(current.viewAt, token) then
 		return
@@ -590,12 +613,14 @@ local function runView(current: HandsOnCameraRules.Plan)
 		and player:GetAttribute("HandsOn") == true
 		and not menuOpen()
 	if not ready or camera == nil or character == nil or frame == nil then
+		viewPlan = nil
 		fadeTo(1, FADE_OUT)
 		return
 	end
 	local back, fov, subject = camera.CFrame, camera.FieldOfView, camera.CameraSubject
 	baseFov = baseFov or fov
 	if not HandsOnCameraController.Take(OWNER) then
+		viewPlan = nil
 		fadeTo(1, FADE_OUT)
 		return -- caméra tenue par un autre : la scène se joue en vue normale
 	end
@@ -615,7 +640,12 @@ local function runView(current: HandsOnCameraRules.Plan)
 			and camera.CameraType == Enum.CameraType.Scriptable
 			and not sceneBusy()
 			and not menuOpen()
-		if not ours or HandsOnCameraRules.ShouldEnd(os.clock(), current, alive, player:GetAttribute("HandsOn")) then
+		local live = viewPlan or current -- les coups suivants du lot le prolongent
+		if
+			not ours
+			or HandsOnCameraRules.ShouldEnd(os.clock(), live, alive, player:GetAttribute("HandsOn"))
+			or HandsOnCameraRules.LeftCounter(live, flatToTray(character))
+		then
 			endView()
 			return
 		end
@@ -623,11 +653,15 @@ local function runView(current: HandsOnCameraRules.Plan)
 		setCharacterHidden(character, true) -- le joueur ne voit pas son personnage (les autres, si)
 	end)
 	fadeTo(1, settings.InSeconds / 2)
-	if not waitUntil(current.backAt, token) then
+	-- L'heure de sortie recule à chaque coup du lot : relue à chaque image.
+	while viewToken == token and viewPlan ~= nil and os.clock() < (viewPlan :: HandsOnCameraRules.Plan).backAt do
+		task.wait()
+	end
+	if viewToken ~= token then
 		return
 	end
 	fadeTo(0, settings.OutSeconds / 2)
-	if waitUntil(current.backAt + settings.OutSeconds / 2, token) then
+	if waitUntil(os.clock() + settings.OutSeconds / 2, token) then
 		endView() -- repose la caméra du joueur là où elle était, et lève le noir
 	end
 end
@@ -673,33 +707,86 @@ function HandsOnCameraController.SetSettle(at: number)
 	settleAt = at
 end
 
-function HandsOnCameraController.StampPlan(seq: number): HandsOnCameraRules.Plan
+local function count(name: string): number
+	local value = player:GetAttribute(name)
+	return if typeof(value) == "number" and value == value then math.max(math.floor(value), 0) else 0
+end
+
+-- Le plan en cours devient `made` ; la vue, si elle suit ce lot, le suit aussi.
+local function setPlan(made: HandsOnCameraRules.Plan)
+	plan = made
+	if viewPlan ~= nil then
+		viewPlan = made
+	end
+end
+
+function HandsOnCameraController.CurrentPlan(): HandsOnCameraRules.Plan?
+	return plan
+end
+
+function HandsOnCameraController.StampPlan(seq: number): (HandsOnCameraRules.Plan, number)
 	local known = plan
 	if known and planSeq == seq then
-		return known
+		return known, planFirst
 	end
 	local now = os.clock()
+	local step, left = math.max(count(ATTR_LOT_STEP), 1), count(ATTR_LOT_LEFT)
+	planSeq = seq
+	if known and known.open and now < known.backAt and step > #known.hits then
+		-- Coup suivant du même lot (plusieurs si deux appuis arrivent dans la même image) : même vue, même scène.
+		planFirst = #known.hits + 1
+		local more = HandsOnCameraRules.Hit(known, now, step - #known.hits, left)
+		setPlan(more)
+		return more, planFirst
+	end
+	planFirst = 1
+	-- 1er coup d'un lot. Deux appuis dans la même image : le 2e est ajouté aussitôt.
+	local function first(settle: number, wantsView: boolean, placed: boolean?): HandsOnCameraRules.Plan
+		local made = HandsOnCameraRules.Plan(now, settle, wantsView, left, placed)
+		return if step > 1 then HandsOnCameraRules.Hit(made, now, step - 1, left) else made
+	end
 	local camera = Workspace.CurrentCamera
 	local custom = camera ~= nil and camera.CameraType == Enum.CameraType.Custom
 	local free =
 		HandsOnCameraRules.CanTake(if owner == OWNER then nil else owner, custom or owner == OWNER, sceneBusy())
 	if player:GetAttribute(ATTR_HOLD) == true and view ~= nil then
 		-- Vue figée par le studio : la scène se joue dedans, la caméra ne bouge pas.
-		local held = HandsOnCameraRules.Plan(now, now, false)
-		planSeq, plan = seq, held
-		return held
+		local held = first(now, false)
+		plan = held
+		return held, planFirst
+	end
+	-- Un lot en suit un autre avant que la vue soit rendue : elle reste posée.
+	local following = viewPlan
+	if view ~= nil and following ~= nil and now < following.backAt then
+		local placed = first(now, true, true)
+		setPlan(placed)
+		return placed, planFirst
 	end
 	local wanted = HandsOnCameraRules.Mode(player:GetAttribute(ATTR_MODE)) == "View"
 		and not Feedback.VisualOptions().reducedMotion
 		and free
 		and ownTagged(TRAY_TAG) ~= nil
 		and aliveCharacter() ~= nil
-	local made = HandsOnCameraRules.Plan(now, settleAt, wanted)
-	planSeq, plan = seq, made
+	local made = first(settleAt, wanted)
+	plan = made
 	if wanted then
 		task.spawn(runView, made)
 	end
-	return made
+	return made, planFirst
+end
+
+-- Le serveur dit « plus aucun coup dans ce lot ». Si c'est le dernier coup du joueur, son paiement arrive au même
+-- instant et a déjà fermé le plan ; sinon (lot abandonné, Léa a fini) : la scène et la vue se ferment ici.
+local function onLotLeft()
+	if count(ATTR_LOT_LEFT) > 0 then
+		return
+	end
+	task.delay(LOT_END_GRACE, function()
+		local current = plan
+		if current and current.open and count(ATTR_LOT_LEFT) == 0 then
+			setPlan(HandsOnCameraRules.Close(current, os.clock()))
+		end
+	end)
 end
 
 -- ===== Modes d'essai (MET_Debug) : eux prennent la caméra =====
@@ -868,6 +955,7 @@ function HandsOnCameraController.Init() end
 
 function HandsOnCameraController.Start()
 	player:GetAttributeChangedSignal(ATTR_PAID_SEQ):Connect(onPaid)
+	player:GetAttributeChangedSignal(ATTR_LOT_LEFT):Connect(onLotLeft)
 	-- Rien ne reste coincé : mort, personnage retiré ou nouveau personnage, boucle éteinte ; à n'importe quelle
 	-- phase (endView arrête aussi la tâche d'une vue pas encore posée : fondu d'entrée).
 	local function reset()

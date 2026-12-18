@@ -9,6 +9,8 @@
 -- - Étapes possibles (Available), dans l'ordre de priorité : pas de piste -> "Slope" seule ; ensuite "Stamp" (un client
 --   attend son tampon), "Give" (un client attend ses skis et le joueur en porte), "Take" (il manque des paires et la
 --   portée le permet), "Hire" (Léa débloquée, embauche payable), "Shop" (un achat du PC payable).
+--   Lot de tampons commencé, pas fini (18/12 : 1 appui = 1 forfait) -> "Stamp" seule : les pas restent au comptoir
+--   jusqu'au dernier client du lot. L'action est apprise au dernier coup (Services/HandsOnService).
 -- - Étape guidée (Pick) : la 1re étape possible PAS ENCORE APPRISE (la 1re fois de chaque action passe devant) ;
 --   toutes apprises : la 1re étape possible (celle que rappellent les pas qui reviennent).
 -- - Mémo des actions apprises : celles faites dans la session (Learn, gardé par le serveur jusqu'au départ du joueur),
@@ -45,6 +47,7 @@ export type Learned = { [string]: boolean }
 export type View = {
 	stage: string, -- HandsOnRules.Stage : "Repair" | "Pc" | "Customers"
 	stamp: number, -- clients qui attendent leur tampon
+	lotLeft: number?, -- coups qui restent dans le lot de tampons en cours (HandsOnRules.LotLeft ; absent = 0)
 	skis: number, -- clients qui attendent leurs skis
 	carrying: number, -- paires portées
 	carryMax: number, -- portée
@@ -80,6 +83,10 @@ function HandsOnGuide.Available(view: View): { Goal }
 	end
 	if view.stage ~= "Customers" then
 		table.insert(list, "Slope")
+		return list
+	end
+	if count(view.lotLeft) > 0 then
+		table.insert(list, "Stamp")
 		return list
 	end
 	local stamp, skis = count(view.stamp), count(view.skis)

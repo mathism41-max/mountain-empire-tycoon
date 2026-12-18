@@ -58,6 +58,10 @@ return function(test: TestKit.TestFn)
 			"Stamp,Give,Take,Hire,Shop",
 			"ordre de priorité"
 		)
+		-- Lot de tampons commencé (18/12, 1 appui = 1 forfait) : les pas restent au comptoir jusqu'au dernier coup.
+		local midLot = G.Available(view({ stamp = 1, lotLeft = 1, skis = 2, shopReady = true }))
+		Equal(joined(midLot), "Stamp")
+		Equal(G.Pick(midLot, { Stamp = true }), "Stamp", "même si l'action est déjà apprise")
 		-- Valeurs illisibles : comptées 0, jamais d'erreur.
 		Equal(joined(G.Available(view({ stamp = 0 / 0, skis = math.huge, carrying = -1 }))), "")
 	end)

@@ -1,5 +1,5 @@
 --!strict
--- HandsOnStart.spec : « nouvelle boucle du début », lots 1 et 2 (clients au guichet : arrivée toutes les 20 s, puis par 2 après 4 min ; file ; UN appui tamponne tous ceux qui attendent, 25 € chacun ; paires prises au râtelier dans la limite de la portée ; UN appui en donne une à chacun, 35 € chacun ; départ) : interrupteur éteint par défaut, valeurs provisoires, phases, cadence, traitement groupé, anti-répétition, places (Utilities/HandsOnRules, Config/HandsOnStart ; appliquées par Services/HandsOnService). Propriétaire : lead-luau-developer.
+-- HandsOnStart.spec : « nouvelle boucle du début », lots 1 et 2 (clients au guichet : arrivée toutes les 20 s, puis par 2 après 4 min ; file ; 1 appui = 1 forfait tamponné, 25 € chacun, départ groupé au dernier coup du lot (18/12) ; paires prises au râtelier dans la limite de la portée ; UN appui en donne une à chacun, 35 € chacun ; départ) : interrupteur éteint par défaut, valeurs provisoires, phases, cadence, traitement groupé, anti-répétition, places (Utilities/HandsOnRules, Config/HandsOnStart ; appliquées par Services/HandsOnService). Propriétaire : lead-luau-developer.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -46,6 +46,24 @@ local function waiting(count: number, carryMax: number?): (HandsOnRules.State, n
 	local now = C.WalkInSeconds
 	state = R.Tick(state, now)
 	return state, now
+end
+
+-- Tamponne tout le lot, un appui par client, au même instant (clics rapides) ; rend le total et le nombre d'appuis.
+local function stampAll(
+	state: HandsOnRules.State,
+	now: number,
+	context: HandsOnRules.Context?
+): (HandsOnRules.State, number, number)
+	local cents, presses = 0, 0
+	while R.Count(state).stamp > 0 and presses < 50 do
+		local after, outcome = R.Press(state, now, AT_COUNTER, context)
+		Equal(outcome.kind, "Stamp")
+		Equal(outcome.count, 1, "1 appui = 1 forfait")
+		state = after
+		cents += outcome.cents
+		presses += 1
+	end
+	return state, cents, presses
 end
 
 local function phases(state: HandsOnRules.State): string
@@ -129,13 +147,18 @@ return function(test: TestKit.TestFn)
 		Equal(#gone.customers, 0)
 	end)
 
-	test("groupé : 2 clients, portée 2 : un appui chacun (50, 2 paires, 70)", function()
+	test("groupé : 2 clients, portée 2 : 2 coups de tampon (50), 2 paires, 70", function()
 		local state, now = waiting(2)
 		Equal(phases(state), "WaitStamp,WaitStamp")
-		local s1, stamp = R.Press(state, now, AT_COUNTER)
-		Equal(stamp.kind, "Stamp")
-		Equal(stamp.count, 2, "UN appui tamponne tous ceux qui attendent")
-		Equal(stamp.cents, 50)
+		local half, first = R.Press(state, now, AT_COUNTER)
+		Equal(first.kind, "Stamp")
+		Equal(first.count, 1, "1 appui = 1 forfait")
+		Equal(first.cents, 25)
+		Equal(first.ids[1], 1, "le plus ancien d'abord")
+		Equal(phases(half), "Stamped,WaitStamp", "le 1er reste au guichet jusqu'au dernier coup")
+		local s1, second = R.Press(half, now, AT_COUNTER)
+		Equal(second.ids[1], 2)
+		Equal(first.cents + second.cents, 50, "total inchangé")
 		Equal(phases(s1), "WaitSkis,WaitSkis")
 		local s2, take = R.Press(s1, now + 1, AT_RACK)
 		Equal(take.count, 2, "UN passage : autant de paires que de clients")
@@ -153,9 +176,9 @@ return function(test: TestKit.TestFn)
 
 	test("groupé : 3 clients, portée 2 : il en reste un à servir", function()
 		local state, now = waiting(3)
-		local s1, stamp = R.Press(state, now, AT_COUNTER)
-		Equal(stamp.count, 3)
-		Equal(stamp.cents, 75)
+		local s1, cents, presses = stampAll(state, now)
+		Equal(presses, 3)
+		Equal(cents, 75)
 		local s2, take = R.Press(s1, now + 1, AT_RACK)
 		Equal(take.count, 2, "limite de la portée")
 		local s3, give = R.Press(s2, now + 2, AT_GIVE)
@@ -174,7 +197,7 @@ return function(test: TestKit.TestFn)
 		Equal(s5.paidCents, 75 + 105)
 		-- Portée 4 (achat futur) : les 3 d'un coup.
 		local wide, wideNow = waiting(3, C.CarryPairsMax)
-		wide = R.Press(wide, wideNow, AT_COUNTER)
+		wide = stampAll(wide, wideNow)
 		local _, takeAll = R.Press(wide, wideNow + 1, AT_RACK)
 		Equal(takeAll.count, 3)
 	end)
@@ -203,23 +226,29 @@ return function(test: TestKit.TestFn)
 
 	test("anti-répétition : un appui en double ne paie jamais deux fois", function()
 		local state, now = waiting(2)
-		local s1, first = R.Press(state, now, AT_COUNTER)
-		Equal(first.cents, 50)
-		-- Même instant, puis juste avant la fin du délai : refusés, rien ne bouge.
-		local s2, double = R.Press(s1, now, AT_COUNTER)
+		local s1, first = stampAll(state, now)
+		Equal(first, 50)
+		-- Même instant, puis plus tard, sans paire : rien à payer (les tampons sont déjà pris).
+		for _, wait in { 0, C.PressMinSeconds - 0.01, C.PressMinSeconds + 0.01 } do
+			local s2, again = R.Press(s1, now + wait, AT_COUNTER)
+			Equal(again.kind, "None")
+			Equal(again.reason, "NeedSkis")
+			Equal(again.cents, 0)
+			Equal(s2.paidCents, 50)
+			Equal(phases(s2), phases(s1))
+		end
+		local s3 = s1
+		-- Skis : même instant, puis juste avant la fin du délai : refusés, rien ne bouge.
+		local s4, take = R.Press(s3, now + 2, AT_RACK)
+		Equal(take.count, 2)
+		local same, double = R.Press(s4, now + 2, AT_GIVE)
 		Equal(double.kind, "None")
 		Equal(double.reason, "TooSoon")
 		Equal(double.cents, 0)
-		True(s2 == s1, "état inchangé")
-		local _, almost = R.Press(s1, now + C.PressMinSeconds - 0.01, AT_COUNTER)
+		True(same == s4, "état inchangé")
+		local _, almost = R.Press(s4, now + 2 + C.PressMinSeconds - 0.01, AT_GIVE)
 		Equal(almost.reason, "TooSoon")
-		-- Après le délai, sans paire : toujours rien à payer (les tampons sont déjà pris).
-		local s3, again = R.Press(s1, now + C.PressMinSeconds + 0.01, AT_COUNTER)
-		Equal(again.kind, "None")
-		Equal(again.reason, "NeedSkis")
-		Equal(s3.paidCents, 50)
 		-- Donner : une seule fois aussi.
-		local s4 = R.Press(s3, now + 2, AT_RACK)
 		local s5, give = R.Press(s4, now + 4, AT_GIVE)
 		Equal(give.cents, 70)
 		local s6, giveAgain = R.Press(s5, now + 6, AT_GIVE)
@@ -228,12 +257,129 @@ return function(test: TestKit.TestFn)
 		Equal(s6.paidCents, 120)
 	end)
 
+	test("lot : 3 clients = 3 appuis, même total, départ ensemble, le 4e ne paie rien", function()
+		local state, now = waiting(3)
+		Equal(R.LotLeft(state), 0, "aucun lot avant le 1er coup")
+		local expected = { "Stamped,WaitStamp,WaitStamp", "Stamped,Stamped,WaitStamp", "WaitSkis,WaitSkis,WaitSkis" }
+		local total = 0
+		for hit = 1, 3 do
+			-- Clics rapides (0,05 s) : aucun n'est avalé.
+			local after, outcome = R.Press(state, now + hit * 0.05, AT_COUNTER)
+			Equal(outcome.kind, "Stamp")
+			Equal(outcome.count, 1)
+			Equal(outcome.cents, C.StampCents, "sa part, tout de suite")
+			Equal(outcome.ids[1], hit, "le plus ancien d'abord")
+			Equal(outcome.step, hit)
+			Equal(outcome.left, 3 - hit)
+			Equal(phases(after), expected[hit])
+			Equal(R.Count(after).stamp, 3 - hit, "le nombre de l'invite descend à chaque coup")
+			Equal(R.Count(after).stamped, if hit < 3 then hit else 0)
+			Equal(R.Count(after).leaving, 0, "tamponné : pas encore parti")
+			Equal(R.LotLeft(after), 3 - hit)
+			if hit < 3 then
+				Nil(outcome.released, "personne ne part avant le dernier coup")
+				local _, noPair = R.Press(after, now + 5, AT_RACK)
+				Equal(noPair.reason, "NotAsked", "pas de skis avant la fin du lot")
+			else
+				local released = outcome.released
+				assert(released, "le dernier coup libère le lot")
+				Equal(table.concat(released, ","), "1,2,3")
+			end
+			total += outcome.cents
+			state = after
+		end
+		Equal(total, 3 * C.StampCents)
+		Equal(state.paidCents, 75, "même total que l'ancien appui unique")
+		Nil(state.lot)
+		local after, fourth = R.Press(state, now + 0.2, AT_COUNTER)
+		Equal(fourth.kind, "None")
+		Equal(fourth.cents, 0)
+		Equal(after.paidCents, 75, "le 4e appui ne paie rien")
+	end)
+
+	test("lot : un client arrivé en plein lot est du lot suivant", function()
+		local state, now = waiting(2)
+		state = R.Press(state, now, AT_COUNTER)
+		state = R.Spawn(state, now, 1)
+		-- Il arrive à la fenêtre ; le joueur a continué à temps (le lot n'est pas abandonné).
+		local lot = state.lot
+		assert(lot, "lot en cours")
+		state.lot = { ids = lot.ids, hits = lot.hits, lastAt = now + C.WalkInSeconds }
+		state = R.Tick(state, now + C.WalkInSeconds)
+		Equal(phases(state), "Stamped,WaitStamp,WaitStamp")
+		Equal(R.LotLeft(state), 1, "le nouveau ne rallonge pas le lot")
+		local s2, last = R.Press(state, now + C.WalkInSeconds + 0.1, AT_COUNTER)
+		Equal(last.ids[1], 2)
+		Equal(last.left, 0)
+		Equal(phases(s2), "WaitSkis,WaitSkis,WaitStamp", "le lot part sans attendre le nouveau")
+		local s3, newLot = R.Press(s2, now + C.WalkInSeconds + 0.2, AT_COUNTER)
+		Equal(newLot.ids[1], 3)
+		Equal(newLot.step, 1, "lot suivant : le son repart de 1")
+		Equal(phases(s3), "WaitSkis,WaitSkis,WaitSkis")
+		Equal(s3.paidCents, 75)
+	end)
+
+	test("lot abandonné : les tamponnés sont libérés, les autres attendent, rien n'est repayé", function()
+		local state, now = waiting(3)
+		state = R.Press(state, now, AT_COUNTER)
+		state = R.Press(state, now + 1, AT_COUNTER)
+		local lastAt = now + 1
+		local same, none = R.Tick(state, lastAt + C.StampLotIdleSeconds - 0.01)
+		True(same == state, "encore un peu de temps depuis le DERNIER coup")
+		Nil(none)
+		local freed, events = R.Tick(state, lastAt + C.StampLotIdleSeconds)
+		Equal(phases(freed), "WaitSkis,WaitSkis,WaitStamp")
+		Equal(phases(state), "Stamped,Stamped,WaitStamp", "l'état d'entrée n'est jamais modifié")
+		Nil(freed.lot)
+		assert(events, "événements attendus")
+		Equal(#events, 2)
+		Equal(events[1].kind, "Release")
+		Equal(events[1].id, 1)
+		Equal(events[2].id, 2)
+		Equal(freed.paidCents, 50, "déjà payés : rien de plus")
+		local still, noMore = R.Tick(freed, now + 100000)
+		True(still == freed, "le 3e attend sans limite")
+		Nil(noMore)
+		-- Le joueur revient : un nouveau lot, d'un seul client.
+		local done, outcome = R.Press(freed, now + 50, AT_COUNTER)
+		Equal(outcome.ids[1], 3)
+		Equal(outcome.step, 1)
+		Equal(done.paidCents, 75)
+	end)
+
+	test("lot : Léa tamponne le reste ; elle le finit, personne n'est payé deux fois", function()
+		local state, now = waiting(3)
+		local started = R.Press(state, now, AT_COUNTER)
+		local early, _, _, nobody = R.LeaStamp(started, now + 1, 0)
+		Equal(early, started)
+		Equal(#nobody, 0)
+		local done, ids, cents, released = R.LeaStamp(started, now + C.LeaStampSeconds, 0)
+		Equal(table.concat(ids, ","), "2,3", "elle ne tamponne que ceux qui attendent")
+		Equal(cents, 2 * C.StampCents)
+		Equal(table.concat(released, ","), "1", "celui du joueur part aussi, sans être repayé")
+		Equal(phases(done), "WaitSkis,WaitSkis,WaitSkis")
+		Equal(done.paidCents, 75)
+		Nil(done.lot)
+	end)
+
+	test("lot : le tac monte d'un coup à l'autre, plafonné, repart de 1", function()
+		Equal(R.StampPitch(1), 1)
+		Near(R.StampPitch(2), 1.08, 1e-9)
+		Near(R.StampPitch(3), 1.16, 1e-9)
+		for step = 1, C.QueueMax do
+			True(R.StampPitch(step + 1) >= R.StampPitch(step))
+		end
+		Equal(R.StampPitch(1000), C.StampPitchMax)
+		Equal(R.StampPitch(0), 1)
+		Equal(R.StampPitch(nil), 1)
+		Equal(R.StampPitch(0 / 0), 1)
+	end)
+
 	test("1000 appuis rapprochés sur 3 clients : 180 au plus, jamais plus de paires que la portée", function()
 		local state, now = waiting(3)
 		local total = 0
 		for i = 1, 1000 do
-			-- Un appui sur trois passe l'anti-double-appui (0,11 s d'écart) : la place change tous les TROIS appuis, sinon
-			-- seuls les appuis au comptoir passeraient et les skis ne seraient jamais donnés.
+			-- Skis : un appui sur trois passe l'anti-double-appui (0,11 s d'écart), la place change tous les TROIS appuis.
 			local turn = (i // 3) % 3
 			local where = if turn == 0 then AT_COUNTER elseif turn == 1 then AT_RACK else AT_GIVE
 			local after, outcome = R.Press(state, now + i * 0.11, where)
@@ -294,7 +440,9 @@ return function(test: TestKit.TestFn)
 		-- Une place se libère : l'arrivée en retard part tout de suite, dans la place libérée.
 		local state = full
 		local now = 1000
-		state = R.Press(state, now + 1, AT_COUNTER)
+		local _, presses
+		state, _, presses = stampAll(state, now + 1)
+		Equal(presses, C.QueueMax, "file pleine : un appui par client")
 		state = R.Press(state, now + 2, AT_RACK)
 		state = R.Press(state, now + 3, AT_GIVE)
 		Equal(R.Count(state).leaving, 2)
@@ -525,8 +673,8 @@ return function(test: TestKit.TestFn)
 	test("piste ouverte : un client rapporte 25 + 35, sans multiplicateur", function()
 		local open: HandsOnRules.Context = { slopeOpen = true, balance = 0, repaired = true }
 		local state, now = waiting(2)
-		local s1, stamp = R.Press(state, now, AT_COUNTER, open)
-		Equal(stamp.cents, 2 * C.StampCents)
+		local s1, cents = stampAll(state, now, open)
+		Equal(cents, 2 * C.StampCents)
 		local s2 = R.Press(s1, now + 1, AT_RACK, open)
 		local s3, give = R.Press(s2, now + 2, AT_GIVE, open)
 		Equal(give.cents, 2 * C.SkisCents)
@@ -632,7 +780,7 @@ return function(test: TestKit.TestFn)
 		Equal(#twice, 0)
 		Equal(paid, 0)
 		-- Le joueur a tamponné avant elle (2e poste) : elle ne repaie pas.
-		local byHand = R.Press(state, now, AT_COUNTER)
+		local byHand = stampAll(state, now)
 		local _, late = R.LeaStamp(byHand, now + 60, 0)
 		Equal(#late, 0)
 		-- Trait amélioré : même délai, forfait plus cher (+10 par niveau).
@@ -755,7 +903,8 @@ return function(test: TestKit.TestFn)
 		Equal(C.CarryPairsMax, 4)
 		local four, at = waiting(4)
 		four = R.Buy(four, "Carry4")
-		local stamped = R.Press(four, at, AT_COUNTER, context(0))
+		local stamped, fourCents = stampAll(four, at, context(0))
+		Equal(fourCents, 4 * C.StampCents)
 		local loaded, take = R.Press(stamped, at + 1, AT_RACK, context(0))
 		Equal(take.count, 4)
 		Equal(loaded.carrying, 4)
@@ -1177,6 +1326,56 @@ return function(test: TestKit.TestFn)
 		Near(free.sceneAt, 100.25, 1e-9, "sans vue : la scène part dès que le joueur est en place")
 		Near(free.endAt, free.backAt, 1e-9)
 
+		-- Lot (18/12) : la vue reste ouverte jusqu'au dernier coup ; chaque appui ajoute UNE frappe, sans bouger les autres.
+		Equal(plan.open, false, "un client seul : rien à attendre")
+		local lot = K.Plan(100, 100.25, true, 2)
+		Equal(lot.open, true)
+		Nil(lot.leaveAt, "les forfaits restent sur le comptoir")
+		Near(lot.impactAt, plan.impactAt, 1e-9, "même 1re frappe que seul")
+		True(lot.backAt > 100 + C.StampLotIdleSeconds, "la vue attend au moins autant que le serveur")
+		-- Deux clics pendant l'entrée de la vue : deux frappes de plus, espacées, aucune perdue.
+		local two = K.Hit(lot, 100.1, 1, 1)
+		local three = K.Hit(two, 100.15, 1, 0)
+		Equal(#lot.hits, 1, "le plan d'entrée n'est jamais modifié")
+		Equal(#two.hits, 2)
+		Equal(#three.hits, 3)
+		Near(three.hits[1], lot.hits[1], 1e-9)
+		Near(three.hits[2] - three.hits[1], C.StampHitGapSeconds, 1e-9)
+		Near(three.hits[3] - three.hits[2], C.StampHitGapSeconds, 1e-9)
+		Equal(two.open, true)
+		Equal(three.open, false, "dernier coup : la vue va se fermer")
+		Equal(three.viewAt, lot.viewAt, "aucun aller-retour de la vue")
+		local leaveAt = three.leaveAt
+		assert(leaveAt, "départ attendu")
+		True(leaveAt > three.impactAt and three.backAt > leaveAt)
+		Near(three.backAt - three.impactAt, plan.backAt - plan.impactAt, 1e-9, "même fin qu'un client seul")
+		True(three.endAt < three.limitAt)
+		-- Clic tranquille : la frappe suit l'appui de près.
+		Near(K.Hit(lot, 102, 1, 1).impactAt, 102 + C.StampHitLeadSeconds, 1e-9)
+		-- Deux appuis dans la même image.
+		Equal(#K.Hit(lot, 102, 2, 0).hits, 3)
+		-- Lot fini sans nouveau coup (abandonné, Léa) : la vue se ferme, sans attendre.
+		local closed = K.Close(two, 104)
+		Equal(closed.open, false)
+		Near(closed.leaveAt :: number, 104, 1e-9)
+		True(closed.backAt < 105)
+		Equal(K.Close(closed, 105), closed, "déjà fini : rien")
+		-- Six clics lents : le délai de sécurité suit, la vue n'est jamais coupée en plein lot.
+		local long = K.Plan(100, 100, true, 5)
+		for hit = 2, 6 do
+			local when = 100 + (hit - 1) * 2
+			Equal(K.ShouldEnd(when, long, true, true), false)
+			True(when < long.backAt)
+			long = K.Hit(long, when, 1, 6 - hit)
+		end
+		-- Un lot en suit un autre dans la vue déjà posée : aucune entrée.
+		Near(K.Plan(100, 100.5, true, 0, true).sceneAt, 100, 1e-9)
+		-- Le joueur s'éloigne en plein lot : la vue est rendue ; au dernier coup, elle finit d'elle-même.
+		Equal(K.LeftCounter(lot, v.LeaveStuds + 0.1), true)
+		Equal(K.LeftCounter(lot, v.LeaveStuds - 0.1), false)
+		Equal(K.LeftCounter(lot, nil), false)
+		Equal(K.LeftCounter(plan, 50), false)
+
 		-- Sortie immédiate : mort, boucle éteinte, délai de sécurité.
 		Equal(K.ShouldEnd(100.5, plan, true, true), false)
 		Equal(K.ShouldEnd(100.5, plan, false, true), true, "mort ou sans personnage")
@@ -1227,6 +1426,53 @@ return function(test: TestKit.TestFn)
 		Equal(P.StampScene(nil).slide, 0)
 		Equal(P.StampScene(0 / 0).hit, false)
 		Equal(P.StampScene(-3).slide, 0)
+	end)
+
+	test("HandsOnPoses.StampLot : un forfait par coup, la pile reste, puis tout part ensemble", function()
+		local P = HandsOnPoses
+		local total, impact = P.StampSceneSeconds, P.StampSceneImpact
+		-- Un seul client : exactement la scène d'avant.
+		for i = 0, 60 do
+			local t = total * (i + 0.5) / 61 -- jamais à l'instant exact de la frappe
+			local one = P.StampLot(50 + t, 50, { 50 + impact }, 50 + impact + P.StampLeaveDelay)
+			local old = P.StampScene(t)
+			Near(one.reach, old.reach, 1e-6)
+			Near(one.lift, old.lift, 1e-6)
+			Near(one.squash, old.squash, 1e-6)
+			Near(one.shake, old.shake, 1e-6)
+			Near(one.leave, old.leave, 1e-6)
+			Near(one.passes[1].slide, old.slide, 1e-6)
+			Near(one.passes[1].ink, old.ink, 1e-3)
+		end
+		-- Trois coups rapides.
+		local gap = C.StampHitGapSeconds
+		local hits = { 50 + impact, 50 + impact + gap, 50 + impact + 2 * gap }
+		local leaveAt = hits[3] + P.StampLeaveDelay
+		for index, at in hits do
+			local scene = P.StampLot(at + 1e-4, 50, hits, leaveAt)
+			Equal(scene.struck, index, "chaque coup est montré")
+			Equal(scene.aim, index, "sur SON forfait")
+			True(scene.lift < 0.01 and scene.reach > 0.99, "tampon posé dessus")
+			Near(scene.passes[index].slide, 1, 1e-6, "forfait en place avant sa frappe")
+			Equal(scene.leave, 0, "personne ne part avant la fin")
+			if index < 3 then
+				Equal(scene.passes[index + 1].ink, 0, "le suivant n'est pas encore tamponné")
+			end
+		end
+		True(P.StampLot(hits[1] + gap / 2, 50, hits, leaveAt).lift > 0.3, "le tampon se relève entre deux coups")
+		-- Lot pas fini : la pile reste aussi longtemps qu'il faut.
+		local held = P.StampLot(60, 50, { hits[1], hits[2] }, nil)
+		Equal(held.leave, 0)
+		Near(held.passes[2].ink, 1, 1e-6)
+		Near(held.reach, 0, 1e-6, "tampon reposé en attendant")
+		-- Fin : tous repartent.
+		Near(P.StampLot(leaveAt + P.StampLeaveSeconds, 50, hits, leaveAt).leave, 1, 1e-6)
+		for i = 0, 200 do
+			local s = P.StampLot(50 + i * 0.01, 50, hits, leaveAt)
+			True(s.reach >= 0 and s.reach <= 1 + 1e-9 and s.lift >= 0 and s.lift <= 1 + 1e-9)
+			True(s.squash > 0.6 and s.squash <= 1 + 1e-9 and s.leave >= 0 and s.leave <= 1)
+			True(s.aim >= 1 and s.aim <= 3)
+		end
 	end)
 
 	test("HandsOnRules.LeaIncome : le « €/s » compte ce que Léa encaisse seule", function()

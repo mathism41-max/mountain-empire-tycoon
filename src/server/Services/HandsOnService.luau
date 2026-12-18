@@ -1,5 +1,5 @@
 --!strict
--- HandsOnService : « nouvelle boucle du début », lots 1 et 2 (accords du créateur du 2026-12-17) : des clients arrivent au guichet et font la file ; UN appui du joueur tamponne tous ceux qui attendent (25 € chacun) ; il va chercher des paires de skis au râtelier (2 à la fois au début) et UN appui en donne une à chacun (35 € chacun) ; ils partent vers la piste. Derrière Features.HandsOnStart, ÉTEINT par défaut. Propriétaire : lead-luau-developer.
+-- HandsOnService : « nouvelle boucle du début », lots 1 et 2 (accords du créateur du 2026-12-17) : des clients arrivent au guichet et font la file ; UN appui du joueur tamponne UN forfait (25 € chacun, décision du créateur du 18/12) et, tout le lot tamponné, les clients partent ensemble attendre leurs skis ; il va chercher des paires de skis au râtelier (2 à la fois au début) et UN appui en donne une à chacun (35 € chacun) ; ils partent vers la piste. Derrière Features.HandsOnStart, ÉTEINT par défaut. Propriétaire : lead-luau-developer.
 --
 -- Garanties (skill roblox-security-review) :
 -- - Éteint (drapeau à false et aucune dérogation Studio) : ce service ne crée rien, n'écoute rien d'utile, ne crédite
@@ -10,8 +10,14 @@
 --   pures : Utilities/HandsOnRules (tests/unit/HandsOnStart.spec).
 -- - Un appui n'apporte AUCUNE donnée du client : Remote CounterServe déjà existante, relayée par CounterService
 --   (signal HandsOnPress) vers `press`. L'invite est celle du jeu (UI/Refonte, offre de Controllers/HandsOnController ;
---   le jeu n'a aucun ProximityPrompt). Anti-répétition (HandsOnRules.Press, PressMinSeconds) : un appui en double ne
---   paie jamais deux fois. La place est celle que le SERVEUR voit, sans ligne de vue : la distance au tapis suffit.
+--   le jeu n'a aucun ProximityPrompt). Débit : seau de la Remote (Types/Network, 6 puis 8 par seconde), plus
+--   PressMinSeconds entre deux appuis hors du tampon (HandsOnRules.Press). Chaque client ne paie qu'une fois : un appui
+--   de trop ne paie rien. La place est celle que le SERVEUR voit, sans ligne de vue : la distance au tapis suffit.
+-- - Lot de tampons (18/12 : 1 appui = 1 forfait, « 3 clients = 3 clics, puis les 3 prennent leurs forfaits d'un coup ») :
+--   les clients qui attendaient au 1er coup. Chaque coup crédite SA part tout de suite ; les tamponnés restent au
+--   guichet, puis partent tous ensemble au dernier coup, avec leurs « Merci ! » (`depart`). Joueur parti, mort ou arrêté
+--   en plein lot : libérés après StampLotIdleSeconds (HandsOnRules.Tick, événement "Release") ; Léa qui tamponne le
+--   reste les libère aussi. Attributs Player HandsOnLotStep / HandsOnLotLeft (posés AVANT le compteur de paiements).
 -- - Lot 3, ordre du créateur (17/12) : le joueur RÉPARE le téléski (boulon : Services/HeritageCinematic, chemin
 --   existant, sans la cinématique « L'héritage » tant que l'interrupteur est allumé), le PC s'allume, il y pose la
 --   1re piste verte, OFFERTE, et seulement alors les clients arrivent. Les étapes se déduisent de l'état existant
@@ -165,6 +171,8 @@ local PHASE_ATTR = "HandsOnPhase" -- sur le modèle d'un client : sa phase (Hand
 local THANKS = table.freeze({ "Merci !", "Trop bien !", "Super !" }) -- bulle du client tamponné (provisoire)
 local HANDOVER_REACH = 1.6 -- studs : la paire tendue est à cette distance du joueur (à bout de bras)
 local HANDOVER_HEEL = 1.6 -- studs : hauteur de son talon pendant la remise (mains à hauteur d'épaule)
+local GAIN_SIDE = 4.5 -- studs : écart entre les « +€ » de deux coups de tampon qui se suivent
+local RELEASE_PAUSE = 0.7 -- s : lot fini sans dernier coup : « Merci ! », un instant, puis ils partent
 local GIVE_WALK_SPEED = 9 -- studs/s : marche du client tamponné vers sa place d'attente des skis
 local HAPPY_PAUSE = 0.9 -- s : le client reste sur place (joie) avant de partir ; pris sur son temps de départ
 local CAMERA_ATTR = "HandsOnCamera" -- caméra du tampon, essais de session : "Off" | "Fov" | "Plongee" | "C" | "A" ; absent = vue du comptoir
@@ -181,7 +189,9 @@ local ATTR = table.freeze({
 	PaidSeq = "HandsOnPaidSeq", -- number : +1 à chaque paiement
 	PaidCents = "HandsOnPaidCents", -- number : montant du dernier paiement
 	PaidCount = "HandsOnPaidCount", -- number : clients payés par ce paiement (effet plus fort)
-	PaidKind = "HandsOnPaidKind", -- string : "Stamp" | "Give" (caméra d'essai du tampon)
+	PaidKind = "HandsOnPaidKind", -- string : "Stamp" | "Give" | "Lea"
+	LotStep = "HandsOnLotStep", -- number : rang du dernier coup de tampon dans son lot (1, 2, 3…)
+	LotLeft = "HandsOnLotLeft", -- number : coups qui restent dans le lot en cours (0 : aucun lot)
 	Pc = "HandsOnPc", -- boolean : le PC est allumé
 	PcOffer = "HandsOnPcOffer", -- string? : seul achat proposé ("GreenSlope"), absent = rien à vendre
 	PcPrice = "HandsOnPcPrice", -- number : prix de cet achat
@@ -256,7 +266,8 @@ type Session = {
 	leaCashed: boolean, -- Léa a encaissé seule dans cette session
 	leaSince: number?, -- heure de sa 1re encaisse (« €/s »)
 	leaIncome: { HandsOnRules.IncomeSample }, -- ses encaisses récentes (« €/s », affichage seulement)
-	thanks: { [number]: string }, -- bulle « Merci ! » des clients qu'on vient de tamponner (par id)
+	thanks: { [number]: string }, -- bulle des clients d'un lot fini (par id) : "" (rien) jusqu'à la frappe, puis « Merci ! »
+	stampPlan: HandsOnCameraRules.Plan?, -- instants du lot chez le joueur, au plus tard (bulles et départ des clients)
 	incomeNew: boolean, -- Léa embauchée dans cette session
 	rackStuds: Vector2,
 	points: { [string]: Vector3 }, -- monde : stand, leaveSide, leaveEnd, rack, mat, counter
@@ -1377,8 +1388,15 @@ end
 -- ===== Affichage de l'état =====
 
 -- « +50 € » au-dessus de la file ; plus gros quand plusieurs clients paient d'un coup (aucun compteur).
-local function showGain(session: Session, cents: number, count: number)
+-- `step` : rang du coup de tampon dans son lot ; les « +€ » de coups rapprochés se montrent côte à côte (milieu, un
+-- côté, l'autre), jamais l'un sur l'autre.
+local function showGain(session: Session, cents: number, count: number, step: number?)
 	local at = session.points.stand + Vector3.new(0, 6, 0)
+	local toStaff = (session.points.mat - session.points.counter) * Vector3.new(1, 0, 1)
+	if step and toStaff.Magnitude > 1e-3 then
+		local place = (step - 1) % 3 -- 0, 1, 2 -> 0, 1, -1
+		at += toStaff.Unit:Cross(Vector3.yAxis) * (if place == 2 then -1 else place) * GAIN_SIDE
+	end
 	local hold = anchor(session.folder, "Gain", at)
 	local scale = math.min(1 + 0.3 * (count - 1), 2.2)
 	local gui = Instance.new("BillboardGui")
@@ -1655,6 +1673,7 @@ local function publish(player: Player, session: Session)
 	player:SetAttribute(ATTR.Advised, HandsOnRules.Advised(offer, teamPrice ~= nil))
 	player:SetAttribute(ATTR.On, true)
 	player:SetAttribute(ATTR.Stamp, counts.stamp)
+	player:SetAttribute(ATTR.LotLeft, HandsOnRules.LotLeft(state))
 	player:SetAttribute(ATTR.Skis, counts.skis)
 	player:SetAttribute(ATTR.Carry, state.carrying)
 	player:SetAttribute(ATTR.CarryMax, state.carryMax)
@@ -1670,10 +1689,11 @@ local function publish(player: Player, session: Session)
 				bubble.Text = "Forfait"
 				gui.Enabled = true
 			elseif customer.phase == "WaitSkis" then
-				bubble.Text = session.thanks[customer.id] or "Skis"
-				gui.Enabled = true
+				local said = session.thanks[customer.id] or "Skis"
+				bubble.Text = said
+				gui.Enabled = said ~= ""
 			else
-				gui.Enabled = false
+				gui.Enabled = false -- "Stamped" compris : il ne reste une bulle « Forfait » que sur ceux à tamponner
 			end
 		end
 	end
@@ -1836,6 +1856,7 @@ local function start(player: Player, index: number): Session?
 		leaSince = nil,
 		leaIncome = {},
 		thanks = {},
+		stampPlan = nil,
 		incomeNew = false,
 		rackStuds = metersToStuds(places.rack),
 		points = points,
@@ -1963,6 +1984,33 @@ local function toGiveSpot(session: Session, state: HandsOnRules.State, ids: { nu
 	lineUp(session)
 end
 
+-- Un lot de tampons est fini : ses clients (`ids`, déjà payés, déjà en attente de leurs skis dans les règles) disent
+-- merci ensemble `thanksIn` s plus tard, puis vont ensemble attendre leurs skis `walkIn` s plus tard. Rendu seulement.
+local function depart(player: Player, session: Session, ids: { number }, thanksIn: number, walkIn: number)
+	for _, id in ids do
+		session.thanks[id] = "" -- rien jusqu'à la frappe (publié par l'appelant)
+	end
+	task.delay(thanksIn, function()
+		if sessions[player] ~= session then
+			return
+		end
+		for index, id in ids do
+			session.thanks[id] = THANKS[(id + index) % #THANKS + 1]
+		end
+		publish(player, session)
+	end)
+	task.delay(walkIn, function()
+		if sessions[player] ~= session then
+			return
+		end
+		for _, id in ids do
+			session.thanks[id] = nil
+		end
+		toGiveSpot(session, session.state, ids)
+		publish(player, session)
+	end)
+end
+
 -- Remise : la paire est tendue DEBOUT entre le joueur et le client (à bout de bras, le plat face à eux), un court
 -- instant ; ensuite le client la tient. Sans place du joueur connue : le client la tient tout de suite.
 local function handOver(session: Session, figure: Figure, giver: Vector3?)
@@ -2047,7 +2095,7 @@ end
 
 local function describe(state: HandsOnRules.State): string
 	local counts = HandsOnRules.Count(state)
-	return `file : {counts.arriving} en marche, {counts.stamp} tampon, {counts.skis} skis, {counts.leaving} en départ ; {state.carrying} paire(s)`
+	return `file : {counts.arriving} en marche, {counts.stamp} tampon, {counts.stamped} tamponné(s) du lot, {counts.skis} skis, {counts.leaving} en départ ; {state.carrying} paire(s)`
 end
 
 function HandsOnService.IsActive(player: Player): boolean
@@ -2165,15 +2213,20 @@ local function restore(player: Player, session: Session)
 end
 
 -- UN seul crédit pour tout le groupe : tout ou rien, jamais un client payé deux fois (l'état a déjà avancé).
--- Rend vrai si le crédit a été accepté.
-local function pay(player: Player, session: Session, cents: number, count: number, kind: string): boolean
+-- `step` (tampon seulement) : rang du coup dans son lot. Rend vrai si le crédit a été accepté.
+local function pay(player: Player, session: Session, cents: number, count: number, kind: string, step: number?): boolean
 	if EconomyService.Credit(player, cents, "Customer") then
 		session.paidSeq += 1
 		player:SetAttribute(ATTR.PaidCents, cents)
 		player:SetAttribute(ATTR.PaidCount, count)
 		player:SetAttribute(ATTR.PaidKind, kind)
+		if step then
+			-- Posés avant le compteur : le client les lit quand il change.
+			player:SetAttribute(ATTR.LotStep, step)
+			player:SetAttribute(ATTR.LotLeft, HandsOnRules.LotLeft(session.state))
+		end
 		player:SetAttribute(ATTR.PaidSeq, session.paidSeq)
-		showGain(session, cents, count)
+		showGain(session, cents, count, step)
 		return true
 	elseif not session.creditRefused then
 		session.creditRefused = true
@@ -2320,40 +2373,25 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 	end
 	log(player, `appui {outcome.kind} x{outcome.count}, +{outcome.cents} ; {describe(after)}`)
 	if outcome.cents > 0 then
-		pay(player, session, outcome.cents, outcome.count, outcome.kind)
+		pay(player, session, outcome.cents, outcome.count, outcome.kind, outcome.step)
 	end
 	if outcome.kind == "Stamp" then
-		if forced ~= nil then
-			toGiveSpot(session, after, outcome.ids) -- preuve : pas de mise en scène
-		else
-			-- Le joueur regarde la scène du tampon depuis le comptoir : les clients restent en face, disent merci à la
-			-- frappe, puis vont attendre leurs skis. Rendu seulement (les règles sont déjà à jour).
-			local ids = outcome.ids
-			for _, id in ids do
-				session.thanks[id] = "Forfait" -- jusqu'à la frappe (publié à la fin de cet appui)
-			end
-			local wait = HandsOnStart.StampView.SettleMaxSeconds
-				+ HandsOnStart.StampView.InSeconds
-				+ HandsOnStart.StampSceneSeconds
-			task.delay(wait * HandsOnStart.StampSceneImpact + 0.3, function()
-				if sessions[player] ~= session then
-					return
-				end
-				for index, id in ids do
-					session.thanks[id] = THANKS[(id + index) % #THANKS + 1]
-				end
-				publish(player, session)
-			end)
-			task.delay(wait, function()
-				if sessions[player] ~= session then
-					return
-				end
-				for _, id in ids do
-					session.thanks[id] = nil
-				end
-				toGiveSpot(session, session.state, ids)
-				publish(player, session)
-			end)
+		-- Instants de la scène chez le joueur, au plus tard (il se place, la vue s'ouvre) : mêmes règles que son client.
+		local now = os.clock()
+		local left = outcome.left or 0
+		local before = session.stampPlan
+		local plan = if before
+				and before.open
+				and (outcome.step or 1) > 1
+			then HandsOnCameraRules.Hit(before, now, 1, left)
+			else HandsOnCameraRules.Plan(now, now + HandsOnStart.StampView.SettleMaxSeconds, true, left)
+		session.stampPlan = plan
+		local released = outcome.released
+		if released and forced ~= nil then
+			toGiveSpot(session, after, released) -- preuve : pas de mise en scène
+		elseif released then
+			-- Dernier coup du lot : les clients restent en face, disent merci à la frappe, puis partent tous ensemble.
+			depart(player, session, released, plan.impactAt - now, plan.backAt - now)
 		end
 	end
 	if outcome.kind == "Give" then
@@ -2367,7 +2405,10 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 			noteServed(session, id) -- le dernier de l'appui sera le 1er skieur de la prochaine piste achetée
 		end
 	end
-	learn(player, HandsOnGuide.ForOutcome(outcome.kind, outcome.item))
+	-- Tampon : appris au dernier coup du lot (d'ici là, les pas au sol restent au comptoir).
+	if outcome.kind ~= "Stamp" or outcome.released ~= nil then
+		learn(player, HandsOnGuide.ForOutcome(outcome.kind, outcome.item))
+	end
 	publish(player, session)
 	return outcome
 end
@@ -2466,9 +2507,16 @@ end
 
 local function apply(player: Player, session: Session, after: HandsOnRules.State, events: { HandsOnRules.Event })
 	session.state = after
+	local released: { number } = {}
 	for _, event in events do
 		log(player, `{event.kind} client {event.id} (place {event.slot})`)
 		onEvent(session, event)
+		if event.kind == "Release" then
+			table.insert(released, event.id)
+		end
+	end
+	if #released > 0 then
+		depart(player, session, released, 0, RELEASE_PAUSE) -- lot abandonné : les tamponnés partent quand même
 	end
 	publish(player, session)
 end
@@ -2477,7 +2525,8 @@ end
 -- joueur et les arrivées sont imposées (la file est vidée d'abord, les arrivées normales reprennent à la fin).
 -- Ordre du 17/12 : PC éteint, réparation du téléski (VRAIE réparation sur ce profil d'essai, chemin existant, sans
 -- cinématique), PC allumé, pose de la piste offerte (VRAIE pose, chemin de la plaque), téléski accordé, aucun argent
--- jusque-là ; puis 2 clients, puis 3 clients avec une portée de 2. Étapes déjà faites sur le profil : sautées.
+-- jusque-là ; puis 2 clients, puis 3 clients avec une portée de 2 (un appui par forfait, départ groupé), puis un lot
+-- abandonné après 1 coup sur 2. Étapes déjà faites sur le profil : sautées.
 -- Rend { ok, steps } et écrit une ligne « [HandsOn][Proof] » par étape.
 local function prove(player: Player): Reply
 	if sessions[player] == nil then
@@ -2542,6 +2591,25 @@ local function prove(player: Player): Reply
 			task.wait(0.1)
 		end
 		return false
+	end
+	-- État du lot : coups qui restent, clients tamponnés encore au guichet, clients qui attendent leurs skis (et, si
+	-- donné, clients qui attendent leur tampon) ; l'attribut lu par le client dit la même chose.
+	local function lot(label: string, left: number, held: number, waiting: number, unstamped: number?)
+		local current = sessions[player]
+		if current == nil then
+			note(false, `{label} : aucune session`)
+			return
+		end
+		local counts = HandsOnRules.Count(current.state)
+		local now = HandsOnRules.LotLeft(current.state)
+		note(
+			now == left
+				and counts.stamped == held
+				and counts.skis == waiting
+				and counts.stamp == (unstamped or left)
+				and player:GetAttribute(ATTR.LotLeft) == left,
+			`{label} : {now} à tamponner dans le lot, {counts.stamped} au guichet, {counts.skis} aux skis (attendu {left}, {held}, {waiting})`
+		)
 	end
 	-- Fait arriver `count` clients et attend qu'ils soient tous prêts pour le tampon.
 	local function arrive(count: number): boolean
@@ -2707,8 +2775,11 @@ local function prove(player: Player): Reply
 		note(true, "cas 1 : 2 clients devant le guichet, chacun sa place, ils attendent leur tampon")
 		expect("appui de loin", FAR, "None", 0, "TooFar", 0)
 		task.wait(gap)
-		expect("UN tampon pour les 2", COUNTER, "Stamp", 2, nil, 2 * stamp)
-		expect("double appui tout de suite", COUNTER, "None", 0, "TooSoon", 0)
+		expect("1er coup : 1 forfait", COUNTER, "Stamp", 1, nil, stamp)
+		lot("après le 1er coup", 1, 1, 0)
+		expect("2e coup tout de suite (clic rapide) : accepté", COUNTER, "Stamp", 1, nil, stamp)
+		lot("après le 2e coup : partis ensemble", 0, 0, 2)
+		expect("3e coup : plus personne, rien payé", COUNTER, "None", 0, "NeedSkis", 0)
 		task.wait(gap)
 		expect("devant les clients sans les skis", GIVE, "None", 0, "NeedSkis", 0)
 		task.wait(gap)
@@ -2729,7 +2800,10 @@ local function prove(player: Player): Reply
 		note(false, "cas 2 : les 3 clients ne sont pas arrivés devant le guichet")
 	else
 		note(true, "cas 2 : 3 clients devant le guichet")
-		expect("UN tampon pour les 3", COUNTER, "Stamp", 3, nil, 3 * stamp)
+		for hit = 1, 3 do
+			expect(`coup {hit} sur 3 : 1 forfait`, COUNTER, "Stamp", 1, nil, stamp)
+			lot(`après le coup {hit}`, 3 - hit, if hit < 3 then hit else 0, if hit < 3 then 0 else 3)
+		end
 		task.wait(gap)
 		-- Mesure (17/12) : une fois arrivés, les clients qui attendent leurs skis ne se touchent pas et laissent
 		-- sa place au joueur.
@@ -2773,6 +2847,27 @@ local function prove(player: Player): Reply
 		end
 		wanted += 3 * (stamp + skis)
 		note(empty(), "cas 2 : les 3 clients sont partis vers la piste")
+	end
+	task.wait(gap)
+	-- Lot abandonné (18/12) : 1 coup sur 2, puis plus rien. Le tamponné est libéré, l'autre attend toujours son tampon.
+	if not arrive(2) then
+		note(false, "lot abandonné : les 2 clients ne sont pas arrivés")
+	else
+		expect("lot abandonné : 1 coup sur 2", COUNTER, "Stamp", 1, nil, stamp)
+		lot("en plein lot", 1, 1, 0)
+		local idle = HandsOnStart.StampLotIdleSeconds
+		local freed = waitFor(idle + 1, function(state: HandsOnRules.State): boolean
+			return state.lot == nil and HandsOnRules.Count(state).skis == 1
+		end)
+		note(freed, `lot abandonné : le client tamponné est libéré au bout de {idle} s`)
+		lot("lot abandonné", 0, 0, 1, 1)
+		expect("le dernier : un nouveau lot", COUNTER, "Stamp", 1, nil, stamp)
+		task.wait(gap)
+		expect("râtelier pour les 2", RACK, "Take", 2, nil, 0)
+		task.wait(gap)
+		expect("les 2 paires", GIVE, "Give", 2, nil, 2 * skis)
+		wanted += 2 * (stamp + skis)
+		note(empty(), "lot abandonné : les 2 clients sont partis vers la piste")
 	end
 
 	-- 3 bis. Lot 5 : la liste d'achats du PC, dans l'ordre de déblocage. Pour chacun : il est proposé, refusé sans
@@ -3100,6 +3195,7 @@ local function updateGuide(
 	local view: HandsOnGuide.View = {
 		stage = HandsOnRules.Stage(fixed, open),
 		stamp = counts.stamp,
+		lotLeft = HandsOnRules.LotLeft(state),
 		skis = counts.skis,
 		carrying = state.carrying,
 		carryMax = state.carryMax,
@@ -3192,7 +3288,7 @@ local function step(player: Player, now: number)
 	end
 	if lea == "Hired" then
 		-- Léa tamponne : état avancé d'abord, puis UN crédit, sans appui du joueur.
-		local stamped, ids, cents = HandsOnRules.LeaStamp(session.state, now, leaLevel)
+		local stamped, ids, cents, released = HandsOnRules.LeaStamp(session.state, now, leaLevel)
 		if cents > 0 then
 			session.state = stamped
 			log(player, `Léa tamponne x{#ids}, +{cents}`)
@@ -3205,6 +3301,9 @@ local function step(player: Player, now: number)
 				publishIncome(player, session, now)
 			end
 			toGiveSpot(session, stamped, ids)
+			if #released > 0 then
+				depart(player, session, released, 0, RELEASE_PAUSE) -- elle a fini le lot commencé par le joueur
+			end
 			publish(player, session)
 		end
 	end
@@ -3238,6 +3337,8 @@ function HandsOnService.GetDebug(player: Player): { [string]: any }?
 		customers = #state.customers,
 		arriving = counts.arriving,
 		stamp = counts.stamp,
+		stamped = counts.stamped,
+		lotLeft = HandsOnRules.LotLeft(state),
 		skis = counts.skis,
 		leaving = counts.leaving,
 		carrying = state.carrying,
@@ -3270,7 +3371,7 @@ HandsOnService.Help = table.freeze({
 	"HandsOnPress [cible]  (Studio : rejoue un appui du joueur là où il se tient)",
 	'HandsOnView true|false | "Reset" | "<réglage>", nombre | (rien) [cible]  (Studio : fige la vue du tampon pour la régler à l\'œil ; réglages : EyeHeightStuds, BackStuds, SideStuds, PitchDegrees, Fov, PassFrontStuds, PassSlideStuds, PassWidthStuds, LiftStuds, ToolScale, ToolOutStuds, ToolFrontStuds, SlateInStuds, SlateFrontStuds, SlateScale, FaceTurns (0 à 3 : quarts de tour de la face du forfait), MarkScale (taille de la marque), PcBackStuds, PcUpStuds, PcFov (caméra de l\'écran du PC : recul, hauteur, champ ; relus à l\'ouverture du PC) ; sans argument : imprime les valeurs à recopier dans la Config)',
 	'HandsOnCamera "Vue"|"Off"|"Fov"|"Plongee"|"C"|"A" [cible]  (Studio : caméra du tampon ; Vue = par défaut, vue fixe du comptoir ; Off = caméra libre, rien ne bouge ; essais : Fov = champ resserré un instant, Plongee = au-dessus du plateau, C = par-dessus l\'épaule, A = ancienne première personne)',
-	"HandsOnProof [cible]  (Studio, environ 3 min : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients, les 4 achats du PC dans l'ordre, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
+	"HandsOnProof [cible]  (Studio, environ 3 min : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients (un appui par forfait), un lot abandonné, les 4 achats du PC dans l'ordre, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
 	"HandsOnOpening [cible]  (Studio, boucle du début allumée pour ce joueur : rejoue l'ouverture « Marcel sur son banc » chez lui, ≈ 21 s ; rien n'est écrit dans le profil)",
 	"HandsOnServed <nombre> [cible]  (Studio : règle le compteur de clients servis à la main du profil d'essai, par exemple 19 pour débloquer Léa au client suivant)",
 })

@@ -706,10 +706,12 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 1 }),
 		description = "Client -> serveur : forme choisie pour la 1re piste verte au PC (liste fermée)",
 	},
+	-- Seau (18/12, boucle du début : 1 appui = 1 forfait) : une file entière (6 clients, HandsOnStart.QueueMax) tamponnée
+	-- à toute vitesse passe ; au-delà, 8 appuis par seconde. Avant (2, puis 4 par seconde), le 3e clic rapide se perdait.
 	CounterServe = {
 		kind = "RemoteEvent",
 		direction = "ToServer",
-		rateLimit = table.freeze({ capacity = 2, refillPerSecond = 4 }),
+		rateLimit = table.freeze({ capacity = 6, refillPerSecond = 8 }),
 		description = "Client -> serveur : encaisser le client au comptoir (poste)",
 	},
 	-- Client -> serveur : (skillId) acheter une compétence de l'arbre avec des ❄.

@@ -14,6 +14,7 @@
 --   HandsOnPoses.StampHand(t): (height, weight) -- main droite guidée vers le forfait posé (0 = contact)
 --   HandsOnPoses.Squash(t): number             -- hauteur du tampon (1 = repos, < 1 = écrasé à la frappe)
 --   HandsOnPoses.StampScene(t): Scene          -- objets du comptoir : forfait qui glisse, tampon posé qui frappe
+--   HandsOnPoses.StampLot(now, sceneAt, hits, leaveAt?): LotScene -- la même scène pour un lot : un forfait par coup
 --   HandsOnPoses.Carry(look): Pose             -- skis tenus : "Pair" | "Bundle" (bras le long du corps)
 --   HandsOnPoses.Give(t, reduced?): Pose       -- 0..GiveSeconds
 --   HandsOnPoses.Point(t, turn): Pose          -- client : il montre le râtelier (`turn` : angle vers lui, rad)
@@ -192,6 +193,73 @@ function HandsOnPoses.StampScene(t: unknown): Scene
 	scene.ink = if scene.hit then outCubic(span(u, impact, impact + 0.12)) else 0
 	scene.shake = if scene.hit then 1 - smooth(span(u, impact, impact + 0.16)) else 0
 	scene.leave = smooth(span(u, impact + 0.3, 1))
+	return scene
+end
+
+-- Scène d'un LOT de tampons (18/12 : 1 appui = 1 forfait). `hits` : heure de chaque frappe, dans l'ordre (une au moins) ;
+-- `sceneAt` : début de la scène ; `leaveAt` : les forfaits repartent (nil : le lot n'est pas fini, ils restent). Le
+-- 1er coup est exactement StampScene ; chaque coup suivant pose un forfait de plus sur la pile et le frappe vite
+-- (StampHitLeadSeconds). Au dernier, tous repartent ensemble.
+--   aim : forfait visé par le tampon (1, 2… ; entre deux : il passe de l'un à l'autre) ; struck : frappes déjà faites ;
+--   passes : pour chaque frappe, `slide` 0→1 (0 : pas encore là) et `ink` 0→1.
+export type LotPass = { slide: number, ink: number }
+export type LotScene = {
+	reach: number,
+	lift: number,
+	squash: number,
+	shake: number,
+	leave: number,
+	aim: number,
+	struck: number,
+	passes: { LotPass },
+}
+
+-- Après la dernière frappe : temps d'arrêt, puis durée du départ des forfaits (mêmes instants que StampScene).
+HandsOnPoses.StampLeaveDelay = HandsOnStart.StampSceneSeconds * 0.3
+HandsOnPoses.StampLeaveSeconds = HandsOnStart.StampSceneSeconds * (0.7 - HandsOnStart.StampSceneImpact)
+local QUICK_LIFT = 0.7 -- coup suivant : tampon levé moins haut
+
+function HandsOnPoses.StampLot(now: number, sceneAt: number, hits: { number }, leaveAt: number?): LotScene
+	local lead = HandsOnStart.StampHitLeadSeconds
+	local inkSeconds = HandsOnStart.StampSceneSeconds * 0.12
+	local struck = 0
+	local passes: { LotPass } = {}
+	for index, at in hits do
+		if now >= at then
+			struck = index
+		end
+		passes[index] = {
+			-- Le 1er arrive avec la scène ; les suivants, juste avant leur frappe.
+			slide = if index == 1
+				then HandsOnPoses.StampScene(now - sceneAt).slide
+				else outCubic(span(now, at - lead, at - lead * 0.3)),
+			ink = if now >= at then outCubic(span(now, at, at + inkSeconds)) else 0,
+		}
+	end
+	local base = if struck == 0
+		then HandsOnPoses.StampScene(now - sceneAt)
+		else HandsOnPoses.StampScene(HandsOnPoses.StampSceneImpact + (now - hits[struck]))
+	local scene: LotScene = {
+		reach = base.reach,
+		lift = base.lift,
+		squash = base.squash,
+		shake = base.shake,
+		leave = if leaveAt then smooth(span(now, leaveAt, leaveAt + HandsOnPoses.StampLeaveSeconds)) else 0,
+		aim = math.max(struck, 1),
+		struck = struck,
+		passes = passes,
+	}
+	local nextAt = hits[struck + 1]
+	if struck > 0 and nextAt ~= nil and now > nextAt - lead then
+		local p = span(now, nextAt - lead, nextAt)
+		local toward = outCubic(p / 0.4)
+		scene.aim = struck + toward
+		scene.reach = base.reach + (1 - base.reach) * toward
+		scene.squash = base.squash + (1 - base.squash) * toward
+		scene.lift = if p < 0.5
+			then base.lift + (QUICK_LIFT - base.lift) * outCubic(p / 0.5)
+			else QUICK_LIFT * (1 - inQuad((p - 0.5) / 0.5))
+	end
 	return scene
 end
 

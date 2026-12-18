@@ -1,21 +1,26 @@
 --!strict
--- HandsOnRules : règles pures de la « nouvelle boucle du début », lots 1 et 2 (des clients arrivent au guichet et font la file ; UN appui tamponne tous ceux qui attendent ; ils demandent leurs skis ; le joueur prend des paires au râtelier, dans la limite de sa portée, et UN appui en donne une à chacun ; ils partent vers la piste). Aucune Instance, aucun service : appliquées par le SERVEUR (Services/HandsOnService). Propriétaire : lead-luau-developer.
+-- HandsOnRules : règles pures de la « nouvelle boucle du début », lots 1 et 2 (des clients arrivent au guichet et font la file ; UN appui tamponne UN forfait, et quand tout le lot est tamponné ils demandent leurs skis ; le joueur prend des paires au râtelier, dans la limite de sa portée, et UN appui en donne une à chacun ; ils partent vers la piste). Aucune Instance, aucun service : appliquées par le SERVEUR (Services/HandsOnService). Propriétaire : lead-luau-developer.
 --
 -- Règles :
 -- - File : QueueMax clients au plus, chacun sa place (`slot`, 1..QueueMax), gardée de l'arrivée au départ. Phases d'un
 --   client : "Arriving" (il marche vers sa place) -> "WaitStamp" (il attend SANS LIMITE le coup de tampon) ->
---   "WaitSkis" (il attend SANS LIMITE sa paire) -> "Leaving" (il part) -> retiré de la file.
+--   "Stamped" (tamponné et payé, il attend la fin de son lot ; voir plus bas) -> "WaitSkis" (il attend SANS LIMITE sa paire) -> "Leaving" (il part) -> retiré de la file.
 -- - Cadence : une arrivée toutes les ArrivalSeconds, comptée d'arrivée en arrivée ; 1 client à la fois, puis
 --   GroupSize à la fois à partir de GroupAfterSeconds de boucle. File pleine : l'arrivée attend qu'une place se libère.
 -- - Traitement groupé (lot 2). Un appui = UNE seule chose, décidée par la file et par la place du joueur (le client
 --   n'envoie ni montant ni action) :
---     au comptoir (point « tampon », derrière le plateau), "Stamp" : TOUS les clients qui attendent le tampon
---     (StampCents chacun) ;
+--     au comptoir (point « tampon », derrière le plateau), "Stamp" : UN client, le plus ancien qui attend son tampon
+--     (StampEach, crédité à CET appui ; décision du créateur du 18/12, remplace « un appui tamponne tout le monde ») ;
 --     devant les clients qui attendent leurs skis (point « remise », devant le comptoir ; demande du créateur du
 --     17/12 : face à face, jamais par-dessus le guichet), "Give" : une paire à chacun, les plus anciens d'abord, dans
 --     la limite des paires portées (SkisCents chacun) ;
 --     au râtelier, "Take" : autant de paires que de clients qui attendent leurs skis, moins celles déjà portées, dans
 --     la limite de la portée (`carryMax`, CarryPairs au départ ; un achat l'augmentera plus tard).
+-- - Lot de tampons (18/12) : les clients qui attendaient au 1er coup. Le plus ancien d'abord ; déjà tamponnés, ils
+--   restent au guichet ("Stamped") et passent TOUS ENSEMBLE à "WaitSkis" au dernier coup. Un client arrivé entre-temps
+--   est du lot suivant. Lot abandonné (aucun coup pendant StampLotIdleSeconds : joueur parti, mort, arrêté) : Tick
+--   libère ceux qui sont tamponnés (événement "Release"), les autres attendent toujours leur tampon. Léa qui tamponne
+--   les derniers du lot le finit aussi (LeaStamp). Total payé : le même qu'avant, client par client.
 -- - Lot 3, ordre du créateur (17/12) : 1. le joueur RÉPARE le téléski (boulon) ; 2. l'ordinateur (PC) s'allume ;
 --   3. il y pose la 1re piste verte, offerte ; 4. seulement alors les clients arrivent. Les trois étapes se DÉDUISENT
 --   de l'état existant, lu par le serveur (`Context.repaired`, `Context.slopeOpen`) : rien n'est stocké ici, et un
@@ -24,7 +29,9 @@
 --   ("PcOff"), si la piste est déjà ouverte ("Owned") ou sans assez d'argent ("Funds" : CanBuy, gardé pour les
 --   achats payants à venir). Les règles ne débitent rien : le serveur passe par le chemin de la plaque (PadService),
 --   qui inscrit l'achat avant l'argent. Aucune arrivée tant que la piste n'est pas ouverte (Tick, `arrivalsOpen`).
--- - Anti-répétition : deux appuis sont séparés d'au moins PressMinSeconds ; et chaque client ne paie qu'UNE fois le
+-- - Anti-répétition : deux appuis (skis, PC) sont séparés d'au moins PressMinSeconds. Le tampon n'a pas ce délai (des
+--   clics rapides sont autant de forfaits) : son débit est limité par le seau de la Remote CounterServe
+--   (Types/Network) et par le nombre de clients. Chaque client ne paie qu'UNE fois le
 --   tampon et UNE fois les skis (sa phase avance avant le paiement : un appui en double trouve la phase suivante).
 -- - Tout est état de SESSION (rien de sauvegardé).
 -- Tests : tests/unit/HandsOnStart.spec.
@@ -37,7 +44,7 @@
 --   HandsOnRules.BoltPending(input): boolean                 -- réparation proposée (lu par HeritageCinematic)
 --   HandsOnRules.CanBuy(price, balance, lit, item): (boolean, string?)
 --   Lot 4, Léa : LeaState(served, hired), LeaLevel(steps), LeaStampSeconds(level), LeaTrainPrice(level),
---   CheckHire(input), CheckTrain(input), LeaStamp(state, now, level): (State, ids, cents)
+--   CheckHire(input), CheckTrain(input), LeaStamp(state, now, level): (State, ids, cents, released)
 --   Lot 5, prix du début (tout au PC, dans l'ordre de Config.ShopOrder, puis Léa, puis la verte C) :
 --   ShopOffer(bought, leaLevel), ShopPrice(item), ShopKind(item), ChainDone(bought), Buy(state, item),
 --   StampEach(bought, leaLevel), SkisEach(bought), Advised(mapOffer, teamSelling). Achats de SESSION (State.bought).
@@ -46,6 +53,8 @@
 --   HandsOnRules.Press(state, now, where, context?): (State, Outcome)
 --   HandsOnRules.PcLit(repaired, slopeOpen): boolean / HandsOnRules.PcOffer(slopeOpen): string?
 --   HandsOnRules.Count(state): Counts
+--   HandsOnRules.LotLeft(state): number                     -- coups qui restent dans le lot en cours (0 : aucun lot)
+--   HandsOnRules.StampPitch(step): number                   -- hauteur du « tac » du n-ième coup du lot
 --   HandsOnRules.GroupSize(elapsed): number
 --   HandsOnRules.Where(feet?, stamp, rack, pc?, rack2?, give?, line?): Where  -- place du joueur (studs) : tampon
 --     derrière le comptoir, remise devant les clients (17/12), râtelier, PC ; une seule à la fois
@@ -75,9 +84,10 @@ assert(
 	"[HandsOnRules] la verte C doit être le dernier achat sauvegardé"
 )
 
-export type Phase = "Arriving" | "WaitStamp" | "WaitSkis" | "Leaving"
+export type Phase = "Arriving" | "WaitStamp" | "Stamped" | "WaitSkis" | "Leaving"
 export type Bought = { [string]: boolean }
-export type EventKind = "Arrive" | "Ready" | "Gone"
+-- "Release" : un client tamponné d'un lot abandonné va attendre ses skis (Tick).
+export type EventKind = "Arrive" | "Ready" | "Gone" | "Release"
 export type Event = { kind: EventKind, id: number, slot: number }
 
 export type Customer = {
@@ -85,6 +95,13 @@ export type Customer = {
 	slot: number, -- place dans la file, 1..QueueMax
 	phase: Phase,
 	phaseAt: number, -- heure d'entrée dans la phase
+}
+
+-- Lot de tampons en cours : existe seulement entre son 1er et son dernier coup. Jamais modifié en place.
+export type Lot = {
+	ids: { number }, -- les clients qui attendaient au 1er coup
+	hits: number, -- coups du JOUEUR dans ce lot
+	lastAt: number, -- heure de son dernier coup (délai d'abandon)
 }
 
 export type State = {
@@ -98,6 +115,7 @@ export type State = {
 	paidCents: number, -- total payé dans la session (diagnostic)
 	served: number, -- clients servis en entier dans la session (diagnostic)
 	bought: Bought, -- achats du PC faits dans la session (lot 5) ; jamais modifié en place
+	lot: Lot?, -- lot de tampons commencé, pas fini
 }
 
 -- Ce que le serveur lit ailleurs au moment de l'appui : téléski réparé et piste ouverte (état existant), solde,
@@ -106,7 +124,8 @@ export type Context = { slopeOpen: boolean, balance: number, repaired: boolean?,
 
 export type Stage = "Repair" | "Pc" | "Customers"
 
-export type Counts = { arriving: number, stamp: number, skis: number, leaving: number }
+-- `stamped` : tamponnés qui attendent la fin de leur lot (ni au tampon, ni aux skis).
+export type Counts = { arriving: number, stamp: number, stamped: number, skis: number, leaving: number }
 
 -- `atCounter` : au point « tampon » (derrière le comptoir) ; `atGive` : au point « remise des skis » (devant, près des
 -- clients qui attendent leur paire). Une seule place à la fois.
@@ -115,6 +134,8 @@ export type Where = { atCounter: boolean, atRack: boolean, atPc: boolean?, atGiv
 export type CounterLine = { origin: Vector2, axis: Vector2 }
 
 export type OutcomeKind = "Stamp" | "Take" | "Give" | "Buy" | "None"
+-- "Stamp" : toujours UN client ; `step` = rang du coup dans le lot (1, 2, 3…), `left` = coups qui restent dans ce lot,
+-- `released` = clients qui partent maintenant attendre leurs skis (tout le lot, au dernier coup ; absent avant).
 -- `count` : clients tamponnés, paires prises ou paires données par CET appui ; `ids` : clients concernés.
 -- Refus (kind "None") : "TooSoon" (appui en double), "TooFar", "NoCustomer" (personne ou en marche), "NeedSkis"
 -- (au guichet sans paire), "NotAsked" (au râtelier sans demande), "Carrying" (déjà assez de paires, ou portée pleine),
@@ -127,6 +148,9 @@ export type Outcome = {
 	reason: string?,
 	price: number?,
 	item: string?,
+	step: number?,
+	left: number?,
+	released: { number }?,
 }
 
 export type Places = {
@@ -177,6 +201,7 @@ function HandsOnRules.New(now: number, carryMax: number?): State
 		paidCents = 0,
 		served = 0,
 		bought = {},
+		lot = nil,
 	}
 end
 
@@ -455,12 +480,52 @@ function HandsOnRules.CheckTrain(input: TeamInput): (boolean, string?, number?, 
 	return true, nil, price, level + 1
 end
 
+-- ===== Lot de tampons (décision du créateur du 18/12 : 1 appui = 1 forfait) =====
+
+-- Coups qui restent dans un lot : ses clients qui attendent encore leur tampon.
+local function leftIn(customers: { Customer }, lot: Lot): number
+	local left = 0
+	for _, customer in customers do
+		if customer.phase == "WaitStamp" and table.find(lot.ids, customer.id) then
+			left += 1
+		end
+	end
+	return left
+end
+
+function HandsOnRules.LotLeft(state: State): number
+	return if state.lot then leftIn(state.customers, state.lot) else 0
+end
+
+-- Fin du lot : tous les tamponnés vont attendre leurs skis. `after` est déjà une copie. Rend leurs numéros.
+local function closeLot(after: State, now: number): { number }
+	local released: { number } = {}
+	for i, customer in after.customers do
+		if customer.phase == "Stamped" then
+			local freed = table.clone(customer)
+			freed.phase = "WaitSkis"
+			freed.phaseAt = now
+			after.customers[i] = freed
+			table.insert(released, customer.id)
+		end
+	end
+	after.lot = nil
+	return released
+end
+
+-- Hauteur du « tac » du n-ième coup du lot : 1, puis un peu plus haut à chaque coup, plafonnée. Invalide : 1.
+function HandsOnRules.StampPitch(step: unknown): number
+	local rank = if finite(step) then math.max(math.floor(step :: number), 1) else 1
+	return math.min(1 + (rank - 1) * HandsOnStart.StampPitchStep, HandsOnStart.StampPitchMax)
+end
+
 -- Léa tamponne : chaque client à la fenêtre depuis LeaStampSeconds(level) passe aux skis (StampCents chacun, sans
 -- appui du joueur). Renvoie le MÊME état, aucune id et 0 si personne n'est prêt. Un client n'est payé qu'une fois
 -- (sa phase avance ici, comme à l'appui : le joueur qui tamponne en même temps au 2e poste trouve la phase suivante).
-function HandsOnRules.LeaStamp(state: State, now: number, level: number): (State, { number }, number)
+-- Dernier résultat : les clients que le JOUEUR avait tamponnés et que Léa libère en finissant leur lot (déjà payés).
+function HandsOnRules.LeaStamp(state: State, now: number, level: number): (State, { number }, number, { number })
 	if not finite(now) then
-		return state, {}, 0
+		return state, {}, 0, {}
 	end
 	local delay = HandsOnRules.LeaStampSeconds(level)
 	local after: State? = nil
@@ -477,20 +542,26 @@ function HandsOnRules.LeaStamp(state: State, now: number, level: number): (State
 		end
 	end
 	if after == nil then
-		return state, ids, 0
+		return state, ids, 0, {}
 	end
 	local cents = #ids * HandsOnRules.StampEach(state.bought, level)
 	after.paidCents = state.paidCents + cents
-	return after, ids, cents
+	local released: { number } = {}
+	if after.lot ~= nil and HandsOnRules.LotLeft(after) == 0 then
+		released = closeLot(after, now)
+	end
+	return after, ids, cents, released
 end
 
 function HandsOnRules.Count(state: State): Counts
-	local counts: Counts = { arriving = 0, stamp = 0, skis = 0, leaving = 0 }
+	local counts: Counts = { arriving = 0, stamp = 0, stamped = 0, skis = 0, leaving = 0 }
 	for _, customer in state.customers do
 		if customer.phase == "Arriving" then
 			counts.arriving += 1
 		elseif customer.phase == "WaitStamp" then
 			counts.stamp += 1
+		elseif customer.phase == "Stamped" then
+			counts.stamped += 1
 		elseif customer.phase == "WaitSkis" then
 			counts.skis += 1
 		else
@@ -529,7 +600,7 @@ local function add(after: State, now: number, count: number, events: { Event })
 	end
 end
 
--- Fait avancer ce qui dépend du temps (marches, arrivées). Renvoie le MÊME état (et nil) si rien ne change.
+-- Fait avancer ce qui dépend du temps (marches, lot de tampons abandonné, arrivées). Renvoie le MÊME état (et nil) si rien ne change.
 -- `arrivalsOpen` (faux : aucune arrivée, la piste n'est pas encore ouverte ; absent = vrai).
 function HandsOnRules.Tick(state: State, now: number, arrivalsOpen: boolean?, leaHired: boolean?): (State, { Event }?)
 	if not finite(now) then
@@ -556,6 +627,18 @@ function HandsOnRules.Tick(state: State, now: number, arrivalsOpen: boolean?, le
 			table.remove(edit().customers, i)
 			local event: Event = { kind = "Gone", id = customer.id, slot = customer.slot }
 			table.insert(events, 1, event)
+		end
+	end
+	-- Lot abandonné : plus aucun coup depuis StampLotIdleSeconds. Les tamponnés partent, les autres attendent toujours.
+	local lot = state.lot
+	if lot ~= nil and now - lot.lastAt >= HandsOnStart.StampLotIdleSeconds then
+		local current = edit()
+		local freed = closeLot(current, now)
+		for _, customer in current.customers do
+			if table.find(freed, customer.id) then
+				local event: Event = { kind = "Release", id = customer.id, slot = customer.slot }
+				table.insert(events, event)
+			end
 		end
 	end
 	-- Arrivée due : seulement s'il reste une place (sinon elle attend, et part dès qu'une place se libère).
@@ -586,13 +669,55 @@ local function none(state: State, reason: string): (State, Outcome)
 	return state, { kind = "None", cents = 0, count = 0, ids = {}, reason = reason }
 end
 
+-- Un coup de tampon : UN client, le plus ancien de son lot qui attend encore. Le 1er coup fixe le lot (tous ceux qui
+-- attendent à cet instant) ; le dernier le libère en entier. `after` est déjà une copie.
+local function stampOne(state: State, after: State, now: number, leaLevel: number?): (State, Outcome)
+	local lot = state.lot
+	if lot == nil or leftIn(state.customers, lot) == 0 then
+		local ids: { number } = {}
+		for _, customer in state.customers do
+			if customer.phase == "WaitStamp" then
+				table.insert(ids, customer.id)
+			end
+		end
+		lot = { ids = ids, hits = 0, lastAt = now }
+	end
+	local current = lot :: Lot
+	for i, customer in state.customers do
+		if customer.phase == "WaitStamp" and table.find(current.ids, customer.id) then
+			local stamped = table.clone(customer)
+			stamped.phase = "Stamped"
+			stamped.phaseAt = now
+			after.customers[i] = stamped
+			local cents = HandsOnRules.StampEach(state.bought, leaLevel)
+			local step = current.hits + 1
+			after.paidCents = state.paidCents + cents
+			after.lot = { ids = current.ids, hits = step, lastAt = now }
+			local left = HandsOnRules.LotLeft(after)
+			local released: { number }? = if left == 0 then closeLot(after, now) else nil
+			return after,
+				{
+					kind = "Stamp",
+					cents = cents,
+					count = 1,
+					ids = { customer.id },
+					step = step,
+					left = left,
+					released = released,
+				}
+		end
+	end
+	return none(after, if HandsOnRules.Count(state).skis > 0 then "NeedSkis" else "NoCustomer")
+end
+
 -- Un appui du joueur. `where` vient du SERVEUR (HandsOnRules.Where sur la position qu'il voit).
 function HandsOnRules.Press(state: State, now: number, where: Where, context: Context?): (State, Outcome)
 	if not finite(now) then
 		return none(state, "TooSoon")
 	end
+	-- Le tampon n'attend pas : chaque clic rapide est un forfait de plus (débit limité par le seau de la Remote).
 	local last = state.lastPressAt
-	if last ~= nil and now - last < HandsOnStart.PressMinSeconds then
+	if not where.atCounter and last ~= nil and now - last < HandsOnStart.PressMinSeconds then
 		return none(state, "TooSoon")
 	end
 	if not where.atCounter and not where.atRack and not where.atPc and where.atGive ~= true then
@@ -623,40 +748,32 @@ function HandsOnRules.Press(state: State, now: number, where: Where, context: Co
 		after.carrying = state.carrying + take
 		return after, { kind = "Take", cents = 0, count = take, ids = {} }
 	end
-	-- Devant les clients qui attendent leurs skis : donner (les plus anciens d'abord). Au comptoir : tamponner tout le
-	-- monde. Jamais l'un à la place de l'autre.
-	local giving = where.atGive == true
-	if giving and (state.carrying <= 0 or counts.skis == 0) then
+	-- Au comptoir : tamponner UN client. Devant les clients qui attendent leurs skis : donner une paire à chacun, les plus
+	-- anciens d'abord. Jamais l'un à la place de l'autre.
+	if where.atGive ~= true then
+		return stampOne(state, after, now, if context then context.leaLevel else nil)
+	end
+	if state.carrying <= 0 or counts.skis == 0 then
 		return none(after, if counts.skis > 0 then "NeedSkis" else "NoCustomer")
 	end
-	local wanted: Phase = if giving then "WaitSkis" else "WaitStamp"
-	local limit = if giving then state.carrying else math.huge
 	local ids: { number } = {}
 	for i, customer in state.customers do
-		if #ids >= limit then
+		if #ids >= state.carrying then
 			break
 		end
-		if customer.phase == wanted then
+		if customer.phase == "WaitSkis" then
 			local served = table.clone(customer)
-			served.phase = if giving then "Leaving" else "WaitSkis"
+			served.phase = "Leaving"
 			served.phaseAt = now
 			after.customers[i] = served
 			table.insert(ids, customer.id)
 		end
 	end
-	if #ids == 0 then
-		return none(after, if counts.skis > 0 then "NeedSkis" else "NoCustomer")
-	end
-	local each = if giving
-		then HandsOnRules.SkisEach(state.bought)
-		else HandsOnRules.StampEach(state.bought, if context then context.leaLevel else nil)
-	local cents = #ids * each
-	if giving then
-		after.carrying = state.carrying - #ids
-		after.served = state.served + #ids
-	end
+	local cents = #ids * HandsOnRules.SkisEach(state.bought)
+	after.carrying = state.carrying - #ids
+	after.served = state.served + #ids
 	after.paidCents = state.paidCents + cents
-	return after, { kind = if giving then "Give" else "Stamp", cents = cents, count = #ids, ids = ids }
+	return after, { kind = "Give", cents = cents, count = #ids, ids = ids }
 end
 
 -- Places du joueur : `feet` = personnage dans le plan local (studs), nil = position inconnue ou pas fiable.

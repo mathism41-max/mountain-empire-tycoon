@@ -9,6 +9,10 @@
 --   Devant le PC allumé (lot 3) : « Ouvrir », qui ouvre son écran (Controllers/HandsOnPcController) sans rien envoyer.
 --   Activate renvoie l'intention CounterServe déjà existante (aucune donnée ; le serveur relit la place et la phase,
 --   et ignore un appui en double). Interrupteur allumé, l'ancienne invite du guichet n'est plus proposée (UI/Refonte).
+-- - Tampon (décision du créateur du 18/12) : 1 appui = 1 forfait. L'invite dit combien de forfaits attendent, le nombre
+--   descend à chaque coup. Le son de tampon déjà en place monte un peu à chaque coup du lot (HandsOnRules.StampPitch) et
+--   repart de 1 au lot suivant ; un pop et des billets par coup ; le bruit de caisse seulement au dernier. Les clics
+--   rapides partent tous au serveur, sans attendre la scène ni la vue.
 -- - Textes provisoires du lot 1 (8 mots au plus), ici et non dans UI/Strings tant que la boucle n'est pas validée.
 -- - « Réduire les mouvements » (Feedback.VisualOptions) : le « +€ » reste en place et s'efface seulement.
 -- - Finition du 17/12 (rendu seulement) : à chaque paiement, des billets verts partent des clients vers le compteur
@@ -71,6 +75,8 @@ local TEXT = table.freeze({
 	Pc = "Ouvrir",
 	NoCustomer = "Personne au comptoir",
 	NeedSkis = "Va chercher les skis",
+	OnePass = "1 forfait",
+	Passes = "%d forfaits",
 })
 
 export type Offer = {
@@ -163,6 +169,32 @@ local REGISTER_VOLUME = 0.45 -- bruit de caisse, en retrait derrière les pops
 local HIRE_QUIET_SECONDS = 2.5
 local hireQuietUntil = 0
 
+-- Un coup de tampon (plusieurs si deux appuis arrivent dans la même image) : à chaque frappe, le « tac » un peu plus
+-- haut que le précédent, puis le pop et les billets de CE client. Instants : HandsOnCameraController.StampPlan.
+local function onStamp(seq: number, cents: number)
+	local plan, first = HandsOnCameraController.StampPlan(seq)
+	local finished = not plan.open
+	for step = first, #plan.hits do
+		local wait = math.max(plan.hits[step] - os.clock(), 0)
+		task.delay(wait, function()
+			if Feedback.ToneReady("HandsStamp") then
+				Feedback.PlayTone("HandsStamp", nil, HandsOnRules.StampPitch(step))
+			end
+		end)
+		task.delay(wait + PAY_AFTER_STAMP, function()
+			if not isOn() then
+				return
+			end
+			local pops = HandsOnRules.PopPlan(step)
+			Feedback.Play("Serve", { pitch = pops[#pops].pitch, sound = "HandsPayPop" })
+			if finished and step == #plan.hits then
+				Feedback.PlayTone("Serve", REGISTER_VOLUME) -- bruit de caisse, en retrait : une fois, lot fini
+			end
+			flyBills(cents)
+		end)
+	end
+end
+
 local function onPaid()
 	local seq = player:GetAttribute(ATTR_PAID_SEQ)
 	if typeof(seq) ~= "number" then
@@ -170,39 +202,33 @@ local function onPaid()
 		return
 	end
 	if seq > lastSeq then
-		-- Coup de tampon du joueur : sons, billets et pops partent À LA FRAPPE du tampon de la scène (instants donnés
-		-- par la caméra, HandsOnCameraController.StampPlan). Remise des skis et Léa : tout de suite.
+		-- Coup de tampon du joueur : son, billets et pop partent À LA FRAPPE du tampon de la scène. Remise des skis et
+		-- Léa : tout de suite.
 		local kind = player:GetAttribute(ATTR_PAID_KIND)
 		local count, cents = number(ATTR_PAID_COUNT), number(ATTR_PAID_CENTS)
-		local wait = 0
 		if kind == "Stamp" then
-			wait = math.max(HandsOnCameraController.StampPlan(seq).impactAt - os.clock(), 0)
-			task.delay(wait, function()
-				if Feedback.ToneReady("HandsStamp") then
-					Feedback.PlayTone("HandsStamp")
+			onStamp(seq, cents)
+		else
+			-- Un pop par client payé, en rafale, de plus en plus aigu ; vibration légère (réglages du joueur). Pas de pop
+			-- de Léa juste après son embauche : le « ka-ching » de l'achat reste seul.
+			local quiet = kind == "Lea" and os.clock() < hireQuietUntil
+			task.defer(function()
+				if not isOn() then
+					return
 				end
+				if not quiet then
+					for _, pop in HandsOnRules.PopPlan(count) do
+						task.delay(pop.delay, Feedback.Play, "Serve", { pitch = pop.pitch, sound = "HandsPayPop" })
+					end
+					-- Petit bruit de caisse avec le pop (demande du créateur, 17/12) : une fois par paiement du joueur,
+					-- en retrait. Pas pour Léa (elle encaisse sans arrêt).
+					if kind ~= "Lea" then
+						Feedback.PlayTone("Serve", REGISTER_VOLUME)
+					end
+				end
+				flyBills(cents)
 			end)
-			wait += PAY_AFTER_STAMP
 		end
-		-- Un pop par client payé, en rafale, de plus en plus aigu ; vibration légère (réglages du joueur). Pas de pop
-		-- de Léa juste après son embauche : le « ka-ching » de l'achat reste seul.
-		local quiet = kind == "Lea" and os.clock() < hireQuietUntil
-		task.delay(wait, function()
-			if not isOn() then
-				return
-			end
-			if not quiet then
-				for _, pop in HandsOnRules.PopPlan(count) do
-					task.delay(pop.delay, Feedback.Play, "Serve", { pitch = pop.pitch, sound = "HandsPayPop" })
-				end
-				-- Petit bruit de caisse avec le pop (demande du créateur, 17/12) : une fois par paiement du joueur,
-				-- en retrait. Pas pour Léa (elle encaisse sans arrêt).
-				if kind ~= "Lea" then
-					Feedback.PlayTone("Serve", REGISTER_VOLUME)
-				end
-			end
-			flyBills(cents)
-		end)
 	end
 	lastSeq = seq
 end
@@ -286,6 +312,10 @@ function HandsOnController.GetOffer(): Offer?
 	local detail: string? = nil
 	if not offer.ready then
 		detail = if offer.action == "Give" then TEXT.NeedSkis else TEXT.NoCustomer
+	elseif offer.action == "Stamp" then
+		-- Combien de forfaits attendent (le nombre du serveur) : il descend d'un à chaque coup.
+		local left = number(ATTR_STAMP)
+		detail = if left == 1 then TEXT.OnePass else string.format(TEXT.Passes, left)
 	end
 	-- « Tamponner » : sur le plateau du comptoir, face au client. « Donner » : sur le groupe de clients qui attendent.
 	local tray = ownAnchor(TRAY_TAG)

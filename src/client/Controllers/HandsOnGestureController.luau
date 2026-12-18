@@ -12,9 +12,11 @@
 --   main à l'écran. Le forfait de l'Art (Config Models.Pass, taille StampProps.PassScale) glisse du côté client vers
 --   le milieu du plateau (ancre HandsOnTray du serveur) ; le tampon posé sur son encreur (modèle du serveur, tag
 --   HandsOnStampTool) se lève, s'abat (écrasement, petit choc, quelques étoiles), laisse une trace d'encre rouge ;
---   le forfait repart vers le client, qui lève le pouce à la frappe. Plusieurs clients : forfaits en éventail (3 au
---   plus), une seule frappe. Courbes : HandsOnPoses.StampScene ; instants : HandsOnCameraController.StampPlan (la
---   scène part quand le joueur est en place et que la vue du comptoir est posée). Le geste des bras par le code
+--   le forfait repart vers le client, qui lève le pouce à la frappe. Plusieurs clients (18/12 : 1 appui = 1 forfait) :
+--   chaque appui pose UN forfait de plus sur la pile en éventail et le frappe ; la pile reste sur le comptoir jusqu'au
+--   dernier coup du lot, puis repart d'un coup, et les clients lèvent le pouce ensemble. Courbes : HandsOnPoses.
+--   StampLot ; instants : HandsOnCameraController.CurrentPlan, relu à chaque image (un clic rapide ajoute sa frappe
+--   sans couper celle d'avant ; la scène part quand le joueur est en place et que la vue du comptoir est posée). Le geste des bras par le code
 --   (HandsOnPoses.Stamp) est joué en même temps : on le voit en vue normale ; dans la vue du comptoir le
 --   personnage est caché pour le joueur. Animations.PlayerHandover vaut 0.
 --   Tout cela est LOCAL (le temps du geste) : les autres joueurs voient le tampon posé, les skis (serveur) et les
@@ -59,7 +61,7 @@ local ATTR_ON = "HandsOn"
 local ATTR_CARRY = "HandsOnCarry"
 local ATTR_PAID_SEQ = "HandsOnPaidSeq"
 local ATTR_PAID_KIND = "HandsOnPaidKind"
-local ATTR_PAID_COUNT = "HandsOnPaidCount"
+local ATTR_LOT_LEFT = "HandsOnLotLeft" -- coups qui restent dans le lot de tampons
 local ATTR_CAMERA = "HandsOnCamera"
 local ATTR_HOLD = "HandsOnViewHold" -- essai MET_Debug « HandsOnView »
 local CUSTOMER_TAG = "HandsOnCustomer"
@@ -74,8 +76,9 @@ local FAR_STUDS = 140 -- au-delà : aucun geste de client
 local CARRY_BLEND = 6 -- /s : le bras prend (ou rend) la pose de port en ≈ 0,2 s
 local STAMP_TOOL_TAG = "HandsOnStampTool" -- le tampon posé sur le comptoir (modèle, attribut Bottom)
 local TOOL_TILT = math.rad(-14)
-local FAN_MAX = 3 -- forfaits montrés au plus (un tampon pour tous)
-local FAN_TURN = math.rad(16)
+local FAN_MAX = HandsOnStart.QueueMax -- forfaits montrés au plus : un par client du lot
+local FAN_TURN = math.rad(16) -- d'un forfait au suivant…
+local FAN_SPREAD = math.rad(32) -- … et de bout en bout au plus
 local INK_TURN = math.rad(-12) -- la marque est un peu de travers, comme un vrai coup de tampon
 local SHAKE_STUDS = 0.05
 local INK = Color3.fromHex("C0392B")
@@ -114,7 +117,8 @@ local connection: RBXScriptConnection? = nil
 local playerRig: Rig? = nil
 local customers: { [Model]: Customer } = {}
 local lastSeq = 0
-local stampAt: number? = nil
+local stamping = false -- la scène d'un lot de tampons est en cours (instants : HandsOnCameraController.CurrentPlan)
+local armsAt: number? = nil -- début du geste des bras par le code (nil : aucun)
 local stampedAt = -math.huge -- os.clock() du dernier coup de tampon du joueur
 local stampImpactAt = 0
 local holding = false -- objets posés pour la vue figée du studio
@@ -127,22 +131,27 @@ local function tune(key: string): number
 	return HandsOnCameraRules.Value(key, player:GetAttribute(HandsOnCameraRules.TuneAttribute(key)))
 end
 
+-- Un forfait de la pile : son modèle, sa place au milieu du plateau, et la marque « VALIDÉ » de SON cadre.
+type LaidPass = {
+	model: Model?,
+	rest: CFrame,
+	mark: GuiObject?,
+	markScale: UIScale?,
+	hitAt: Vector3, -- là où le tampon le frappe (milieu du cadre)
+}
+
 type Props = {
 	holder: Model, -- forfaits et encre (rangés sous la caméra : locaux)
-	passes: { Model },
-	rests: { CFrame }, -- place de chaque forfait au milieu du plateau
+	passes: { LaidPass }, -- un par client du lot, du dessous au dessus
 	ink: BasePart?, -- repère invisible au milieu du cadre du tampon (étoiles de la frappe)
-	inkRest: CFrame,
-	mark: GuiObject?, -- la marque « VALIDÉ » imprimée dans le cadre du forfait du dessus
-	markScale: UIScale?,
 	facing: Vector3, -- de l'employé vers le client
 	tool: Model?, -- le tampon posé sur le comptoir (Services/HandsOnService, tag HandsOnStampTool)
 	toolRest: CFrame,
-	toolHit: Vector3, -- place du tampon posé sur le forfait
+	toolUp: Vector3, -- du forfait au pivot du tampon posé dessus
 	base: BasePart?, -- pied du tampon (il s'écrase à la frappe)
 	baseSize: Vector3,
 	sparks: ParticleEmitter?,
-	hit: boolean,
+	struck: number, -- frappes déjà montrées
 }
 local props: Props? = nil
 
@@ -545,8 +554,9 @@ local function printFace(pass: Model, base: CFrame): (Vector3?, GuiObject?, UISc
 	return at, mark, scale
 end
 
--- Monte la scène : `count` forfaits (3 au plus à l'écran) en éventail au milieu du plateau, la trace d'encre sur
--- celui du dessus, le tampon du comptoir prêt à frapper. Sans plateau connu : rien.
+-- Monte la scène : `count` forfaits (un par client du lot) en éventail au milieu du plateau, chacun avec sa face
+-- imprimée et sa marque, le tampon du comptoir prêt à frapper. Ils sont cachés jusqu'à leur coup (stepProps). Sans
+-- plateau connu : rien.
 local function buildProps(count: number)
 	clearProps()
 	local tray = ownTray()
@@ -560,43 +570,37 @@ local function buildProps(count: number)
 	local built: Props = {
 		holder = holder,
 		passes = {},
-		rests = {},
 		ink = nil,
-		inkRest = CFrame.identity,
-		mark = nil,
-		markScale = nil,
 		facing = facing,
 		tool = nil,
 		toolRest = CFrame.identity,
-		toolHit = Vector3.zero,
+		toolUp = Vector3.zero,
 		base = nil,
 		baseSize = Vector3.one,
 		sparks = nil,
-		hit = false,
+		struck = 0,
 	}
 	local center = tray.Position + facing * tune("PassFrontStuds")
 	local top = center
 	local wide = 0.9
 	local shown = math.clamp(count, 1, FAN_MAX)
-	local boxAt: Vector3? = nil
+	local fan = if shown > 1 then math.min(FAN_TURN, FAN_SPREAD / (shown - 1)) else 0
 	for index = 1, shown do
-		local turn = (index - (shown + 1) / 2) * FAN_TURN
+		local turn = (index - (shown + 1) / 2) * fan
 		local base = CFrame.lookAt(top, top + facing) * CFrame.Angles(0, turn, 0)
 		local pass, thin, width = layPass(holder, base)
-		if pass then
-			-- Chaque forfait a sa face imprimée ; la marque du tampon va sur celui du dessus.
-			local at, mark, scale = printFace(pass, base)
-			if at then
-				boxAt, built.mark, built.markScale = at, mark, scale
-			end
-			table.insert(built.passes, pass)
-			table.insert(built.rests, pass:GetPivot())
-		end
 		top += Vector3.new(0, thin, 0)
 		wide = width
+		-- Le tampon frappe DANS le cadre de chaque forfait (sans face imprimée : au milieu du forfait).
+		local laid: LaidPass = { model = pass, rest = CFrame.identity, mark = nil, markScale = nil, hitAt = top }
+		if pass then
+			local at, mark, scale = printFace(pass, base)
+			laid.hitAt, laid.mark, laid.markScale = at or top, mark, scale
+			laid.rest = pass:GetPivot()
+		end
+		built.passes[index] = laid
 	end
-	-- Le tampon frappe DANS le cadre du forfait du dessus (sans face imprimée : au milieu du forfait).
-	local hitAt = boxAt or top
+	local hitAt = built.passes[1].hitAt
 	local ink = Instance.new("Part")
 	ink.Name = "Ink"
 	ink.Size = Vector3.new(wide * 0.2, 0.02, wide * 0.2)
@@ -604,7 +608,7 @@ local function buildProps(count: number)
 	ink.Transparency = 1
 	placed(ink)
 	ink.Parent = holder
-	built.ink, built.inkRest = ink, ink.CFrame
+	built.ink = ink
 	-- Petit choc à la frappe : quelques étoiles (aucune en « Réduire les mouvements »).
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Enabled = false
@@ -626,25 +630,38 @@ local function buildProps(count: number)
 		local bottom = tool:GetAttribute("Bottom")
 		built.tool, built.toolRest = tool, tool:GetPivot()
 		built.base, built.baseSize = base, base.Size
-		built.toolHit = hitAt + Vector3.new(0, if typeof(bottom) == "number" then bottom else base.Size.Y / 2, 0)
+		built.toolUp = Vector3.new(0, if typeof(bottom) == "number" then bottom else base.Size.Y / 2, 0)
 	end
 	holder.Parent = Workspace.CurrentCamera or Workspace
 	props = built
 end
 
--- Une image de la scène (t : secondes depuis son début ; négatif : pas encore commencée).
-local function stepProps(t: number, reduced: boolean)
+-- Une image de la scène (Utilities/HandsOnPoses.StampLot).
+local function stepProps(scene: HandsOnPoses.LotScene, reduced: boolean)
 	local current = props
 	if current == nil then
 		return
 	end
-	local scene = HandsOnPoses.StampScene(math.max(t, 0))
-	-- Le forfait arrive du côté client, reste au milieu pour la frappe, puis repart vers le client.
-	local away = current.facing * (tune("PassSlideStuds") * ((1 - scene.slide) + scene.leave))
 	local shake = if reduced then Vector3.zero else Vector3.new(0, -SHAKE_STUDS * scene.shake, 0)
-	local hidden = t < 0
-	for index, pass in current.passes do
-		pass:PivotTo(current.rests[index] + away + shake)
+	for index, laid in current.passes do
+		local state = scene.passes[index]
+		local slide = if state then state.slide else 0
+		local mark, markScale = laid.mark, laid.markScale
+		if mark and markScale then
+			-- Rebond léger (Back Out) : la marque dépasse sa taille puis s'y pose.
+			local a = if state then state.ink else 0
+			mark.Visible = a > 0.02
+			local pop = if reduced then 1 else math.max((1 + 2.2 * (1 - a) * a) * math.min(1, a * 2.5), 0.05)
+			markScale.Scale = pop * tune("MarkScale")
+		end
+		local pass = laid.model
+		if pass == nil then
+			continue
+		end
+		-- Chaque forfait arrive du côté client à SON coup, reste sur la pile, et tous repartent ensemble.
+		local away = current.facing * (tune("PassSlideStuds") * ((1 - slide) + scene.leave))
+		pass:PivotTo(laid.rest + away + shake)
+		local hidden = slide <= 0
 		if hidden ~= (pass:GetAttribute("Hidden") == true) then
 			pass:SetAttribute("Hidden", hidden)
 			for _, item in pass:GetDescendants() do
@@ -656,34 +673,28 @@ local function stepProps(t: number, reduced: boolean)
 			end
 		end
 	end
-	local ink = current.ink
-	if ink then
-		ink.CFrame = current.inkRest + away + shake
-	end
-	local mark, markScale = current.mark, current.markScale
-	if mark and markScale then
-		-- Rebond léger (Back Out) : la marque dépasse sa taille puis s'y pose.
-		local a = scene.ink
-		mark.Visible = a > 0.02
-		local pop = if reduced then 1 else math.max((1 + 2.2 * (1 - a) * a) * math.min(1, a * 2.5), 0.05)
-		markScale.Scale = pop * tune("MarkScale")
-	end
+	-- Point visé : le cadre du forfait de ce coup ; d'un coup au suivant, le tampon passe de l'un à l'autre.
+	local last = #current.passes
+	local from = current.passes[math.clamp(math.floor(scene.aim), 1, last)].hitAt
+	local to = current.passes[math.clamp(math.ceil(scene.aim), 1, last)].hitAt
+	local hitAt = from:Lerp(to, scene.aim % 1)
 	local tool, base = current.tool, current.base
 	if tool and base and tool.Parent ~= nil then
 		local rest = current.toolRest
 		local squash = if reduced then 1 else scene.squash
 		local wide = 1 / math.sqrt(math.max(squash, 0.3))
 		base.Size = Vector3.new(current.baseSize.X * wide, current.baseSize.Y * squash, current.baseSize.Z * wide)
-		local at = rest.Position:Lerp(current.toolHit, scene.reach)
+		local at = rest.Position:Lerp(hitAt + current.toolUp, scene.reach)
 			+ Vector3.new(0, tune("LiftStuds") * scene.lift - current.baseSize.Y * (1 - squash) / 2, 0)
 		-- Le tampon penche un peu en se levant (anticipation), droit à la frappe.
 		local tilt = if reduced then 0 else TOOL_TILT * scene.lift
 		tool:PivotTo(rest.Rotation * CFrame.Angles(tilt, 0, 0) + at)
 	end
-	if scene.hit and not current.hit then
-		current.hit = true
-		local sparks = current.sparks
-		if sparks and not reduced then
+	if scene.struck > current.struck then
+		current.struck = scene.struck
+		local ink, sparks = current.ink, current.sparks
+		if ink and sparks and not reduced then
+			ink.CFrame = ink.CFrame.Rotation + current.passes[math.clamp(scene.struck, 1, last)].hitAt
 			sparks:Emit(8)
 		end
 	end
@@ -717,7 +728,7 @@ local function stepPlayer(now: number, dt: number, reduced: boolean): boolean
 	local rig = rigOfPlayer()
 	if rig == nil then
 		-- Plus de personnage : rien ne reste posé sur le comptoir.
-		stampAt = nil
+		stamping, armsAt = false, nil
 		holding = false
 		clearProps()
 		return false
@@ -743,32 +754,45 @@ local function stepPlayer(now: number, dt: number, reduced: boolean): boolean
 
 	-- Essai du studio (MET_Debug « HandsOnView ») : vue figée, objets figés juste avant la frappe (tampon levé
 	-- au-dessus du forfait), reconstruits à chaque réglage.
-	if stampAt == nil and player:GetAttribute(ATTR_HOLD) == true and player:GetAttribute(ATTR_ON) == true then
+	if not stamping and player:GetAttribute(ATTR_HOLD) == true and player:GetAttribute(ATTR_ON) == true then
 		busy = true
 		if props == nil or holdDirty then
 			holdDirty = false
 			buildProps(1)
 		end
-		stepProps(HandsOnPoses.StampSceneImpact - 0.08, true)
+		stepProps(
+			HandsOnPoses.StampLot(HandsOnPoses.StampSceneImpact - 0.08, 0, { HandsOnPoses.StampSceneImpact }),
+			true
+		)
 		holding = true
-	elseif holding and stampAt == nil then
+	elseif holding and not stamping then
 		holding = false
 		clearProps()
 	end
 
-	-- Coup de tampon : la scène des objets du comptoir, et le geste des bras par le code (vu en vue normale).
-	local stampStart = stampAt
-	if stampStart then
-		local t = now - stampStart
+	-- Lot de tampons : la scène des objets du comptoir, jusqu'au départ de la pile. Le plan est relu à chaque image :
+	-- un appui de plus y ajoute sa frappe, la fin du lot y met le départ.
+	if stamping then
+		local plan = HandsOnCameraController.CurrentPlan()
+		if plan and now < plan.backAt then
+			busy = true
+			stepProps(HandsOnPoses.StampLot(now, plan.sceneAt, plan.hits, plan.leaveAt), reduced)
+		else
+			stamping = false
+			clearProps()
+		end
+	end
+	-- … et le geste des bras par le code (vu en vue normale).
+	local armsStart = armsAt
+	if armsStart then
+		local t = now - armsStart
 		if t < HandsOnPoses.StampSceneSeconds then
 			busy = true
 			if t >= 0 then
 				addPose(wanted, HandsOnPoses.Stamp(t * STAMP_POSE_RATE, reduced), stampArms, true)
 			end
-			stepProps(t, reduced)
 		else
-			stampAt = nil
-			clearProps()
+			armsAt = nil
 		end
 	end
 
@@ -867,7 +891,7 @@ local function stepCustomer(model: Model, customer: Customer, now: number, reduc
 		end
 		-- Il attend (son tampon ou ses skis) : bras le long du corps, par-dessus l'animation de repos qui garde le
 		-- reste du corps vivant (bras écartés « comme des poupées », captures du studio du 17/12).
-		if customer.phase == "WaitSkis" or customer.phase == "WaitStamp" then
+		if customer.phase == "WaitSkis" or customer.phase == "WaitStamp" or customer.phase == "Stamped" then
 			busy = true
 			local still = HandsOnPoses.Transforms(HandsOnPoses.Rest)
 			for name in ARM_JOINTS do
@@ -886,7 +910,7 @@ local function stepCustomer(model: Model, customer: Customer, now: number, reduc
 	end
 	apply(rig, wanted)
 	-- Un client qui attend sera peut-être impatient plus tard : la boucle reste en vie tant qu'il y en a un.
-	return busy or customer.phase == "WaitStamp" or customer.phase == "WaitSkis"
+	return busy or customer.phase == "WaitStamp" or customer.phase == "Stamped" or customer.phase == "WaitSkis"
 end
 
 local function step(dt: number)
@@ -921,7 +945,12 @@ local function onPhase(model: Model)
 		return
 	end
 	local now = os.clock()
-	if customer.phase == "WaitStamp" and phase == "WaitSkis" then
+	if customer.phase == "Stamped" and phase == "WaitSkis" then
+		-- Tamponné par le joueur, son lot est fini : tous lèvent le pouce ensemble, à la dernière frappe si elle n'est
+		-- pas encore tombée.
+		customer.gesture = "Happy"
+		customer.gestureAt = math.max(now, if now - stampedAt < STAMP_PAIR_SECONDS then stampImpactAt else 0)
+	elseif customer.phase == "WaitStamp" and phase == "WaitSkis" then
 		if now - stampedAt < STAMP_PAIR_SECONDS then
 			-- Tamponné par le joueur : il lève le pouce à la frappe (on le voit en face, de la vue du comptoir).
 			customer.gesture = "Happy"
@@ -978,8 +1007,9 @@ local function onPaid()
 		return
 	end
 	if kind == "Stamp" then
-		-- Instants donnés par la caméra (vue du comptoir ou non) : la scène part quand le joueur est en place.
-		local plan = HandsOnCameraController.StampPlan(seq)
+		-- Instants donnés par la caméra (vue du comptoir ou non) : la scène part quand le joueur est en place ; un coup
+		-- de plus dans le même lot (`first` > 1) s'ajoute à la scène en cours.
+		local plan, first = HandsOnCameraController.StampPlan(seq)
 		-- Piste publiée du coup de tampon (Player_StampPass) ; sinon le geste par code. PlayerHandover vaut 0 (main
 		-- contraire à celle de l'Art) : jamais jouée aujourd'hui.
 		local full = playTrack(rig, "PlayerStamp", false)
@@ -987,20 +1017,33 @@ local function onPaid()
 			then playTrack(rig, "PlayerHandover", false, HandsOnStart.PlayerHandoverSpeed)
 			else nil
 		stampArms = full == nil and handover == nil
-		stampAt = plan.sceneAt
-		-- Les clients qu'on vient de tamponner (leur phase arrive juste avant ou juste après ce signal) lèvent le
-		-- pouce à la frappe.
+		-- Clics rapides : le geste des bras en cours va au bout (le relancer à chaque clic le couperait avant sa frappe).
+		local arms = armsAt
+		if first == 1 then
+			armsAt = plan.sceneAt
+		elseif arms == nil or os.clock() >= arms + HandsOnPoses.StampSceneSeconds then
+			armsAt = os.clock()
+		end
+		-- Le client tamponné par le dernier coup du lot (sa phase arrive juste avant ou juste après ce signal) lève le
+		-- pouce à la frappe, avec ceux du lot.
 		stampedAt, stampImpactAt = os.clock(), plan.impactAt
 		for _, customer in customers do
-			if customer.gesture == "Point" and stampedAt - customer.gestureAt < STAMP_PAIR_SECONDS then
+			local recent = not plan.open and stampedAt - customer.gestureAt < STAMP_PAIR_SECONDS
+			if
+				recent
+				and (customer.gesture == "Point" or (customer.gesture == "Happy" and customer.phase == "WaitSkis"))
+			then
 				customer.gesture = "Happy"
 				customer.gestureAt = plan.impactAt
 			end
 		end
 		if player:GetAttribute(ATTR_CAMERA) ~= "A" then -- l'essai « A » a ses propres objets
-			local count = player:GetAttribute(ATTR_PAID_COUNT)
-			buildProps(if typeof(count) == "number" and count == count then count else 1)
-			stepProps(os.clock() - plan.sceneAt, false)
+			if first == 1 or props == nil then
+				local left = player:GetAttribute(ATTR_LOT_LEFT)
+				buildProps(#plan.hits + (if typeof(left) == "number" and left == left then left else 0))
+			end
+			stamping = true
+			stepProps(HandsOnPoses.StampLot(os.clock(), plan.sceneAt, plan.hits, plan.leaveAt), false)
 		end
 	elseif kind == "Give" then
 		if playTrack(rig, "PlayerGive", false) == nil then
