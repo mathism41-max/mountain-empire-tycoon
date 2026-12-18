@@ -907,6 +907,7 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	end
 	local walkFrom = meet * CFrame.new(0, 0, CFG.WalkDistance)
 	placeWalker(walkFrom)
+	MarcelWrench.Preload()
 	local key = MarcelWrench.New(Props.Folder(), CFG.KeyScale)
 	key.model.Parent = nil
 
@@ -925,6 +926,8 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	-- Musique et sons : emplacements de la Config, id vide = rien n'est créé.
 	local music: Sound? = if CFG.Music.id ~= "" then newSound(MUSIC_NAME, CFG.Music.id, false) else nil
 	local musicVolume = CFG.Music.volume * audioFactor("music")
+	-- Petits bruits sous le piano : une seule piste, calée sur l'image comme la musique (réglage « Ambiance »).
+	local bed: Sound? = if CFG.Bed.id ~= "" then newSound(SOUND_PREFIX .. "Bed", CFG.Bed.id, false) else nil
 	type Voice = { name: string, slot: HandsOnOpening.SoundSlot, sound: Sound, volume: number, nextTime: number }
 	local voices: { Voice } = {}
 	for name, slot in CFG.Sounds do
@@ -958,6 +961,11 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 			track.Volume = musicVolume
 			track:Play()
 			print(string.format("[HandsOn] ouverture : musique de scène lancée à %.2f s", t))
+		end
+		if bed and bed.IsLoaded and once("Bed") then
+			bed.TimePosition = math.max(t, 0)
+			bed.Volume = CFG.Bed.volume * audioFactor("ambience")
+			bed:Play()
 		end
 		for _, voice in voices do
 			local envelope, times = voice.slot.envelope, voice.slot.times
@@ -1187,8 +1195,14 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		for _, voice in voices do
 			fadeAndDestroy(voice.sound)
 		end
+		fadeAndDestroy(bed)
+		-- Créateur (18/12) : quand le joueur reprend la main, le même thème continue et baisse peu à peu jusqu'au fond.
+		if MusicController.PlayTheme(CFG.Theme) then
+			MusicController.Release(MUSIC_HOLD, CFG.Theme.fadeIn)
+			musicLeft = 0
+		end
 		task.delay(musicLeft, function()
-			if plays == playId then
+			if plays == playId and CFG.Theme.id == "" then
 				print(
 					string.format("[HandsOn] ouverture : musique du jeu reprend (fondu de %.1f s)", CFG.GameMusicFade)
 				)

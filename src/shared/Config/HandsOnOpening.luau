@@ -101,6 +101,10 @@ export type Beats = {
 -- Phrase à l'écran : clé de Strings.Cinematic.HandsOnOpening ; `from` -> `to` fondus compris (PhraseFade).
 export type Phrase = { key: string, from: number, to: number, bubble: boolean }
 
+-- Thème du début du jeu, version longue en boucle (id vide = la musique habituelle) : il entre en `fadeIn` s au volume
+-- `from`, puis baisse en `settle` s jusqu'à `volume` ; après `seconds`, fondu vers la musique habituelle.
+export type Theme = { id: string, from: number, volume: number, fadeIn: number, settle: number, seconds: number }
+
 -- Emplacement de son (id vide = silence, rien n'est créé). Son tenu : `envelope` = { instant, part du volume } (linéaire
 -- entre les points), en boucle. Son ponctuel : `times` = instants où il part.
 export type SoundSlot = {
@@ -227,6 +231,8 @@ export type HandsOnOpeningConfig = {
 	-- Musique de la scène : UNE piste calée sur toute la durée, lancée à 0 (id vide = aucune). Fondu de `fadeOut` s à la
 	-- fin (il continue après la dernière image, puis la musique du jeu revient), de `skipFade` s si la scène est passée.
 	Music: { id: string, volume: number, fadeOut: number, skipFade: number },
+	Bed: { id: string, volume: number }, -- petits bruits (station, souffle, nuit, pas, clé) en une piste, sous le piano
+	Theme: Theme, -- thème du piano, en boucle après la scène
 	-- Sons sous la musique, très bas ; seul KeyJingle ressort un peu. Ids vides tant que le créateur n'a pas choisi.
 	Sounds: { [string]: SoundSlot },
 	Beats: Beats,
@@ -594,6 +600,8 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	KeyScale = 0.75,
 	KeyGlow = Color3.fromHex("FFD27A"),
 	Music = { id = "", volume = 0.5, fadeOut = 2.5, skipFade = 0.8 },
+	Bed = { id = "", volume = 0.5 },
+	Theme = { id = "", from = 0.4, volume = 0.16, fadeIn = 2, settle = 10, seconds = 900 },
 	Sounds = sounds(BEATS),
 	Beats = BEATS,
 	Sequence = SEQUENCE,

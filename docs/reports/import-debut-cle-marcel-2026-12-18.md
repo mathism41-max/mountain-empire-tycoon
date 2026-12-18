@@ -1,6 +1,6 @@
 # Import — Clé de serrage de Marcel — 2026-12-18
 
-Statut : **généré, exporté, FBX relu dans Blender** (exécuté localement). **Rien n'est importé dans Studio**, pas vérifié en jeu.
+Statut : **importé dans Studio, vérifié en jeu** (Play du 2026-12-18 : main de Marcel, main du joueur, boulon).
 
 Commande du créateur (2026-12-18) : « une clé faite pour serrer un boulon », « modélise-la un petit peu mieux pour qu'elle soit plus belle ». Marcel la donne au joueur pour resserrer le boulon rouillé du téléski ; elle remplace la clé dorée de porte dans cette scène. Vue en main, en cinématique et en très gros plan.
 Clé mixte : mâchoire ouverte en U inclinée de 15° (+X), anneau à trou hexagonal (−X), poignée de cuir, rivet de laiton. Aucun texte ni marque. `MET_Story_SteveKey` n'est pas modifiée.
@@ -62,3 +62,10 @@ Collisions : dossier `Colliders`, 0 Parts invisibles () ; aucune MeshPart ne col
 - Pas de texture : usure du cuir et de l'acier non peinte (couleurs unies, matières Roblox).
 - Le rivet n'est que sur le dessus (+Y Roblox) ; tenir la clé dessus vers la caméra.
 - Modèle petit et plat : FinishImport met à l'échelle sur la hauteur ; contrôler que X mesure bien 2,40 après import.
+
+## Résultat de l'import (2026-12-18, après le « oui » du créateur)
+
+- Un seul envoi, Asset ID **76024682515995** (modération : approuvé). Place MET_Sandbox enregistré, version 819 ; rien n'est publié.
+- `FinishImport` : 2,40 × 0,28 × 0,89 studs, 4 MeshParts, sans écart ; `MET_ImportStaging` vide. Finition : matières, repères, aucune collision.
+- Taille en jeu : × 1,15 (`src/client/HandsOn/MarcelWrench.luau`, `ASSET_SCALE`) ; forme chargée d'avance pour être visible dès la première fois.
+- Pas fait : captures comparées en qualité haute et basse.

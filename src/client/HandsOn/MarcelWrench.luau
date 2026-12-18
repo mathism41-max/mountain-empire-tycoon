@@ -6,6 +6,7 @@
 -- Lueur : PointLight et petites étincelles (SetGlow 0..1), aucune coque floue.
 --
 -- API :
+--   MarcelWrench.Preload()                     -- charge la forme d'avance (sinon la clé est invisible à sa 1re apparition)
 --   MarcelWrench.Name                          -- nom du modèle (les copies de l'avatar le retirent)
 --   MarcelWrench.New(parent, scale): Key       -- pièces ancrées, sans collision ; Key.jaw = centre de la mâchoire
 --   MarcelWrench.Place(key, at: CFrame)        -- milieu de la poignée en `at`
@@ -14,6 +15,7 @@
 --   MarcelWrench.SetGlow(key, glow), MarcelWrench.Burst(key, count)
 --   MarcelWrench.WeldTo(key, hand)             -- posée à la prise et soudée à la main (pièces libres, sans masse)
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Utilities = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities")
@@ -33,6 +35,7 @@ export type Key = {
 }
 
 local ASSET = "Story/MET_Story_MarcelWrench"
+local ASSET_SCALE = 1.15 -- le modèle de l'Art est plus court que les pièces simples
 local STEEL = Color3.fromHex("C3C7CA")
 local STEEL_DARK = Color3.fromHex("8C9398")
 local LEATHER = Color3.fromHex("8A5A34")
@@ -60,7 +63,7 @@ local function fromAsset(model: Model, s: number): ({ BasePart }, { CFrame }, Ve
 		return parts, offsets, JAW * s
 	end
 	local copy = asset:Clone() :: Model
-	copy:ScaleTo(copy:GetScale() * s)
+	copy:ScaleTo(copy:GetScale() * ASSET_SCALE * s)
 	local grip = copy:FindFirstChild("Grip", true)
 	local jaw = copy:FindFirstChild("Jaw", true)
 	if not (grip and grip:IsA("Attachment") and jaw and jaw:IsA("Attachment")) then
@@ -144,6 +147,18 @@ local function simple(model: Model, s: number): ({ BasePart }, { CFrame }, Vecto
 		)
 	end
 	return parts, offsets, JAW * s
+end
+
+local preloaded = false
+function MarcelWrench.Preload()
+	local asset = BuildingModels.FindAsset(ASSET)
+	if preloaded or asset == nil then
+		return
+	end
+	preloaded = true
+	task.spawn(function()
+		pcall(ContentProvider.PreloadAsync, ContentProvider, asset:GetDescendants())
+	end)
 end
 
 function MarcelWrench.New(parent: Instance?, scale: number): Key

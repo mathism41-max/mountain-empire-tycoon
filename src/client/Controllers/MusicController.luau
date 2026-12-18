@@ -22,7 +22,12 @@
 --   plus aucune pause n'est posée. Une pause oubliée s'efface seule après HOLD_MAX s (jamais de jeu muet pour toujours).
 --   Une ligne `[Music]` dans la sortie à chaque pause et à chaque reprise.
 --
--- API : MusicController.PlayRush(reduced: boolean) -- une fois à la fois ; ignoré si une navette joue déjà
+-- - Thème du début (2026-12-18, créateur) : après l'ouverture, la version longue du piano de la cinématique joue en boucle
+--   (boucle exacte du fichier), entre au volume de la scène puis baisse doucement jusqu'au fond ; au bout de
+--   Config/HandsOnOpening.Theme.seconds, fondu enchaîné vers la musique habituelle.
+--
+-- API : MusicController.PlayTheme(theme): boolean -- false si aucune piste (id vide)
+--       MusicController.PlayRush(reduced: boolean) -- une fois à la fois ; ignoré si une navette joue déjà
 --       MusicController.Hold(key: string)                 -- pause locale (fondu court)
 --       MusicController.Release(key: string, fade: number) -- reprise en fondu quand plus rien ne la retient
 
@@ -33,6 +38,8 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local EarlyMomentRules = require(Shared:WaitForChild("Utilities"):WaitForChild("EarlyMomentRules"))
 local EarlyMoments = require(Shared:WaitForChild("Config"):WaitForChild("EarlyMoments"))
+
+local HandsOnOpening = require(Shared:WaitForChild("Config"):WaitForChild("HandsOnOpening"))
 
 local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -78,12 +85,17 @@ type Rush = { mode: EarlyMomentRules.RushMusicMode, sound: Sound?, endsAt: numbe
 
 local MusicController = {}
 
+local THEME_TRACK = "Start"
+
 local voice: Voice? = nil -- voix principale (celle qu'on entend monter ou rester)
 local level = -1
 local rush: Rush? = nil
 local rushPending = false -- piste de la navette en chargement
 local fadeNext: number? = nil -- durée du prochain suivi de volume de l'ambiance (entrée / sortie de la navette)
 local holds: { [string]: number } = {} -- pauses posées par des scènes : clé -> instant (os.clock)
+local theme: HandsOnOpening.Theme? = nil -- thème du début en cours
+local themeFrom = 0 -- instant de son entrée (os.clock)
+local themeSettled = false
 local releaseFade: number? = nil -- fondu de la reprise après la dernière pause relâchée
 
 local function settingFactor(): number
@@ -111,8 +123,8 @@ end
 local function start(track: string, volume: number, fadeIn: number?)
 	local sound = Instance.new("Sound")
 	sound.Name = `MET_Music_{track}`
-	sound.SoundId = (TRACKS :: any)[track]
-	sound.Looped = false
+	sound.SoundId = if track == THEME_TRACK and theme then theme.id else (TRACKS :: any)[track]
+	sound.Looped = track == THEME_TRACK
 	sound.Volume = 0
 	sound.Parent = SoundService
 	sound:Play()
@@ -140,7 +152,8 @@ end
 -- Volume visé de l'ambiance, et suivi de la piste de la navette (réglage du joueur, cinématique).
 local function ambientTarget(silent: boolean): number
 	local factor = settingFactor()
-	local base = if silent then 0 else BASE_VOLUME * factor
+	local volume = if theme == nil then BASE_VOLUME elseif themeSettled then theme.volume else theme.from
+	local base = if silent then 0 else volume * factor
 	local entry = rush
 	if entry and os.clock() >= entry.endsAt then
 		endRush(entry)
@@ -162,7 +175,17 @@ end
 
 local function update()
 	local state = DayCycleController.GetState()
-	local wanted = if state and state.phase == "Night" then "Night" else "Day"
+	local playing = theme
+	if playing then
+		local age = os.clock() - themeFrom
+		if age >= playing.seconds then
+			theme = nil
+		elseif not themeSettled and age >= playing.fadeIn then
+			themeSettled = true
+			fadeNext = playing.settle
+		end
+	end
+	local wanted = if theme then THEME_TRACK elseif state and state.phase == "Night" then "Night" else "Day"
 	local arena = arenaPlaying()
 	if arena and not wasArena then
 		fadeNext = ARENA_FADE_IN
@@ -195,9 +218,12 @@ local function update()
 	end
 	local sound = current.sound
 	local length = sound.TimeLength
-	local nearEnd = sound.IsLoaded and length > CROSS_SECONDS * 2 and sound.TimePosition >= length - CROSS_SECONDS
+	local nearEnd = not sound.Looped
+		and sound.IsLoaded
+		and length > CROSS_SECONDS * 2
+		and sound.TimePosition >= length - CROSS_SECONDS
 	if current.track ~= wanted or nearEnd or (not sound.IsPlaying and sound.IsLoaded and target > 0) then
-		start(wanted, target) -- jour <-> nuit, ou fin de piste : fondu enchaîné, jamais de coupure
+		start(wanted, target, if playing and wanted == THEME_TRACK then playing.fadeIn else nil) -- jour <-> nuit, ou fin de piste : fondu enchaîné, jamais de coupure
 		level = target
 		return
 	end
@@ -259,6 +285,19 @@ function MusicController.PlayRush(reduced: boolean)
 			warn(`[Music] navette : {err}`)
 		end
 	end)
+end
+
+function MusicController.PlayTheme(wanted: HandsOnOpening.Theme): boolean
+	if wanted.id == "" then
+		return false
+	end
+	if theme == nil then
+		theme = wanted
+		themeFrom = os.clock()
+		themeSettled = false
+		print("[Music] thème du début : entre au volume de la scène, puis baisse jusqu'au fond")
+	end
+	return true
 end
 
 function MusicController.Hold(key: string)

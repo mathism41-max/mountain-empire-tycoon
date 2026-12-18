@@ -181,6 +181,10 @@ return function(test: TestKit.TestFn)
 	test("HandsOnOpening : musique et emplacements de sons", function()
 		Equal(type(CFG.Music.id), "string", "une seule piste, branchée par un id")
 		True(CFG.Music.fadeOut > 0 and CFG.Music.skipFade > 0, "fondu à la fin et au passage")
+		Equal(type(CFG.Theme.id) .. type(CFG.Bed.id), "stringstring", "thème en boucle et petits bruits, branchés par un id")
+		True(CFG.Theme.from <= CFG.Music.volume, "le thème n'entre jamais plus fort que la scène")
+		True(CFG.Theme.volume < CFG.Theme.from * 0.5, "puis il baisse nettement, jusqu'au fond de jeu")
+		True(CFG.Theme.settle >= 6 and CFG.Theme.fadeIn > 0, "baisse progressive, jamais d'un coup")
 		True(CFG.GameMusicFade >= 4 and CFG.GameMusicFade <= 5, "musique du jeu : retour en 4 à 5 s")
 		for _, name in { "StationLife", "TimeBreath", "NightHush", "Morning", "SoftStep", "SnowPoof", "KeyJingle" } do
 			local slot = CFG.Sounds[name]
