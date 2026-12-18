@@ -76,6 +76,9 @@ export type Scene = {
 	gameCamera: CFrame?, -- caméra de fin imposée par la scène (ouverture : regard vers la 1re plaque)
 	gameFocus: Vector3?,
 	update: (t: number) -> (),
+	-- Réglage à l'œil en Studio (facultatifs) : `retime` rend l'instant à montrer (plan figé), `adjust` change le cadre.
+	retime: ((t: number) -> number)?,
+	adjust: ((t: number, frame: ShotRules.CameraFrame) -> ())?,
 	finish: (skipped: boolean) -> (),
 	cleanup: () -> (),
 }
@@ -461,6 +464,14 @@ function SequencePlayer.Step(session: Session): "Playing" | "Done" | "Skipped"
 	end
 	local now = os.clock()
 	local t = now - session.startedAt
+	local retime = session.scene.retime
+	if retime then
+		local wanted = retime(t)
+		if wanted ~= t then
+			session.startedAt = now - wanted -- la lecture repart de là quand le plan est relâché
+			t = wanted
+		end
+	end
 	StreamKeeper.Update(session.stream, t)
 	local skipAt = session.skipAt
 	if skipAt then
@@ -475,6 +486,10 @@ function SequencePlayer.Step(session: Session): "Playing" | "Done" | "Skipped"
 	local sequence = session.sequence
 	updateMusic(session, t, now)
 	local frame = ShotRules.Sample(session.built, t, session.reduced)
+	local adjust = session.scene.adjust
+	if adjust then
+		adjust(t, frame)
+	end
 	local ground = session.stage.groundAt(frame.position.X, frame.position.Z)
 	frame.position =
 		ShotRules.ClampHeight(frame.position, ground, CinematicShots.MinClearance, Cinematics.MaxAboveGround)

@@ -1,5 +1,5 @@
 --!strict
--- HandsOnOpening (Config) : cinématique d'ouverture du nouveau début (« Marcel sur son banc », ≈ 21 s, sans paroles, passable) : plans de caméra (séquence lue par Utilities/ShotRules), instants des accessoires, place du banc, neige, barbe, horloge accélérée, musique et sons. Propriétaire : lead-luau-developer.
+-- HandsOnOpening (Config) : cinématique d'ouverture du nouveau début (« Marcel sur son banc », ≈ 31 s, quatre phrases, passable) : plans de caméra (séquence lue par Utilities/ShotRules), instants des accessoires, phrases, place du banc, neige, barbe, horloge accélérée, emplacements de musique et de sons. Propriétaire : lead-luau-developer.
 --
 -- Storyboard validé par le créateur le 2026-12-17 (« Oui go ») ; jouée seulement derrière l'interrupteur
 -- Features.HandsOnStart (attribut Player « HandsOn » posé par Services/HandsOnService), au PREMIER lancement
@@ -12,14 +12,19 @@
 --             devant lui, vers le joueur). Marcel regarde le joueur ; la station est donc derrière lui, en fond.
 --   "Meet"  : pieds du VRAI personnage, face au banc (x à sa droite, z derrière lui). La copie de l'avatar y arrive.
 --   "GameCamera" / "GameFocus" : caméra de jeu de fin (dans le dos du joueur) : main rendue sans coupure.
--- Plans (version avec le plan du ciel ; sans lui : SkyShot = false, plans 1 et 3 allongés) :
---   1  0 -> 7 s     Marcel sur son banc, plan serré fixe, très légère poussée ; le temps défile (jour, nuit, jour).
---   2  7 -> 10 s    la station vue du ciel, descente lente, la nuit tombe (facultatif, peu coûteux : caméra seule).
---   3  10 -> 12 s   le vent seul, même cadre que le 1, presque noir ; Marcel sous une épaisse couche de neige.
---   4a 12 -> 13,75  retour au présent : plan large, la copie de l'avatar arrive dans la neige.
---   4b 13,75 -> 15  sur le visage de Marcel qui relève la tête (la neige tombe de ses épaules).
---   5  15 -> 18 s   gros plan : il tend la clé d'un geste grincheux (tête détournée).
---   6  18 -> 21 s   la clé brille, saute dans la main ; la caméra glisse dans le dos du joueur (caméra de jeu).
+--   "Station" : sol de la place (Config StationCenter), tourné vers la montagne (x à droite, y vers le haut, z vers le
+--             bas de la vallée). Plan large du début.
+-- DEC-192 point 7 et consigne du créateur du 18/12 (« au moins 30 s ») : un plan large de la station vivante passe
+-- AVANT l'histoire de Marcel. Les instants de `baseBeats` sont comptés depuis le premier plan sur Marcel ; UNE seule
+-- constante, STATION_SECONDS, les décale tous (plans, phrases et sons en découlent).
+-- Plans (sans le plan du ciel ; début -> fin, secondes de la scène) :
+--   0  0 -> 5,5          la station finie, pleine de skieurs, plein jour (Config/HandsOnOpeningStation).
+--   1  5,5 -> 15,5       Marcel sur son banc, plan serré, très légère poussée ; le temps défile de 6,5 à 15.
+--   3  15,5 -> 19        le vent seul, même cadre, nuit ; Marcel sous une épaisse couche de neige.
+--   4a 19 -> 21,75       retour au présent : plan large, la copie de l'avatar arrive (marche : 1,75 s) puis s'arrête.
+--   4b 21,75 -> 24       sur le visage de Marcel qui relève la tête (la neige tombe de ses épaules).
+--   5  24 -> 28          gros plan : il tend la clé d'un geste grincheux (tête détournée), avec sa bulle.
+--   6  28 -> 31,25       la clé brille, saute dans la main à 29,1 ; la caméra glisse dans le dos du joueur.
 
 local ShotRules = require(script.Parent.Parent.Utilities.ShotRules)
 
@@ -67,6 +72,7 @@ local GAME_CAMERA = at("GameCamera", 0, 0, 0)
 local GAME_FOCUS = at("GameFocus", 0, 0, 0)
 
 export type Beats = {
+	StationTo: number, -- fin du plan large : le premier plan sur Marcel commence
 	LapseFrom: number, -- le temps commence à défiler (horloge accélérée)
 	LapseTo: number, -- fin du défilement (jour)
 	SkyFrom: number, -- plan du ciel (= LapseTo) ; sans plan du ciel : = NightFrom
@@ -76,20 +82,49 @@ export type Beats = {
 	CrowdTo: number, -- plus aucun skieur
 	BeardTo: number, -- barbe blanche (grise à mi-chemin)
 	SnowThick: number, -- neige épaisse sur Marcel et le banc
-	MusicFadeFrom: number, -- la musique ralentit et s'éteint avec les lumières
-	MusicOffAt: number, -- plus que le vent
 	WalkFrom: number, -- la copie de l'avatar part
 	WalkTo: number, -- elle s'arrête à la place du vrai personnage
+	HeadShotAt: number, -- plan 4b : visage de Marcel
 	HeadUpFrom: number, -- Marcel relève la tête (la neige tombe de ses épaules)
 	HeadUpTo: number,
+	KeyShotAt: number, -- plan 5 : la clé tendue
 	HeadAwayFrom: number, -- il détourne la tête (grincheux)
 	ArmFrom: number, -- il tend la clé d'un coup sec
 	ArmTo: number,
-	MusicBackAt: number, -- la musique revient, plus lumineuse (2e passage)
 	GlowFrom: number, -- la clé commence à briller (il regarde de nouveau le joueur)
+	JumpShotAt: number, -- plan 6 : la clé saute, la caméra repart vers le jeu
 	KeyJumpFrom: number, -- la clé saute
-	KeyJumpTo: number, -- elle est dans la main (aucun son : la musique porte le moment)
+	KeyJumpTo: number, -- elle est dans la main
 	End: number,
+}
+
+-- Phrase à l'écran : clé de Strings.Cinematic.HandsOnOpening ; `from` -> `to` fondus compris (PhraseFade).
+export type Phrase = { key: string, from: number, to: number, bubble: boolean }
+
+-- Emplacement de son (id vide = silence, rien n'est créé). Son tenu : `envelope` = { instant, part du volume } (linéaire
+-- entre les points), en boucle. Son ponctuel : `times` = instants où il part.
+export type SoundSlot = {
+	id: string,
+	volume: number, -- avant le réglage du joueur
+	bus: string, -- "ambience" ou "effects" (Paramètres > Audio)
+	envelope: { { number } }?,
+	times: { number }?,
+}
+
+-- Cadre du plan large, studs dans le repère « Station » : départ, arrivée (ligne droite, vitesse constante), point
+-- regardé, angle de vue vertical. HoldAt : instant figé par MET_Debug « HandsOnStation true ».
+export type StationView = {
+	FromX: number,
+	FromY: number,
+	FromZ: number,
+	ToX: number,
+	ToY: number,
+	ToZ: number,
+	LookX: number,
+	LookY: number,
+	LookZ: number,
+	Fov: number,
+	HoldAt: number,
 }
 
 export type Grade = {
@@ -103,6 +138,13 @@ export type HandsOnOpeningConfig = {
 	-- Plan 2 (la station vue du ciel) : true = joué ; false = sauté, plans 1 et 3 allongés.
 	SkyShot: boolean,
 	Duration: number,
+	StationSeconds: number, -- durée du plan large, et décalage de tout le reste
+	StationCenter: Vector2, -- mètres du repère de la vallée : origine du repère « Station »
+	StationClock: number, -- heure du plan large (plein jour, quelle que soit l'heure du joueur)
+	StationView: StationView,
+	Phrases: { Phrase },
+	PhraseFade: number, -- s : fondu d'entrée et de sortie
+	BubbleOffset: Vector3, -- studs, repère de la caméra : de la tête de Marcel à la pointe de sa bulle (x < 0 : à gauche)
 	-- Place du banc dans le repère du VRAI personnage à son arrivée (studs) : devant lui et à sa droite. Marcel est
 	-- tourné vers le joueur : la station (ce que la caméra de jeu regarde) est derrière lui.
 	-- Play du 17/12 : le banc était dans le passage ; il est maintenant sur le CÔTÉ (BenchSide < 0 : à gauche), au
@@ -155,8 +197,7 @@ export type HandsOnOpeningConfig = {
 	ArmAimHeight: number, -- hauteur (studs au-dessus des pieds du joueur) visée par le bras tendu de Marcel
 	ShoulderSnowWidth: number, -- plaque de neige sur chaque épaule (studs), au bord extérieur du torse
 	ShoulderSnowBack: number, -- décalage vers le dos (studs) : rien devant le visage
-	-- Sortie du son : fondu de Sad To Hopeful si la scène est passée avant la clé, vent seul, retour de la musique du jeu.
-	Exit: { skipMusicFade: number, windAlone: number, gameMusicFade: number },
+	GameMusicFade: number, -- s : retour de la musique du jeu après la scène
 	-- Horloge : heures défilées pendant le plan 1 (48 = jour, nuit, jour, nuit, jour), accélération progressive ;
 	-- « réduire les mouvements » : ReducedLapseHours (un seul tour, plus doux).
 	LapseHours: number,
@@ -181,27 +222,11 @@ export type HandsOnOpeningConfig = {
 	KeyHop: number,
 	KeyGlow: Color3,
 	KeyScale: number, -- taille de la clé dorée (HandsOn/GoldenKey : ≈ 1,7 stud à 1)
-	-- Musique « Sad To Hopeful » (bibliothèque Roblox, gratuite) : volume avant le réglage « Musique » du joueur,
-	-- vitesse au plus lent (elle ralentit en s'éteignant), départ du 2e passage dans le morceau (s, borné à la durée
-	-- du morceau moins 6 s), renfort de volume du 2e passage, fondu de fin.
-	-- `enabled = false` (créateur, 18/12 : Sad To Hopeful abandonnée, une musique sur mesure viendra) : aucune musique
-	-- dans la scène, seulement le vent et les pas ; la musique du jeu reste coupée pendant la scène et revient en fondu
-	-- après. Brancher la future piste = mettre son id et `enabled = true`.
-	Music: {
-		enabled: boolean,
-		id: string,
-		volume: number,
-		fadeIn: number,
-		slowSpeed: number,
-		secondFrom: number,
-		brightBoost: number,
-		backRamp: number,
-		fadeOut: number,
-	},
-	-- Vent (son existant de « L'héritage », Config/HeritageCinematic.FoleySounds.Wind) : volume au plus fort.
-	Wind: { id: string, volume: number },
-	-- Tintement très doux quand la clé touche la main du joueur (volume avant le réglage « Effets » ; id vide = rien).
-	KeyTouch: { id: string, volume: number },
+	-- Musique de la scène : UNE piste calée sur toute la durée, lancée à 0 (id vide = aucune). Fondu de `fadeOut` s à la
+	-- fin (il continue après la dernière image, puis la musique du jeu revient), de `skipFade` s si la scène est passée.
+	Music: { id: string, volume: number, fadeOut: number, skipFade: number },
+	-- Sons sous la musique, très bas ; seul KeyJingle ressort un peu. Ids vides tant que le créateur n'a pas choisi.
+	Sounds: { [string]: SoundSlot },
 	Beats: Beats,
 	Sequence: Sequence,
 	-- Construit les instants et la séquence avec ou sans le plan du ciel (tests : les deux versions sont contrôlées).
@@ -210,34 +235,104 @@ export type HandsOnOpeningConfig = {
 
 -- ===== Instants =====
 
-local function beats(sky: boolean): Beats
-	-- Sans le plan du ciel : le plan 1 s'allonge jusqu'à 8,5 s et le plan 3 commence à 8,5 s.
-	local lapseTo = if sky then 7.0 else 8.0
-	local nightFrom = if sky then 10.0 else 8.5
+-- Plan large du début : le SEUL décalage de toute la scène.
+local STATION_SECONDS = 5.5
+
+-- Instants comptés depuis le premier plan sur Marcel.
+local function baseBeats(sky: boolean): Beats
+	local lapseTo = if sky then 8.5 else 9.5
+	local nightFrom = if sky then 11.5 else 10.0
 	return {
-		LapseFrom = 1.5,
+		StationTo = 0,
+		LapseFrom = 1.0,
 		LapseTo = lapseTo,
-		SkyFrom = if sky then 7.0 else nightFrom,
+		SkyFrom = if sky then 8.5 else nightFrom,
 		NightFrom = nightFrom,
-		PresentAt = 12.0,
+		PresentAt = 13.5,
 		CrowdFrom = 2.0,
-		CrowdTo = 5.5,
+		CrowdTo = 6.5,
 		BeardTo = lapseTo,
 		SnowThick = nightFrom + 0.75,
-		MusicFadeFrom = lapseTo - 0.5,
-		MusicOffAt = nightFrom,
-		WalkFrom = 12.0,
-		WalkTo = 13.75,
-		HeadUpFrom = 14.0,
-		HeadUpTo = 14.6,
-		HeadAwayFrom = 15.25,
-		ArmFrom = 15.5,
-		ArmTo = 15.85,
-		MusicBackAt = 14.0, -- avec la tête qui se relève (plan 4b), fondu de Music.backRamp s
-		GlowFrom = 17.25,
-		KeyJumpFrom = 18.5,
-		KeyJumpTo = 19.1,
-		End = 21.0,
+		WalkFrom = 13.5,
+		WalkTo = 15.25, -- marche à sa vitesse naturelle (1,75 s), puis 1 s d'arrêt devant lui
+		HeadShotAt = 16.25,
+		HeadUpFrom = 16.75,
+		HeadUpTo = 17.35,
+		KeyShotAt = 18.5,
+		HeadAwayFrom = 18.75,
+		ArmFrom = 19.0,
+		ArmTo = 19.35,
+		GlowFrom = 21.75,
+		JumpShotAt = 22.5,
+		KeyJumpFrom = 23.0,
+		KeyJumpTo = 23.6,
+		End = 25.75, -- un peu plus de 2 s de respiration après la clé
+	}
+end
+
+local function beats(sky: boolean): Beats
+	local shifted: { [string]: number } = {}
+	for name, value in baseBeats(sky) :: any do
+		shifted[name] = value + STATION_SECONDS
+	end
+	return shifted :: any
+end
+
+-- ===== Phrases et sons =====
+
+local function phrases(b: Beats): { Phrase }
+	return {
+		{ key = "Phrase1", from = 0.5, to = b.StationTo - 0.25, bubble = false },
+		{ key = "Phrase2", from = b.LapseFrom + 1, to = b.LapseTo - 1, bubble = false },
+		{ key = "Phrase3", from = b.PresentAt + 0.25, to = b.HeadUpTo + 0.25, bubble = false },
+		{ key = "Bubble", from = b.ArmFrom + 0.25, to = b.JumpShotAt - 0.1, bubble = true },
+	}
+end
+
+-- Instants repris de la liste de sons validée sur la vidéo (tools/audio/mix_ouverture.py), recalés sur les gestes.
+local function sounds(b: Beats): { [string]: SoundSlot }
+	local steps: { number } = {}
+	local step = b.WalkFrom + 0.2
+	while step < b.WalkTo - 0.1 do
+		table.insert(steps, step)
+		step += 0.45
+	end
+	return {
+		-- La station vivante : pleine pendant le plan large, elle s'éteint avec les derniers skieurs.
+		StationLife = {
+			id = "",
+			volume = 0.12,
+			bus = "ambience",
+			envelope = { { 0, 0 }, { 0.4, 1 }, { b.StationTo, 1 }, { b.CrowdFrom, 0.5 }, { b.CrowdTo, 0 } },
+		},
+		-- Le souffle du temps : il monte pendant l'accéléré, puis s'arrête net à la nuit.
+		TimeBreath = {
+			id = "",
+			volume = 0.12,
+			bus = "ambience",
+			envelope = {
+				{ b.LapseFrom, 0 },
+				{ b.LapseFrom + 1.8, 0.45 },
+				{ b.LapseTo - 1.5, 0.75 },
+				{ b.LapseTo, 1 },
+				{ b.NightFrom + 0.25, 0 },
+			},
+		},
+		NightHush = {
+			id = "",
+			volume = 0.08,
+			bus = "ambience",
+			envelope = { { b.NightFrom, 0 }, { b.NightFrom + 0.7, 1 }, { b.PresentAt - 0.3, 1 }, { b.PresentAt, 0 } },
+		},
+		Morning = {
+			id = "",
+			volume = 0.06,
+			bus = "ambience",
+			envelope = { { b.PresentAt, 0 }, { b.PresentAt + 0.4, 1 }, { b.KeyJumpTo + 0.4, 1 }, { b.End, 0 } },
+		},
+		SoftStep = { id = "", volume = 0.08, bus = "effects", times = steps },
+		SnowPoof = { id = "", volume = 0.12, bus = "effects", times = { b.HeadUpFrom + 0.1 } },
+		KeyJingle = { id = "", volume = 0.3, bus = "effects", times = { b.KeyJumpTo - 0.05 } },
 	}
 end
 
@@ -248,15 +343,49 @@ local BENCH_FAR = at("Bench", 1.4, 4.6, -9.5)
 local BENCH_NEAR = at("Bench", 1.1, 4.4, -8.0)
 local BENCH_LOOK = at("Bench", 0, 4.0, 0)
 
+-- Plan large : recul lent au-dessus de l'entrée, la place au premier plan, la remontée et la piste au fond. Valeurs de
+-- départ calculées, À RÉGLER À L'ŒIL (MET_Debug « HandsOnStation »).
+local STATION_VIEW: StationView = {
+	FromX = 34,
+	FromY = 60,
+	FromZ = 130,
+	ToX = 42,
+	ToY = 72,
+	ToZ = 156,
+	LookX = -4,
+	LookY = 14,
+	LookZ = -80,
+	Fov = 50,
+	HoldAt = STATION_SECONDS / 2,
+}
+
 local function sequence(sky: boolean, b: Beats): Sequence
 	local shots: { ShotRules.Shot } = {}
+	local view = STATION_VIEW
 	table.insert(shots, {
-		name = "1 Marcel sur son banc",
+		name = "0 La station vivante",
 		start = 0,
 		cut = false,
-		restAt = 1.0,
+		restAt = b.StationTo / 2,
 		moves = {
-			line(0, b.SkyFrom, DERIVE, { BENCH_FAR, BENCH_NEAR }, { BENCH_LOOK }, { fov = ramp(48, 46) }),
+			line(
+				0,
+				b.StationTo,
+				DERIVE,
+				{ at("Station", view.FromX, view.FromY, view.FromZ), at("Station", view.ToX, view.ToY, view.ToZ) },
+				{ at("Station", view.LookX, view.LookY, view.LookZ) },
+				{ fov = ramp(view.Fov) }
+			),
+		},
+	})
+	table.insert(shots, {
+		name = "1 Marcel sur son banc",
+		start = b.StationTo,
+		cut = true,
+		restAt = b.StationTo + 1.0,
+		reducedFade = 0.4,
+		moves = {
+			line(b.StationTo, b.SkyFrom, DERIVE, { BENCH_FAR, BENCH_NEAR }, { BENCH_LOOK }, { fov = ramp(48, 46) }),
 		},
 	})
 	if sky then
@@ -290,7 +419,7 @@ local function sequence(sky: boolean, b: Beats): Sequence
 		restAt = b.PresentAt + 1.0,
 		reducedFade = 0.3,
 		moves = {
-			line(b.PresentAt, b.WalkTo, DERIVE, { at("Meet", 15, 6, 1), at("Meet", 13.5, 5.5, -0.5) }, {
+			line(b.PresentAt, b.HeadShotAt, DERIVE, { at("Meet", 15, 6, 1), at("Meet", 13.5, 5.5, -0.5) }, {
 				at("Meet", -2.5, 3, -1),
 				at("Meet", -2.5, 3, -1.5),
 			}, { fov = ramp(58) }),
@@ -298,28 +427,28 @@ local function sequence(sky: boolean, b: Beats): Sequence
 	})
 	table.insert(shots, {
 		name = "4b Marcel releve la tete",
-		start = b.WalkTo,
+		start = b.HeadShotAt,
 		cut = true,
 		restAt = b.HeadUpTo,
 		reducedFade = 0.3,
 		moves = {
-			line(b.WalkTo, 15.0, DERIVE, { at("Bench", 1.3, 4.7, -4.6), at("Bench", 1.1, 4.6, -4.1) }, {
+			line(b.HeadShotAt, b.KeyShotAt, DERIVE, { at("Bench", 1.3, 4.7, -4.6), at("Bench", 1.1, 4.6, -4.1) }, {
 				at("Bench", 0, 4.4, 0),
 			}, { fov = ramp(40) }),
 		},
 	})
 	table.insert(shots, {
 		name = "5 La cle tendue",
-		start = 15.0,
+		start = b.KeyShotAt,
 		cut = true,
-		restAt = 16.25,
+		restAt = b.KeyShotAt + 1.25,
 		reducedFade = 0.3,
 		moves = {
 			-- 2e passe du 17/12 (« caméra dans son bras ») : devant lui, côté de sa main droite, à ≈ 5 studs de son
 			-- visage et ≈ 3 de la main : la main et la clé au premier tiers, le visage entier de trois quarts derrière ;
 			-- l'axe caméra-visage passe ≈ 1 stud à côté du bras tendu (vers le joueur, -Z du banc).
 			-- 4e passe : ≈ 50° sur le côté (au lieu de ≈ 34°) pour voir le bras de profil, la clé et le visage entier.
-			line(15.0, 18.0, DERIVE, { at("Bench", 3.9, 4.2, -3.0), at("Bench", 3.7, 4.15, -2.8) }, {
+			line(b.KeyShotAt, b.JumpShotAt, DERIVE, { at("Bench", 3.9, 4.2, -3.0), at("Bench", 3.7, 4.15, -2.8) }, {
 				at("Bench", 0.5, 3.8, -1.1),
 				at("Bench", 0.5, 3.85, -1.2),
 			}, { fov = ramp(46, 44) }),
@@ -327,18 +456,25 @@ local function sequence(sky: boolean, b: Beats): Sequence
 	})
 	table.insert(shots, {
 		name = "6 La cle dans la main",
-		start = 18.0,
+		start = b.JumpShotAt,
 		cut = true,
-		restAt = 21.0,
+		restAt = b.End,
 		reducedFade = 0.3,
 		moves = {
 			-- Le vol de la clé vu de côté (milieu du saut), puis glissé dans le dos du joueur.
 			-- 2e passe : plus loin (≈ 4 studs) et à hauteur du saut (cloche basse, KeyHop) : la clé dorée se lit en vol.
-			line(18.0, 20.75, GLISSE, { at("Bench", 4.5, 4.8, -4.6), at("Meet", 2.5, 5.5, 4), GAME_CAMERA }, {
-				at("Bench", 0.3, 4.4, -4.6),
-				GAME_FOCUS,
-			}, { fov = ramp(50, 70) }),
-			line(20.75, 21.0, FIXE, { GAME_CAMERA }, { GAME_FOCUS }),
+			line(
+				b.JumpShotAt,
+				b.End - 0.25,
+				GLISSE,
+				{ at("Bench", 4.5, 4.8, -4.6), at("Meet", 2.5, 5.5, 4), GAME_CAMERA },
+				{
+					at("Bench", 0.3, 4.4, -4.6),
+					GAME_FOCUS,
+				},
+				{ fov = ramp(50, 70) }
+			),
+			line(b.End - 0.25, b.End, FIXE, { GAME_CAMERA }, { GAME_FOCUS }),
 		},
 	})
 	-- Instants nommés pour la scène (copie de Beats ; ShotRules ne lit que les nombres).
@@ -346,15 +482,7 @@ local function sequence(sky: boolean, b: Beats): Sequence
 	for key, value in b :: any do
 		named[key] = value
 	end
-	-- Pas dans la neige (son « Place » : toc feutré dans la neige) pendant la marche.
-	local cues: { ShotRules.Cue } = {}
-	local step = b.WalkFrom + 0.2
-	while step < b.WalkTo - 0.1 do
-		table.insert(cues, { at = step, sound = "SnowStep" })
-		step += 0.45
-	end
-	table.insert(cues, { at = b.HeadUpFrom + 0.1, sound = "SnowStep" }) -- la neige tombe de ses épaules
-	-- Créateur (17/12) : ni grincement du banc, ni son à la clé : la musique porte le moment.
+	-- Aucun son du lecteur (créateur, 18/12 : plus de sons de la bibliothèque ici) : voir `sounds`, joués par la scène.
 	return {
 		id = "HandsOnOpening",
 		seenId = "Arrival", -- identifiant « déjà vu » du premier lancement, inchangé
@@ -363,12 +491,12 @@ local function sequence(sky: boolean, b: Beats): Sequence
 		slows = {},
 		flashes = {},
 		gusts = {},
-		texts = {},
+		texts = {}, -- phrases : Config Phrases (UI/OpeningPhrases), style doux, pas les grands mots animés du lecteur
 		letterbox = {
 			{ at = 0, value = 0.1 },
 			{ at = b.End, value = 0, glide = true },
 		},
-		cues = cues,
+		cues = {},
 		beats = named,
 	}
 end
@@ -385,6 +513,13 @@ local BEATS, SEQUENCE = build(SKY)
 local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	SkyShot = SKY,
 	Duration = BEATS.End,
+	StationSeconds = STATION_SECONDS,
+	StationCenter = Vector2.new(20, -60),
+	StationClock = 13,
+	StationView = STATION_VIEW,
+	Phrases = phrases(BEATS),
+	PhraseFade = 0.4,
+	BubbleOffset = Vector3.new(-0.85, 0.35, 0),
 	BenchAhead = 1.5,
 	BenchSide = -7,
 	SeatBack = 0.2,
@@ -435,7 +570,7 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	ArmAimHeight = 2.3,
 	ShoulderSnowWidth = 0.45,
 	ShoulderSnowBack = 0.1,
-	Exit = { skipMusicFade = 1.5, windAlone = 6, gameMusicFade = 4.5 },
+	GameMusicFade = 4.5,
 	LapseHours = 48,
 	ReducedLapseHours = 24,
 	SkyClock = { from = 19, to = 23 },
@@ -457,20 +592,8 @@ local HandsOnOpening: HandsOnOpeningConfig = deepFreeze({
 	KeyHop = 1.5,
 	KeyScale = 0.75,
 	KeyGlow = Color3.fromHex("FFD27A"),
-	Music = {
-		enabled = false, -- aucune musique pour l'instant (piste sur mesure à venir)
-		id = "rbxassetid://79524851366053", -- ancienne piste « Sad To Hopeful », abandonnée (enabled = false)
-		volume = 0.5,
-		fadeIn = 0.5,
-		slowSpeed = 1, -- 2e passe du 17/12 : la hauteur ne change jamais, elle « ralentit » par le volume seulement
-		secondFrom = 52, -- À RÉGLER À L'OREILLE : morceau de 81 s, du triste à l'espoir ; entrée du 2e passage
-		brightBoost = 1.3,
-		backRamp = 2.0, -- fondu d'entrée du 2e passage, dès que Marcel relève la tête
-		fadeOut = 3.5, -- fondu de fin, commencé quand la clé touche la main (continue après la scène)
-	},
-	Wind = { id = "rbxassetid://9113286969", volume = 0.4 },
-	-- Le plus doux des sons métalliques du projet : la petite pièce (UI/FeedbackSounds.Coin, « très discret », ≤ 0,2 s).
-	KeyTouch = { id = "rbxassetid://9113849011", volume = 0.2 },
+	Music = { id = "", volume = 0.5, fadeOut = 2.5, skipFade = 0.8 },
+	Sounds = sounds(BEATS),
 	Beats = BEATS,
 	Sequence = SEQUENCE,
 	Build = build,

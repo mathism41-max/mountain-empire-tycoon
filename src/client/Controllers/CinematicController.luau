@@ -89,7 +89,7 @@
 -- Ouverture du nouveau début (2026-12-17, storyboard validé par le créateur ; Config/HandsOnOpening, scène
 -- client/Cinematic/HandsOnOpeningScene, règles Utilities/HandsOnOpeningRules) : au PREMIER lancement, si la boucle du
 -- début est allumée pour ce joueur (attribut Player « HandsOn » de Services/HandsOnService ; attendu au plus
--- HANDS_ON_WAIT s seulement si Features.HandsOnStart est allumé), la séquence « HandsOnOpening » (≈ 21 s, passable)
+-- HANDS_ON_WAIT s seulement si Features.HandsOnStart est allumé), la séquence « HandsOnOpening » (≈ 31 s, passable)
 -- remplace le chemin « désactivé » ; accusé « déjà vu » Arrival inchangé. Réglage « désactivées » : chemin habituel.
 -- Interrupteur éteint : rien ne change. Scène impossible (gabarit de Marcel absent) : accusé Arrival « Off » et chemin
 -- « désactivé ». Studio : MET_DebugCinematic « HandsOnOpening », ou MET_Debug « HandsOnOpening » (ProgressEvent du

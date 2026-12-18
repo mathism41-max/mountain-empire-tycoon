@@ -1,5 +1,5 @@
 --!strict
--- HandsOnOpeningRules : règles PURES de l'ouverture du nouveau début (« Marcel sur son banc », Config/HandsOnOpening) : quand la jouer, horloge accélérée, neige, barbe, skieurs, musique, vent, pose de Marcel, marche de la copie, clé tendue puis sautée. Propriétaire : lead-luau-developer.
+-- HandsOnOpeningRules : règles PURES de l'ouverture du nouveau début (« Marcel sur son banc », Config/HandsOnOpening) : quand la jouer, horloge accélérée, neige, barbe, skieurs, phrases, sons, plan large (cadre, figurants), pose de Marcel, marche de la copie, clé tendue puis sautée. Propriétaire : lead-luau-developer.
 --
 -- Aucune Instance, aucun service : tout dépend du temps `t` de la cinématique (secondes depuis son début) et de la
 -- Config. Testé par tests/unit/HandsOnOpening.spec. Lu par client/Cinematic/HandsOnOpeningScene et
@@ -15,8 +15,14 @@
 --   HandsOnOpeningRules.Snowfall(t): (number, boolean)                       -- flocons / s, vent (true = rafales)
 --   HandsOnOpeningRules.Beard(t): number                                     -- 0 = couleur d'origine, 0,5 gris, 1 blanc
 --   HandsOnOpeningRules.Crowd(t): number                                     -- skieurs visibles (0..count)
---   HandsOnOpeningRules.Music(t): (number, number, number)                   -- volume (part), vitesse, passage (1|2)
---   HandsOnOpeningRules.Wind(t): number                                      -- volume du vent (part 0..1)
+--   HandsOnOpeningRules.Envelope(points, t): number                          -- volume d'un son tenu (part 0..1)
+--   HandsOnOpeningRules.PhraseAlpha(phrase, t): number                       -- opacité d'une phrase 0..1
+--   HandsOnOpeningRules.InStation(t): boolean                                -- plan large en cours
+--   HandsOnOpeningRules.PathAt(path, distance): (Vector2, Vector2)           -- point et direction le long d'un tracé
+--   HandsOnOpeningRules.PathLength(path): number
+--   HandsOnOpeningRules.Figure(group, index, count, clock): (Vector2, Vector2) -- place et sens d'un figurant (mètres)
+--   HandsOnOpeningRules.ViewKeys, ViewAttribute(key), ViewValue(key, value): number? -- réglage en direct du cadre
+--   HandsOnOpeningRules.ViewAt(view, t): (Vector3, Vector3, number)          -- caméra, point regardé (studs), angle
 --   HandsOnOpeningRules.Walk(t): number                                      -- marche de la copie 0..1 (freinée)
 --   HandsOnOpeningRules.Head(t): (number, number)                            -- tête de Marcel : (inclinaison, rotation) en degrés
 --   HandsOnOpeningRules.Arm(t): number                                       -- épaule droite (degrés)
@@ -26,6 +32,16 @@
 --   HandsOnOpeningRules.Lerp3(a, b, c, u): number                            -- mélange en 2 temps (barbe, par canal)
 
 local HandsOnOpening = require(script.Parent.Parent.Config.HandsOnOpening)
+
+-- Figurants le long d'un tracé (Config/HandsOnOpeningStation : Slope, Front ; remontée : sans virages).
+export type FigureGroup = {
+	path: { Vector2 },
+	speed: number,
+	from: number,
+	to: number,
+	weave: number?,
+	wave: number?,
+}
 
 export type KeyState = "Hidden" | "Held" | "Flying" | "Landed"
 
@@ -38,6 +54,22 @@ local HandsOnOpeningRules = {}
 local LAPSE_SNOW = 0.75
 
 HandsOnOpeningRules.SequenceId = "HandsOnOpening"
+
+-- Réglages du cadre du plan large (MET_Debug « HandsOnStation »), dans l'ordre de Config StationView.
+HandsOnOpeningRules.ViewKeys = table.freeze({
+	"FromX",
+	"FromY",
+	"FromZ",
+	"ToX",
+	"ToY",
+	"ToZ",
+	"LookX",
+	"LookY",
+	"LookZ",
+	"Fov",
+	"HoldAt",
+})
+HandsOnOpeningRules.HoldAttribute = "MET_OpeningStationHold" -- attribut Player : plan large figé (Studio)
 
 local function clamp01(x: number): number
 	if x ~= x then
@@ -84,11 +116,105 @@ function HandsOnOpeningRules.WaitForLoop(first: boolean, flagOn: boolean): boole
 	return first == true and flagOn == true
 end
 
+-- ===== Plan large de la station vivante =====
+
+function HandsOnOpeningRules.InStation(t: number): boolean
+	return t < B.StationTo
+end
+
+function HandsOnOpeningRules.ViewAttribute(key: string): string
+	return `MET_OpeningView{key}`
+end
+
+-- Valeur d'un réglage : `value` bornée si c'est un nombre sain, sinon celle de la Config. nil : réglage inconnu.
+function HandsOnOpeningRules.ViewValue(key: string, value: unknown): number?
+	local default = (CFG.StationView :: any)[key]
+	if typeof(default) ~= "number" then
+		return nil
+	end
+	if typeof(value) ~= "number" or value ~= value then
+		return default
+	end
+	if key == "Fov" then
+		return math.clamp(value, 15, 100)
+	elseif key == "HoldAt" then
+		return math.clamp(value, 0, B.StationTo - 0.05)
+	end
+	return math.clamp(value, -1500, 1500)
+end
+
+-- Cadre à l'instant t, studs du repère « Station » : même trajet que le plan de la séquence (vitesse constante).
+function HandsOnOpeningRules.ViewAt(view: HandsOnOpening.StationView, t: number): (Vector3, Vector3, number)
+	local u = progress(t, 0, B.StationTo)
+	local from = Vector3.new(view.FromX, view.FromY, view.FromZ)
+	local to = Vector3.new(view.ToX, view.ToY, view.ToZ)
+	return from:Lerp(to, u), Vector3.new(view.LookX, view.LookY, view.LookZ), view.Fov
+end
+
+function HandsOnOpeningRules.PathLength(path: { Vector2 }): number
+	local total = 0
+	for index = 2, #path do
+		total += (path[index] - path[index - 1]).Magnitude
+	end
+	return total
+end
+
+-- Point et direction (unitaire) à `distance` du début d'un tracé ; borné à ses deux bouts.
+function HandsOnOpeningRules.PathAt(path: { Vector2 }, distance: number): (Vector2, Vector2)
+	local left = math.max(distance, 0)
+	local direction = Vector2.new(0, 1)
+	for index = 2, #path do
+		local a, b = path[index - 1], path[index]
+		local length = (b - a).Magnitude
+		if length > 1e-6 then
+			direction = (b - a) / length
+			if left <= length then
+				return a + direction * left, direction
+			end
+			left -= length
+		end
+	end
+	return path[#path] or Vector2.zero, direction
+end
+
+-- Figurant `index` sur `count` : il avance le long du tracé en virages, et repart du haut au bout (jamais pendant le
+-- plan : Config from / to).
+function HandsOnOpeningRules.Figure(group: FigureGroup, index: number, count: number, clock: number): (Vector2, Vector2)
+	local share = if count > 1 then (index - 1) / (count - 1) else 0
+	local length = math.max(HandsOnOpeningRules.PathLength(group.path), 1)
+	local distance = (lerp(group.from, group.to, share) + group.speed * clock) % length
+	local point, direction = HandsOnOpeningRules.PathAt(group.path, distance)
+	local weave, wave = group.weave or 0, group.wave or 0
+	if weave == 0 or wave <= 0 then
+		return point, direction
+	end
+	local phase = 2 * math.pi * distance / wave + index * 2.4
+	local side = Vector2.new(-direction.Y, direction.X)
+	local slope = weave / 2 * (2 * math.pi / wave) * math.cos(phase) -- pente du virage : il regarde où il va
+	return point + side * (weave / 2 * math.sin(phase)), (direction + side * slope).Unit
+end
+
+-- ===== Phrases =====
+
+-- Fondus doux à l'entrée (freinée) et à la sortie (accélérée), 0 hors de la phrase.
+function HandsOnOpeningRules.PhraseAlpha(phrase: HandsOnOpening.Phrase, t: number): number
+	if t <= phrase.from or t >= phrase.to then
+		return 0
+	end
+	local fade = CFG.PhraseFade
+	local enter = 1 - progress(t, phrase.from, phrase.from + fade)
+	local leave = progress(t, phrase.to - fade, phrase.to)
+	return math.min(1 - enter * enter, 1 - leave * leave)
+end
+
 -- ===== Lumière =====
 
 -- ClockTime local : présent, puis défilement accéléré (jour, nuit, jour…), la nuit qui tombe (plan du ciel), nuit
 -- noire (vent seul), retour au présent.
 function HandsOnOpeningRules.Clock(t: number, present: number, reduced: boolean): number
+	if HandsOnOpeningRules.InStation(t) then
+		return CFG.StationClock % 24 -- plan large : toujours en plein jour
+	end
 	local base = if present == present then present % 24 else 13
 	if t < B.LapseFrom or t >= B.PresentAt then
 		return base
@@ -179,35 +305,22 @@ end
 
 -- ===== Son =====
 
--- Volume (part de Music.volume), vitesse de lecture, passage (1 = début du morceau, 2 = passage plus lumineux).
-function HandsOnOpeningRules.Music(t: number): (number, number, number)
-	local music = CFG.Music
-	if t < B.MusicBackAt then
-		if t >= B.MusicOffAt then
-			return 0, music.slowSpeed, 1
-		end
-		local fadeIn = if music.fadeIn > 0 then clamp01(t / music.fadeIn) else 1
-		local u = progress(t, B.MusicFadeFrom, B.MusicOffAt)
-		return fadeIn * (1 - u), lerp(1, music.slowSpeed, u), 1
-	end
-	local up = smooth(progress(t, B.MusicBackAt, B.MusicBackAt + music.backRamp)) -- monte doucement
-	-- Fondu de fin dès que la clé touche la main ; il continue après la scène (HandsOnOpeningScene.cleanup).
-	local down = if music.fadeOut > 0 then 1 - clamp01((t - B.KeyJumpTo) / music.fadeOut) else 1
-	return music.brightBoost * up * down, 1, 2
-end
-
--- Vent : monte quand la musique s'éteint, au plus fort pendant le vent seul, retombe au présent.
-function HandsOnOpeningRules.Wind(t: number): number
-	if t < B.MusicFadeFrom then
+-- Part 0..1 du volume d'un son tenu : linéaire entre les points { instant, part }, constante avant et après.
+function HandsOnOpeningRules.Envelope(points: { { number } }, t: number): number
+	local first = points[1]
+	if first == nil then
 		return 0
 	end
-	if t < B.NightFrom then
-		return 0.45 * progress(t, B.MusicFadeFrom, B.NightFrom)
+	if t <= first[1] then
+		return clamp01(first[2])
 	end
-	if t < B.PresentAt then
-		return 1
+	for index = 2, #points do
+		local a, b = points[index - 1], points[index]
+		if t < b[1] then
+			return clamp01(lerp(a[2], b[2], progress(t, a[1], b[1])))
+		end
 	end
-	return lerp(1, 0.15, progress(t, B.PresentAt, B.PresentAt + 1.5))
+	return clamp01(points[#points][2])
 end
 
 -- ===== Gestes =====

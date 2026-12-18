@@ -872,6 +872,14 @@ Strings.Cinematic = deepFreeze({
 		-- bilan à la fin de la scène (Controllers/SceneEarningsController) ; {amount} = Format.Money (« 350 € »).
 		SceneEarnings = "+{amount} pendant la scène",
 	},
+	-- Ouverture « Marcel sur son banc » (DEC-192 point 7) : textes du créateur, mot pour mot. Trois lignes en bas de
+	-- l'écran et la bulle de Marcel (UI/OpeningPhrases ; instants : Config/HandsOnOpening.Phrases).
+	HandsOnOpening = {
+		Phrase1 = "La station de Marcel… autrefois pleine de vie.",
+		Phrase2 = "Les années ont passé. Les skieurs ne sont jamais revenus.",
+		Phrase3 = "Aujourd'hui, quelqu'un arrive enfin.",
+		Bubble = "Bon… à toi de la faire revivre.",
+	},
 })
 
 -- Textes anglais des cinématiques v2 (mêmes clés que Strings.Cinematic.Opening / Notebook). Choisis par
@@ -912,6 +920,12 @@ Strings.CinematicEnglish = deepFreeze({
 		Sub3 = "One evening, he shut it all down.",
 		Sub4 = "Today, it's your turn to bring it back to life.",
 		SceneEarnings = "+{amount} during the scene",
+	},
+	HandsOnOpening = {
+		Phrase1 = "Marcel's resort… once so full of life.",
+		Phrase2 = "Years went by. The skiers never came back.",
+		Phrase3 = "Today, someone finally arrives.",
+		Bubble = "Well… your turn to bring it back to life.",
 	},
 })
 

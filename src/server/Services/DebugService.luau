@@ -367,6 +367,8 @@ local SkillVisualService = require(script.Parent.SkillVisualService)
 local CounterService = require(script.Parent.CounterService)
 local HandsOnService = require(script.Parent.HandsOnService)
 local NewStartService = require(script.Parent.NewStartService)
+local FeatureGate = require(script.Parent.FeatureGate)
+local HandsOnOpeningRules = require(ReplicatedStorage.Shared.Utilities.HandsOnOpeningRules)
 local NewStartLayout = require(ReplicatedStorage.Shared.Utilities.NewStartLayout)
 local TrialProfileRules = require(ReplicatedStorage.Shared.Utilities.TrialProfileRules)
 local MovementService = require(script.Parent.MovementService)
@@ -3642,6 +3644,53 @@ ExperimentService.Register(COMMANDS, resolvePlayer, noPlayer)
 MeasureDebug.Register(COMMANDS, resolvePlayer, noPlayer)
 -- 2026-12-17 : nouvelle boucle du début, lot 1 (HandsOnStart, HandsOnPress ; Studio et store de test).
 HandsOnService.Register(COMMANDS, resolvePlayer, noPlayer)
+-- 2026-12-18 : plan large de l'ouverture (« La station de Marcel… »), figé et réglé À L'ŒIL comme « HandsOnView ».
+--   HandsOnStation(true) puis HandsOnOpening() : la scène s'arrête sur le plan large ; false : elle continue ;
+--   HandsOnStation("Réglage", nombre) : change le cadre aussitôt ; "Reset" : Config ; () : valeurs à recopier dans
+--   Config/HandsOnOpening.StationView.
+local STATION_VIEW_HELP =
+	'HandsOnStation true|false | "Reset" | "<réglage>", nombre | (rien) [cible]  (Studio : fige le plan large de l\'ouverture, à lancer avant « HandsOnOpening » ; studs depuis le centre de la place, x à droite, y en haut, z vers l\'entrée ; réglages : FromX, FromY, FromZ (départ), ToX, ToY, ToZ (arrivée), LookX, LookY, LookZ (point regardé), Fov, HoldAt (instant figé, s) ; sans argument : valeurs à recopier dans la Config)'
+COMMANDS.HandsOnStation = function(what: unknown, value: unknown, target: unknown): Reply
+	-- La cible suit « true|false » et « Reset » directement, ou le nombre d'un réglage.
+	local tuning = typeof(what) == "string" and what ~= "Reset"
+	local who = if tuning then target else (if value ~= nil then value else target)
+	local player = resolvePlayer(who)
+	if player == nil then
+		return noPlayer(who)
+	end
+	if not FeatureGate.OverridesAllowed() then
+		return { ok = false, error = "Studio + store _DEV ou mémoire seulement" }
+	end
+	if typeof(what) == "boolean" then
+		player:SetAttribute(HandsOnOpeningRules.HoldAttribute, if what then true else nil)
+	elseif what == "Reset" then
+		for _, key in HandsOnOpeningRules.ViewKeys do
+			player:SetAttribute(HandsOnOpeningRules.ViewAttribute(key), nil)
+		end
+	elseif what ~= nil then
+		if
+			typeof(what) ~= "string"
+			or HandsOnOpeningRules.ViewValue(what, nil) == nil
+			or typeof(value) ~= "number"
+			or value ~= value
+		then
+			return {
+				ok = false,
+				error = 'Attendu : true|false, "Reset", ou un réglage et un nombre',
+				keys = HandsOnOpeningRules.ViewKeys,
+			}
+		end
+		player:SetAttribute(HandsOnOpeningRules.ViewAttribute(what), HandsOnOpeningRules.ViewValue(what, value))
+	end
+	local lines: { string } = {}
+	for _, key in HandsOnOpeningRules.ViewKeys do
+		local current = HandsOnOpeningRules.ViewValue(key, player:GetAttribute(HandsOnOpeningRules.ViewAttribute(key)))
+		local changed = current ~= HandsOnOpeningRules.ViewValue(key, nil)
+		table.insert(lines, `{key} = {current},{if changed then "  -- réglé" else ""}`)
+	end
+	print("[HandsOnStation] cadre du plan large :\n\t" .. table.concat(lines, "\n\t"))
+	return { ok = true, hold = player:GetAttribute(HandsOnOpeningRules.HoldAttribute) == true, lines = lines }
+end
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3650,6 +3699,7 @@ do
 			for _, line in HandsOnService.Help do
 				table.insert(reply.commands, line)
 			end
+			table.insert(reply.commands, STATION_VIEW_HELP)
 			for _, line in CollectionDebug.Help do
 				table.insert(reply.commands, line)
 			end

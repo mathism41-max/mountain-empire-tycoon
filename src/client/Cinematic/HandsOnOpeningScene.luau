@@ -1,5 +1,5 @@
 --!strict
--- HandsOnOpeningScene : scène de l'ouverture du nouveau début (« Marcel sur son banc », ≈ 21 s, Config/HandsOnOpening) : banc et Marcel assis (vrai R15, pose écrite à la main), neige qui s'empile, barbe qui blanchit, skieurs qui disparaissent, horloge accélérée, copie de l'avatar qui arrive, clé tendue puis sautée dans la main ; musique « Sad To Hopeful » et vent. Propriétaire : lead-luau-developer.
+-- HandsOnOpeningScene : scène de l'ouverture du nouveau début (« Marcel sur son banc », ≈ 31 s, Config/HandsOnOpening) : plan large de la station vivante, banc et Marcel assis (vrai R15, pose écrite à la main), neige qui s'empile, barbe qui blanchit, skieurs qui disparaissent, horloge accélérée, copie de l'avatar qui arrive, clé tendue puis sautée dans la main ; quatre phrases ; emplacements de musique et de sons. Propriétaire : lead-luau-developer.
 --
 -- - Tout est LOCAL (ce client seul) ; le vrai personnage n'est jamais déplacé : il est masqué localement pendant toute
 --   la scène, et une COPIE locale de l'avatar (Props.AvatarCopy, animations de marche et d'attente du personnage)
@@ -13,6 +13,10 @@
 --   genoux = pièces simples locales (plus de neige sur la tête : Play du 17/12).
 -- - Lumière : Lighting.ClockTime local (LightingController est en pause pendant une cinématique) et une correction de
 --   couleur « MET_CinematicHandsOnNight » ; tout est rendu à la fin.
+-- - Plan large du début (DEC-192 point 7) : décor de HandsOnOpeningStation, posé pendant le noir, retiré juste avant le
+--   plan sur Marcel ; plein jour ; les 4 skieurs R15 y glissent aussi. Une erreur dans ce décor n'arrête pas la scène.
+--   Studio : MET_Debug « HandsOnStation » fige ce plan et règle son cadre (attributs du Player, lus ici).
+-- - Sons : uniquement les emplacements de Config Music et Sounds (id vide = rien) ; plus aucun son de la bibliothèque.
 -- - Après la scène (jouée ou passée) : le banc et Marcel RESTENT (dossier Workspace.MET_HandsOnBench, pièces locales),
 --   assis, la tête qui suit le joueur de près, jusqu'à LingerStuds ou LingerSeconds, puis fondu et retrait. La clé
 --   arrivée dans la main (KeyLanded) : Controllers/HandsOnRepairController pose la sienne au même endroit, sans éclat.
@@ -25,6 +29,7 @@
 
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -32,15 +37,20 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CinematicShots = require(Shared:WaitForChild("Config"):WaitForChild("CinematicShots"))
 local HandsOnOpening = require(Shared:WaitForChild("Config"):WaitForChild("HandsOnOpening"))
 local HandsOnOpeningRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnOpeningRules"))
 
 local Client = script.Parent.Parent
 local GoldenKey = require(Client:WaitForChild("HandsOn"):WaitForChild("GoldenKey"))
 local R15Rig = require(Client:WaitForChild("Characters"):WaitForChild("R15Rig"))
+local InputController = require(Client:WaitForChild("Controllers"):WaitForChild("InputController"))
 local MusicController = require(Client:WaitForChild("Controllers"):WaitForChild("MusicController"))
 local SettingsController = require(Client:WaitForChild("Controllers"):WaitForChild("SettingsController"))
 
+local OpeningPhrases = require(Client:WaitForChild("UI"):WaitForChild("OpeningPhrases"))
+
+local HandsOnOpeningStation = require(script.Parent:WaitForChild("HandsOnOpeningStation"))
 local MarcelPose = require(script.Parent:WaitForChild("MarcelPose"))
 local Props = require(script.Parent:WaitForChild("Props"))
 local SequencePlayer = require(script.Parent:WaitForChild("SequencePlayer"))
@@ -54,12 +64,11 @@ local R = HandsOnOpeningRules
 
 local LINGER_NAME = "MET_HandsOnBench"
 local MUSIC_NAME = "MET_HandsOnOpeningMusic"
-local WIND_NAME = "MET_HandsOnOpeningWind"
-local KEY_TOUCH_NAME = "MET_HandsOnOpeningKeyTouch"
+local SOUND_PREFIX = "MET_HandsOnOpening_"
 local NIGHT_NAME = "MET_CinematicHandsOnNight"
 local SNOW_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local UP = Vector3.yAxis
-local SOUND_FADE = 0.4 -- s : fondu de sortie de la musique et du vent (fin ou passage)
+local SOUND_FADE = 0.4 -- s : fondu de sortie des sons (fin ou passage)
 local HEAD_FOLLOW_STUDS = 25 -- après la scène : Marcel suit le joueur des yeux en deçà
 local HEAD_FOLLOW_MAX = 40 -- degrés
 
@@ -70,6 +79,7 @@ local lingerFolder: Folder? = nil
 local lingerConnection: RBXScriptConnection? = nil
 local armConnection: RBXScriptConnection? = nil
 local MUSIC_HOLD = "HandsOnOpening" -- pause de la musique du jeu (MusicController.Hold / Release)
+local plays = 0 -- n° de lecture : le retour de la musique du jeu prévu par une lecture est annulé par la suivante
 
 function HandsOnOpeningScene.KeyLanded(): boolean
 	return keyLanded
@@ -196,6 +206,25 @@ local function fadeAndDestroy(sound: Sound?)
 	end)
 end
 
+-- Échelle d'interface du joueur (comme HeritagePlayer) et réglage des sous-titres (aucun aujourd'hui ; 0 = coupés).
+local function phraseSettings(): (boolean, number)
+	local ok, settings = pcall(SettingsController.Get)
+	local ui = if ok and typeof(settings) == "table" then (settings :: any).ui else nil
+	if typeof(ui) ~= "table" then
+		return true, 1
+	end
+	local device = InputController.GetDevice()
+	local family = if device == "Gamepad" then "Gamepad" elseif device == "Touch" then "Touch" else "KeyboardMouse"
+	local value = if typeof(ui.scale) == "table" then ui.scale[family] else nil
+	return ui.subtitles ~= 0, if value == 1 then 1.15 elseif value == 3 then 1.1 else 1
+end
+
+-- Repère « Station » : sol de la place, tourné vers la montagne.
+local function stationFrame(ctx: SceneContext): CFrame
+	local center = ctx.toWorld(CFG.StationCenter.X, CFG.StationCenter.Y)
+	return CFrame.lookAt(center, center + flat(ctx.world.origin:VectorToWorldSpace(Vector3.zAxis)))
+end
+
 -- Repères de la scène : pieds du vrai personnage (face à son regard) et banc (Marcel tourné vers le joueur).
 local function frames(ctx: SceneContext, exclude: { Instance }): (CFrame, CFrame)
 	local root = ctx.world.root
@@ -217,7 +246,8 @@ end
 function HandsOnOpeningScene.StreamPoints(ctx: SceneContext): { Vector3 }
 	local root = ctx.world.root.Position
 	local look = flat(ctx.world.root.CFrame.LookVector)
-	return { root, root + look * 60, root + look * 160 }
+	-- Plan large : la place, le bas de la piste et de la remontée.
+	return { root, root + look * 60, root + look * 160, ctx.toWorld(10, 40), ctx.toWorld(10, 160) }
 end
 
 -- ===== Marcel assis =====
@@ -808,6 +838,38 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		end
 	end
 
+	-- Plan large : la station finie. Les skieurs R15 lui sont prêtés jusqu'au plan sur Marcel.
+	local rigs: { R15Rig.Rig } = {}
+	for _, skier in skiers do
+		table.insert(rigs, skier.rig)
+	end
+	local stationCF = stationFrame(ctx)
+	local station: HandsOnOpeningStation.Decor? = nil
+	local stationBuilt, stationMade = pcall(HandsOnOpeningStation.Build, ctx, rigs)
+	if stationBuilt then
+		station = stationMade
+	else
+		warn(`[HandsOn] ouverture : décor du plan large impossible, le plan continue sans lui : {stationMade}`)
+		local leftover = Props.Folder():FindFirstChild("HandsOnStation")
+		for _, rig in rigs do
+			rig.holder.Parent = nil
+		end
+		if leftover then
+			leftover:Destroy()
+		end
+	end
+	local function endStation()
+		local decor = station
+		if decor then
+			station = nil
+			HandsOnOpeningStation.Destroy(decor)
+		end
+	end
+
+	-- Phrases : trois lignes en bas de l'écran et la bulle de Marcel.
+	local phrasesOn, phraseScale = phraseSettings()
+	local phrases = if phrasesOn then OpeningPhrases.New(CinematicShots.Language, phraseScale, head) else nil
+
 	-- Copie de l'avatar (hors du monde jusqu'au plan 4) et sa clé.
 	local meetFolder = Instance.new("Folder")
 	meetFolder.Name = "HandsOnMeet"
@@ -860,18 +922,24 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	night.Name = NIGHT_NAME
 	night.Enabled = false
 	night.Parent = Workspace.CurrentCamera
-	-- Musique de la scène : aucune tant que Config Music.enabled est faux (Sad To Hopeful abandonnée le 18/12).
-	local music: Sound? = if CFG.Music.enabled and CFG.Music.id ~= ""
-		then newSound(MUSIC_NAME, CFG.Music.id, false)
-		else nil
-	local keyTouch: Sound? = if CFG.KeyTouch.id ~= "" then newSound(KEY_TOUCH_NAME, CFG.KeyTouch.id, false) else nil
-	local effectsFactor = audioFactor("effects")
+	-- Musique et sons : emplacements de la Config, id vide = rien n'est créé.
+	local music: Sound? = if CFG.Music.id ~= "" then newSound(MUSIC_NAME, CFG.Music.id, false) else nil
+	local musicVolume = CFG.Music.volume * audioFactor("music")
+	type Voice = { name: string, slot: HandsOnOpening.SoundSlot, sound: Sound, volume: number, nextTime: number }
+	local voices: { Voice } = {}
+	for name, slot in CFG.Sounds do
+		if slot.id ~= "" then
+			local sound = newSound(SOUND_PREFIX .. name, slot.id, slot.envelope ~= nil)
+			local volume = slot.volume * audioFactor(slot.bus)
+			table.insert(voices, { name = name, slot = slot, sound = sound, volume = volume, nextTime = 1 })
+		end
+	end
+	plays += 1
+	local playId = plays
 	MusicController.Hold(MUSIC_HOLD) -- la musique du jeu se tait pendant toute la scène (locale)
-	print("[HandsOn] ouverture : musique du jeu en pause")
-	local wind = newSound(WIND_NAME, CFG.Wind.id, true)
-	local musicFactor = audioFactor("music")
-	local ambienceFactor = audioFactor("ambience")
-	local musicPass = 0
+	print(
+		`[HandsOn] ouverture : musique du jeu en pause ; musique de scène {if music then "prête" else "aucune"}, {#voices} son(s)`
+	)
 	local fired: { [string]: boolean } = {}
 	local function once(name: string): boolean
 		if fired[name] then
@@ -881,74 +949,37 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		return true
 	end
 
-	-- Journal des sons (2e passe du 17/12 : calage vérifié sur la sortie, pas à l'oreille).
-	local function logSound(what: string, t: number)
-		print(string.format("[HandsOn] ouverture : %s à %.2f s", what, t))
-	end
-	local cueLogged: { [number]: boolean } = {}
-
-	-- Musique : vitesse de lecture TOUJOURS 1 (hauteur inchangée) ; elle « ralentit » par un fondu de volume seulement.
+	-- Musique : une seule piste, calée sur l'image (position = temps de la scène, même si elle se charge en retard).
+	-- Sons tenus : volume suivi image par image ; sons ponctuels : à leur instant, jamais rattrapés en retard.
 	local function updateSound(t: number)
-		local volume, _, pass = R.Music(t)
-		local playing = music
-		if playing and playing.IsLoaded then
-			if pass ~= musicPass then
-				musicPass = pass
-				local length = playing.TimeLength
-				if pass == 1 then
-					playing.TimePosition = math.max(t, 0)
-				else
-					local from = CFG.Music.secondFrom
-					if length > 0 then
-						from = math.clamp(from, 0, math.max(length - 6, 0))
+		local track = music
+		if track and track.IsLoaded and once("Music") then
+			track.TimePosition = math.max(t, 0)
+			track.Volume = musicVolume
+			track:Play()
+			print(string.format("[HandsOn] ouverture : musique de scène lancée à %.2f s", t))
+		end
+		for _, voice in voices do
+			local envelope, times = voice.slot.envelope, voice.slot.times
+			if envelope then
+				local level = R.Envelope(envelope, t)
+				if voice.sound.IsLoaded and level > 0 and not voice.sound.IsPlaying then
+					voice.sound:Play()
+				elseif level <= 0 and voice.sound.IsPlaying then
+					voice.sound:Stop()
+				end
+				voice.sound.Volume = voice.volume * level
+			elseif times then
+				local at = times[voice.nextTime]
+				if at and t >= at then
+					voice.nextTime += 1
+					if voice.sound.IsLoaded and t - at < 0.25 then
+						voice.sound.Volume = voice.volume
+						voice.sound.PlaybackSpeed = if voice.nextTime % 2 == 0 then 1 else 0.95 -- pas jamais identiques
+						voice.sound.TimePosition = 0
+						voice.sound:Play()
 					end
-					playing.TimePosition = from
 				end
-				if not playing.IsPlaying then
-					playing:Play()
-				end
-				logSound(
-					string.format(
-						"musique : passage %d lancé (TimePosition %.2f s, volume 0 puis fondu)",
-						pass,
-						playing.TimePosition
-					),
-					t
-				)
-			end
-			playing.Volume = CFG.Music.volume * musicFactor * volume
-			playing.PlaybackSpeed = 1
-			local current: Sound = playing
-			local function musicEvent(name: string, at: number, text: string)
-				if t >= at and once(name) then
-					logSound(string.format("musique : %s (TimePosition %.2f s)", text, current.TimePosition), t)
-				end
-			end
-			musicEvent("MusicFade", B.MusicFadeFrom, "baisse en fondu")
-			musicEvent("MusicOff", B.MusicOffAt, "éteinte (volume 0)")
-			musicEvent("MusicBack", B.MusicBackAt, "fondu d'entrée du 2e passage")
-			musicEvent("MusicFull", B.MusicBackAt + CFG.Music.backRamp, "2e passage au plein volume")
-			musicEvent("MusicEnd", B.KeyJumpTo, "fondu de fin (clé dans la main)")
-		end
-		if wind.IsLoaded then
-			if not wind.IsPlaying then
-				wind:Play()
-			end
-			wind.Volume = CFG.Wind.volume * ambienceFactor * R.Wind(t)
-			if t >= B.MusicFadeFrom and once("WindUp") then
-				logSound("vent : monte", t)
-			end
-			if t >= B.NightFrom and once("WindPeak") then
-				logSound("vent : au plus fort", t)
-			end
-			if t >= B.PresentAt and once("WindDown") then
-				logSound("vent : retombe", t)
-			end
-		end
-		for index, cue in ctx.sequence.cues do
-			if t >= cue.at and not cueLogged[index] then
-				cueLogged[index] = true
-				logSound(string.format("son %s (prévu à %.2f s)", cue.sound, cue.at), t)
 			end
 		end
 	end
@@ -967,8 +998,35 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		return name
 	end
 
+	-- Horloge propre des skieurs du plan large : ils glissent encore quand le plan est figé pour le réglage.
+	local stationFrom = os.clock()
+	local started = false
 	local function update(t: number)
+		if not started then
+			started = true
+			stationFrom = os.clock()
+		end
 		setLocalHidden(realCharacter, true)
+		local inStation = R.InStation(t)
+		local decor = station
+		if decor then
+			if inStation then
+				HandsOnOpeningStation.Update(decor, os.clock() - stationFrom)
+			else
+				endStation()
+			end
+		end
+		local screen = phrases
+		if screen then
+			local key: string?, alpha, bubble = nil, 0, false
+			for _, phrase in CFG.Phrases do
+				local shown = R.PhraseAlpha(phrase, t)
+				if shown > 0 then
+					key, alpha, bubble = phrase.key, shown, phrase.bubble
+				end
+			end
+			OpeningPhrases.Render(screen, key, alpha, if bubble then CFG.BubbleOffset else nil)
+		end
 		-- Lumière : horloge accélérée, nuit qui tombe, presque noir, présent.
 		local clock = R.Clock(t, savedClock, reduced)
 		Lighting.ClockTime = clock
@@ -1007,8 +1065,8 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 			puff:Emit(if reduced then 10 else 28)
 		end
 		-- Skieurs : ils traversent derrière Marcel (plus vite quand le temps défile), puis disparaissent un à un.
-		local visible = R.Crowd(t)
-		local lapsed = t + 3 * math.max(0, math.min(t, B.LapseTo) - B.LapseFrom)
+		local visible = if inStation then 0 else R.Crowd(t)
+		local lapsed = t - B.StationTo + 3 * math.max(0, math.min(t, B.LapseTo) - B.LapseFrom)
 		local span = 2 * CFG.Skiers.halfWidth
 		for index, skier in skiers do
 			local show = index <= visible
@@ -1077,14 +1135,6 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 				if not keyLanded then
 					keyLanded = true
 					GoldenKey.Burst(key, if reduced then 6 else 16)
-					local touch = keyTouch
-					if touch and touch.IsLoaded then
-						touch.Volume = CFG.KeyTouch.volume * effectsFactor
-						touch:Play()
-						logSound(string.format("clé dans la main : tintement doux (volume %.2f)", touch.Volume), t)
-					else
-						logSound("clé dans la main (tintement non chargé : rien)", t)
-					end
 				end
 			end
 		end
@@ -1108,6 +1158,10 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 				track:Stop(0)
 			end)
 		end
+		endStation()
+		if phrases then
+			OpeningPhrases.Destroy(phrases)
+		end
 		meetFolder:Destroy()
 		key.model:Destroy()
 		skierFolder:Destroy()
@@ -1116,53 +1170,26 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 				holder:Destroy()
 			end
 		end
-		-- Sortie du son (3e passe, 18/12) : Sad To Hopeful finit son fondu (commencé quand la clé touche la main ; 1,5 s
-		-- si la scène est passée avant), puis le vent seul quelques secondes, puis la musique du jeu revient en douceur.
-		-- Jamais deux musiques ensemble, jamais de coupure.
-		local exit = CFG.Exit
-		local musicLeft = if wasSkipped and lastT < B.KeyJumpTo
-			then exit.skipMusicFade
-			else math.max(CFG.Music.fadeOut - math.max(lastT - B.KeyJumpTo, 0), 0.3)
+		-- Sortie du son : la musique de scène finit son fondu, PUIS la musique du jeu revient (jamais deux ensemble).
+		local musicLeft = 0
 		local track = music
-		if track == nil then
-			musicLeft = 0 -- aucune musique de scène : le vent seul, puis la musique du jeu
-		end
-		local gameMusicAt = musicLeft + exit.windAlone
-		print(
-			string.format(
-				"[HandsOn] ouverture : musique de scène %s, vent seul %.1f s, musique du jeu dans %.1f s",
-				if track
-					then string.format("finit son fondu en %.1f s (TimePosition %.2f s)", musicLeft, track.TimePosition)
-					else "aucune",
-				exit.windAlone,
-				gameMusicAt
-			)
-		)
 		if track then
-			local musicOut = TweenService:Create(track, TweenInfo.new(musicLeft, Enum.EasingStyle.Sine), { Volume = 0 })
-			musicOut:Play()
+			musicLeft = if wasSkipped then CFG.Music.skipFade else CFG.Music.fadeOut
+			TweenService:Create(track, TweenInfo.new(musicLeft, Enum.EasingStyle.Sine), { Volume = 0 }):Play()
 			task.delay(musicLeft + 0.05, function()
 				track:Destroy()
 			end)
 		end
-		if keyTouch then
-			local touch = keyTouch
-			task.delay(1.5, function()
-				touch:Destroy()
-			end)
+		for _, voice in voices do
+			fadeAndDestroy(voice.sound)
 		end
-		local windOut = TweenService:Create(
-			wind,
-			TweenInfo.new(gameMusicAt + exit.gameMusicFade, Enum.EasingStyle.Sine),
-			{ Volume = 0 }
-		)
-		windOut:Play()
-		task.delay(gameMusicAt + exit.gameMusicFade + 0.05, function()
-			wind:Destroy()
-		end)
-		task.delay(gameMusicAt, function()
-			print(string.format("[HandsOn] ouverture : musique du jeu reprend (fondu de %.1f s)", exit.gameMusicFade))
-			MusicController.Release(MUSIC_HOLD, exit.gameMusicFade)
+		task.delay(musicLeft, function()
+			if plays == playId then
+				print(
+					string.format("[HandsOn] ouverture : musique du jeu reprend (fondu de %.1f s)", CFG.GameMusicFade)
+				)
+				MusicController.Release(MUSIC_HOLD, CFG.GameMusicFade)
+			end
 		end)
 		-- Le banc et Marcel restent (présent : tête levée, peu de neige sur lui, barbe blanche, banc enneigé).
 		if folder.Parent then
@@ -1172,8 +1199,37 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 		end
 	end
 
+	-- Studio : plan large figé et cadre réglé en direct (attributs du Player posés par MET_Debug « HandsOnStation »).
+	local tuned = Players.LocalPlayer
+	local function viewInUse(): HandsOnOpening.StationView
+		local view: { [string]: number } = {}
+		for _, name in R.ViewKeys do
+			view[name] = R.ViewValue(name, tuned:GetAttribute(R.ViewAttribute(name))) or 0
+		end
+		return view :: any
+	end
+	local tuning = RunService:IsStudio()
+
 	return {
-		subjects = { Bench = bench, Meet = meet },
+		subjects = { Bench = bench, Meet = meet, Station = stationCF },
+		retime = if tuning
+			then function(t: number): number
+				if t < B.StationTo and tuned:GetAttribute(R.HoldAttribute) == true then
+					return viewInUse().HoldAt
+				end
+				return t
+			end
+			else nil,
+		adjust = if tuning
+			then function(t: number, frame: any)
+				if R.InStation(t) then
+					local position, look, fov = R.ViewAt(viewInUse(), if reduced then B.StationTo / 2 else t)
+					frame.position = stationCF:PointToWorldSpace(position)
+					frame.look = stationCF:PointToWorldSpace(look)
+					frame.fov = fov
+				end
+			end
+			else nil,
 		update = update,
 		finish = function(skipped: boolean)
 			wasSkipped = skipped
