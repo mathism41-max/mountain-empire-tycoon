@@ -496,9 +496,9 @@ return function(test: TestKit.TestFn)
 			end
 			Equal(Network.Remotes.ProgressEvent.direction, "ToClient")
 			Nil(Network.Remotes.ProgressEvent.rateLimit)
-			-- Encaissement : anti-répétition ≈ 0,25 s (4 par seconde), petite rafale.
-			Equal((Network.Remotes.CounterServe.rateLimit :: any).refillPerSecond, 4)
-			Equal((Network.Remotes.CounterServe.rateLimit :: any).capacity, 2)
+			-- Encaissement : 1 appui = 1 forfait (DEC-192) : une file de 6 d'un coup, puis 8 par seconde.
+			Equal((Network.Remotes.CounterServe.rateLimit :: any).refillPerSecond, 8)
+			Equal((Network.Remotes.CounterServe.rateLimit :: any).capacity, 6)
 		end
 	)
 
