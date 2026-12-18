@@ -82,6 +82,35 @@ def plan(theme: list[str], back: list[str]) -> dict:
     }
 
 
+# 2026-12-18, nouvelle direction de Mathis : piano seul, intime, nostalgique puis plein d'espoir (ni celesta ni boite a
+# musique). Durees (ms) calees sur la scene de 30 s et plus : vie, temps qui file, nuit presque muette, retour, cle.
+PIANO_MS = (5500, 8500, 5000, 5000, 6500, 3500)  # scene de 31,25 s, puis la resonance
+PIANO: dict[str, list[str]] = {
+    "P1_piano_intime": ["close felt piano", "very soft touch", "slow rubato", "sparse right hand melody"],
+    "P2_piano_arpeges": ["grand piano", "gentle flowing left hand arpeggios", "singing right hand melody", "rubato"],
+    "P3_piano_souffle": ["soft upright piano", "warm room", "melody with a faint distant string pad at the very end"],
+}
+PIANO_NEG = NEG + ["celesta", "music box", "glockenspiel", "bells", "lullaby", "childish", "cartoon", "cheerful pop"]
+
+
+def piano_plan(touch: list[str]) -> dict:
+    base = ["solo piano", "instrumental", "emotional animated film soundtrack", "intimate", "nostalgic",
+            "tender harmonies", "slow free tempo", "original melody"] + touch
+    parts = [
+        ("[Memory]", ["warm and alive", "the main melody is stated simply", "bittersweet smile"], ["sad", "silence"]),
+        ("[Years passing]", ["same melody", "wistful", "gently moving forward", "slowly thinning out"], ["loud"]),
+        ("[Night] {near silence}", ["near silence", "pianissimo", "two isolated soft low notes", "long resonance", "still"],
+         ["melody", "loud", "arpeggios", "rhythm"]),
+        ("[Someone arrives]", ["the main melody returns softly", "hope slowly growing", "warmer harmony"], ["sad"]),
+        ("[The key]", ["main melody at its fullest", "bright and full of hope", "clearly audible", "mezzo forte",
+                       "rising line", "gentle swell"], ["sad", "ending", "fading out", "sparse", "quiet"]),
+        ("[Last chord]", ["one warm resolved final chord", "long natural decay"], ["abrupt ending", "new melody"]),
+    ]
+    return {"chunks": [{"text": name, "duration_ms": ms, "positive_styles": base + yes,
+                        "negative_styles": PIANO_NEG + no, "context_adherence": "high"}
+                       for ms, (name, yes, no) in zip(PIANO_MS, parts)]}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*")
@@ -92,14 +121,16 @@ def main() -> int:
         print("ELEVENLABS_API_KEY absente")
         return 1
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, (theme, back) in VARIANTS.items():
+    plans = {name: plan(theme, back) for name, (theme, back) in VARIANTS.items()}
+    plans.update({name: piano_plan(touch) for name, touch in PIANO.items()})
+    for name, composition in plans.items():
         if a.only and name not in a.only:
             continue
         dest = OUT / f"{name}.mp3"
         if dest.exists() and not a.force:
             print(f"{name} : deja la")
             continue
-        body = json.dumps({"composition_plan": plan(theme, back), "model_id": MODEL}).encode()
+        body = json.dumps({"composition_plan": composition, "model_id": MODEL}).encode()
         req = urllib.request.Request(API, data=body, method="POST",
                                      headers={"xi-api-key": key, "Content-Type": "application/json"})
         try:
