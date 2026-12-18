@@ -45,7 +45,7 @@ local Settings = require(Shared:WaitForChild("Types"):WaitForChild("Settings"))
 local Client = script.Parent.Parent
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
 local BoltRig = require(Client:WaitForChild("HandsOn"):WaitForChild("BoltRig"))
-local GoldenKey = require(Client:WaitForChild("HandsOn"):WaitForChild("GoldenKey"))
+local MarcelWrench = require(Client:WaitForChild("HandsOn"):WaitForChild("MarcelWrench"))
 local LiftMotion = require(Client:WaitForChild("HandsOn"):WaitForChild("LiftMotion"))
 local SceneKit = require(Client:WaitForChild("HandsOn"):WaitForChild("SceneKit"))
 local CinematicController = require(script.Parent.CinematicController)
@@ -348,6 +348,7 @@ end
 
 local handKey: Model? = nil
 local keyQueued = false
+local waitsForGift = false -- boucle allumée en cours de partie (Studio) : la clé attend que Marcel la donne
 local keyShown = false -- déjà montrée une fois : elle revient sans éclat après un geste abandonné
 
 -- Petite gerbe à la main, retirée seule.
@@ -383,7 +384,9 @@ end
 
 -- La clé dans la main tant que la réparation attend (boucle allumée seulement). Pendant le geste, elle est sur le boulon.
 local function refreshHandKey()
-	local wanted = scene == nil and isOn() and isPending()
+	-- Créateur, 18/12 : mains vides jusqu'au don. Pendant l'ouverture, seule la copie de l'avatar reçoit la clé.
+	local giving = CinematicController.IsPlaying() or waitsForGift
+	local wanted = scene == nil and isOn() and isPending() and not giving
 	local current = handKey
 	if not wanted then
 		if current then
@@ -424,8 +427,8 @@ local function refreshHandKey()
 		return
 	end
 	-- Créateur, Play du 18/12 : une SEULE clé partout (même modèle et même taille que l'ouverture et le gros plan).
-	local key = GoldenKey.New(hand.Parent, HandsOnOpening.KeyScale)
-	GoldenKey.WeldTo(key, hand)
+	local key = MarcelWrench.New(hand.Parent, HandsOnOpening.KeyScale)
+	MarcelWrench.WeldTo(key, hand)
 	handKey = key.model
 	if not handed then
 		handSparks(hand.Position)
@@ -722,7 +725,7 @@ local function start()
 	scene = made
 	local ok, err = pcall(function()
 		local scale = HandsOnOpening.KeyScale * (if withCamera then tune("ToolScale") else 1)
-		made.rig = BoltRig.New(kit, bolt, boltPartsOf(pulley), scale, withCamera)
+		made.rig = BoltRig.New(kit, bolt, boltPartsOf(pulley), scale, if withCamera then character else nil)
 		if withCamera then
 			SceneKit.SetControls(false)
 		end
@@ -816,7 +819,7 @@ local function stepHold()
 		holdRig = nil
 	end
 	if close and holdRig == nil then
-		holdRig = BoltRig.New(kit, boltTop(kit, pulley), {}, scale, true)
+		holdRig = BoltRig.New(kit, boltTop(kit, pulley), {}, scale, player.Character)
 	end
 	local cf, fov = viewFrom(kit, if close then "Close" else "Back")
 	camera.CFrame = cf
@@ -898,6 +901,7 @@ function HandsOnRepairController.Start()
 	end)
 	HeritageBoltController.SetTighten({ getOffer = getOffer, activate = activate })
 	player:GetAttributeChangedSignal(ATTR_ON):Connect(function()
+		waitsForGift = isOn() and CinematicController.IsArrivalDone()
 		refreshHandKey()
 		task.spawn(preload)
 	end)
@@ -909,8 +913,12 @@ function HandsOnRepairController.Start()
 	-- Fin de l'ouverture du nouveau début : la vraie clé remplace celle de la copie dans la même image.
 	CinematicController.Ended:Connect(function(info: CinematicController.Info)
 		if info.id == "HandsOnOpening" then
-			refreshHandKey()
+			waitsForGift = false
 		end
+		refreshHandKey()
+	end)
+	CinematicController.Started:Connect(function()
+		refreshHandKey()
 	end)
 	player.CharacterRemoving:Connect(function()
 		cleanup("personnage parti")

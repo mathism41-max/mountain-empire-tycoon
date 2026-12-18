@@ -42,7 +42,7 @@ local HandsOnOpening = require(Shared:WaitForChild("Config"):WaitForChild("Hands
 local HandsOnOpeningRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnOpeningRules"))
 
 local Client = script.Parent.Parent
-local GoldenKey = require(Client:WaitForChild("HandsOn"):WaitForChild("GoldenKey"))
+local MarcelWrench = require(Client:WaitForChild("HandsOn"):WaitForChild("MarcelWrench"))
 local R15Rig = require(Client:WaitForChild("Characters"):WaitForChild("R15Rig"))
 local InputController = require(Client:WaitForChild("Controllers"):WaitForChild("InputController"))
 local MusicController = require(Client:WaitForChild("Controllers"):WaitForChild("MusicController"))
@@ -907,7 +907,7 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 	end
 	local walkFrom = meet * CFrame.new(0, 0, CFG.WalkDistance)
 	placeWalker(walkFrom)
-	local key = GoldenKey.New(Props.Folder(), CFG.KeyScale)
+	local key = MarcelWrench.New(Props.Folder(), CFG.KeyScale)
 	key.model.Parent = nil
 
 	-- Lumière et sons.
@@ -1110,33 +1110,35 @@ function HandsOnOpeningScene.Build(ctx: SceneContext): Scene
 				play("idle", 0.25, 1)
 			end
 		end
-		-- La clé dorée : sortie au geste (bras tendu vers la main du joueur), brille, saute en cloche dans sa main droite.
+		-- La clé de serrage : sortie au geste (bras tendu vers la main du joueur), brille, saute en cloche dans sa main droite.
 		local state, u = R.Key(t)
 		local glow = R.Glow(t)
 		local marcelHand = pose.rig.avatar:FindFirstChild("RightHand")
 		local copyHand = if walker then walker:FindFirstChild("RightHand") else nil
-		local toCF = if copyHand and copyHand:IsA("BasePart") then GoldenKey.Grip(copyHand) else meet
+		local toCF = if copyHand and copyHand:IsA("BasePart") then MarcelWrench.Grip(copyHand) else meet
 		-- 4e passe : visée à hauteur de taille du joueur (point Meet), plus bas que le visage, jamais vers la caméra.
 		drive.armTarget = (meet * CFrame.new(0, CFG.ArmAimHeight, 0)).Position
 		if state == "Hidden" then
 			key.model.Parent = nil
 		else
 			key.model.Parent = Props.Folder()
-			GoldenKey.SetGlow(key, glow)
-			-- Clé couchée dans le prolongement du bras (anneau dans la main, panneton vers le joueur) : jamais devant
+			MarcelWrench.SetGlow(key, glow)
+			-- Clé couchée dans le prolongement du bras (poignée dans la main, mâchoire vers le joueur) : jamais devant
 			-- le visage.
-			local fromCF = if marcelHand and marcelHand:IsA("BasePart") then GoldenKey.GripAlong(marcelHand) else bench
+			local fromCF = if marcelHand and marcelHand:IsA("BasePart")
+				then MarcelWrench.GripAlong(marcelHand)
+				else bench
 			if state == "Held" then
-				GoldenKey.Place(key, fromCF)
+				MarcelWrench.Place(key, fromCF)
 			elseif state == "Flying" then
 				local position = R.KeyArc(fromCF.Position, toCF.Position, u, CFG.KeyHop)
 				local spin = if reduced then CFrame.identity else CFrame.Angles(0, u * 2 * math.pi, 0)
-				GoldenKey.Place(key, CFrame.new(position) * fromCF.Rotation:Lerp(toCF.Rotation, u) * spin)
+				MarcelWrench.Place(key, CFrame.new(position) * fromCF.Rotation:Lerp(toCF.Rotation, u) * spin)
 			else
-				GoldenKey.Place(key, toCF)
+				MarcelWrench.Place(key, toCF)
 				if not keyLanded then
 					keyLanded = true
-					GoldenKey.Burst(key, if reduced then 6 else 16)
+					MarcelWrench.Burst(key, if reduced then 6 else 16)
 				end
 			end
 		end

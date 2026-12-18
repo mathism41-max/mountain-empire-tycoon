@@ -440,6 +440,12 @@ function Props.AvatarCopy(character: Model?): (Model?, number)
 	if not ok or copy == nil or not copy:IsA("Model") then
 		return nil, rootHeight
 	end
+	-- Objet local tenu par le joueur (clé de Marcel) : la copie arrive toujours les mains vides.
+	for _, item in copy:GetChildren() do
+		if item:IsA("Model") and string.sub(item.Name, 1, 5) == "Prop_" then
+			item:Destroy()
+		end
+	end
 	inert(copy)
 	-- Test PS5 du 2026-12-10 (écharpes qui volent) : chaque accessoire de la copie soudé au corps, sinon retiré.
 	pcall(RigAccessories.Secure, copy)

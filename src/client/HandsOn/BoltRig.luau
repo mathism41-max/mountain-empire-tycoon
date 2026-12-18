@@ -1,11 +1,12 @@
 --!strict
--- BoltRig : ce que l'on voit dans le gros plan de la réparation (« nouvelle boucle du début ») : le gant du joueur, la clé dorée de Marcel (HandsOn/GoldenKey, la même partout) plantée sur le boulon, le boulon rouillé du décor qui tourne, la rouille qui tombe, les étincelles. Pièces simples locales, sans collision. Propriétaire : lead-luau-developer.
+-- BoltRig : ce que l'on voit dans le gros plan de la réparation (« nouvelle boucle du début ») : le VRAI bras droit du joueur (copie de son avatar : peau et chemise), la clé de serrage de Marcel (HandsOn/MarcelWrench, la même partout) sur le boulon, le boulon rouillé du décor qui tourne, la rouille qui tombe, les étincelles. Sans collision. Propriétaire : lead-luau-developer.
 --
--- Repère : celui du kit du téléski (pivot de la poulie, -Z vers l'aval, donc vers le joueur). La clé est debout sur le
--- boulon (tige vers le bas) et tourne autour de la verticale ; l'avant-bras vient du bas de l'image, à droite.
+-- Repère : celui du kit du téléski (pivot de la poulie, -Z vers l'aval, donc vers le joueur ; +X à droite). La clé est à
+-- plat, mâchoire sur le boulon, poignée vers le joueur ; chaque appui la fait tourner d'un quart de tour dans le sens des
+-- aiguilles d'une montre (vu du dessus), puis la main la soulève et la replace pour le tour suivant.
 --
 -- API :
---   BoltRig.New(kit, bolt, boltParts, scale, glove): Rig  -- `glove` faux : la clé seule (sans plan de caméra)
+--   BoltRig.New(kit, bolt, boltParts, scale, character?): Rig  -- sans personnage : la clé seule (sans plan de caméra)
 --   BoltRig.Update(rig, pose, now)                         -- pose : Utilities/RepairLiftRules.Pose
 --   BoltRig.Rust(rig, count), BoltRig.Sparks(rig, count)
 --   BoltRig.Destroy(rig)
@@ -15,86 +16,78 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RepairLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("RepairLiftRules"))
-local GoldenKey = require(script.Parent:WaitForChild("GoldenKey"))
+local MarcelWrench = require(script.Parent:WaitForChild("MarcelWrench"))
+local Props = require(script.Parent.Parent:WaitForChild("Cinematic"):WaitForChild("Props"))
 
 local BoltRig = {}
 
-type Piece = { part: BasePart, offset: CFrame, open: number }
+type Limb = { part: BasePart, offset: CFrame } -- depuis la main
 type Turning = { part: BasePart, from: CFrame }
 export type Rig = {
 	folder: Model,
-	key: GoldenKey.Key,
+	key: MarcelWrench.Key,
 	kit: CFrame,
 	bolt: CFrame, -- tête du boulon, orientée comme le kit
 	boltParts: { Turning },
-	glove: { Piece },
-	sleeve: BasePart?,
-	scale: number,
+	arm: { Limb },
 	rust: ParticleEmitter,
 	sparks: ParticleEmitter,
 }
 
-local LEATHER = Color3.fromHex("8A5A34")
-local LEATHER_DARK = Color3.fromHex("6E4527")
-local FUR = Color3.fromHex("EFE8DC")
-local SLEEVE = Color3.fromHex("2F4A6B")
 local SPARK_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
-local KEY_HEIGHT = 1.4 -- de l'anneau au bout de la clé (échelle 1), un peu enfoncé dans le boulon
-local ELBOW = Vector3.new(-1.5, -0.85, -2.2) -- depuis l'anneau, au repos (repère du kit)
-local ELBOW_PULL = Vector3.new(-0.3, 0.12, -0.45) -- l'épaule recule
-local WRIST = 0.62 -- de l'anneau au poignet
+local START = math.rad(45) -- angle de la poignée avant un tour : le quart de tour est centré face au joueur
+local SHOULDER = Vector3.new(2.6, 0.9, -3.4) -- l'épaule, depuis le boulon (repère du kit)
+local SHOULDER_PULL = Vector3.new(0.25, 0.08, -0.35) -- elle recule pendant l'effort
+local LIFT = 0.4 -- la clé quitte le boulon pour se replacer (studs)
+local PALM = 0.15 -- du centre de la main à la poignée
+local DROP = 0.14 -- la mâchoire descend autour de la tête du boulon (studs)
 
-local function part(parent: Instance, name: string, size: Vector3, color: Color3, round: boolean): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Material = Enum.Material.Fabric
-	p.Size = size
-	p.Color = color
-	if round then
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = p
+-- Bras droit d'une copie de l'avatar, bien droit ; tout le reste de la copie est invisible. Le Humanoid reste : sans lui,
+-- la chemise du joueur ne se dessine pas. Avatar sans bras R15 : liste vide, la clé tourne seule.
+local function buildArm(folder: Model, character: Model): { Limb }
+	local copy = Props.AvatarCopy(character)
+	if copy == nil then
+		return {}
 	end
-	p.Parent = parent
-	return p
-end
-
--- Gant : -Z vers l'anneau (origine), paume derrière, quatre doigts d'un côté et le pouce de l'autre.
-local function buildGlove(folder: Model, s: number): { Piece }
-	local pieces: { Piece } = {}
-	local function add(name: string, size: Vector3, at: CFrame, color: Color3, round: boolean, open: number)
-		local p = part(folder, name, size * s, color, round)
-		table.insert(pieces, { part = p, offset = CFrame.new(at.Position * s) * at.Rotation, open = open * s })
+	local function limb(name: string): BasePart?
+		local item = copy:FindFirstChild(name)
+		return if item and item:IsA("BasePart") then item else nil
 	end
-	add("Palm", Vector3.new(0.5, 0.72, 0.62), CFrame.new(0, -0.02, 0.36), LEATHER, true, 0)
-	for finger = 0, 3 do
-		local y = 0.23 - finger * 0.15
-		local reach = if finger == 0 or finger == 3 then 0.02 else 0.07
-		add(
-			"Finger",
-			Vector3.new(0.17, 0.17, 0.5),
-			CFrame.new(-0.14, y, 0.03 - reach) * CFrame.Angles(0, math.rad(-8), 0),
-			LEATHER,
-			true,
-			-1
-		)
-		add("Tip", Vector3.new(0.2, 0.15, 0.16), CFrame.new(-0.06, y, -0.2 - reach), LEATHER_DARK, true, -1)
+	local function joint(of: BasePart, name: string): CFrame?
+		local item = of:FindFirstChild(name)
+		return if item and item:IsA("Attachment") then item.CFrame else nil
 	end
-	add(
-		"Thumb",
-		Vector3.new(0.19, 0.2, 0.5),
-		CFrame.new(0.15, 0.12, 0.05) * CFrame.Angles(0, math.rad(14), 0),
-		LEATHER,
-		true,
-		1
-	)
-	add("Cuff", Vector3.new(0.66, 0.66, 0.3), CFrame.new(0, -0.02, WRIST), FUR, true, 0)
-	return pieces
+	local hand, lower, upper = limb("RightHand"), limb("RightLowerArm"), limb("RightUpperArm")
+	if hand == nil or lower == nil or upper == nil then
+		copy:Destroy()
+		return {}
+	end
+	local wrist = joint(hand, "RightWristRigAttachment") or CFrame.new(0, hand.Size.Y / 2, 0)
+	local lowerEnd = joint(lower, "RightWristRigAttachment") or CFrame.new(0, -lower.Size.Y / 2, 0)
+	local elbow = joint(lower, "RightElbowRigAttachment") or CFrame.new(0, lower.Size.Y / 2, 0)
+	local upperEnd = joint(upper, "RightElbowRigAttachment") or CFrame.new(0, -upper.Size.Y / 2, 0)
+	local lowerAt = wrist * lowerEnd:Inverse()
+	local arm: { Limb } = {
+		{ part = hand, offset = CFrame.identity },
+		{ part = lower, offset = lowerAt },
+		{ part = upper, offset = lowerAt * elbow * upperEnd:Inverse() },
+	}
+	for _, item in copy:GetDescendants() do
+		if item:IsA("Accessory") or item:IsA("JointInstance") or item:IsA("AnimationConstraint") then
+			item:Destroy()
+		elseif item:IsA("Decal") then
+			item.Transparency = 1
+		elseif item:IsA("BasePart") then
+			item.LocalTransparencyModifier = 0
+			item.CastShadow = false
+			if item ~= hand and item ~= lower and item ~= upper then
+				item.Transparency = 1
+			end
+		end
+	end
+	copy.Name = "PlayerArm"
+	copy.Parent = folder
+	return arm
 end
 
 local function emitter(parent: Instance, color: ColorSequence, glow: number): ParticleEmitter
@@ -108,17 +101,24 @@ local function emitter(parent: Instance, color: ColorSequence, glow: number): Pa
 	return e
 end
 
-function BoltRig.New(kit: CFrame, bolt: Vector3, boltParts: { BasePart }, scale: number, glove: boolean): Rig
+function BoltRig.New(kit: CFrame, bolt: Vector3, boltParts: { BasePart }, scale: number, character: Model?): Rig
 	local folder = Instance.new("Model")
 	folder.Name = "Prop_BoltRig"
-	local key = GoldenKey.New(folder, scale)
+	local key = MarcelWrench.New(folder, scale)
 	local at = CFrame.new(bolt) * kit.Rotation
 	local turning: { Turning } = {}
 	for _, p in boltParts do
 		table.insert(turning, { part = p, from = p.CFrame })
 	end
-	local holder = part(folder, "Effects", Vector3.one * 0.1, LEATHER, false)
+	local holder = Instance.new("Part")
+	holder.Name = "Effects"
+	holder.Anchored = true
+	holder.CanCollide = false
+	holder.CanQuery = false
+	holder.CanTouch = false
+	holder.Size = Vector3.one * 0.1
 	holder.Transparency = 1
+	holder.Parent = folder
 	holder.CFrame = at * CFrame.new(0, 0.05, 0)
 	local rust = emitter(holder, ColorSequence.new(Color3.fromHex("8A4B26"), Color3.fromHex("5B3018")), 0)
 	rust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.14), NumberSequenceKeypoint.new(1, 0.05) })
@@ -130,23 +130,13 @@ function BoltRig.New(kit: CFrame, bolt: Vector3, boltParts: { BasePart }, scale:
 	sparks.Lifetime = NumberRange.new(0.25, 0.6)
 	sparks.Speed = NumberRange.new(5, 13)
 	sparks.Acceleration = Vector3.new(0, -30, 0)
-	-- Le gant garde la proportion de la clé (clé de l'ouverture : échelle 0,75).
-	local gloveScale = scale / 0.75
-	local sleeve: BasePart? = nil
-	if glove then
-		local p = part(folder, "Sleeve", Vector3.new(2, 0.52, 0.52) * gloveScale, SLEEVE, false)
-		p.Shape = Enum.PartType.Cylinder
-		sleeve = p
-	end
 	local rig: Rig = {
 		folder = folder,
 		key = key,
 		kit = kit,
 		bolt = at,
 		boltParts = turning,
-		glove = if glove then buildGlove(folder, gloveScale) else {},
-		sleeve = sleeve,
-		scale = scale,
+		arm = if character then buildArm(folder, character) else {},
 		rust = rust,
 		sparks = sparks,
 	}
@@ -157,30 +147,29 @@ end
 
 function BoltRig.Update(rig: Rig, pose: RepairLiftRules.Pose, now: number)
 	local shiver = pose.tremble * math.rad(1.6) * math.sin(now * 140)
-	local turn = pose.turn + shiver
 	for _, piece in rig.boltParts do
-		-- Autour de la verticale qui passe par la tête du boulon.
-		piece.part.CFrame = rig.bolt * CFrame.Angles(0, turn, 0) * rig.bolt:ToObjectSpace(piece.from)
+		-- Autour de la verticale qui passe par la tête du boulon, dans le sens du serrage.
+		piece.part.CFrame = rig.bolt * CFrame.Angles(0, -(pose.turn + shiver), 0) * rig.bolt:ToObjectSpace(piece.from)
 	end
-	local height = KEY_HEIGHT * rig.scale
-	GoldenKey.Place(rig.key, rig.bolt * CFrame.Angles(0, turn, 0) * CFrame.new(0, height, 0))
-	local sleeve = rig.sleeve
-	if sleeve == nil then
+	-- La poignée : `back` va du boulon vers la main.
+	local up = rig.bolt.UpVector
+	local back = (rig.bolt * CFrame.Angles(0, START - pose.grip - shiver, 0)).LookVector
+	local jaw = rig.bolt.Position + up * (LIFT * pose.lift - DROP)
+	local key = CFrame.fromMatrix(Vector3.zero, back:Cross(up), back, up)
+	key = key + (jaw - key:VectorToWorldSpace(rig.key.jaw))
+	MarcelWrench.Place(rig.key, key)
+	if #rig.arm == 0 then
 		return
 	end
-	local s = rig.scale / 0.75
-	local ring = (rig.bolt * CFrame.new(0, height + 0.12 * pose.lift * s, 0)).Position
-	local elbow = ring + rig.kit:VectorToWorldSpace((ELBOW + ELBOW_PULL * pose.pull) * s)
-	-- Le poignet accompagne le tour ; la manche relie le poignet au coude, hors de l'image.
-	local aim = CFrame.lookAt(ring, ring + (ring - elbow))
-	local hand = CFrame.new(ring) * CFrame.Angles(0, pose.grip * 0.55 + shiver, 0) * aim.Rotation
-	for _, piece in rig.glove do
-		piece.part.CFrame = hand * CFrame.new(piece.open * 0.09 * pose.lift, 0, 0) * piece.offset
+	-- Le bras part de la poignée vers l'épaule, hors de l'image ; les doigts se ferment autour du manche.
+	local shoulder = rig.bolt.Position + rig.kit:VectorToWorldSpace(SHOULDER + SHOULDER_PULL * pose.pull)
+	local along = (shoulder - key.Position).Unit
+	local side = along:Cross(back)
+	side = if side.Magnitude > 0.05 then side.Unit else up
+	local hand = CFrame.fromMatrix(key.Position + along * PALM, side, along)
+	for _, limb in rig.arm do
+		limb.part.CFrame = hand * limb.offset
 	end
-	local wrist = (hand * CFrame.new(0, 0, WRIST * s)).Position
-	local span = elbow - wrist
-	sleeve.Size = Vector3.new(span.Magnitude, sleeve.Size.Y, sleeve.Size.Z)
-	sleeve.CFrame = CFrame.lookAt(wrist + span / 2, elbow) * CFrame.Angles(0, math.rad(90), 0)
 end
 
 function BoltRig.Rust(rig: Rig, count: number)

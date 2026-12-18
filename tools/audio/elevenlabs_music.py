@@ -111,6 +111,37 @@ def piano_plan(touch: list[str]) -> dict:
                        for ms, (name, yes, no) in zip(PIANO_MS, parts)]}
 
 
+# 2026-12-18, 13 h 23 : aucun des trois pianos precedents ; Mathis veut un ARC, toujours au piano : un peu joyeux sur la
+# station vivante, un tout petit peu plus calme sur Marcel et le temps qui passe, puis plus joyeux quand il donne la cle.
+# Coupes de la scene : station 0-5,5 ; Marcel et les annees 5,5-19 ; le joueur arrive 19-24 ; cle 24-31,25 ; resonance.
+ARC_MS = (5500, 13500, 5000, 7250, 3000)
+ARC: dict[str, list[str]] = {
+    "Q1_piano_valse": ["bright felt piano", "light lilting waltz in 3/4", "singable melody", "gentle bounce", "G major"],
+    "Q2_piano_balade": ["warm grand piano", "flowing left hand", "memorable singing melody", "96 BPM", "D major"],
+    "Q3_piano_malice": ["upright piano", "playful light staccato left hand", "charming simple melody", "104 BPM", "C major"],
+}
+ARC_NEG = [n for n in PIANO_NEG if n != "cheerful pop"] + ["pop song", "sad", "tragic", "melancholic", "minor key drama",
+                                                            "strings", "synth"]
+
+
+def arc_plan(touch: list[str]) -> dict:
+    base = ["solo piano only", "instrumental", "animated family film soundtrack", "cozy snowy mountain village",
+            "major key", "original melody", "pleasant and comforting"] + touch
+    parts = [
+        ("[Village full of life]", ["joyful", "lively", "smiling", "main melody stated clearly from the first second",
+                                    "mezzo forte"], ["slow intro", "silence", "quiet"]),
+        ("[Old man, years passing]", ["same melody a little slower and softer", "calm", "tender", "still warm",
+                                      "a few less notes", "never stopping"], ["loud", "silence", "dark"]),
+        ("[Someone arrives]", ["the melody slowly wakes up", "curious", "gently building", "rising"], ["silence"]),
+        ("[The gift]", ["joyful main melody fully back", "brighter than the beginning", "uplifting", "full chords",
+                        "forte but gentle", "happy"], ["quiet", "sparse", "fading out"]),
+        ("[Last chord]", ["one happy resolved final chord", "natural decay"], ["abrupt ending", "new melody"]),
+    ]
+    return {"chunks": [{"text": name, "duration_ms": ms, "positive_styles": base + yes,
+                        "negative_styles": ARC_NEG + no, "context_adherence": "high"}
+                       for ms, (name, yes, no) in zip(ARC_MS, parts)]}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", nargs="*")
@@ -123,6 +154,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     plans = {name: plan(theme, back) for name, (theme, back) in VARIANTS.items()}
     plans.update({name: piano_plan(touch) for name, touch in PIANO.items()})
+    plans.update({name: arc_plan(touch) for name, touch in ARC.items()})
     for name, composition in plans.items():
         if a.only and name not in a.only:
             continue

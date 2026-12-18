@@ -68,8 +68,11 @@ day = np.clip((light - 60) / 50, 0, 1)
 day = np.convolve(np.pad(day, 2, mode="edge"), np.ones(5) / 5, "valid")
 day = np.interp(T, np.arange(len(day)) / 10, day)
 
+# Arc voulu par le createur (18/12, 13 h 23) : un peu joyeux sur la station, plus calme sur Marcel et le temps qui
+# passe, puis joyeux quand il donne la cle.
+ARC = curve((0, 1), (5, 1), (7, 0.62), (19, 0.62), (24, 0.85), (27, 1.1), (END, 1.1), (END + TAIL, 0))
 piano = load(name)
-piano = np.pad(rms(piano, -20), (0, max(0, N - len(piano))))[:N] * curve((0, 1), (END, 1), (END + TAIL, 0))
+piano = np.pad(rms(piano, -20), (0, max(0, N - len(piano))))[:N] * ARC
 
 air = load("wind_v1")
 dark, bright = loop(rms(band(air, 110, 420), -40)), loop(rms(band(air, 420, 2200), -44))

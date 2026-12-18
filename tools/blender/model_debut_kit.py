@@ -1,7 +1,7 @@
 # model_debut_kit.py : objets du nouveau debut guide (DEC-110, docs/reports/point-techniques-debut-2026-12-09.md).
 # Proprietaire : art-blender-artist (agent Art permanent). Blender 5.3 headless, rien a la main.
 # Usage : blender --background --factory-startup --python tools/blender/model_debut_kit.py -- <racine> [lot ...] [--no-render]
-#   lots : souvenir, reveil, secrets, oiseau (defaut : les 4). Une fiche d'import, un .blend et un script de finition par lot.
+#   lots : souvenir, reveil, secrets, oiseau (defaut : ces 4) ; cle_marcel (2026-12-18, a demander par son nom). Une fiche d'import, un .blend et un script de finition par lot.
 # Sorties : assets/models/kit_debut/<objet>.fbx (+ _parts.json), assets/blender/kit_debut/<lot>.blend,
 #   assets/models/kit_debut/debut_<lot>_sheet.png (avatar de 5 studs), tools/blender/finish_debut_<lot>_studio.luau,
 #   docs/reports/import-debut-<lot>-<date>.md.
@@ -107,6 +107,133 @@ def b_key(a):
                             "les 3 s : ParticleEmitter ou Sparkles posé par le code).",
                             "Pivot = centre de la clé, posée à plat (sur `MET_Prop_Crate_A` devant le moteur du téléski). Aucune "
                             "collision : l'invite « Inspecter » vient du code."])
+
+
+# =========================================================================================================== lot cle_marcel
+# Cles propres a ce lot, enregistrees seulement quand il est construit : les finitions des autres lots ne changent pas.
+MARCEL_KEYS = {
+    "SteelWarm": ("D0CBC0", "Metal", 0.32, 1.0, False, "acier clair chaud, ancien mais entretenu : cle de serrage de Marcel"),
+    "LeatherTan": ("7A4A2A", "Leather", 0.60, 0.0, False, "cuir fauve use : poignee de la cle de Marcel"),
+}
+W_ZC = 0.125                 # plan median de la cle (studs)
+W_JAW = (0.768, 0.0)          # axe du boulon
+W_TILT = R(15)               # inclinaison de la machoire
+W_OPEN = 0.42                # ouverture entre les deux mors
+W_RING = (-0.87, 0.0)        # centre de l'anneau
+W_GRIP = (-0.42, 0.20)       # debut et fin du cuir
+W_TOP = 0.28                 # haut du rivet = epaisseur totale
+
+
+def inset(pts, c):
+    """Polygone ferme (sens trigo) rentre de c, coins en onglet."""
+    out, n = [], len(pts)
+    for i in range(n):
+        p0, p1, p2 = (Vector(pts[(i + k) % n]) for k in (-1, 0, 1))
+        d0, d1 = (p1 - p0).normalized(), (p2 - p1).normalized()
+        n0, n1 = Vector((-d0.y, d0.x)), Vector((-d1.y, d1.x))
+        m = (n0 + n1) / (1 + n0.dot(n1))
+        out.append(tuple(p1 + m * c))
+    return out
+
+
+def chamfer_slab(a, key, pts, z0, z1, c):
+    """Prisme d'un polygone (x, y) a aretes biseautees dessus et dessous ; biseaux nets, contours courbes lisses."""
+    pts = ccw(pts)
+    q, n = inset(pts, c), len(pts)
+    verts = [(x, y, z) for ring, z in ((q, z0), (pts, z0 + c), (pts, z1 - c), (q, z1)) for x, y in ring]
+    faces = [tuple(reversed(range(n))), tuple(range(3 * n, 4 * n))]
+    for k in range(3):
+        faces += [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for i in range(n)]
+    a.faces(key, verts, faces, smooth=True)
+
+
+def loft_x(a, key, sections, caps=True):
+    """Sections fermees (points x, y, z, meme nombre) reliees bout a bout ; caps=False : bouts caches dans une autre piece."""
+    n = len(sections[0])
+    verts = [p for sec in sections for p in sec]
+    faces = [tuple(reversed(range(n))), tuple(range((len(sections) - 1) * n, len(sections) * n))] if caps else []
+    for k in range(len(sections) - 1):
+        faces += [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for i in range(n)]
+    a.faces(key, verts, faces, smooth=True)
+
+
+def b_marcel_wrench(a):
+    """Cle mixte de Marcel : machoire ouverte en U (+X, inclinee de 15 deg), anneau a trou hexagonal (-X), manche d'acier
+    evase aux deux bouts, poignee de cuir en 4 tours qui se chevauchent, rivet de laiton."""
+    M = "SteelWarm"
+    a.keep_normals.add(M)   # manche ouvert aux bouts : le recalcul retournait un morceau (invisible dans Roblox) ; ordre pose a la main
+    zc = W_ZC
+    # --- tete : repere local (u le long de l'ouverture, origine = axe du boulon)
+    hw, r, cu = W_OPEN / 2, 0.425, -0.08
+    half = (48, 62, 77, 94, 112, 132, 155)
+    outer = [(cu + (0.62 if math.cos(R(d)) > 0 else r) * math.cos(R(d)), r * math.sin(R(d))) 
+             for d in half + (180,) + tuple(360 - d for d in half[::-1])]
+    tip = [(0.372, 0.285), (0.372, 0.240), (0.342, hw)]
+    throat = [(-0.12 - 0.16 * math.sin(R(d)), hw * math.cos(R(d))) for d in (0, 30, 60, 90, 120, 150, 180)]
+    prof = outer + [(u, -v) for u, v in tip] + throat[::-1] + tip[::-1]
+    ct, st = math.cos(W_TILT), math.sin(W_TILT)
+    chamfer_slab(a, M, [(W_JAW[0] + u * ct - v * st, W_JAW[1] + u * st + v * ct) for u, v in prof], zc - 0.115, zc + 0.115, 0.04)
+    # --- anneau : contour rond (24 cotes), trou hexagonal (meme famille de boulon)
+    h, c, ro, ri, n = 0.115, 0.04, 0.33, 0.195, 24
+    verts = []
+    for rad, z in ((ro - c, -h), (ro, -h + c), (ro, h - c), (ro - c, h)):
+        verts += [(W_RING[0] + rad * math.cos(R(15 * j)), rad * math.sin(R(15 * j)), zc + z) for j in range(n)]
+    for rad, z in ((ri + c, -h), (ri, -h + c), (ri, h - c), (ri + c, h)):
+        verts += [(W_RING[0] + rad * math.cos(R(60 * i)), rad * math.sin(R(60 * i)), zc + z) for i in range(6)]
+    O = lambda k, j: k * n + j % n
+    I = lambda k, i: 4 * n + k * 6 + i % 6
+    faces = []
+    for k in range(3):
+        faces += [(O(k, j), O(k, j + 1), O(k + 1, j + 1), O(k + 1, j)) for j in range(n)]
+        faces += [(I(k, i + 1), I(k, i), I(k + 1, i), I(k + 1, i + 1)) for i in range(6)]
+    for i in range(6):
+        for j in range(4 * i - 2, 4 * i + 2):
+            faces += [(I(3, i), O(3, j), O(3, j + 1)), (I(0, i), O(0, j + 1), O(0, j))]
+        faces += [(I(3, i), O(3, 4 * i + 2), I(3, i + 1)), (I(0, i), I(0, i + 1), O(0, 4 * i + 2))]
+    a.faces(M, verts, faces, smooth=True)
+    # --- manche : section a huit pans, plus fine que l'anneau et la tete (marche nette), evasee vers eux ; le morceau
+    #     cache sous le cuir n'est pas modelise
+    for part in (((-0.65, 0, 0.215), (-0.54, 0, 0.142), (-0.38, 0, 0.112)),
+                 ((0.14, 0, 0.114), (0.30, -0.004, 0.155), (0.43, -0.012, 0.265))):
+        secs, c, hh = [], 0.04, 0.074
+        for x, y, w in part:
+            yz = [(w, -hh + c), (w, hh - c), (w - c, hh), (-w + c, hh), (-w, hh - c), (-w, -hh + c), (-w + c, -hh), (w - c, -hh)]
+            secs.append([(x, y + p, zc + q) for p, q in yz])
+        loft_x(a, M, secs, caps=False)
+    # --- cuir : 4 tours en biais separes par un sillon en V, ventre au milieu (manche renfle)
+    x0, x1 = W_GRIP
+    turns, secs = 4, []
+    for t, f, k in [(t, f, k) for t in range(turns) for f, k in ((0.0, 0.84), (0.20, 1.0), (0.84, 0.97))] + [(turns - 1, 1.0, 0.84)]:
+        s = (t + f) / turns
+        belly = math.sin(math.pi * (0.12 + 0.76 * s))
+        ry, rz = (0.142 + 0.040 * belly) * k, (0.107 + 0.018 * belly) * k
+        x = x0 + (x1 - x0) * s
+        secs.append([(x + 0.22 * ry * math.cos(R(15 + 30 * j)), ry * math.cos(R(15 + 30 * j)), zc + rz * math.sin(R(15 + 30 * j)))
+                     for j in range(12)])
+    loft_x(a, "LeatherTan", secs)
+    # --- rivet de laiton bombe sur le dernier tour, cote tete
+    xr, n = 0.120, 8
+    prof = ((0.068, 0.200), (0.066, 0.245), (0.051, 0.268), (0.027, W_TOP))
+    verts = [(xr + rad * math.cos(R(45 * j)), rad * math.sin(R(45 * j)), z) for rad, z in prof for j in range(n)]
+    faces = [tuple(range(3 * n, 4 * n))]
+    for k in range(3):
+        faces += [(k * n + j, k * n + (j + 1) % n, (k + 1) * n + (j + 1) % n, (k + 1) * n + j) for j in range(n)]
+    a.faces("Brass", verts, faces, smooth=True)
+    S.center_box(a)
+    markers = {"Grip": (((x0 + x1) / 2, 0, zc), (1, 0, 0)), "Jaw": ((*W_JAW, zc), (ct, st, 0)), "Ring": ((*W_RING, zc), (-1, 0, 0))}
+    return dict(cols=V.Cols(), markers=markers, expect=(2.4, W_TOP, None),
+                groups_doc=["Commande exacte de ce lot : `blender --background --factory-startup --python "
+                            "tools/blender/model_debut_kit.py -- . cle_marcel`.",
+                            f"Positions exactes (studs, repère du pivot) : `Grip` ({V.num((x0 + x1) / 2)} ; {V.num(zc)} ; 0), "
+                            f"`Jaw` ({V.num(W_JAW[0])} ; {V.num(zc)} ; 0), `Ring` ({V.num(W_RING[0])} ; {V.num(zc)} ; 0) ; le tableau "
+                            "ci-dessous arrondit.",
+                            "Pièces : `_SteelWarm` (acier clair chaud), `_LeatherTan` (cuir fauve, 4 tours), `_Brass` (rivet), `_Anchor` "
+                            "(boîte d'import invisible).",
+                            "`Grip` : milieu de la poignée de cuir, regard vers la mâchoire (+X).",
+                            "`Jaw` : axe du boulon, au centre de l'ouverture ; regard = sortie de l'ouverture, incliné de 15° "
+                            "(LookVector exact (0,966 ; 0 ; −0,259)). Le boulon tourne autour de l'axe **Y** de ce repère. "
+                            "Ouverture 0,42 stud : une tête hexagonale de 0,42 stud entre plats (0,485 entre pointes) y entre entièrement.",
+                            "`Ring` : centre de l'anneau, trou hexagonal de 0,34 stud entre plats."])
 
 
 # =========================================================================================================== lot 2
@@ -426,7 +553,43 @@ def bird_poses(sc, built, mdir, ref):
     return out
 
 
+def render_marcel_wrench(sc, built, mdir):
+    """Apercu propre : vue 3/4 et vue de dessus, fond neutre clair, sans avatar ni texte."""
+    objs = built[0]["objs"]
+    for o in objs:
+        key = o.name.rsplit("_", 1)[-1]
+        o.hide_render = key == "Anchor"
+        hx, _, rough, metal, *_ = K.PALETTE[key]
+        m = V.simple_mat(f"M_{key}_preview", hx, rough)
+        next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Metallic"].default_value = 0.55 * metal
+        o.data.materials[0] = m
+    S._scene_ready(sc, (1400, 800), 64)
+    next(o for o in sc.objects if o.name == "Ground").data.materials[0] = V.simple_mat("M_Neutral", "F1F1EF", 1.0)
+    sc.world.node_tree.nodes.get("Background").inputs["Color"].default_value = (*K.hex_rgb("E4E2DE"), 1.0)
+    sc.world.node_tree.nodes.get("Background").inputs["Strength"].default_value = 0.55
+    sun = next(o for o in sc.objects if o.type == "LIGHT")
+    sun.data.energy, sun.data.angle, sun.rotation_euler = 2.3, R(12), (R(42), R(-12), R(-30))
+    sun.data.color = K.hex_rgb("FFF6EA")
+    for loc, power, size in (((-0.7, 0.35, 0.45), 1.0, 0.5), ((0.7, -0.5, 0.35), 1.2, 0.4)):   # lumieres d'appoint : biseaux
+        ld = bpy.data.lights.new("Soft", "AREA")
+        ld.energy, ld.size = power, size
+        lo = bpy.data.objects.new("Soft", ld)
+        lo.location = loc
+        lo.rotation_euler = (-Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+        sc.collection.objects.link(lo)
+    tiles = []
+    for tag, d, zoom in (("34", (0.45, -1.15, 0.95), 1.45), ("top", (0.0, -0.001, 1.0), 1.5)):
+        p = os.path.join(mdir, f"marcel_tmp_{tag}.png")
+        S.render_view(sc, (-1.2, -0.45, 0), (1.2, 0.45, 0.28), p, res=(1400, 800), samples=64, direction=d, lens=60, zoom=zoom)
+        tiles.append(p)
+    W_, H_ = S.save_grid(tiles, 1, os.path.join(mdir, "marcel_wrench_preview.png"))
+    print(f"PREVIEW marcel_wrench_preview.png {W_}x{H_}", flush=True)
+    return [f"assets/models/{CAT}/marcel_wrench_preview.png"]
+
+
 LOT_SPECS = {
+    "cle_marcel": ("Clé de serrage de Marcel", [
+        ("MET_Story_MarcelWrench", "Story", b_marcel_wrench, 900, "marcel_wrench", "Clé de Marcel")]),
     "souvenir": ("Souvenir de Steve : sa clé au ruban rouge", [
         ("MET_Story_SteveKey", "Story", b_key, 550, "steve_key", "Clé de Steve")]),
     "reveil": ("La station se réveille à chaque achat (technique 7)", [
@@ -443,6 +606,11 @@ LOT_SPECS = {
 }
 
 INTRO = {
+    "cle_marcel": ["Commande du créateur (2026-12-18) : « une clé faite pour serrer un boulon », « modélise-la un petit peu mieux pour "
+                   "qu'elle soit plus belle ». Marcel la donne au joueur pour resserrer le boulon rouillé du téléski ; elle remplace la "
+                   "clé dorée de porte dans cette scène. Vue en main, en cinématique et en très gros plan.",
+                   "Clé mixte : mâchoire ouverte en U inclinée de 15° (+X), anneau à trou hexagonal (−X), poignée de cuir, rivet de "
+                   "laiton. Aucun texte ni marque. `MET_Story_SteveKey` n'est pas modifiée."],
     "souvenir": ["Commande : Studio Director (DEC-110, précision du créateur : **un seul** souvenir, la clé au ruban rouge) ; "
                  "`docs/reports/point-techniques-debut-2026-12-09.md` §1. Vieille clé à molette en laiton usé, ruban rouge noué au "
                  "manche (le rouge de l'écharpe de Steve). Revue 3 fois : cinématique plan 3 (Steve jeune serre le boulon), "
@@ -465,6 +633,11 @@ INTRO = {
                "Ce n'est pas `MET_Animal_Birds` (mésanges et rouge-gorge de 0,14 m sur une branche, squelette) : trop petits pour guider."],
 }
 LIMITS = {
+    "cle_marcel": ["Rien n'est importé ; aucune capture Studio. L'image de contrôle est un rendu Blender : l'acier `Metal` de Roblox "
+                   "peut paraître plus sombre ou plus grenu, à juger dans Studio en qualité haute et basse.",
+                   "Pas de texture : usure du cuir et de l'acier non peinte (couleurs unies, matières Roblox).",
+                   "Le rivet n'est que sur le dessus (+Y Roblox) ; tenir la clé dessus vers la caméra.",
+                   "Modèle petit et plat : FinishImport met à l'échelle sur la hauteur ; contrôler que X mesure bien 2,40 après import."],
     "souvenir": ["Rien n'est importé ; captures Studio (qualités haute et basse) à faire à l'import.",
                  "Vis moletée et rainures simplifiées (lisibilité de loin) ; reflet doré = effet du code (repère `Shine`)."],
     "reveil": ["Rien n'est importé.", "La bâche couvre la forme du panneau **vert** de la planche ; les 4 panneaux de piste ont la "
@@ -478,8 +651,10 @@ LIMITS = {
 
 for lot in LOTS:
     title, specs = LOT_SPECS[lot]
+    if lot == "cle_marcel":
+        S.register_keys(MARCEL_KEYS)
     SPECS = [dict(name=n, folder=f, builder=fn, budget=bud, file=fi, short=sh) for n, f, fn, bud, fi, sh in specs]
-    V.run_pipeline(root, "model_debut_kit.py", lot, title, SPECS, render_fn=render_lot(lot), do_render=DO_RENDER,
+    V.run_pipeline(root, "model_debut_kit.py", lot, title, SPECS, render_fn=render_marcel_wrench if lot == "cle_marcel" else render_lot(lot), do_render=DO_RENDER,
                    fiche=dict(intro=INTRO[lot], limits=LIMITS[lot]), finish_title=f"kit du debut : {lot}", category=CAT,
                    fiche_prefix="import-debut", finish_prefix="finish_debut")
 print("DEBUT_KIT_DONE", LOTS, flush=True)

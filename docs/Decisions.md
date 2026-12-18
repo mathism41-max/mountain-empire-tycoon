@@ -1782,3 +1782,10 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    clé. Trois versions posées sur la vidéo, choix du créateur attendu ; rien sur Roblox avant son oui.
 9. **Temps qui passe sans saut (créateur)** : le soleil et la lune font une seule course ; l'aube se lève quand le joueur
    arrive, et la scène finit à l'heure et à la lumière du jeu.
+10. **Clé de serrage au lieu de la clé dorée (créateur, 14 h)** : remplace le point 2. Marcel donne une clé faite pour
+   serrer un boulon ; c'est la même dans la cinématique, dans la main du joueur et sur le boulon. Le joueur a les mains
+   vides jusqu'au cadeau. Une version simple est dans le jeu ; le beau modèle attend son oui avant l'import.
+11. **Gros plan du boulon (créateur)** : la main et le bras sont ceux de l'avatar du joueur, plus un gant générique.
+   Limite connue : une veste 3D n'apparaît pas sur le bras, seulement la peau et le vêtement classique.
+12. **Piano (créateur)** : toujours du piano, un peu joyeux sur la station, un peu plus calme sur Marcel et le temps qui
+   passe, puis un peu plus joyeux quand il donne la clé. Les trois premières versions sont refusées.

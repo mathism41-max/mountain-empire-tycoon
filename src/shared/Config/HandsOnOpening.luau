@@ -223,7 +223,7 @@ export type HandsOnOpeningConfig = {
 	-- hauteur du saut (studs) et couleur de l'éclat.
 	KeyHop: number,
 	KeyGlow: Color3,
-	KeyScale: number, -- taille de la clé dorée (HandsOn/GoldenKey : ≈ 1,7 stud à 1)
+	KeyScale: number, -- taille de la clé de serrage (HandsOn/MarcelWrench : ≈ 2,4 studs à 1)
 	-- Musique de la scène : UNE piste calée sur toute la durée, lancée à 0 (id vide = aucune). Fondu de `fadeOut` s à la
 	-- fin (il continue après la dernière image, puis la musique du jeu revient), de `skipFade` s si la scène est passée.
 	Music: { id: string, volume: number, fadeOut: number, skipFade: number },

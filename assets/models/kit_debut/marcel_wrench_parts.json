@@ -1,0 +1,34 @@
+{
+ "name": "MET_Story_MarcelWrench",
+ "triangles": 894,
+ "parts": {
+  "MET_Story_MarcelWrench_Anchor": 8,
+  "MET_Story_MarcelWrench_Brass": 54,
+  "MET_Story_MarcelWrench_LeatherTan": 308,
+  "MET_Story_MarcelWrench_SteelWarm": 524
+ },
+ "size_studio": [
+  2.4,
+  0.28,
+  0.89
+ ],
+ "markers": {
+  "Grip": [
+   -0.11,
+   0.125,
+   0.0
+  ],
+  "Jaw": [
+   0.768,
+   0.125,
+   0.0
+  ],
+  "Ring": [
+   -0.87,
+   0.125,
+   0.0
+  ]
+ },
+ "colliders": [],
+ "date": "2026-12-18"
+}
