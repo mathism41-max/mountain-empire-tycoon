@@ -32,6 +32,7 @@ local TUNING: { [string]: Tuning } = {
 	Star = table.freeze({ volume = 0.67, pitch = 1.0 }),
 	LevelUp = table.freeze({ volume = 0.67, pitch = 1.0 }),
 	JoyFanfare = table.freeze({ volume = 0.75, pitch = 1.0 }),
+	Gift = table.freeze({ volume = 0.75, pitch = 1.0 }),
 	-- 9 sons gardés par le créateur (18/12 au soir) et leurs réutilisations : hauteur d'origine, même niveau que la famille.
 	Hire = table.freeze({ volume = 0.7, pitch = 1.0 }),
 	BoostOn = table.freeze({ volume = 0.75, pitch = 1.0 }),
@@ -101,7 +102,7 @@ return table.freeze({
 	Upgrade = "rbxassetid://120440249480556", -- amélioration : trois pops, le choc à 0,4 s (maison, choisi par le créateur le 2026-12-18)
 	Reward = "rbxassetid://9116394876", -- prime d'objectif (carillon 2 notes + pièces), ≤ 1 s
 	Star = "rbxassetid://113168118023757", -- nouvelle étoile : piano (maison, choisi par le créateur le 2026-12-18)
-	Gift = "rbxassetid://9125635297", -- cadeau reçu (grelots), ≤ 0,8 s
+	Gift = "rbxassetid://110255302471547", -- cadeau reçu : cordes pincées et grelots (maison, version B choisie par le créateur le 2026-12-18)
 	Coin = "rbxassetid://108696902270900", -- pièce (maison, choisi par le créateur le 2026-12-18)
 	StationOpen = "rbxassetid://9114826593", -- station ouverte (cloche de remontée), ≤ 2 s
 	UiConfirm = "rbxassetid://113969847765041", -- valider : pop rond (maison, choisi par le créateur le 2026-12-18)
