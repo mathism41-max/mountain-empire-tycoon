@@ -87,11 +87,11 @@ local Config = {
 	-- 5 emplacements de sons (candidats ElevenLabs à juger par le créateur, assets/audio/candidats/boulon-elevenlabs).
 	-- Aucun son de la bibliothèque Roblox ; id vide = les retours actuels de UI/Feedback.
 	Sounds = {
-		Grincement1 = { id = "", volume = 0.8 },
-		Grincement2 = { id = "", volume = 0.85 },
-		Clac = { id = "", volume = 1 },
-		Moteur = { id = "", volume = 0.8 }, -- joué une fois, au début du recul
-		Lampes = { id = "", volume = 0.8 }, -- joué une fois, avec la 1re lampe
+		Grincement1 = { id = "rbxassetid://71552438146923", volume = 0.8 },
+		Grincement2 = { id = "rbxassetid://85895041490035", volume = 0.85 },
+		Clac = { id = "rbxassetid://80278052211401", volume = 1 },
+		Moteur = { id = "rbxassetid://76327752560880", volume = 0.8 }, -- joué une fois, au début du recul
+		Lampes = { id = "rbxassetid://136985592260452", volume = 0.8 }, -- joué une fois, avec la 1re lampe
 	} :: { [string]: SoundSlot },
 }
 
