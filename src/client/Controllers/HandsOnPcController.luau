@@ -61,6 +61,7 @@ local Settings = require(Types:WaitForChild("Settings"))
 local Client = script.Parent.Parent
 local CarnetTheme = require(Client:WaitForChild("UI"):WaitForChild("CarnetTheme"))
 local R15Rig = require(Client:WaitForChild("Characters"):WaitForChild("R15Rig"))
+local Icons = require(Client:WaitForChild("UI"):WaitForChild("Icons"))
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
 local MapSketch = require(Client:WaitForChild("HandsOn"):WaitForChild("MapSketch"))
 local HandsOnShapes = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnShapes"))
@@ -127,6 +128,17 @@ local HINTS: { [string]: string } = table.freeze({
 	Carry4 = "Porte 4 paires de skis",
 	NewSkis = "Location plus chère",
 	Rack2 = "Un râtelier plus près",
+})
+
+-- Icône de chaque achat dans la fiche (badges du début, UI/Icons). PROVISOIRE : Carry4, NewSkis et Rack2 prennent un
+-- badge déjà en ligne ; leurs trois dessins (assets/ui/icons/debut-pc) attendent l'accord du créateur pour l'envoi.
+local OFFER_ICONS: { [string]: string } = table.freeze({
+	GreenSlope = "Slope",
+	GreenB = "Slope",
+	GreenC = "Slope",
+	Carry4 = "SkiRack",
+	NewSkis = "SkiRack",
+	Rack2 = "Rental",
 })
 
 -- Phrases d'humeur de Léa (une à la fois, tirée à l'ouverture et à chaque achat). Provisoires.
@@ -223,6 +235,7 @@ type Screen = {
 	slopeAts: { [string]: Vector2 }, -- par piste : où poser son nom et son prix (carré de la Carte)
 	boxes: { [string]: Box }, -- par piste, et "Rental" : place du bouton de sélection
 	places: { [string]: Vector2 }, -- repères nommés (Counter, Rental)
+	icon: Frame, -- fiche : le dessin de l'achat (OFFER_ICONS)
 	hint: TextLabel, -- fiche : la phrase de l'achat
 	price: TextLabel, -- fiche : le prix (achats de la Location)
 	advised: TextLabel, -- « Conseillé » côté Équipe
@@ -646,6 +659,7 @@ local function refresh()
 		view.soon.Visible = false
 		view.confirm.Visible = false
 		view.shape.Visible = false
+		view.icon.Visible = false
 		view.hint.Visible = false
 		view.price.Visible = false
 		refreshTeam(view, lea)
@@ -734,6 +748,12 @@ local function refresh()
 	view.slopeButton.Selectable = selling and step == "Choose"
 	-- La fiche : UNE phrase, le prix (Location), UN bouton.
 	local hint = if selling then HINTS[offer :: string] else nil
+	local iconKey = if selling then OFFER_ICONS[offer :: string] else nil
+	view.icon.Visible = confirming and not shaping and iconKey ~= nil
+	if iconKey and view.icon:GetAttribute("Key") ~= iconKey then
+		view.icon:SetAttribute("Key", iconKey)
+		Icons.Set(view.icon, iconKey)
+	end
 	view.hint.Text = hint or ""
 	view.hint.Visible = confirming and hint ~= nil
 	view.price.Text = priceText or ""
@@ -861,15 +881,24 @@ local function build(): Screen?
 	soon.Position = UDim2.fromScale(0.68, 0.46)
 	soon.Size = UDim2.fromScale(0.29, 0.12)
 	soon.Visible = false
-	-- La fiche d'un achat (au-dessus du bouton) : UNE phrase, et le prix pour les achats de la Location.
+	-- La fiche d'un achat (au-dessus du bouton) : son dessin, UNE phrase, et le prix pour les achats de la Location.
+	local icon = Icons.Make(panel, "Slope", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.825, 0.2),
+		Size = UDim2.fromScale(0.18, 0.18),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		Visible = false,
+	})
+	icon.Name = "OfferIcon"
+	icon:SetAttribute("Key", "Slope")
 	local hint = label(panel, "Hint", "", F.Body, C.Ink)
-	hint.Position = UDim2.fromScale(0.68, 0.24)
-	hint.Size = UDim2.fromScale(0.29, 0.12)
+	hint.Position = UDim2.fromScale(0.68, 0.385)
+	hint.Size = UDim2.fromScale(0.29, 0.085)
 	hint.TextWrapped = true
 	hint.Visible = false
 	local price = label(panel, "Price", "", F.BodyBold, C.ForestInk)
-	price.Position = UDim2.fromScale(0.68, 0.37)
-	price.Size = UDim2.fromScale(0.29, 0.07)
+	price.Position = UDim2.fromScale(0.68, 0.47)
+	price.Size = UDim2.fromScale(0.29, 0.065)
 	price.Visible = false
 	local advised = label(panel, "Advised", TEXT.Advised, F.Hand, C.RedInk)
 	advised.Position = UDim2.fromScale(0.78, 0.165)
@@ -881,7 +910,7 @@ local function build(): Screen?
 	shape.Size = UDim2.fromScale(0.29, 0.12)
 	shape.Visible = false
 	local confirm = button(panel, "Confirm", TEXT.Confirm)
-	confirm.Position = UDim2.fromScale(0.68, 0.46)
+	confirm.Position = UDim2.fromScale(0.68, 0.575)
 	confirm.Size = UDim2.fromScale(0.29, 0.14)
 	confirm.BackgroundColor3 = C.LevelFill
 	local leave = button(panel, "Leave", TEXT.Leave)
@@ -1020,6 +1049,7 @@ local function build(): Screen?
 		slopeAts = slopeAts,
 		boxes = boxes,
 		places = places,
+		icon = icon,
 		hint = hint,
 		price = price,
 		advised = advised,
