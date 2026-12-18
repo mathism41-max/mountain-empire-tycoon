@@ -1790,8 +1790,8 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 12. **Piano (créateur)** : toujours du piano, un peu joyeux sur la station, un peu plus calme sur Marcel et le temps qui
    passe, puis un peu plus joyeux quand il donne la clé. Les trois premières versions sont refusées.
 13. **Piano choisi : le n° 6 (créateur, 14 h 16)**, avec un vrai creux calme quand Marcel est seul la nuit (deux variantes
-   montées, choix attendu). Ce style est la référence pour les prochaines musiques du jeu.
+   montées). **Version 6A choisie** (14 h 59) : le piano s'éteint et laisse environ 3 s de nuit. Ce style est la référence pour les prochaines musiques du jeu.
 14. **Thème du début** : une version longue du piano 6 tourne en boucle pendant l'entrée du jeu. Elle entre au volume de la
    scène, puis baisse peu à peu quand le joueur reprend la main (Config HandsOnOpening.Theme, 15 min au plus, réglable).
 15. **Petits bruits très bas sous le piano** (station vivante, vent, nuit, pas, clé) : une seule piste calée sur l'image.
-16. **Belle clé de serrage** : importée dans MET_Sandbox avec l'accord du créateur, vue en jeu. Aucun son envoyé sur Roblox.
+16. **Belle clé de serrage** : importée dans MET_Sandbox avec l'accord du créateur, vue en jeu. Accord du créateur pour envoyer 8 sons (piano 6A, thème, petits bruits, 5 sons du boulon).
