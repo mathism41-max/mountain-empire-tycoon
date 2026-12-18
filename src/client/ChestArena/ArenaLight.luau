@@ -23,7 +23,7 @@
 -- autour pendant la tension) ; séquence C : éclairage du sommet au-dessus des nuages (SetSky). End rend tout pareil.
 --
 -- API : ArenaLight.Begin(low: boolean) ; ArenaLight.End() ; ArenaLight.IsHolding(): boolean ;
---       ArenaLight.SetCave(color: Color3, tint: number, level: number) ; ArenaLight.SetSky(on: boolean) ;
+--       ArenaLight.SetCave(color: Color3, tint: number, level: number, fill: number?) ; ArenaLight.SetSky(on: boolean) ;
 --       ArenaLight.WriteEffect(effect: PostEffect, enabled: boolean)  -- écriture d'Enabled respectée pendant la scène
 --       ArenaLight.Released: Signal<()> ; ArenaLight.GetDebug(): { [string]: any }
 
@@ -237,13 +237,16 @@ end
 
 -- Couleur du palier dans l'ambiance de la grotte : `tint` 0..1 (part de la couleur), `level` 0..1 (lumière : noir
 -- autour à 0). Écrit seulement au changement ; sans effet hors scène ou au sommet.
-function ArenaLight.SetCave(color: Color3, tint: number, level: number)
+-- `fill` 0..1 : avant le 1er palier, lumière d'ambiance qui ne dépend d'aucune lampe (2026-12-18 : en arrivant dans la
+-- grotte, les lampes mettent 2 à 3 s à s'afficher ; le coffre tombait dans le noir).
+function ArenaLight.SetCave(color: Color3, tint: number, level: number, fill: number?)
 	if not holding or sky then
 		return
 	end
 	local k = math.clamp(math.floor(tint * 100 + 0.5) / 100, 0, 1)
 	local l = math.clamp(math.floor(level * 100 + 0.5) / 100, 0, 1)
-	local key = `{color:ToHex()}|{k}|{l}`
+	local f = math.clamp(math.floor((fill or 0) * 20 + 0.5) / 20, 0, 1)
+	local key = `{color:ToHex()}|{k}|{l}|{f}`
 	if key == caveKey then
 		return
 	end
@@ -253,10 +256,10 @@ function ArenaLight.SetCave(color: Color3, tint: number, level: number)
 	local function scaled(c: Color3): Color3
 		return Color3.new(c.R * dark, c.G * dark, c.B * dark)
 	end
-	Lighting.Ambient = scaled(cfg.Ambient:Lerp(color, k))
-	Lighting.OutdoorAmbient = scaled(cfg.OutdoorAmbient:Lerp(color, k))
+	Lighting.Ambient = scaled(cfg.Ambient:Lerp(color, k)):Lerp(cfg.StartAmbient, f)
+	Lighting.OutdoorAmbient = scaled(cfg.OutdoorAmbient:Lerp(color, k)):Lerp(cfg.StartAmbient, f)
 	Lighting.ColorShift_Top = cfg.ColorShiftTop:Lerp(color, k)
-	Lighting.ExposureCompensation = cfg.ExposureCompensation - 0.5 * (1 - l)
+	Lighting.ExposureCompensation = (cfg.ExposureCompensation - 0.5 * (1 - l)) * (1 - 0.7 * f)
 end
 
 -- Éclairage du sommet au-dessus des nuages (séquence C) ou retour à celui de la grotte. Sans effet hors scène.

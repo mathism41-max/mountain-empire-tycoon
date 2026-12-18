@@ -175,6 +175,8 @@ export type ArenaLighting = {
 	BloomThreshold: number,
 	GradeContrast: number,
 	GradeSaturation: number,
+	StartAmbient: Color3, -- ambiance avant le 1er palier (les lampes tardent à s'afficher en arrivant)
+	NeutralSaturation: number, -- avant le 1er palier : glace blanche, aucune couleur de rareté
 	-- Lumières de rareté (HaloLight, PedestalLight, lumières MET_RarityColor de l'Art) : part de leur intensité d'origine.
 	RarityLightScale: number,
 	-- Pièces Neon de rareté : luminance gardée sous le seuil du Bloom.
@@ -345,7 +347,7 @@ export type FakeBugSpec = {
 export type ArenaTexts = {
 	OneIn: string, -- « 1 sur {n} »
 	OneInUnknown: string,
-	OneInTeaser: string, -- « {rarity} : {oneIn} ? » pendant la montée
+	OneInClimb: string, -- « {rarity} : {oneIn} » pendant la montée (palier atteint)
 	VariantOneIn: string, -- « {variant} : {oneIn} » : version tirée (givré, diamant givré)
 	VariantFrost: string,
 	VariantDiamond: string,
@@ -1339,6 +1341,8 @@ local ChestArena: ChestArenaConfig = {
 		BloomThreshold = 1.6,
 		GradeContrast = 0.18,
 		GradeSaturation = 0.28,
+		StartAmbient = Color3.fromHex("9AA6B6"),
+		NeutralSaturation = -0.7,
 		RarityLightScale = 0.55,
 		RarityNeonScale = 0.78,
 	}),
@@ -1433,7 +1437,7 @@ local ChestArena: ChestArenaConfig = {
 	Texts = table.freeze({
 		OneIn = "1 sur {n}",
 		OneInUnknown = "1 sur ???",
-		OneInTeaser = "{rarity} : {oneIn} ?",
+		OneInClimb = "{rarity} : {oneIn}",
 		-- Décision du 17/12 : palier de la version (chiffre de l'objet EXACT).
 		VariantOneIn = "{variant} : {oneIn}",
 		VariantFrost = "Givré",

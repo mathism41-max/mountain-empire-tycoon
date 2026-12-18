@@ -1134,6 +1134,7 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 	local dim = R.DimLevel(tl, t, soft)
 	local tint = R.TintLevel(tl, t, soft)
 	local lit = level * (1 - dim)
+	local arrived = if index == 0 then 0 elseif index == 1 then ease("Smooth", blend) else 1 -- 1er palier atteint
 	local cycling = index > 0 and ChestArena.Cycles[tl.paliers[index].rarity] ~= nil
 	local key = color:ToHex()
 	if key ~= p.colorKey and (blend < 1 or not cycling or now - p.lastColorAt >= CYCLE_GAP) then
@@ -1158,15 +1159,20 @@ local function lights(p: Playback, scene: Scene, fx: Fx, t: number, now: number,
 		-- Couleur franche du palier (Play du 17/12 : à 0,5 de mélange, l'Épique paraissait Rare et le Légendaire terne) ;
 		-- ArenaScene.TintWalls garde la luminosité de la glace et prend la teinte de la rareté (pas de jaune-vert).
 		ArenaScene.TintWalls(scene, wallColor, math.min(0.9, tint * 2.2))
-		ArenaLight.SetCave(wallColor, tint, lit)
+		ArenaLight.SetCave(wallColor, tint, lit, 1 - arrived)
 	end
 	local lookGrade = (if scene.look == "Obsidian" then ChestArena.Looks.Obsidian else ChestArena.Looks.Ice).grade
 	if onSummit(p, t) then
 		scene.grade.TintColor = WHITE:Lerp(color, 0.08)
 		scene.grade.Brightness = 0
+		scene.grade.Saturation = ChestArena.Lighting.GradeSaturation
 	else
 		scene.grade.TintColor = lookGrade:Lerp(color, tint * 0.6)
 		scene.grade.Brightness = -0.35 * dim
+		-- 2026-12-18 (retour du créateur) : la glace bleue d'avant le 1er palier se lisait « Rare » sur un coffre Commun.
+		-- Blanc de glace, presque sans couleur, jusqu'au Commun ; la couleur arrive avec le 1er palier.
+		local L = ChestArena.Lighting
+		scene.grade.Saturation = L.NeutralSaturation + (L.GradeSaturation - L.NeutralSaturation) * arrived
 	end
 	ArenaAudio.Duck(1 - 0.85 * dim)
 	-- Lumière douce devant le coffre : on le voit dès la chute (Play du 16/12 : coffre noir), un peu plus à chaque
@@ -1603,16 +1609,16 @@ local function drawStory(p: Playback, t: number, now: number, color: Color3)
 			p.counterText = label
 			if
 				now - p.lastTickAt >= cfg.tickGap
-				and (state.teaser ~= nil or state.variant ~= nil)
+				and (state.climbing ~= nil or state.variant ~= nil)
 				and not state.final
 			then
 				p.lastTickAt = now
 				ArenaAudio.Play("CounterTick", 1 + 0.05 * R.Rank(state.rarity))
 			end
 		end
-		-- Texte de la couleur de la rareté qu'il NOMME (rareté espérée pendant la montée) : jamais « Légendaire » écrit
+		-- Texte de la couleur de la rareté qu'il NOMME (palier atteint) : jamais « Légendaire » écrit
 		-- en violet (Play du 17/12).
-		local base = R.CycleColor(state.teaser or state.rarity, now, o.reduced)
+		local base = R.CycleColor(state.rarity, now, o.reduced)
 		local tint = WHITE:Lerp(base, 1 - cfg.whiten)
 		local appear = window(t, tl.tensionEnd, tl.tensionEnd + 0.2)
 		if tl.mode == "Skip" or tl.mode == "Bug" then
@@ -1993,7 +1999,7 @@ function ChestArenaController.PlayBatch(requests: { ArenaRequest }, options: Are
 		opts = opts,
 		plan = preparePlan(queue[1], opts),
 		timeline = nil :: any, -- posé par useTimeline juste après
-		counter = { paliers = {}, next = {}, nextRarity = {}, final = 1 },
+		counter = { paliers = {}, final = 1 },
 		events = {},
 		cursor = 1,
 		scene = nil,

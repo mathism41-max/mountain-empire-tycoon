@@ -150,13 +150,13 @@ export type Timeline = {
 
 -- Compteur « 1 sur X » à l'instant t : valeur affichée, couleur du palier atteint, visible ou non, et `final` vrai
 -- quand il montre la vraie chance de l'objet.
--- `teaser` : rareté espérée affichée pendant la montée (« Divin : 1 sur 1 000 ? »), nil quand l'objet sort.
+-- `climbing` : rareté du palier atteint, nommée pendant la montée (« Épique : 1 sur 129 »), nil quand l'objet sort.
 export type CounterState = {
 	value: number,
 	rarity: CosmeticRarity?,
 	visible: boolean,
 	final: boolean,
-	teaser: string?,
+	climbing: string?,
 	variant: string?, -- décision du 17/12 : version tirée ("Frost" | "DiamondFrost") écrite devant le chiffre
 }
 

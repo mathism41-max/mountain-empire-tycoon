@@ -39,14 +39,12 @@ export type Pose = { px: number, py: number, pz: number, rx: number, ry: number,
 export type TimedEvent = { at: number, name: string, index: number?, rarity: string? }
 
 -- Chances « 1 sur X » d'un coffre : une valeur par palier (croissantes), et la vraie chance de l'objet.
--- `paliers` : vraie chance de la rareté de chaque palier ; `next` / `nextRarity` : vraie chance de la rareté SUIVANTE
--- (celle que le joueur espère, affichée pendant la montée, décision du 17/12) ; `final` : vraie chance de l'objet.
+-- `paliers` : vraie chance de la rareté de chaque palier (2026-12-18 : le compteur nomme le palier ATTEINT, jamais la
+-- rareté d'après, qui promettait plus que l'objet) ; `final` : vraie chance de l'objet.
 -- base : chance de l'objet toutes versions ; final : chance de l'objet EXACT (version comprise) ; variant : version
 -- tirée quand elle change le chiffre (palier de la version, juste avant la révélation).
 export type CounterValues = {
 	paliers: { number },
-	next: { number },
-	nextRarity: { string },
 	base: number,
 	final: number,
 	variant: string?,
@@ -699,30 +697,11 @@ function ChestArenaRules.CounterValues(timeline: Timeline, request: ArenaRequest
 		return if one then one * ChestArenaRules.DrawableCount(rarity) else nil
 	end
 	local values: { number } = {}
-	local nexts: { number } = {}
-	local nextRarities: { string } = {}
 	local previous = 1
-	local previousNext = 1
 	for _, p in timeline.paliers do
 		local v = objectOneIn(p.rarity)
 		previous = math.max(previous, v or previous)
 		table.insert(values, previous)
-		-- Rareté suivante : la première au-dessus qui figure dans les chances (sinon la rareté du palier elle-même).
-		local teaser, teaserValue = p.rarity, previous
-		if p.rarity ~= "Limited" then
-			for _, spec in Rarities.List do
-				if ChestArenaRules.Rank(spec.id) > ChestArenaRules.Rank(p.rarity) and spec.id ~= "Limited" then
-					local w = objectOneIn(spec.id)
-					if w then
-						teaser, teaserValue = spec.id, w
-						break
-					end
-				end
-			end
-		end
-		previousNext = math.max(previousNext, teaserValue)
-		table.insert(nexts, previousNext)
-		table.insert(nextRarities, teaser)
 	end
 	local base = objectOneIn(request.winner.rarity) or previous
 	local final = ChestArenaRules.ItemOneIn(request) or base
@@ -730,8 +709,6 @@ function ChestArenaRules.CounterValues(timeline: Timeline, request: ArenaRequest
 	local hasVariant = (variant == "Frost" or variant == "DiamondFrost") and final > base
 	return {
 		paliers = values,
-		next = nexts,
-		nextRarity = nextRarities,
 		base = if hasVariant then base else final,
 		final = final,
 		variant = if hasVariant then variant else nil,
@@ -754,21 +731,21 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 		return { value = 1, rarity = nil, visible = false, final = false }
 	end
 	local p = tl.paliers
-	local current = values.next[index] or values.paliers[index] or 1
+	local current = values.paliers[index] or 1
 	local from = if tl.sequence == "C" and tl.mode == "Full" then tl.riseEnd else tl.openAt
 	-- 2026-12-18 : le 1er palier grimpe depuis 1 (il restait figé) et le dernier finit de grimper avant l'ouverture.
-	local previous = if index > 1 then values.next[index - 1] or 1 else 1
+	local previous = if index > 1 then values.paliers[index - 1] or 1 else 1
 	local nextStart = if p[index + 1] then p[index + 1].start else from
 	local climb = math.min(ChestArena.Counter.climb, (nextStart - p[index].start) * 0.8)
 	local value =
 		logLerp(previous, current, ChestArenaRules.Ease("OutCubic", (t - p[index].start) / math.max(climb, 1e-3)))
-	local teaser: string? = values.nextRarity[index]
+	local climbing: string? = p[index].rarity
 	local variant: string? = nil
 	if t >= from then
-		-- L'objet sort : on quitte la rareté espérée pour la vraie chance de l'objet (elle peut être plus basse). Version
+		-- L'objet sort : on quitte le nom du palier pour la vraie chance de l'objet. Version
 		-- givrée ou diamant (décision du 17/12) : 1re moitié jusqu'à la chance de l'objet, 2e moitié jusqu'à celle de
 		-- l'objet EXACT, le nom de la version écrit devant (dernier palier).
-		teaser = nil
+		climbing = nil
 		-- 2026-12-18 (retour du créateur) : le compteur retombait d'un coup (« Rare : 1 sur 40 ? » puis « 1 sur 10 »). Il
 		-- repart de 1 et grimpe jusqu'à la vraie chance : un nouveau compte, jamais une chute.
 		local start = 1
@@ -793,7 +770,7 @@ function ChestArenaRules.CounterAt(timeline: Timeline, t: number, values: Counte
 		rarity = p[index].rarity,
 		visible = not hidden,
 		final = t >= tl.revealAt,
-		teaser = teaser,
+		climbing = climbing,
 		variant = variant,
 	}
 end
@@ -819,7 +796,7 @@ function ChestArenaRules.FormatOneIn(n: number): string
 	return (string.gsub(texts.OneIn, "{n}", text))
 end
 
--- Texte du compteur : « Divin : 1 sur 1 000 ? » pendant la montée (rareté espérée), « 1 sur 375 » pour l'objet.
+-- Texte du compteur : « Légendaire : 1 sur 375 » pendant la montée (palier atteint), « 1 sur 375 » pour l'objet.
 function ChestArenaRules.CounterLabel(state: CounterState): string
 	local base = ChestArenaRules.FormatOneIn(state.value)
 	local variant = state.variant
@@ -835,18 +812,18 @@ function ChestArenaRules.CounterLabel(state: CounterState): string
 		end)
 		return text
 	end
-	local teaser = state.teaser
-	if teaser == nil then
+	local climbing = state.climbing
+	if climbing == nil then
 		return base
 	end
-	local name = teaser
+	local name: string = climbing
 	for _, spec in Rarities.List do
-		if spec.id == teaser then
+		if spec.id == climbing then
 			name = spec.name
 			break
 		end
 	end
-	local text = string.gsub(ChestArena.Texts.OneInTeaser, "{rarity}", function()
+	local text = string.gsub(ChestArena.Texts.OneInClimb, "{rarity}", function()
 		return name
 	end)
 	text = string.gsub(text, "{oneIn}", function()

@@ -75,6 +75,15 @@ MOMENTS: dict[str, tuple[str, float | None, bool, float]] = {
     "new_dark": ("All the lights of a giant ice cavern slam off at once, one heavy deep thud, then the hall dies into cold hollow low air with a faint distant ice groan, cinematic, no reverse effect, no music", 2.0, False, 0.6),
     "new_light": ("Blinding light erupts in a frozen cavern, huge powerful deep burst with roaring energy and bright ice shards, instant attack, cinematic layered sound design, no music, no melody", 2.5, False, 0.6),
     "new_bed": ("Inside a vast frozen glacier cavern, deep smooth low drone of moving ice and slow distant wind, dark, immersive, seamless loop, no music", 10.0, True, 0.5),
+    "new_click": ("One tiny crisp dry click, like a small pebble of ice tapped once, very short, close, clean, no reverb", 0.5, False, 0.7),
+    "new_cracks": ("Enormous ice cavern walls fracturing, huge deep cracks racing through thick ice faster and faster until the breaking point, cinematic, no music", 2.5, False, 0.6),
+    "new_shatter": ("A whole ice cavern explodes outward, gigantic deep blast with tons of ice and crystal shards flying away into open air, long tail, cinematic, no music", 4.0, False, 0.6),
+    "new_sky": ("High above the clouds on a mountain summit, wide calm airy wind, vast open space, seamless loop, no music", 10.0, True, 0.5),
+    "new_doors": ("Three colossal ice gates slowly rise out of deep snow, heavy grinding rumble, then they lock in place with a massive thud, cinematic, no music", 3.0, False, 0.6),
+    "new_gate": ("A colossal ice gate swings open with a deep powerful heave and a rush of bright freezing air, cinematic, no music", 1.5, False, 0.6),
+    # Caisse du paiement, version maison (accord du createur, 17 h 56) : meme caractere que l'ancienne (ouverture de caisse).
+    "new_cash": ("Vintage cash register drawer popping open once, quick mechanical clack with a small bright bell ding and a light rattle of coins, dry, close, satisfying, game sound", 1.2, False, 0.6),
+    "new_cash2": ("Old heavy mechanical cash register: solid key clunk, then the wooden drawer slides open with a warm metallic rattle and coins settling, mid-range, rounded, close, dry, no bright ringing bell", 1.4, False, 0.6),
     "diamond": ("Precious diamond ice reveal, brilliant crystal shimmer, deep resonant chime and sparkling glitter, rare and epic", 2.0, False, 0.5),
 }
 
