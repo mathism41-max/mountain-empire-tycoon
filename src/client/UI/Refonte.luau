@@ -851,7 +851,13 @@ end
 local function onboardingDue(): boolean
 	return Onboarding.IsOpen()
 		or Onboarding.IsReplayRequested()
-		or (Onboarding.IsPending() and WelcomeRules.CarouselAllowed(player:GetAttribute(ATTR.WelcomeOver)))
+		or (
+			Onboarding.IsPending()
+			and WelcomeRules.CarouselAllowed(player:GetAttribute(ATTR.WelcomeOver))
+			-- Nouveau début : le carrousel ne s'ouvre jamais seul (tryOnboarding). Sans cette ligne il restait « dû » pour
+			-- toujours et retenait les coffres, la carte de retour, le cadeau du jour et les messages (2026-12-18).
+			and not HandsOnController.IsOn()
+		)
 end
 
 local function modalPending(): boolean

@@ -164,6 +164,9 @@ end
 -- Préchauffe les sons d'explosion des raretés à venir (mise en place de la scène, sous l'écran noir) : le fichier est
 -- chargé bien avant l'explosion (≥ 4 s plus tard).
 function ArenaAudio.PrepareBurst(rarities: { string })
+	if not ChestArena.BurstJingle then
+		return
+	end
 	local list: { Instance } = {}
 	for _, rarity in rarities do
 		local id = burstId(rarity)
@@ -198,6 +201,9 @@ end
 -- Son d'explosion de la rareté (clé FeedbackSounds Reveal<Rareté>), lu depuis plan.timePosition (+ skipBy) : son
 -- impact tombe sur l'explosion. Faux si la clé n'a pas de fichier (l'explosion reste alors muette).
 function ArenaAudio.Burst(plan: BurstSoundPlan, rarity: string, skipBy: number?): boolean
+	if not ChestArena.BurstJingle then
+		return false
+	end
 	local spec = ChestArena.BurstSounds[plan.key]
 	local tone = `Reveal{rarity}`
 	local id = burstId(rarity)

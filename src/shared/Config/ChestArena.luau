@@ -425,6 +425,9 @@ export type ChestArenaConfig = {
 	SoundSlots: { [string]: SoundSlot },
 	BurstSounds: { [string]: BurstSound },
 	BurstSoundFor: { [string]: string },
+	-- Anciens jingles de l'objet (Pixabay, 11 et 12/12) joués pendant l'ouverture et la révélation. Éteints le
+	-- 2026-12-18 : le créateur les entendait par-dessus les nouveaux sons. Le calage de la scène ne change pas.
+	BurstJingle: boolean,
 	Haptics: { [string]: { Pulse } },
 	BurstHaptic: { [string]: { Pulse } },
 	HapticRamps: { [string]: HapticRamp },
@@ -1273,6 +1276,7 @@ local ChestArena: ChestArenaConfig = {
 			volume = 1,
 		}),
 	}),
+	BurstJingle = false,
 	BurstSoundFor = table.freeze({
 		Common = "Shimmering",
 		Rare = "Shimmering",
