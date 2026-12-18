@@ -122,7 +122,7 @@ def summit(o,v,t):
     n=int((rv-o2-4)*SR); x=band(speed(norm(load('new_bed_v3')),.8),200,6000); x=np.tile(x,(n//len(x)+1,1))[:n]; x=norm(x)*(np.linspace(0,1,n)**1.6)[:,None]; put(o,fade(x,.35),rv-n/SR,-15)
     x=width(speed(norm(attack(load('lay_crystal_v1'),'peak')),.7),1.4); put(o,x,rv,-11); put(o,verb(x,4.5,8000,.5),rv,-11); put(o,harm(norm(attack(load('lay_land_v2')))),rv,-9)
     x=band(width(speed(norm(load('lay_sparkle_v3')),.55),1.5),900,8500); put(o,fade(x,2),rv+.1,-14)
-def mk(name):
+def mix(name):                                   # la piste seule, sans les clics du compteur
     global L
     v=CF[name]; L=int(v['dur']*SR); t=np.arange(L)/SR; op=v['op']; cut=op-v['sil']
     bed=np.zeros((L,2)); dry=np.zeros((L,2))
@@ -154,6 +154,9 @@ def mk(name):
     c=load('new_bed_v2'); c=np.tile(c,(L//len(c)+1,1))[:L]; o+=c*db(-15)*np.clip((t-op-.8)/2,0,1)[:,None]
     y=(y+o)*np.interp(t,[v['dur']-.9,v['dur']],[1,0])[:,None]
     pk=abs(y).max(); y=np.tanh(y/pk*1.5)/np.tanh(1.5)*v['master']
+    return y
+def mk(name):
+    y=mix(name); v=CF[name]; op=v['op']; cut=op-v['sil']
     ref=f'{O}\\{name}.f32'
     if name in ('commun','legendaire') and os.path.exists(ref+'.ok'): print('ecart avec la piste validee',abs(y-np.fromfile(ref+'.ok',np.float32).reshape(-1,2)).max())
     ck=clicks(name); hf=lambda x:np.sqrt((band(x,4000)**2).mean()); tk=ticks(name); y+=ck
@@ -164,6 +167,35 @@ def mk(name):
     subprocess.run([FF,'-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','2','-i',raw,'-lavfi','aformat=channel_layouts=mono,asplit[a][b];[a]showspectrumpic=s=1400x220:legend=0:scale=log:fscale=log:start=30:stop=16000[x];[b]showwavespic=s=1400x110[w];[x]format=rgb24[x2];[w]format=rgb24[w2];[x2][w2]vstack','-frames:v','1',f'{O}\\p_{name}.png'],check=True)
     q=lambda a,c:round(20*np.log10(np.sqrt((y[int(a*SR):int(c*SR)]**2).mean())+1e-6),1)
     print(name,'choc',q(v['hit'],v['hit']+.3),'palier',[float(q(a,a+.4)) for a,_ in v['pal']],'montee',q(cut-.4,cut),'silence',q(cut+.08,op-.01),'impact',q(op,op+.4),'traine',q(op+1,op+2),q(op+3,op+4),'noir',q(v['dark'][0]+.8,v['dark'][1]-.4) if v['dark'] else '-')
+# Pistes pour le jeu : sans clic, calees sur les instants du jeu (Timeline : secondes depuis l'appui), coupees la ou le
+# joueur peut changer le deroule (Passer, choix de la porte). Divin et Limite partagent les memes pour l'instant.
+JEU=r'C:\Users\Mathis\Documents\MountainEmpireTycoon\assets\audio\candidats\coffres-final'
+OP=dict(commun=4.70,rare=6.10,epic=8.70,legendaire=13.30,mythique=20.90,divin=15.50)
+def enc(y,n):
+    y=np.clip(y,-1,1).astype(np.float32); out=f'{JEU}\\{n}.ogg'
+    subprocess.run([FF,'-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-c:a','libvorbis','-q:a','6',out],input=y.tobytes(),check=True)
+    r=subprocess.run([FF,'-v','error','-i',out,'-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout; z=np.frombuffer(r,np.float32).reshape(-1,2)
+    m=abs(z).max(1); print(f'{n:20s} {len(z)/SR:6.2f} s  pic {m.max():.2f}  depart {int(np.argmax(m>m.max()*.1))/SR*1000:5.0f} ms  {os.path.getsize(out)//1024} Ko')
+def piece(y,a,b,fin,debut=.002):
+    x=y[int(a*SR):int(b*SR)].copy(); k=int(debut*SR); x[:k]*=np.linspace(0,1,k)[:,None]; return fade(x,fin)
+def export():
+    os.makedirs(JEU,exist_ok=True)
+    for name,op in OP.items():
+        src=CF[name]; d=src['op']-op; v=dict(src)
+        for k in ('dur','drop','hit','op','doors','pick','op2','reveal'):
+            if k in v: v[k]-=d
+        for k in ('sh','pal'): v[k]=tuple((t-d,g) for t,g in v[k])
+        if v['dark']: v['dark']=tuple(t-d for t in v['dark'])
+        CF[name]=v; y=mix(name); CF[name]=src
+        enc(piece(y,0,op,.004),f'{name}_montee')
+        if name=='divin':
+            enc(piece(y,op,v['pick'],.12),'divin_sommet'); enc(piece(y,v['pick'],v['dur'],.3,.012),'divin_porte')
+        else: enc(piece(y,op,v['dur'],.3),f'{name}_ouverture')
+    c=norm(band(attack(load('new_click_v2'),'peak'),900,9000))[:int(.07*SR)]; enc(norm(fade(c.copy(),.05))*.5,'clic')
+    B=os.path.join(os.path.dirname(JEU),'bop-paiement')
+    for n in ('bop_1','bop_2','bop_3','bop_4','bop_5','caisse_maison'):
+        r=subprocess.run([FF,'-v','error','-i',f'{B}\\{n}.mp3','-ac','2','-ar',str(SR),'-f','f32le','-'],capture_output=True).stdout; enc(np.frombuffer(r,np.float32).reshape(-1,2),n)
 if __name__=='__main__':
     import sys
+    if sys.argv[1:]==['export']: export(); sys.exit()
     for n in (sys.argv[1:] or CF): mk(n)
