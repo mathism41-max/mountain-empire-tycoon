@@ -437,7 +437,8 @@ export type ChestArenaConfig = {
 	-- porte. Ids vides : anciens sons par moment.
 	Tracks: { [string]: { climb: string, open: string, summit: string? } },
 	TrackVolume: number,
-	Click: { id: string, volume: number, openVolume: number, gap: number }, -- un clic à chaque changement du compteur
+	-- Un clic à chaque changement du compteur. `climbSteps` : demi-tons par rareté (commun .. divin) pendant la montée.
+	Click: { id: string, volume: number, openVolume: number, gap: number, climbSteps: { number } },
 	Haptics: { [string]: { Pulse } },
 	BurstHaptic: { [string]: { Pulse } },
 	HapticRamps: { [string]: HapticRamp },
@@ -1307,24 +1308,30 @@ local ChestArena: ChestArenaConfig = {
 	-- Fichiers : assets/audio/candidats/coffres-final, envoyés le 18/12 avec l'accord du créateur (modération en cours).
 	-- Une piste qui ne se charge pas : toute l'ouverture garde les anciens sons par moment.
 	Tracks = table.freeze({
-		Common = table.freeze({ climb = "rbxassetid://110484704154863", open = "rbxassetid://71001018867397" }),
-		Rare = table.freeze({ climb = "rbxassetid://108319930315675", open = "rbxassetid://94026684285958" }),
-		Epic = table.freeze({ climb = "rbxassetid://136052894502383", open = "rbxassetid://133781962436151" }),
-		Legendary = table.freeze({ climb = "rbxassetid://70721131558618", open = "rbxassetid://136251073603440" }),
-		Mythic = table.freeze({ climb = "rbxassetid://130494250664651", open = "rbxassetid://92387189715104" }),
+		Common = table.freeze({ climb = "rbxassetid://140009117015102", open = "rbxassetid://71001018867397" }),
+		Rare = table.freeze({ climb = "rbxassetid://98694828470561", open = "rbxassetid://94026684285958" }),
+		Epic = table.freeze({ climb = "rbxassetid://92639612526997", open = "rbxassetid://133781962436151" }),
+		Legendary = table.freeze({ climb = "rbxassetid://84504019177090", open = "rbxassetid://136251073603440" }),
+		Mythic = table.freeze({ climb = "rbxassetid://82606239305169", open = "rbxassetid://92387189715104" }),
 		Divine = table.freeze({
-			climb = "rbxassetid://95447029416312",
+			climb = "rbxassetid://94005322666519",
 			summit = "rbxassetid://129185875785519",
 			open = "rbxassetid://71071249947356",
 		}),
 		Limited = table.freeze({
-			climb = "rbxassetid://95447029416312",
+			climb = "rbxassetid://94005322666519",
 			summit = "rbxassetid://129185875785519",
 			open = "rbxassetid://71071249947356",
 		}), -- les mêmes que le Divin, en attendant les siennes
 	}),
 	TrackVolume = 0.8,
-	Click = table.freeze({ id = "rbxassetid://89579186702720", volume = 0.4, openVolume = 0.7, gap = 0.04 }),
+	Click = table.freeze({
+		id = "rbxassetid://89579186702720",
+		volume = 0.28,
+		openVolume = 0.7,
+		gap = 0.04,
+		climbSteps = table.freeze({ -12, -10.5, -9, -6.75, -5.25, -3 }),
+	}),
 	BurstSoundFor = table.freeze({
 		Common = "Shimmering",
 		Rare = "Shimmering",

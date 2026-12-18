@@ -1661,7 +1661,7 @@ local function drawStory(p: Playback, t: number, now: number, color: Color3)
 			if ArenaAudio.ClickReady() then
 				if now - p.lastTickAt >= click.gap then
 					p.lastTickAt = now
-					ArenaAudio.Click(state.progress or 1, state.climbing == nil)
+					ArenaAudio.Click(state.progress or 1, state.climbing == nil, R.Rank(state.climbing))
 				end
 			elseif
 				now - p.lastTickAt >= cfg.tickGap

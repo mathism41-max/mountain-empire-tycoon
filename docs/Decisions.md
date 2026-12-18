@@ -1862,10 +1862,11 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
     Reste à faire : vague de guirlandes (avec la nouvelle vallée), musique de la Fête (à lui faire écouter d'abord), sons propres aux 3 scénarios.
 45. **Pour plus tard (créateur, 18/12 20 h 48) : tous les bâtiments dans le même style que la location.** Le café fait encore « ancien ». À traiter avec la
     refonte de la vallée ; vérifier à ce moment s'il a un niveau de beauté supérieur.
-46. **Son du passage de rareté à refaire (créateur, 18/12 22 h 50, il revient sur son choix)** : trop aigu, désagréable ; il doit monter d'un
-   cran à chaque rareté. Version 2 préparée (note de verre ronde, 400 à 800 Hz ; clics du compteur plus graves pendant la montée), en attente
-   de son écoute : `SON_RARETE_V2.mp4`. Rien envoyé sur Roblox, rien changé dans le jeu. La Fête ×2 garde pour lui « un petit aspect bêta » :
-   question posée, rien changé avant sa réponse.
+46. **Son du passage de rareté refait (créateur, 18/12 22 h 50)** : trop aigu, désagréable ; il doit monter d'un cran à chaque rareté. **Version 2
+   choisie (23 h 05)** : note de verre ronde, 400 à 800 Hz ; clics du compteur plus graves pendant la montée. 6 pistes envoyées et branchées,
+   vérifiées en jeu sur le Mythique (2769 tests, 0 échec ; modération Roblox en cours).
+47. **Fête ×2 : il lui faut sa propre musique, et celle du jeu doit se couper (créateur, 18/12 23 h 04).** Deux versions du piano 6 plus rapides
+   (120 BPM) à écouter : A piano seul, B piano, mains et grelots. Rien envoyé. Après son choix : boucle, envoi avec son oui, coupure de la musique du jeu.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 

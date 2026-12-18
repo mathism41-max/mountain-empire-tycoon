@@ -87,6 +87,10 @@ MOMENTS: dict[str, tuple[str, float | None, bool, float]] = {
     # Passage d'une rarete a l'autre (retour du createur, 18/12 : trop aigu, doit monter d'un cran a chaque rarete).
     "tier_glass": ("One single large thick glass bowl struck softly with a felt mallet, warm round mellow low-mid note, clear steady pitch, smooth fade, no high frequencies, no sparkle, no melody", 2.0, False, 0.6),
     "tier_ice": ("Deep hollow block of ice struck once with a soft mallet inside a cave, warm round resonant low note, clear steady pitch, gentle attack, dark tone, no sparkle, no music", 2.0, False, 0.6),
+    # Petites percussions de la Fete x2, posees sur le piano par fete_final.py.
+    "fete_clap": ("Small group of five people clapping hands once together, tight, warm, dry, close, natural", 0.6, False, 0.7),
+    "fete_bells": ("Leather strap of sleigh bells shaken once, short soft jingle, warm, dry, not shrill", 0.6, False, 0.7),
+    "fete_stomp": ("One soft boot stomp on a wooden dance floor, warm round low thud, dry", 0.6, False, 0.7),
     "diamond": ("Precious diamond ice reveal, brilliant crystal shimmer, deep resonant chime and sparkling glitter, rare and epic", 2.0, False, 0.5),
 }
 

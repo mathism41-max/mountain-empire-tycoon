@@ -249,9 +249,10 @@ function ArenaAudio.PrepareTracks(rarities: { string })
 	end
 end
 
--- Clic du compteur : `progress` 0..1 de la montée (un peu plus aigu vers la fin), plus présent après l'ouverture. Faux
--- sans fichier (l'appelant garde l'ancien tic).
-function ArenaAudio.Click(progress: number, opened: boolean): boolean
+-- Clic du compteur : `progress` 0..1 de la montée (un peu plus aigu vers la fin), plus présent après l'ouverture. Entre
+-- deux raretés (`rank` 1 commun .. 6 divin) il est plus grave et monte d'un cran à chaque rareté (créateur, 18/12).
+-- Faux sans fichier (l'appelant garde l'ancien tic).
+function ArenaAudio.Click(progress: number, opened: boolean, rank: number): boolean
 	local spec = ChestArena.Click
 	if spec.id == "" then
 		return false
@@ -259,7 +260,10 @@ function ArenaAudio.Click(progress: number, opened: boolean): boolean
 	clickVoice = clickVoice % CLICK_VOICES + 1
 	pcall(function()
 		local sound = soundFor(`Click_{clickVoice}`, spec.id)
-		sound.PlaybackSpeed = 2 ^ ((-3 + 8 * math.clamp(progress, 0, 1)) / 12)
+		local x = math.clamp(progress, 0, 1)
+		local steps = spec.climbSteps
+		local semitones = if opened then -3 + 8 * x else steps[math.clamp(rank, 1, #steps)] + 2 * x
+		sound.PlaybackSpeed = 2 ^ (semitones / 12)
 		sound.Volume = (if opened then spec.openVolume else spec.volume) * volumeScale(sound)
 		sound.TimePosition = 0
 		sound:Play()
