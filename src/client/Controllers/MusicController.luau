@@ -26,11 +26,17 @@
 --   (boucle exacte du fichier), entre au volume de la scène puis baisse doucement jusqu'au fond ; au bout de
 --   Config/HandsOnOpening.Theme.seconds, fondu enchaîné vers la musique habituelle.
 --
+-- - Fête ×2 (2026-12-18, créateur) : sa propre musique en boucle. PrepareParty efface la musique du jeu pendant que la
+--   lumière baisse, PlayParty la lance sur l'impact, StopParty la laisse partir pendant que la musique du jeu revient.
+--   Piste absente ou pas chargée à temps : la musique du jeu reprend (jamais trois minutes muettes).
+--
 -- API : MusicController.PlayTheme(theme): boolean -- false si aucune piste (id vide)
 --       MusicController.PlayRush(reduced: boolean) -- une fois à la fois ; ignoré si une navette joue déjà
+--       MusicController.PrepareParty(music) / PlayParty(music) / StopParty() -- sans effet si répétés
 --       MusicController.Hold(key: string)                 -- pause locale (fondu court)
 --       MusicController.Release(key: string, fade: number) -- reprise en fondu quand plus rien ne la retient
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -40,6 +46,7 @@ local EarlyMomentRules = require(Shared:WaitForChild("Utilities"):WaitForChild("
 local EarlyMoments = require(Shared:WaitForChild("Config"):WaitForChild("EarlyMoments"))
 
 local HandsOnOpening = require(Shared:WaitForChild("Config"):WaitForChild("HandsOnOpening"))
+local PartyMoment = require(Shared:WaitForChild("Config"):WaitForChild("PartyMoment"))
 
 local DayCycleController = require(script.Parent:WaitForChild("DayCycleController"))
 local SettingsController = require(script.Parent:WaitForChild("SettingsController"))
@@ -86,6 +93,8 @@ type Rush = { mode: EarlyMomentRules.RushMusicMode, sound: Sound?, endsAt: numbe
 local MusicController = {}
 
 local THEME_TRACK = "Start"
+local PARTY_TRACK = "Party"
+local PARTY_HOLD = "Party"
 
 local voice: Voice? = nil -- voix principale (celle qu'on entend monter ou rester)
 local level = -1
@@ -96,6 +105,9 @@ local holds: { [string]: number } = {} -- pauses posées par des scènes : clé 
 local theme: HandsOnOpening.Theme? = nil -- thème du début en cours
 local themeFrom = 0 -- instant de son entrée (os.clock)
 local themeSettled = false
+local party: PartyMoment.Music? = nil -- musique de la Fête en cours
+local partyFrom = 0
+local partyFailed = false -- piste pas chargée : on ne réessaie pas avant la Fête suivante
 local releaseFade: number? = nil -- fondu de la reprise après la dernière pause relâchée
 
 local function settingFactor(): number
@@ -111,20 +123,23 @@ local function tween(sound: Sound, volume: number, seconds: number): Tween
 	return t
 end
 
--- L'ancienne voix descend en CROSS_SECONDS puis disparaît.
-local function release(old: Voice)
+-- L'ancienne voix descend (CROSS_SECONDS par défaut) puis disparaît.
+local function release(old: Voice, seconds: number?)
 	old.leaving = true
-	local t = tween(old.sound, 0, CROSS_SECONDS)
+	local t = tween(old.sound, 0, seconds or CROSS_SECONDS)
 	t.Completed:Connect(function()
 		old.sound:Destroy()
 	end)
 end
 
-local function start(track: string, volume: number, fadeIn: number?)
+local function start(track: string, volume: number, fadeIn: number?, fadeOut: number?)
 	local sound = Instance.new("Sound")
 	sound.Name = `MET_Music_{track}`
-	sound.SoundId = if track == THEME_TRACK and theme then theme.id else (TRACKS :: any)[track]
-	sound.Looped = track == THEME_TRACK
+	sound.SoundId = if track == PARTY_TRACK and party
+		then party.id
+		elseif track == THEME_TRACK and theme then theme.id
+		else (TRACKS :: any)[track]
+	sound.Looped = track == THEME_TRACK or track == PARTY_TRACK
 	sound.Volume = 0
 	sound.Parent = SoundService
 	sound:Play()
@@ -132,7 +147,7 @@ local function start(track: string, volume: number, fadeIn: number?)
 	local old = voice
 	voice = { track = track, sound = sound, leaving = false }
 	if old then
-		release(old)
+		release(old, fadeOut)
 	end
 end
 
@@ -152,7 +167,11 @@ end
 -- Volume visé de l'ambiance, et suivi de la piste de la navette (réglage du joueur, cinématique).
 local function ambientTarget(silent: boolean): number
 	local factor = settingFactor()
-	local volume = if theme == nil then BASE_VOLUME elseif themeSettled then theme.volume else theme.from
+	local volume = if party
+		then party.volume
+		elseif theme == nil then BASE_VOLUME
+		elseif themeSettled then theme.volume
+		else theme.from
 	local base = if silent then 0 else volume * factor
 	local entry = rush
 	if entry and os.clock() >= entry.endsAt then
@@ -185,7 +204,20 @@ local function update()
 			fadeNext = playing.settle
 		end
 	end
-	local wanted = if theme then THEME_TRACK elseif state and state.phase == "Night" then "Night" else "Day"
+	local celebration = party
+	if celebration and os.clock() - partyFrom > celebration.loadWait then
+		local current = voice
+		if current and current.track == PARTY_TRACK and not current.sound.IsLoaded then
+			warn("[Music] musique de la Fête pas chargée : la musique du jeu reprend")
+			party = nil
+			partyFailed = true
+		end
+	end
+	local wanted = if party
+		then PARTY_TRACK
+		elseif theme then THEME_TRACK
+		elseif state and state.phase == "Night" then "Night"
+		else "Day"
 	local arena = arenaPlaying()
 	if arena and not wasArena then
 		fadeNext = ARENA_FADE_IN
@@ -223,7 +255,17 @@ local function update()
 		and length > CROSS_SECONDS * 2
 		and sound.TimePosition >= length - CROSS_SECONDS
 	if current.track ~= wanted or nearEnd or (not sound.IsPlaying and sound.IsLoaded and target > 0) then
-		start(wanted, target, if playing and wanted == THEME_TRACK then playing.fadeIn else nil) -- jour <-> nuit, ou fin de piste : fondu enchaîné, jamais de coupure
+		local fadeIn: number? = nil
+		local fadeOut: number? = nil
+		if wanted == PARTY_TRACK and party then
+			fadeIn = party.fadeIn
+			fadeOut = HOLD_FADE
+		elseif current.track == PARTY_TRACK then
+			fadeOut = PartyMoment.Music.fadeOut
+		elseif playing and wanted == THEME_TRACK then
+			fadeIn = playing.fadeIn
+		end
+		start(wanted, target, fadeIn, fadeOut) -- jour <-> nuit, ou fin de piste : fondu enchaîné, jamais de coupure
 		level = target
 		return
 	end
@@ -320,6 +362,47 @@ function MusicController.Release(key: string, fade: number)
 		releaseFade = seconds
 		print(`[Music] musique du jeu reprend (« {key} », fondu de {seconds} s)`)
 	end
+	pcall(update)
+end
+
+-- Avant l'impact : la musique du jeu s'efface (HOLD_FADE), la piste de la Fête se charge.
+function MusicController.PrepareParty(music: PartyMoment.Music)
+	partyFailed = false
+	if music.id == "" or party ~= nil then
+		return
+	end
+	MusicController.Hold(PARTY_HOLD)
+	task.spawn(function()
+		local sound = Instance.new("Sound")
+		sound.SoundId = music.id
+		pcall(function()
+			ContentProvider:PreloadAsync({ sound })
+		end)
+		sound:Destroy()
+	end)
+end
+
+function MusicController.PlayParty(music: PartyMoment.Music)
+	if music.id == "" or party ~= nil or partyFailed then
+		return
+	end
+	party = music
+	partyFrom = os.clock()
+	holds[PARTY_HOLD] = nil
+	print("[Music] musique de la Fête : commence, la musique du jeu se tait")
+	pcall(update)
+end
+
+function MusicController.StopParty()
+	partyFailed = false
+	if holds[PARTY_HOLD] ~= nil then
+		MusicController.Release(PARTY_HOLD, LEVEL_SECONDS)
+	end
+	if party == nil then
+		return
+	end
+	party = nil
+	print("[Music] musique de la Fête : finie, la musique du jeu revient")
 	pcall(update)
 end
 

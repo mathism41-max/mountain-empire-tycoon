@@ -35,7 +35,17 @@ def build():
         put(m.band(be[i%2],None,8000),-17 if k else -14)
     B=y+m.band(q,180,9000)+m.verb(q,.9,5000,.18)[:len(q)]; B=np.tanh(B/abs(B).max()*1.25)/np.tanh(1.25)
     return m.norm(y)*.89,m.norm(B)*.89
+def boucle():                                    # version A choisie (18/12, 23 h 48) : 16 mesures, fin et debut identiques
+    x=dec(os.path.join(D,'F3_piano_vif.mp3'),'-af','rubberband=tempo=1.154:transients=crisp'); b,_=beats(x)
+    a=int((b[16]-.012)*SR); e=int((b[80]-.012)*SR); w=int(.25*SR); r=x[a:a+w].mean(1)
+    lag=max(range(-900,901),key=lambda d:float(np.dot(r,x[e+d:e+d+w].mean(1)))); e+=lag
+    y=x[a:e].copy(); k=int(.05*SR); f=np.linspace(0,1,k)[:,None]; y[-k:]=y[-k:]*np.cos(f*np.pi/2)+x[a-k:a]*np.sin(f*np.pi/2)
+    y*=.12/np.sqrt((y**2).mean()); y*=min(1,.95/abs(y).max())
+    j=np.concatenate([y[-64:],y[:64]]); print('boucle',round(len(y)/SR,3),'s, calage',lag,'saut au raccord',round(abs(np.diff(j,axis=0)).max(),4),'saut courant',round(np.percentile(abs(np.diff(y,axis=0)),99),4))
+    out=os.path.join(D,'fete_boucle.ogg'); subprocess.run([m.FF,'-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-c:a','libvorbis','-q:a','6',out],input=y.astype(np.float32).tobytes(),check=True)
+    z=dec(out); print('relu',round(len(z)/SR,3),'s'); return y
 if __name__=='__main__':
+    if sys.argv[1:]==['boucle']: boucle(); sys.exit()
     for n,y in zip(('FETE_A_piano','FETE_B_piano_et_mains'),build()):
         y=y*.12/np.sqrt((y**2).mean()) ; y*=min(1,.95/abs(y).max())
         subprocess.run([m.FF,'-y','-loglevel','error','-f','f32le','-ar',str(SR),'-ac','2','-i','-','-c:a','libmp3lame','-b:a','192k',os.path.join(D,n+'.mp3')],input=y.astype(np.float32).tobytes(),check=True)

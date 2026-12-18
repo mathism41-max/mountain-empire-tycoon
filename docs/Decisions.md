@@ -1865,8 +1865,11 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 46. **Son du passage de rareté refait (créateur, 18/12 22 h 50)** : trop aigu, désagréable ; il doit monter d'un cran à chaque rareté. **Version 2
    choisie (23 h 05)** : note de verre ronde, 400 à 800 Hz ; clics du compteur plus graves pendant la montée. 6 pistes envoyées et branchées,
    vérifiées en jeu sur le Mythique (2769 tests, 0 échec ; modération Roblox en cours).
-47. **Fête ×2 : il lui faut sa propre musique, et celle du jeu doit se couper (créateur, 18/12 23 h 04).** Deux versions du piano 6 plus rapides
-   (120 BPM) à écouter : A piano seul, B piano, mains et grelots. Rien envoyé. Après son choix : boucle, envoi avec son oui, coupure de la musique du jeu.
+47. **Fête ×2 : sa propre musique, et celle du jeu se coupe (créateur, 18/12 23 h 04).** Version A choisie (23 h 48 : « le clap dans les mains ça
+   fait un peu trop »), accord pour la brancher (23 h 48). Boucle de 32 s envoyée et branchée (`Config/PartyMoment`) ; la musique du jeu s'efface au
+   lancement et revient à la fin. Vu en jeu ; la Fête reste éteinte.
+48. **Montagnes de nuit du Divin moins bleues (créateur, 18/12 23 h 48)** : gris ardoise (`SkyStory.NightAmbient` 585C6C, `NightHaze` 30343F). Vu en
+   jeu ; le scénario reste éteint.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 

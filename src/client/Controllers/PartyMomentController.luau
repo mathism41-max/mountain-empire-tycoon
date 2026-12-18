@@ -20,6 +20,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+local PartyMoment = require(Shared:WaitForChild("Config"):WaitForChild("PartyMoment"))
 local PartyMomentRules = require(Shared:WaitForChild("Utilities"):WaitForChild("PartyMomentRules"))
 
 local Client = script.Parent.Parent
@@ -36,6 +37,7 @@ local ArenaLight = require(Client:WaitForChild("ChestArena"):WaitForChild("Arena
 local PartyState = require(Client:WaitForChild("World"):WaitForChild("PartyState"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local HeritageBoltController = require(script.Parent:WaitForChild("HeritageBoltController"))
+local MusicController = require(script.Parent:WaitForChild("MusicController"))
 
 local ATTR = ClientContract.PlayerAttributes
 local K = CarnetTheme.Colors
@@ -395,6 +397,7 @@ local function stepLaunch(plan: PartyMomentRules.Plan, t: number, soft: boolean)
 	drawTitle(plan, t)
 	once("boom", t >= plan.boomAt, function()
 		Feedback.PlayTone("BoostOn", 0.8, nil, "Effects")
+		MusicController.PlayParty(PartyMoment.Music)
 		Feedback.PlayPulses(BOOM)
 	end)
 	once("confetti", plan.confettiAt >= 0 and t >= plan.confettiAt, function()
@@ -423,6 +426,7 @@ local function step()
 		stepPapers(now)
 	end
 	if not PartyState.IsActive() then
+		MusicController.StopParty()
 		if grade then
 			clearLight()
 			finishLaunch()
@@ -446,6 +450,7 @@ local function step()
 		PartyState.startedAt = now
 		played = true
 		pendingAt = nil
+		MusicController.PrepareParty(PartyMoment.Music)
 		nextConfetti = now + PartyMomentRules.ConfettiSeconds
 	end
 	local plan = PartyState.plan
@@ -457,6 +462,7 @@ local function step()
 		return -- l'ambiance commence avec le lancement
 	end
 	setLight(0, 1, 0)
+	MusicController.PlayParty(PartyMoment.Music) -- reconnexion pendant une Fête : sans lancement
 	if now >= nextConfetti then
 		nextConfetti = now + PartyMomentRules.ConfettiSeconds
 		if canPlay() then
@@ -502,6 +508,7 @@ function PartyMomentController.Start()
 			clearLight()
 			clearPapers()
 			finishLaunch()
+			MusicController.StopParty()
 		end
 	end)
 end

@@ -1424,8 +1424,8 @@ local ChestArena: ChestArenaConfig = {
 		NightClock = 4.6,
 		NightBrightness = 0.9,
 		DawnAmbient = Color3.fromHex("7E90B8"),
-		NightAmbient = Color3.fromHex("4A5788"),
-		NightHaze = Color3.fromHex("2B3560"),
+		NightAmbient = Color3.fromHex("585C6C"),
+		NightHaze = Color3.fromHex("30343F"),
 	}),
 	RevealLight = table.freeze({
 		color = hexColor("FFE6CC"),
