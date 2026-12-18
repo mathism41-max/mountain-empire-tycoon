@@ -1777,3 +1777,8 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    après la refonte de la vallée), avec quatre phrases : « La station de Marcel… autrefois pleine de vie. », « Les années
    ont passé. Les skieurs ne sont jamais revenus. », « Aujourd'hui, quelqu'un arrive enfin. » et, dans une bulle de Marcel
    quand il tend la clé, « Bon… à toi de la faire revivre. »
+8. **Suite de l'après-midi (créateur)** : la cinématique dure au moins 30 s (31,25 s aujourd'hui). Une mélodie au piano
+   originale passe devant, douce et pleine d'espoir ; le souffle reste très bas derrière et monte un peu au clic de la
+   clé. Trois versions posées sur la vidéo, choix du créateur attendu ; rien sur Roblox avant son oui.
+9. **Temps qui passe sans saut (créateur)** : le soleil et la lune font une seule course ; l'aube se lève quand le joueur
+   arrive, et la scène finit à l'heure et à la lumière du jeu.
