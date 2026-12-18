@@ -20,16 +20,22 @@ def level(x, db): x = x * m.db(db) / rms(x); p = abs(x).max(); return x * min(1,
 bop = m.norm(ld('coffres-final/bop_1.ogg')); pop = A('confirm_v3'); tap = m.band(A('move_v2', .15), 250)
 tap2 = m.band(A('move_v1', .15), 250)
 def build():
-    page, page2 = m.band(A('tab_v3', .11, .30), 350, 9000), m.band(A('tab_v2', .0, .32), 500, 7000)
-    book = m.band(A('open_v2', .06, .40), 180, 9000); thump = m.speed(A('close_v2', .08, .25), 1.9)
+    # Retour du createur (18/12) : plus de papier (grains = gresillement). Un souffle lisse et des pops ronds a la place.
+    thump = m.band(m.speed(A('close_v2', .08, .25), 1.9), 90, 700)
+    low = lambda x, hi: m.band(m.band(x, None, hi), None, hi)
+    def air(sec, f0, f1, peak):  # souffle doux : bruit filtre qui glisse de f0 a f1, enveloppe en cloche, aucun grain
+        n = int(sec * SR); t = np.arange(n) / n; r = np.random.default_rng(5).standard_normal((n, 2)); w = np.zeros((n, 2)); K = 12
+        for k in range(K): f = f0 * (f1 / f0) ** (k / (K - 1)); w += m.band(m.band(r, f * .75, f * 1.3), f * .75, f * 1.3) * np.exp(-((t - k / (K - 1)) * K / 1.6) ** 2)[:, None]
+        e = np.where(t < peak, np.sin(np.pi / 2 * t / peak), np.cos(np.pi / 2 * (t - peak) / (1 - peak))) ** 2
+        w = w.mean(1, keepdims=True) * .75 + w * .25; return m.norm(w * e[:, None])
     k1, k2 = A('refuse_v3', .02, .20), A('refuse_v3', .22, .42)
     return {
         'ui_valider': level(mix(.16, (glide(pop, 2.3, 2.9), 0, 0), (bop, 0, -7), (tap, 0, -12)), -17),
         'ui_retour': level(mix(.16, (glide(pop, 2.3, 1.6), 0, 0), (tap2, 0, -10)), -19),
         'ui_bouger': level(mix(.06, (tap2, 0, 0), (glide(pop, 3.2, 3.2), 0, -10)), -25),
-        'ui_onglet': level(mix(.20, (page, 0, 0), (tap, .002, -8), (glide(pop, 2.6, 2.6), .002, -12)), -20),
-        'ui_ouvrir': level(mix(.34, (glide(pop, 1.8, 2.6), 0, -3), (book, 0, -2), (page, .07, -9)), -19),
-        'ui_fermer': level(mix(.22, (page2, 0, -5), (thump, .045, 0), (glide(pop, 2.2, 1.5), .045, -5)), -19),
+        'ui_onglet': level(mix(.17, (low(glide(pop, 2.0, 2.3), 3500), 0, -4), (low(glide(pop, 2.9, 3.3), 3500), .055, 0), (tap, .055, -14)), -20),
+        'ui_ouvrir': level(mix(.28, (low(glide(pop, 1.6, 2.1), 3500), 0, -2), (low(glide(pop, 2.4, 3.1), 3500), .075, 0), (air(.24, 450, 1500, .35), 0, -17)), -19),
+        'ui_fermer': level(mix(.24, (low(glide(pop, 2.5, 2.0), 3500), 0, -3), (low(glide(pop, 1.9, 1.3), 3000), .07, 0), (thump, .07, -9), (air(.16, 1200, 400, .4), 0, -19)), -19),
         'ui_refus': level(mix(.30, (m.band(m.speed(k1, 1.25), 110, 5000), 0, 0), (m.band(m.speed(k2, 1.05), 110, 5000), .11, -1)), -18),
     }
 if __name__ == '__main__':
