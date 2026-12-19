@@ -1894,8 +1894,9 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    **Écoute du créateur (19/12, 13 h 10) : jour et soir violet validés.** Nuit et soir orange refusés (« les mêmes », « juste les deux mêmes notes »)
    et refaits sans phrase modèle : `nuit_version2`, `soir_orange_version2`, à écouter. Contrôle : `tools/audio/mesure_melodie.py`.
    **Les 4 sont validées (créateur, 19/12 13 h 13 : « Je valide les musiques »).** Branchement codé et essayé en Play avec des pistes provisoires
-   (`Config/AmbientMusic`, fondu de 25 s pour les soirs) ; l'ancienne musique joue tant que les fichiers ne sont pas envoyés.
-   Envoi accepté par le créateur (19/12, 13 h 46) ; bloqué tant que le dossier n'est pas autorisé dans Studio (Assistant Settings, MCP Permissions).
+   (`Config/AmbientMusic`, fondu de 25 s pour les soirs) ; l'ancienne musique ne sert plus que de secours.
+   **Envoyées et branchées (19/12, 15 h 54)**, accord du créateur à 13 h 46 ; les 4 jouent en Play. Ids : `Config/AmbientMusic`.
+   Modération : les 4 sont « Approved » (relu le 19/12).
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 
