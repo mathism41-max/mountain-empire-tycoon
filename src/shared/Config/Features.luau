@@ -158,6 +158,7 @@ export type FeaturesConfig = {
 	HandsOnStart: boolean,
 	ChestStories: boolean,
 	PartyMoment: boolean,
+	LeaBreak: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -230,6 +231,9 @@ local Features: FeaturesConfig = table.freeze({
 	-- 2026-12-18 (nuit) : moment Fête ×2 validé sur papier (SCENARIO_FETE_X2), ÉTEINT jusqu'à ce que le créateur l'ait vu.
 	-- L'argent est le même dans les deux cas. Essai Studio : attribut MET_DebugParty = true sur le joueur.
 	PartyMoment = false,
+	-- 2026-12-19 : pause café de Léa (Config/LeaBreak), dans la boucle du début seulement. ÉTEINTE : montant du bonus à
+	-- décider par le créateur. Essai Studio : MET_Debug « HandsOnLeaBreak true ».
+	LeaBreak = false,
 })
 
 return Features

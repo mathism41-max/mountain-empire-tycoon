@@ -114,6 +114,7 @@ local EXPECTED_SPECS = {
 	"LaunchMinors.spec", -- 2026-12-10 : mineurs de l'audit « prêt au lancement » (m5 commandes admin)
 	"LaunchShopUi.spec", -- 2026-12-10 : vues boutique Robux, celebration du pack, quetes du jour (DEC-118)
 	"Leaderboard.spec", -- 2026-12-10 : lot G6, classements mondiaux (Utilities/LeaderboardRules)
+	"LeaBreak.spec", -- 2026-12-19 : pause café de Léa (éteinte)
 	"LeaUpgrade.spec", -- 2026-12-12 (ui-ux) : DEC-164, menu Améliorations et son guide à l'embauche de Léa
 	"LightingQa.spec",
 	"LiveContracts.spec",

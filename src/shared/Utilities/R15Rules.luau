@@ -21,6 +21,7 @@
 --   R15Rules.Detail(distance, wasDetailed): boolean        -- skis (et accessoires) montrés ? hystérésis DetailStuds
 --   R15Rules.VisibleFor(skiers): number                     -- DEC-117 : figurants montrés selon la taille de la station
 --   R15Rules.VisibleBudget(r15, economyMax, skiers): number -- R15 : VisibleFor ; ancien système : economyMax
+--   R15Rules.TouchBudget(budget, view, touchMax, lowMax): number -- appareils tactiles : 15 au plus
 --   R15Rules.VisibleCeiling(economyMax): number             -- plus grand nombre possible (pool, contrôle serveur)
 --   R15Rules.WalkSpeed(studsPerSecond): number              -- vitesse de lecture du clip Walk (0,5..1,6)
 --   R15Rules.NpcTag / NpcClipAttribute                      -- figurants fixes du serveur (CharacterRigService.NewFigure)
@@ -207,6 +208,16 @@ function R15Rules.VisibleBudget(r15: boolean, economyMax: number, skiers: number
 		return R15Rules.VisibleFor(skiers)
 	end
 	return economyMax
+end
+
+-- Décision du créateur (2026-12-17) : sur appareil tactile, `touchMax` figurants au plus, même avec une manette branchée
+-- à un téléphone (`touchOnly` : écran tactile sans souris) ; qualité basse : `lowMax`. PC et console : budget inchangé.
+export type TouchView = { device: string, touchOnly: boolean, lowQuality: boolean }
+function R15Rules.TouchBudget(budget: number, view: TouchView, touchMax: number, lowMax: number): number
+	if view.device ~= "Touch" and not view.touchOnly then
+		return budget
+	end
+	return math.min(budget, if view.lowQuality then lowMax else touchMax)
 end
 
 function R15Rules.VisibleCeiling(economyMax: number): number

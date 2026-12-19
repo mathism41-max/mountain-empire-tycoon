@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local CharacterRigs = require(Shared.Config.CharacterRigs)
+local Economy = require(Shared.Config.Economy)
 local R15Paint = require(Shared.Utilities.R15Paint)
 local R15Rules = require(Shared.Utilities.R15Rules)
 local TestKit = require(script.Parent.TestKit)
@@ -286,6 +287,25 @@ return function(test: TestKit.TestFn)
 		Equal(R15Rules.VisibleFor(0 / 0), 0)
 		Equal(R15Rules.VisibleBudget(false, 15, 40), 15, "ancien système : budget D3 inchangé")
 		Equal(R15Rules.VisibleCeiling(15), math.max(15, CharacterRigs.VisibleMax))
+	end)
+
+	test("figurants visibles : 15 au plus sur tous les appareils tactiles, PC et console inchangés", function()
+		local economyMax = Economy.Visitors.MaxVisible
+		Equal(economyMax, 15)
+		local function shown(device: string, touchOnly: boolean, lowQuality: boolean, skiers: number): number
+			local budget = R15Rules.VisibleBudget(true, economyMax, skiers)
+			local view = { device = device, touchOnly = touchOnly, lowQuality = lowQuality }
+			return R15Rules.TouchBudget(budget, view, economyMax, 10)
+		end
+		for skiers = 0, 80 do
+			True(shown("Touch", true, false, skiers) <= 15, `téléphone ({skiers})`)
+			True(shown("Gamepad", true, false, skiers) <= 15, `téléphone avec manette ({skiers})`)
+			True(shown("Touch", false, false, skiers) <= 15, `PC à écran tactile, au doigt ({skiers})`)
+			True(shown("Touch", true, true, skiers) <= 10, `téléphone en qualité basse ({skiers})`)
+			Equal(shown("Gamepad", false, false, skiers), R15Rules.VisibleFor(skiers), "PS5 inchangée")
+			Equal(shown("KeyboardMouse", false, false, skiers), R15Rules.VisibleFor(skiers), "PC inchangé")
+		end
+		Equal(shown("Touch", true, false, 6), 6, "petite station : tout le monde est montré")
 	end)
 
 	test("CharacterRigs : animations Blender de l'Art (identifiants numériques, course)", function()

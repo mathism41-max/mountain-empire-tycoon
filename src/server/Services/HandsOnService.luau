@@ -114,6 +114,8 @@ local HandsOnSave = require(Shared.Utilities.HandsOnSave)
 local HandsOnShapes = require(Shared.Utilities.HandsOnShapes)
 local HandsOnStart = require(Shared.Config.HandsOnStart)
 local HandsOnTrack = require(Shared.Utilities.HandsOnTrack)
+local LeaBreak = require(Shared.Config.LeaBreak)
+local LeaBreakRules = require(Shared.Utilities.LeaBreakRules)
 local HeritageConfig = require(Shared.Config.HeritageCinematic)
 local Net = require(Shared.Net)
 local Network = require(Shared.Types.Network)
@@ -144,6 +146,7 @@ type Reply = { [string]: any }
 type Commands = { [string]: (...unknown) -> Reply }
 
 local FEATURE: FeatureGate.Feature = "HandsOnStart"
+local LEA_BREAK: FeatureGate.Feature = "LeaBreak"
 local TICK = 0.1 -- s : pas de la boucle du serveur
 local FOLDER_NAME = "MET_HandsOn"
 local GAIN_TAG = "HandsOnGain" -- BillboardGui « +25 € » (le client l'anime)
@@ -289,6 +292,8 @@ type Session = {
 	leaShown: string, -- dernier état de Léa montré ("" : rien encore)
 	leaFigure: Model?, -- Léa qui attend près du guichet (débloquée, pas embauchée)
 	leaSeq: number,
+	leaBreak: LeaBreakRules.Break, -- pause café (Features.LeaBreak)
+	leaAway: { figure: Figure, home: CFrame }?, -- Léa partie en pause : son figurant du guichet et sa place
 	teamSeq: number,
 	lastTeamAt: number,
 	arrivals: { Vector3 }, -- monde : où apparaît le client de chaque place
@@ -796,24 +801,8 @@ end
 
 local figureSerial = 0 -- tenues des visiteurs à tour de rôle (un client sur l'autre change de tenue)
 
-local function newFigure(): Figure
-	figureSerial += 1
-	-- Règle du créateur : un PNJ est un vrai personnage Roblox. Tenue d'un visiteur d'abord ; sinon le gabarit du
-	-- personnel coloré (R15 aussi).
-	local model = CharacterRigService.NewVisitorFigure(figureSerial, { clip = "Walk" })
-		or CharacterRigService.NewFigure(HandsOnStart.CustomerRig, { paint = CUSTOMER_LOOK, clip = "Walk" })
-	if model == nil then
-		-- AUCUN gabarit prêt (serveur qui démarre) : pièce simple, pour que la boucle reste jouable.
-		local fallback = Instance.new("Model")
-		local body = part(fallback, "Body", CFrame.new(), Vector3.new(2, 5, 1.2), CUSTOMER_LOOK.jacket)
-		body.PivotOffset = CFrame.new(0, -2.5, 0)
-		fallback.PrimaryPart = body
-		model = fallback
-	end
-	local figure = model :: Model
-	figure.Name = "Customer"
-	figure:AddTag(CUSTOMER_TAG)
-	local root = figure.PrimaryPart :: BasePart
+-- Bulle au-dessus d'un personnage (cachée au départ).
+local function newBubble(root: BasePart): TextLabel
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Ask"
 	gui.Adornee = root
@@ -836,6 +825,28 @@ local function newFigure(): Figure
 	corner.Parent = label
 	label.Parent = gui
 	gui.Parent = root
+	return label
+end
+
+local function newFigure(): Figure
+	figureSerial += 1
+	-- Règle du créateur : un PNJ est un vrai personnage Roblox. Tenue d'un visiteur d'abord ; sinon le gabarit du
+	-- personnel coloré (R15 aussi).
+	local model = CharacterRigService.NewVisitorFigure(figureSerial, { clip = "Walk" })
+		or CharacterRigService.NewFigure(HandsOnStart.CustomerRig, { paint = CUSTOMER_LOOK, clip = "Walk" })
+	if model == nil then
+		-- AUCUN gabarit prêt (serveur qui démarre) : pièce simple, pour que la boucle reste jouable.
+		local fallback = Instance.new("Model")
+		local body = part(fallback, "Body", CFrame.new(), Vector3.new(2, 5, 1.2), CUSTOMER_LOOK.jacket)
+		body.PivotOffset = CFrame.new(0, -2.5, 0)
+		fallback.PrimaryPart = body
+		model = fallback
+	end
+	local figure = model :: Model
+	figure.Name = "Customer"
+	figure:AddTag(CUSTOMER_TAG)
+	local root = figure.PrimaryPart :: BasePart
+	local label = newBubble(root)
 	return { model = figure, bubble = label, tween = nil, skis = nil }
 end
 
@@ -878,6 +889,77 @@ local function walk(figure: Figure, to: Vector3, seconds: number, after: (() -> 
 	end
 	tween:Play()
 end
+
+-- ===== Pause café de Léa (décision du créateur du 2026-12-18, Config/LeaBreak) =====
+
+-- Son figurant du guichet retrouve sa place tout de suite (retour fini, session arrêtée).
+local function leaHome(session: Session)
+	local away = session.leaAway
+	if away == nil then
+		return
+	end
+	session.leaAway = nil
+	stopTween(away.figure)
+	if away.figure.model.Parent ~= nil then
+		away.figure.model:PivotTo(away.home)
+		setClip(away.figure.model, "Idle")
+	end
+end
+
+local function leaSays(figure: Figure, word: string?)
+	local label = figure.bubble
+	local gui = if label then label.Parent else nil
+	if label and gui and gui:IsA("BillboardGui") then
+		label.Text = word or ""
+		gui.Enabled = word ~= nil
+	end
+end
+
+-- Elle va où elle attendait avant son embauche (points.lea), puis revient. Guichet refait entre-temps : le nouveau
+-- figurant est déjà à sa place, rien à ramener.
+local function leaLeaves(player: Player, session: Session)
+	leaHome(session)
+	local model = CounterService.GetLea(player)
+	local root = if model then model.PrimaryPart else nil
+	local at = session.points.lea
+	if model == nil or root == nil or at == nil then
+		return
+	end
+	local old = root:FindFirstChild("Ask")
+	if old then
+		old:Destroy()
+	end
+	local figure: Figure = { model = model, bubble = newBubble(root), tween = nil, skis = nil }
+	session.leaAway = { figure = figure, home = model:GetPivot() }
+	leaSays(figure, LeaBreak.BreakWord)
+	setClip(model, "Walk")
+	walk(figure, at, LeaBreak.WalkSeconds, function()
+		model:PivotTo(pivotAt(at, session.points.mat))
+		setClip(model, "Idle")
+	end)
+end
+
+local function leaReturns(session: Session, thanks: boolean)
+	local away = session.leaAway
+	if away == nil then
+		return
+	end
+	local figure = away.figure
+	leaSays(figure, if thanks then LeaBreak.ThanksWord else nil)
+	setClip(figure.model, "Walk")
+	walk(figure, away.home.Position, LeaBreak.WalkSeconds, function()
+		if session.leaAway == away then
+			leaHome(session)
+		end
+	end)
+	local label = figure.bubble
+	local gui = if label then label.Parent else nil
+	if gui then
+		Debris:AddItem(gui, LeaBreak.ThanksSeconds)
+	end
+end
+
+-- ===== Clients qui partent =====
 
 local function removeFigure(session: Session, id: number)
 	local figure = session.figures[id]
@@ -1744,6 +1826,7 @@ local function stop(player: Player)
 	sessions[player] = nil
 	removeFigures(session)
 	removeCarry(session)
+	leaHome(session)
 	session.folder:Destroy()
 	log(player, "session arrêtée")
 	if player.Parent ~= nil then
@@ -1878,6 +1961,8 @@ local function start(player: Player, index: number): Session?
 		leaShown = "",
 		leaFigure = nil,
 		leaSeq = 0,
+		leaBreak = LeaBreakRules.New(),
+		leaAway = nil,
 		teamSeq = 0,
 		lastTeamAt = 0,
 		figures = {},
@@ -2385,6 +2470,7 @@ local function press(player: Player, forced: HandsOnRules.Where?, forcedBalance:
 		pay(player, session, outcome.cents, outcome.count, outcome.kind, outcome.step)
 	end
 	if outcome.kind == "Stamp" then
+		LeaBreakRules.Served(session.leaBreak) -- pause de Léa : un client que le joueur a pris à sa place
 		-- Instants de la scène chez le joueur, au plus tard (il se place, la vue s'ouvre) : mêmes règles que son client.
 		local now = os.clock()
 		local left = outcome.left or 0
@@ -3295,9 +3381,34 @@ local function step(player: Player, now: number)
 	if lea ~= session.leaShown then
 		publish(player, session) -- Léa débloquée, ou embauchée par un autre chemin
 	end
+	local pause = session.leaBreak
+	local moment = LeaBreakRules.Step(
+		pause,
+		now,
+		PlayerDataService.GetPlayTime(player),
+		lea == "Hired" and open and FeatureGate.IsOn(LEA_BREAK, player)
+	)
+	if moment == "Start" then
+		log(player, "Léa part en pause café")
+		leaLeaves(player, session)
+	elseif moment == "End" then
+		local bonus = LeaBreakRules.Bonus(pause)
+		log(player, `Léa revient de pause : {pause.byHand} client(s) tamponné(s) par le joueur, bonus {bonus}`)
+		leaReturns(session, pause.byHand > 0)
+		if bonus > 0 then
+			pay(player, session, bonus, 1, "Lea")
+		end
+	end
 	if lea == "Hired" then
+		local ready: { number } = {}
+		for _, customer in session.state.customers do
+			if customer.phase == "WaitStamp" then
+				table.insert(ready, customer.id)
+			end
+		end
 		-- Léa tamponne : état avancé d'abord, puis UN crédit, sans appui du joueur.
-		local stamped, ids, cents, released = HandsOnRules.LeaStamp(session.state, now, leaLevel)
+		local stamped, ids, cents, released =
+			HandsOnRules.LeaStamp(session.state, now, leaLevel, LeaBreakRules.Kept(pause, ready))
 		if cents > 0 then
 			session.state = stamped
 			log(player, `Léa tamponne x{#ids}, +{cents}`)
@@ -3369,6 +3480,9 @@ function HandsOnService.GetDebug(player: Player): { [string]: any }?
 		guide = session.guide.goal,
 		guideShown = session.guideShown,
 		learned = HandsOnGuide.List(learnedBy[player] or {}),
+		leaBreakIn = if session.leaBreak.nextAt then session.leaBreak.nextAt - os.clock() else nil,
+		leaOnBreak = session.leaBreak.endsAt ~= nil,
+		leaByHand = session.leaBreak.byHand,
 	}
 end
 
@@ -3382,6 +3496,7 @@ HandsOnService.Help = table.freeze({
 	'HandsOnCamera "Vue"|"Off"|"Fov"|"Plongee"|"C"|"A" [cible]  (Studio : caméra du tampon ; Vue = par défaut, vue fixe du comptoir ; Off = caméra libre, rien ne bouge ; essais : Fov = champ resserré un instant, Plongee = au-dessus du plateau, C = par-dessus l\'épaule, A = ancienne première personne)',
 	"HandsOnProof [cible]  (Studio, environ 3 min : joue le début sans joueur : réparation, piste offerte, 2 puis 3 clients (un appui par forfait), un lot abandonné, les 4 achats du PC dans l'ordre, puis Léa : déblocage au 20e client, embauche, tampon automatique, 1 niveau du trait ; ≈ 90 s ; RÉPARE, POSE, EMBAUCHE et règle le compteur vraiment sur le profil d'essai, avec de l'argent Debug ; lignes [HandsOn][Proof], rend { ok, steps })",
 	"HandsOnOpening [cible]  (Studio, boucle du début allumée pour ce joueur : rejoue l'ouverture « Marcel sur son banc » chez lui, ≈ 21 s ; rien n'est écrit dans le profil)",
+	"HandsOnLeaBreak [true|false] [cible]  (Studio + store de test, session : pause café de Léa ; true = la prochaine part 3 s après si Léa est embauchée)",
 	"HandsOnServed <nombre> [cible]  (Studio : règle le compteur de clients servis à la main du profil d'essai, par exemple 19 pour débloquer Léa au client suivant)",
 })
 
@@ -3405,6 +3520,18 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 			provisional = HandsOnStart.Provisional,
 			session = HandsOnService.GetDebug(player),
 		}
+	end
+	commands.HandsOnLeaBreak = function(on: unknown, target: unknown): Reply
+		local player = resolvePlayer(target)
+		if player == nil then
+			return noPlayer(target)
+		end
+		local done = on == nil or FeatureGate.SetOverride(LEA_BREAK, player, on ~= false)
+		local session = sessions[player]
+		if done and session and on == true and session.leaBreak.endsAt == nil then
+			session.leaBreak.nextAt = os.clock() + 3
+		end
+		return { ok = done, on = FeatureGate.IsOn(LEA_BREAK, player), session = HandsOnService.GetDebug(player) }
 	end
 	-- Ouverture du nouveau début (Config/HandsOnOpening, scène client) : le serveur dit seulement de la rejouer
 	-- (ProgressEvent existant, kind « HandsOnOpening », lu en Studio seulement par CinematicController).

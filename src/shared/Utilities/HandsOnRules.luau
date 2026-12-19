@@ -523,7 +523,13 @@ end
 -- appui du joueur). Renvoie le MÊME état, aucune id et 0 si personne n'est prêt. Un client n'est payé qu'une fois
 -- (sa phase avance ici, comme à l'appui : le joueur qui tamponne en même temps au 2e poste trouve la phase suivante).
 -- Dernier résultat : les clients que le JOUEUR avait tamponnés et que Léa libère en finissant leur lot (déjà payés).
-function HandsOnRules.LeaStamp(state: State, now: number, level: number): (State, { number }, number, { number })
+-- `kept` (pause café, LeaBreakRules.Kept) : clients qu'elle laisse au joueur ; ils attendent, sans limite.
+function HandsOnRules.LeaStamp(
+	state: State,
+	now: number,
+	level: number,
+	kept: { [number]: boolean }?
+): (State, { number }, number, { number })
 	if not finite(now) then
 		return state, {}, 0, {}
 	end
@@ -531,7 +537,8 @@ function HandsOnRules.LeaStamp(state: State, now: number, level: number): (State
 	local after: State? = nil
 	local ids: { number } = {}
 	for i, customer in state.customers do
-		if customer.phase == "WaitStamp" and now - customer.phaseAt >= delay then
+		local left = kept ~= nil and kept[customer.id] == true
+		if customer.phase == "WaitStamp" and now - customer.phaseAt >= delay and not left then
 			local current = after or copy(state)
 			after = current
 			local stamped = table.clone(customer)

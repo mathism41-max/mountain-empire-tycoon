@@ -874,6 +874,12 @@ function CounterService.GetModel(player: Player): Model?
 	return if state then state.counter else nil
 end
 
+-- Figurant de Léa au guichet (nil : pas embauchée ou pas posée). Sa place reste décidée ici (makeStaff).
+function CounterService.GetLea(player: Player): Model?
+	local state = built[player]
+	return if state then state.lea else nil
+end
+
 local function setIfChanged(model: Model, name: string, value: any)
 	if model:GetAttribute(name) ~= value then
 		model:SetAttribute(name, value)

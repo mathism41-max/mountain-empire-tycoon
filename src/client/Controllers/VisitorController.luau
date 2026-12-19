@@ -73,6 +73,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -853,11 +854,11 @@ local function visibleMax(r15: boolean, skiers: number): number
 	local budget = R15Rules.VisibleBudget(r15, Economy.Visitors.MaxVisible, skiers)
 	-- Décision du créateur (2026-12-17) : 15 figurants au plus sur appareil tactile (Economy.Visitors.MaxVisible), 30
 	-- sur PC et PS5 (CharacterRigs.VisibleMax, inchangé) ; qualité basse sur tactile : toujours 10.
-	if InputController.GetDevice() == "Touch" then
-		local touchMax = if isLowQuality() then LOW_QUALITY_MAX_VISIBLE else Economy.Visitors.MaxVisible
-		return math.min(touchMax, budget)
-	end
-	return budget
+	return R15Rules.TouchBudget(budget, {
+		device = InputController.GetDevice(),
+		touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled,
+		lowQuality = isLowQuality(),
+	}, Economy.Visitors.MaxVisible, LOW_QUALITY_MAX_VISIBLE)
 end
 
 -- ===== Géométrie de la station =====
@@ -1009,7 +1010,9 @@ local function spawnCoin(geo: Geometry, at: Vector2?, cents: number, exact: bool
 			coin.part.CFrame = CFrame.new(coin.base)
 			coin.part.Parent = folder
 			-- Fête : la somme de la bulle est le prix normal ; le « ×2 » doré dit qu'il est doublé.
-			coin.label.Text = if not exact and PartyState.IsActive() and geo.valley == ownValley()
+			coin.label.Text = if not exact
+					and PartyState.IsActive()
+					and geo.valley == ownValley()
 				then `+{Format.Money(cents)} <font color="#FFC83D">×2</font>`
 				else `+{Format.Money(cents)}`
 			coin.label.TextTransparency = 0

@@ -1,0 +1,38 @@
+--!strict
+-- LeaBreak (Config) : pause café de Léa au guichet, boucle du début (décision du créateur du 2026-12-18 au soir, option B). Propriétaire : lead-luau-developer.
+-- Interrupteur : Features.LeaBreak (éteint). Règles pures : Utilities/LeaBreakRules. Pas de machine à café pour l'instant.
+
+export type LeaBreakConfig = {
+	FirstPlaySeconds: number, -- temps de jeu CUMULÉ avant la 1re pause
+	EverySeconds: number, -- d'un début de pause au suivant
+	LastSeconds: number, -- durée d'une pause
+	ServeOneIn: number, -- pendant la pause, elle encaisse un client sur … (« à moitié » = 2) ; les autres attendent
+	-- Bonus versé à son retour si le joueur a tamponné au moins un client pendant la pause. MONTANT PAS ENCORE DÉCIDÉ par
+	-- le créateur : 0 = aucun versement. À fixer avant d'allumer Features.LeaBreak (contrôlé par tests/unit/LeaBreak.spec).
+	BonusCents: number,
+	WalkSeconds: number, -- aller ou retour entre le guichet et l'endroit où elle attendait avant son embauche
+	ThanksSeconds: number, -- durée de sa bulle de retour
+	BreakWord: string, -- au-dessus d'elle pendant la pause
+	ThanksWord: string, -- à son retour, seulement si le joueur l'a remplacée (mots du créateur)
+}
+
+local Config: LeaBreakConfig = table.freeze({
+	FirstPlaySeconds = 600,
+	EverySeconds = 300,
+	LastSeconds = 15,
+	ServeOneIn = 2,
+	BonusCents = 0,
+	WalkSeconds = 2,
+	ThanksSeconds = 4,
+	BreakWord = "Pause café",
+	ThanksWord = "Merci patron !",
+})
+
+assert(Config.FirstPlaySeconds >= 0, "[Config.LeaBreak] FirstPlaySeconds invalide")
+assert(Config.LastSeconds > 0 and Config.EverySeconds > Config.LastSeconds, "[Config.LeaBreak] durées invalides")
+assert(Config.ServeOneIn >= 1 and Config.ServeOneIn % 1 == 0, "[Config.LeaBreak] ServeOneIn invalide")
+assert(Config.BonusCents >= 0 and Config.BonusCents % 1 == 0, "[Config.LeaBreak] BonusCents invalide")
+assert(Config.WalkSeconds > 0 and Config.WalkSeconds < Config.LastSeconds, "[Config.LeaBreak] WalkSeconds invalide")
+assert(Config.ThanksSeconds > 0, "[Config.LeaBreak] ThanksSeconds invalide")
+
+return Config

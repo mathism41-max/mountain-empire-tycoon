@@ -1870,6 +1870,14 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    lancement et revient à la fin. Vu en jeu ; la Fête reste éteinte.
 48. **Montagnes de nuit du Divin moins bleues (créateur, 18/12 23 h 48)** : gris ardoise (`SkyStory.NightAmbient` 585C6C, `NightHaze` 30343F). Vu en
    jeu ; le scénario reste éteint.
+49. **Pause café de Léa (créateur, 18/12 au soir, option B), codée, ÉTEINTE** (`Features.LeaBreak = false`). Toutes les 5 min pendant 15 s, la 1re
+   après 10 min de jeu (10 min déjà passées à l'embauche ou au retour du joueur : 5 min d'abord, choix du studio). Jamais une perte : elle encaisse un
+   client sur deux, les autres attendent le joueur ou son retour. Un client tamponné par le joueur : « Merci patron ! ». Elle va à sa place d'avant
+   l'embauche (pas encore de terrasse ni de machine à café). **Montant du bonus PAS décidé** (0 ; un test interdit d'allumer sans lui). Essai :
+   `HandsOnLeaBreak true`. Vu en jeu (Studio) ; les bulles n'apparaissent pas sur les captures, à confirmer à l'œil.
+50. **15 skieurs visibles au plus sur tous les appareils tactiles** (décision du 17/12) : déjà codé, il manquait le téléphone avec manette. Règle pure
+   `R15Rules.TouchBudget`, testée ; PC et PS5 inchangés. Pas essayé sur un vrai téléphone.
+51. **Sons de la banque Roblox encore dans le jeu** : liste dans `docs/reports/sons-banque-roblox-2026-12-19.md`, rien n'est remplacé.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 
