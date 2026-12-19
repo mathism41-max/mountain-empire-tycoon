@@ -49,3 +49,10 @@ Revue « chaque achat » (visuel et son) et recalage de l'économie.
 ## Points à surveiller (contradictions possibles)
 - Début « 2× plus rapide » (15/12) face à « Léa bien plus tard » (17/12) : déjà signalé, à trancher dans l'économie.
 - 4 lumières maximum face à « lampadaires qui s'allument un par un » sur plusieurs allées : les lampadaires doivent partager peu de vraies lumières.
+
+## Décisions du 19/12 (Mathis)
+- **Rythme des bâtiments** : à chaque palier, 1 nouveau bâtiment + 1 copie d'un bâtiment déjà connu (détails décidés plan par plan).
+- **Palier vert** : guichet, location, buvette. L'**hôtel arrive avec la bleue** (en ruine pendant tout le vert) : corrige le tableau « 1-2 Vert … hôtel rénové » ci-dessus ; les 3 achats de rénovation de l'hôtel (toit, façade, enseigne) s'ouvrent donc au palier bleu. D'autres bâtiments s'ajoutent ensuite au fil des paliers.
+- **Emplacements validés** : PC à côté du guichet (≈ 34 ; -46), hôtel en ruine à gauche (≈ -60 ; -85).
+- **Coin PC** : même endroit pour toute la partie ; il s'embellit à chaque palier (comme les bâtiments, jusqu'à une forme finale) ; forme ultime = un super PC dans le grand chalet à la fin.
+- **Arbre de compétences** : à revoir pour suivre la vallée une fois les plans avancés.
