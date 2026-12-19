@@ -159,6 +159,7 @@ export type FeaturesConfig = {
 	ChestStories: boolean,
 	PartyMoment: boolean,
 	LeaBreak: boolean,
+	ObjectivesBook: boolean,
 }
 
 local Features: FeaturesConfig = table.freeze({
@@ -236,6 +237,10 @@ local Features: FeaturesConfig = table.freeze({
 	-- 2026-12-19 : pause café de Léa (Config/LeaBreak), dans la boucle du début seulement. ALLUMÉE le 2026-12-19, bonus de
 	-- 75 € (oui du créateur).
 	LeaBreak = true,
+	-- 2026-12-17 : menus Objectifs (chapitres + quêtes du jour) et Ma station (chiffres un par un), maquettes validées
+	-- par le créateur (4 « oui »). ÉTEINT (valeurs de Config/ObjectivesBook PROVISOIRES) ; Studio : MET_Debug
+	-- « ObjectivesBook true ». Éteint : récompenses de chapitre refusées, quêtes du jour comme avant (sans argent).
+	ObjectivesBook = false,
 })
 
 return Features

@@ -366,6 +366,7 @@ local SignatureService = require(script.Parent.SignatureService)
 local SkillVisualService = require(script.Parent.SkillVisualService)
 local CounterService = require(script.Parent.CounterService)
 local HandsOnService = require(script.Parent.HandsOnService)
+local ObjectivesBookService = require(script.Parent.ObjectivesBookService)
 local NewStartService = require(script.Parent.NewStartService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local HandsOnOpeningRules = require(ReplicatedStorage.Shared.Utilities.HandsOnOpeningRules)
@@ -3696,6 +3697,8 @@ COMMANDS.HandsOnStation = function(what: unknown, value: unknown, target: unknow
 	print("[HandsOnStation] cadre du plan large :\n\t" .. table.concat(lines, "\n\t"))
 	return { ok = true, hold = player:GetAttribute(HandsOnOpeningRules.HoldAttribute) == true, lines = lines }
 end
+-- 2026-12-17 : menu Objectifs en chapitres (ObjectivesBook ; Studio et store de test).
+ObjectivesBookService.Register(COMMANDS, resolvePlayer, noPlayer)
 do
 	local help = COMMANDS.Help
 	COMMANDS.Help = function(...: unknown): Reply
@@ -3708,6 +3711,9 @@ do
 				table.insert(reply.commands, line)
 			end
 			table.insert(reply.commands, STATION_VIEW_HELP)
+			for _, line in ObjectivesBookService.Help do
+				table.insert(reply.commands, line)
+			end
 			for _, line in CollectionDebug.Help do
 				table.insert(reply.commands, line)
 			end

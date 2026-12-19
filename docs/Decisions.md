@@ -1912,3 +1912,16 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 « Oui, je confirme bien, Marcel en grand-père sans Steve. » Remplace le personnage de Steve (DEC-112) dans l'histoire ; les identifiants internes et les sauvegardes ne changent pas. Histoire en une page : `docs/narrative/BIBLE_COURTE_MARCEL.md`. Les textes du jeu sont réécrits ensemble pendant la refonte de la vallée, et l'histoire est revue à la fin de cette refonte en gardant les moments forts.
 
 **Avancé le 2026-12-19** (créateur : « il faut que Steve soit retiré du jeu ») : tous les textes affichés, français et anglais, sont réécrits maintenant, sans attendre la refonte. Marcel parle de sa station à la première personne. Un test (`StoryTexts.spec`) interdit le retour de « Steve » ou « Émile ». Les identifiants et les sauvegardes gardent leurs anciens noms.
+
+## DEC-194 — Menus Objectifs (chapitres + quêtes du jour) et Ma station : 4 « oui » (2026-12-17, 20 h 25, créateur)
+Maquettes « carnet cartoon » : https://claude.ai/artifact/4iQwGpEL9u4aPYzqMyXXL5 ; planche de style validée le même soir
+(cadre bois, boutons brillants, police Fredoka One).
+1. **3e quête du jour = coffre de la station** (le coffre unique, chances habituelles, DEC-188 respectée). Mathis avait
+   dit « Épique » sur la maquette ; carte du 17/12 21 h 22 : « Coffre de la station » (pas d'Épique garanti).
+2. **Petit texte « Objectif : … » sous l'argent** dans le HUD, caché dès qu'un menu est ouvert.
+3. **Ma station : chiffres un par un avec « Nouveau ! »** (€/s, puis skieurs/min, puis total depuis le début).
+4. **Récompense de chapitre = argent + coffre** ; XP seulement sur les quêtes du jour. Les quêtes du jour donnent de
+   l'argent **dans ce menu** (remplace DEC-090 quand `Features.ObjectivesBook` est allumé).
+Code : branche `claude/project-thread-3y72x7`, drapeau `Features.ObjectivesBook` ÉTEINT. Valeurs (`Config/ObjectivesBook` :
+découpage des chapitres 2 à 5, minutes de recette, seuils) **provisoires** : économie gelée (DEC-191), simulateur à passer
+avant d'allumer.

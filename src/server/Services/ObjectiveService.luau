@@ -3,7 +3,8 @@
 --
 -- Garanties (GDD v1.1 §5, critères 7 et 16 ; docs/TechnicalArchitecture.md §3) :
 -- - Complete(player, id) est appelé UNIQUEMENT par le serveur (services de jeu, outil MET_Debug en Studio).
---   AUCUNE Remote : un client ne peut ni réclamer un objectif ni déclencher une prime.
+--   AUCUNE Remote ne valide un objectif. Seule exception (2026-12-17, Features.ObjectivesBook) : la Remote ChapterCollect
+--   (Services/ObjectivesBookService) DEMANDE la récompense d'un chapitre ; ClaimChapter revérifie tout côté serveur.
 -- - Seul service qui modifie profile.Data.objectivesCompleted. Vérification, marquage puis prime, dans le même
 --   pas SYNCHRONE (EconomyRules.CompleteObjective). E2-01 : l'objectif est marqué réussi AVANT le crédit et
 --   démarqué si le crédit échoue : un écouteur réentrant (signal émis pendant le crédit) reçoit
@@ -23,6 +24,10 @@
 --   ObjectiveService.GetCompleted(player): { [string]: number }?   -- copie id -> os.time(), nil si non chargé
 --   ObjectiveService.GetCurrent(player): ObjectiveId?               -- objectif affiché (hors attente ObjectiveGate), nil si aucun
 --   ObjectiveService.ResetProfileForDebug(player): boolean          -- MET_Debug "ResetProfile" (Studio, store _DEV)
+--   ObjectiveService.ClaimChapter(player, index, hooks): (ok, refus?, centimes, coffres)  -- menu Objectifs (2026-12-17)
+--   ObjectiveService.Republish(player)
+-- Menu Objectifs allumé (Features.ObjectivesBook) : attributs ObjectivesBook (true) et ChaptersClaimed (« 1,2 ») ; la
+-- récompense réclamée est un repère « ObjBookChapter<n> » dans objectivesCompleted (Utilities/ObjectivesBookRules).
 -- Attributs Player : CurrentObjective (string, "" si tous réussis), ObjectivesCompleted (number), ObjectivesDone
 -- (string « a,b » : objectifs réussis dans l'ordre de la Config, PHASE3_UI_HISTOIRE §7 point 7).
 
@@ -37,6 +42,7 @@ local Format = require(Shared.Utilities.Format)
 local NewStartEconomy = require(Shared.Utilities.NewStartEconomy)
 local NewStartLayout = require(Shared.Utilities.NewStartLayout)
 local ObjectiveGate = require(Shared.Utilities.ObjectiveGate)
+local ObjectivesBookRules = require(Shared.Utilities.ObjectivesBookRules)
 local Signal = require(Shared.Utilities.Signal)
 
 local HandsOnRules = require(Shared.Utilities.HandsOnRules)
@@ -68,6 +74,85 @@ local function publish(player: Player, completed: { [string]: number })
 	player:SetAttribute(ATTR.CurrentObjective, if current then current.id else "")
 	player:SetAttribute(ATTR.ObjectivesCompleted, EconomyRules.CompletedCount(completed))
 	player:SetAttribute(ATTR.ObjectivesDone, EconomyRules.CompletedList(completed))
+	-- Menu Objectifs en chapitres (Features.ObjectivesBook) : attributs posés seulement quand il est allumé.
+	if FeatureGate.IsOn("ObjectivesBook", player) then
+		player:SetAttribute(ATTR.ObjectivesBook, true)
+		player:SetAttribute(ATTR.ChaptersClaimed, ObjectivesBookRules.ClaimedAttribute(completed))
+	else
+		player:SetAttribute(ATTR.ObjectivesBook, nil)
+		player:SetAttribute(ATTR.ChaptersClaimed, nil)
+	end
+end
+
+-- Refus de ClaimChapter (ActionResult "ChapterCollect".error).
+export type ChapterRefusal =
+	"Unavailable"
+	| "NotLoaded"
+	| ObjectivesBookRules.ClaimRefusal
+	| "Full" -- réserve de coffres pleine : rien n'est donné, le chapitre reste à réclamer
+	| "Cap" -- argent refusé (solde au plafond) : rien n'est donné, le chapitre reste à réclamer
+
+-- Ce que l'appelant (Services/ObjectivesBookService) fournit : il voit ChestService et la recette, ce service non
+-- (ChestService dépend déjà, de loin, de ObjectiveService : pas de require croisé).
+export type ChapterHooks = {
+	cents: (player: Player, data: any, index: number) -> number, -- argent dû (centimes, >= 0), calculé par le serveur
+	hasRoom: (player: Player, count: number) -> boolean, -- la réserve peut recevoir `count` coffres
+	grantChests: (player: Player, count: number) -> number, -- coffres réellement ajoutés
+}
+
+-- Menu Objectifs en chapitres : réclame la récompense du chapitre `index` (argent + coffre de la station, Config/
+-- ObjectivesBook). Le serveur revérifie tout (drapeau, chapitre EN COURS, tous ses objectifs réussis, pas déjà
+-- réclamé). Ordre (comme Complete, E2-01) : repère posé AVANT tout versement, enlevé si l'argent est refusé ; les
+-- coffres viennent APRÈS l'argent (rien à reprendre). Synchrone. Renvoie (ok, refus?, centimes versés, coffres donnés).
+function ObjectiveService.ClaimChapter(
+	player: Player,
+	index: unknown,
+	hooks: ChapterHooks
+): (boolean, ChapterRefusal?, number, number)
+	if not FeatureGate.IsOn("ObjectivesBook", player) then
+		return false, "Unavailable", 0, 0
+	end
+	local profile = PlayerDataService.GetProfile(player)
+	local pay = payObjective
+	if profile == nil or pay == nil then
+		return false, "NotLoaded", 0, 0
+	end
+	local completed = profile.Data.objectivesCompleted
+	local ok, refusal = ObjectivesBookRules.CanClaim(completed, index)
+	local spec = ObjectivesBookRules.Chapter(index)
+	if not ok or spec == nil then
+		return false, refusal or "Unknown", 0, 0
+	end
+	local n = index :: number
+	if spec.chests > 0 and not hooks.hasRoom(player, spec.chests) then
+		return false, "Full", 0, 0
+	end
+	-- Montant calculé AVANT le repère (calcul pur, aucun signal) : une erreur ici ne consomme pas le chapitre.
+	local cents = math.max(0, math.floor(hooks.cents(player, profile.Data, n)))
+	local marker = ObjectivesBookRules.MarkerId(n)
+	completed[marker] = os.time() -- réclamé AVANT tout versement
+	if cents > 0 and not pay(player, cents) then
+		completed[marker] = nil
+		return false, "Cap", 0, 0
+	end
+	local chests = if spec.chests > 0 then hooks.grantChests(player, spec.chests) else 0
+	if chests < spec.chests then
+		warn(
+			`[Objective] {player.UserId} : chapitre {n}, {spec.chests - chests} coffre(s) non donné(s) (réserve pleine ou coffres éteints)`
+		)
+	end
+	publish(player, completed)
+	PlayerDataService.MarkDirty(player)
+	print(`[Objective] {player.UserId} a réclamé le chapitre {n} : +{Format.Money(cents)}, {chests} coffre(s)`)
+	return true, nil, cents, chests
+end
+
+-- Republie les attributs (drapeau changé par MET_Debug « ObjectivesBook »).
+function ObjectiveService.Republish(player: Player)
+	local profile = PlayerDataService.GetProfile(player)
+	if profile then
+		publish(player, profile.Data.objectivesCompleted)
+	end
 end
 
 -- Valide un objectif et verse sa prime (une seule fois par sauvegarde). Synchrone.

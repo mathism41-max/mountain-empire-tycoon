@@ -569,6 +569,8 @@ return function(test: TestKit.TestFn)
 				ShopBuy = true,
 				AlbumCollect = true,
 				QuestCollect = true,
+				-- 2026-12-17 : numéro du chapitre du menu Objectifs (entier) ; argent et coffre : serveur (ObjectivesBook.spec).
+				ChapterCollect = true,
 				RaceCancel = true,
 				-- DEC-097 point 10 (liste v5) : boules de neige (origine et direction ; états du joueur lui-même) ; touches,
 				-- cadence et zones : serveur, aucun effet de jeu (Utilities/SnowballRules, Snowball.spec).
