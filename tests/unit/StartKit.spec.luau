@@ -100,7 +100,7 @@ return function(test: TestKit.TestFn)
 		end
 	)
 
-	test("StartKit : lignes d'inspection courtes, sans « grotte » ni « cristal », Steve affiché", function()
+	test("StartKit : lignes d'inspection courtes, sans « grotte » ni « cristal », Marcel affiché", function()
 		local lines = StartKit.Lines :: { [string]: string }
 		for _, id in StartKitRules.Finds do
 			local line = lines[id]
@@ -108,7 +108,7 @@ return function(test: TestKit.TestFn)
 			True(StartKitRules.LineAllowed(line), `{id} : « {line} »`)
 		end
 		True(StartKitRules.LineAllowed(StartKit.CalendarNote))
-		True(string.find(lines.SteveKey, "Steve", 1, true) ~= nil, "DEC-112 : Steve affiché")
+		True(string.find(lines.SteveKey, "Marcel", 1, true) ~= nil, "DEC-193 : Marcel affiché")
 		True(string.find(lines.SteveKey, "Émile", 1, true) == nil, "aucun « Émile » affiché")
 		Equal(StartKitRules.WordCount("Gravé au couteau. Vers le haut."), 6)
 		Equal(StartKitRules.WordCount("Il est tout frais…"), 4)

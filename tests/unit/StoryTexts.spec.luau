@@ -164,6 +164,28 @@ return function(test: TestKit.TestFn)
 		end
 	end)
 
+	-- DEC-193 (créateur, 2026-12-19 : « il faut que Steve soit retiré du jeu ») : plus aucun texte affiché ne le nomme, et
+	-- Marcel ne parle jamais de lui-même à la 3e personne. Les identifiants (clés SteveSkis…) ne sont pas des textes.
+	test("DEC-193 : Marcel est le grand-père, plus aucun « Steve » ni « Émile » affiché", function()
+		local Strings = clientModule("Strings")
+		if Strings == nil then
+			return
+		end
+		local all: { { path: string, text: string } } = {}
+		collect(Strings, "Strings", all)
+		True(#all > 1000, "textes lus")
+		for _, entry in all do
+			for _, word in { "Steve", "STEVE", "Émile" } do
+				True(string.find(entry.text, word, 1, true) == nil, `{entry.path} : « {word} »`)
+			end
+			local said = string.match(entry.text, "^Marcel ?: (.*)$")
+			if said then
+				True(string.find(said, "Marcel", 1, true) == nil, `{entry.path} : Marcel se nomme lui-même`)
+				True(string.find(said, "on grand-père", 1, true) == nil, `{entry.path} : Marcel parle d'un autre grand-père`)
+			end
+		end
+	end)
+
 	test("longueurs : bulles, messages, buts, journal, lieux, bannière, bouton", function()
 		local Strings = clientModule("Strings")
 		if Strings == nil then

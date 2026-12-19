@@ -1,0 +1,55 @@
+{
+ "name": "MET_Building_Counter_L1",
+ "triangles": 524,
+ "parts": {
+  "MET_Building_Counter_L1_Anchor": 8,
+  "MET_Building_Counter_L1_BlockDark": 76,
+  "MET_Building_Counter_L1_BlockIron": 36,
+  "MET_Building_Counter_L1_BlockLight": 44,
+  "MET_Building_Counter_L1_BlockSand": 12,
+  "MET_Building_Counter_L1_BlockStone": 36,
+  "MET_Building_Counter_L1_BlockTimber": 124,
+  "MET_Building_Counter_L1_Light": 12,
+  "MET_Building_Counter_L1_Secondary": 84,
+  "MET_Building_Counter_L1_Sign_BlockLight": 12,
+  "MET_Building_Counter_L1_Snow": 80
+ },
+ "size_studio": [
+  9.78,
+  10.34,
+  9.4
+ ],
+ "markers": {
+  "Staff": [
+   0.0,
+   0.2,
+   2.375
+  ],
+  "TicketSlot": [
+   0.0,
+   3.2,
+   -1.3
+  ],
+  "Sign": [
+   0.0,
+   7.86,
+   -1.55
+  ],
+  "Calendar": [
+   4.28,
+   4.0,
+   0.0
+  ],
+  "Lamp": [
+   -3.95,
+   5.52,
+   -1.9
+  ]
+ },
+ "colliders": [
+  "Desk",
+  "SideL",
+  "SideR"
+ ],
+ "date": "2026-12-19"
+}

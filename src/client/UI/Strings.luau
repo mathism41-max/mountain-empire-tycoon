@@ -741,7 +741,7 @@ Strings.Onboarding = deepFreeze({
 			Where = "Dans la fenêtre d'amélioration",
 		},
 		{
-			Title = "L'arbre de Steve",
+			Title = "L'arbre de Marcel",
 			Text = "Chaque niveau donne des ❄. Dépense-les dans l'arbre pour améliorer toute ta station.",
 			Where = "Dès le niveau 3 · {key} Ma station › Arbre",
 			WhereKey = "Station",
@@ -785,7 +785,7 @@ Strings.Onboarding = deepFreeze({
 			},
 			{ Title = "Fill the pips", Text = "Each pip means more skiers and more money. Raise capacity too!" },
 			{
-				Title = "Steve's tree",
+				Title = "Marcel's tree",
 				Text = "Each level gives ❄. Spend them in the tree to improve your whole resort.",
 			},
 			{ Title = "Let's go!", Text = "Follow the blue footprints to the plate. In a hurry? {key}: speed ×2!" },
@@ -826,17 +826,17 @@ Strings.Cinematic = deepFreeze({
 	-- (exception accordée par le Studio Director, ui-ux absent) : À RELIRE par ui-ux. Anglais : Strings.CinematicEnglish.
 	-- Ouverture de 21 s (plan validé par le créateur, 2026-12-07) : textes du Lead, À RELIRE par ui-ux.
 	Opening = {
-		Line1 = "Il y a trente ans, Steve a fermé sa station.",
+		Line1 = "Il y a trente ans, Marcel a fermé sa station.",
 		Line2 = "Ses pistes se sont endormies sous la neige.",
 		Line3 = "Aujourd'hui, la vallée t'attend.",
-		Line4 = "Steve t'a confié sa station.",
+		Line4 = "Marcel t'a confié sa station.",
 		WordBuild = "Construis !",
 		WordWelcome = "Accueille !",
 		WordCash = "Encaisse !",
 		Title = "Mountain Empire Tycoon", -- logo (titre et sous-titre dessinés ensemble)
 		Subtitle = "Deviens le maître de la vallée",
 		Letter = "Suis la Lueur bleue", -- écrit sur la lettre (texte du monde)
-		DisabledBanner = "Une lettre de Steve : « Suis la Lueur bleue. »",
+		DisabledBanner = "Une lettre de Marcel : « Suis la Lueur bleue. »",
 		SkipGlyph = "◯", -- indice « ◯ Passer » (manette)
 	},
 	-- Carnet d'Émile v2.3 (DEC-098, docs/narrative/CINEMATIQUE_OUVERTURE_V2.md §2.2 et §2.3) : le carnet débloque le
@@ -845,7 +845,7 @@ Strings.Cinematic = deepFreeze({
 	Notebook = {
 		Page = "Trois plans pour ma station. Lequel sera le tien ?", -- de la main d'Émile, sur la page (K2, texte du monde)
 		Title = "Choisis ton plan !", -- K4, ≤ 30 caractères (spec B6 §6.2, relecture ui-ux constat 16)
-		Banner = "Le carnet de Steve : choisis ton plan !",
+		Banner = "Le carnet de Marcel : choisis ton plan !",
 		BuildHint = "Construire",
 		BuildKeyGamepad = "△",
 		BuildKeyKeyboard = "B",
@@ -857,14 +857,14 @@ Strings.Cinematic = deepFreeze({
 		OpenCount = "1 000 clients !",
 		OpenMarcel = "Marcel : Ce train ne s'arrête plus ici… pas encore !",
 		OpenTitle = "Le village se réveille !",
-		CompleteMarcel = "Marcel : Tout le village est réveillé… comme au temps de Steve !",
+		CompleteMarcel = "Marcel : Tout le village est réveillé… comme à la belle époque !",
 		CompleteTitle = "Le village renaît !",
 	},
 	-- « L'héritage d'Émile » v2 (DEC-109) : les 4 sous-titres approuvés par le créateur le 2026-12-09, mot pour mot,
 	-- aucune 5e ligne. Lus par client/Cinematic/HeritagePlayer (repli : Config/HeritageCinematic.Subtitles). Écrit par
 	-- le Lead (exception accordée par le Studio Director) : À RELIRE par ui-ux.
 	Heritage = {
-		Sub1 = "Il y a 30 ans, Steve faisait vivre cette station.",
+		Sub1 = "Il y a 30 ans, Marcel faisait vivre cette station.",
 		Sub2 = "Puis, hiver après hiver, les skieurs ne sont plus venus.",
 		Sub3 = "Un soir, il a tout arrêté.",
 		Sub4 = "Aujourd'hui, c'est à toi de la faire revivre.",
@@ -886,23 +886,23 @@ Strings.Cinematic = deepFreeze({
 -- Config/CinematicShots.Language (« FR » tant que le jeu n'est pas traduit).
 Strings.CinematicEnglish = deepFreeze({
 	Opening = {
-		Line1 = "Thirty years ago, Steve closed his resort.",
+		Line1 = "Thirty years ago, Marcel closed his resort.",
 		Line2 = "His slopes fell asleep under the snow.",
 		Line3 = "Today, the valley is waiting for you.",
-		Line4 = "Steve left his resort to you.",
+		Line4 = "Marcel left his resort to you.",
 		WordBuild = "Build!",
 		WordWelcome = "Welcome!",
 		WordCash = "Cash in!",
 		Title = "Mountain Empire Tycoon",
 		Subtitle = "Become the master of the valley",
 		Letter = "Follow the blue Glow",
-		DisabledBanner = "A letter from Steve: “Follow the blue Glow.”",
+		DisabledBanner = "A letter from Marcel: “Follow the blue Glow.”",
 		SkipGlyph = "◯",
 	},
 	Notebook = {
 		Page = "Three plans for my resort. Which one will be yours?",
 		Title = "Choose your plan!",
-		Banner = "Steve's notebook: choose your plan!",
+		Banner = "Marcel's notebook: choose your plan!",
 		BuildHint = "Build",
 		BuildKeyGamepad = "△",
 		BuildKeyKeyboard = "B",
@@ -911,11 +911,11 @@ Strings.CinematicEnglish = deepFreeze({
 		OpenCount = "1,000 guests!",
 		OpenMarcel = "Marcel: That train doesn't stop here anymore… not yet!",
 		OpenTitle = "The village is waking up!",
-		CompleteMarcel = "Marcel: The whole village is awake… just like in Steve's day!",
+		CompleteMarcel = "Marcel: The whole village is awake… just like the good old days!",
 		CompleteTitle = "The village is alive again!",
 	},
 	Heritage = {
-		Sub1 = "Thirty years ago, Steve kept this resort alive.",
+		Sub1 = "Thirty years ago, Marcel kept this resort alive.",
 		Sub2 = "Then, winter after winter, the skiers stopped coming.",
 		Sub3 = "One evening, he shut it all down.",
 		Sub4 = "Today, it's your turn to bring it back to life.",
@@ -1275,14 +1275,14 @@ end
 -- v2.0 (ui-ux, 2026-12-09) : plus aucun texte de pose libre, de déplacement ni de démolition (narration §2 point 7,
 -- §11) ; longueurs vérifiées par tests/unit/StoryTexts.spec.
 local FIRMIN_ALREADY = {
-	"Firmin : Oh ! Tu y avais déjà pensé ? Steve aussi devinait tout.",
+	"Firmin : Oh ! Tu y avais déjà pensé ? Marcel aussi devine tout, parfois.",
 	"Firmin : Et si tu croises la bête des neiges, dis-lui bonjour de la part de Firmin.",
 }
 
 Strings.Story = deepFreeze({
 	Speakers = {
 		Marcel = "Marcel",
-		Emile = "Steve",
+		Emile = "Marcel",
 	},
 	Dialogue = {
 		Advance = "Suivant",
@@ -1302,7 +1302,7 @@ Strings.Story = deepFreeze({
 		NewPrologue = "Nouveau : le prologue",
 		ReplayPrologue = "Revoir le prologue",
 		ReplayFirstGlow = "Revoir « La première Lueur »",
-		PrologueSummary = "Il y a trente ans, en pleine tempête, grand-père Steve a fermé sa station en une seule nuit. Ce soir-là, une lueur bleue s'est allumée au sommet.",
+		PrologueSummary = "Il y a trente ans, en pleine tempête, grand-père Marcel a fermé sa station en une seule nuit. Ce soir-là, une lueur bleue s'est allumée au sommet.",
 		FirstGlowSummary = "Le soir venu, une lueur bleue a clignoté trois fois au sommet, puis s'est éteinte. Marcel n'était plus là.",
 		-- Vue complète du journal (UI/StoryJournal, docs/ui/PHASE3_UI_HISTOIRE.md §3).
 		Close = "Fermer",
@@ -1321,16 +1321,16 @@ Strings.Story = deepFreeze({
 		Heard = "Ce qui s'est dit",
 		-- Carte du prochain chapitre (pas encore ouvert) : « Chapitre 3 — La vieille remontée · À venir ».
 		ChapterLocked = "{title}  —  À venir",
-		FindPending = "Une enveloppe de Steve t'attend à la fin de cette mission.",
+		FindPending = "Une enveloppe de Marcel t'attend à la fin de cette mission.",
 		FindNone = "Réussie avant l'arrivée de l'histoire : pas d'enveloppe.",
 		SignsProgress = "Vieux panneaux restaurés : {count} / {total}",
 		-- « Y aller » d'une mission (texte Story.ChNN.Mxx.Goto) : touche ajoutée après le mot (« Y aller  ·  Carré »).
 		GotoKey = { Gamepad = "Carré", KeyboardMouse = "clic", Touch = "touche" },
-		SouvenirsTitle = "Souvenirs de Steve",
+		SouvenirsTitle = "Souvenirs de Marcel",
 		SouvenirsIntro = "Chaque souvenir rejoint ta collection pour le futur musée de la station.",
-		SouvenirsEmpty = "Aucun souvenir pour l'instant : chaque mission réussie cache une enveloppe de Steve.",
-		SouvenirsMore = "D'autres souvenirs de Steve t'attendent plus loin dans l'histoire.",
-		FindsTitle = "Trouvailles de Steve",
+		SouvenirsEmpty = "Aucun souvenir pour l'instant : chaque mission réussie cache une enveloppe de Marcel.",
+		SouvenirsMore = "D'autres souvenirs de Marcel t'attendent plus loin dans l'histoire.",
+		FindsTitle = "Trouvailles de Marcel",
 		HelpTitle = "Comment ça marche",
 		NeverRequired = "L'histoire n'est jamais obligatoire : ta station tourne même si tu l'ignores.",
 		HintsGamepad = "L1 / R1 : onglets  ·  croix haut / bas : défiler  ·  Rond : fermer",
@@ -1351,9 +1351,9 @@ Strings.Story = deepFreeze({
 		Greeting = "À toi, mon petit-enfant,",
 		Body1 = "Cette station, je l'ai construite de mes mains. Un soir, j'ai dû tout fermer. Un jour, tu sauras pourquoi.",
 		Body2 = "Elle est à toi maintenant. Suis la Lueur bleue. Ne laisse personne l'atteindre avant toi.",
-		Signature = "— Grand-père Steve",
+		Signature = "— Grand-père Marcel",
 	},
-	LetterBanner = "Une lettre de Steve : « Suis la Lueur bleue. Ne laisse personne l'atteindre avant toi. »",
+	LetterBanner = "Une lettre de Marcel : « Suis la Lueur bleue. Ne laisse personne l'atteindre avant toi. »",
 	JournalPages = {
 		Slope = {
 			Title = "La piste",
@@ -1389,20 +1389,20 @@ Strings.Story = deepFreeze({
 		Title = "Chapitre 2 — Les premiers clients",
 		Opened = "Chapitre 2 : Les premiers clients", -- bannière (Story.Ch02.Opened)
 		End = "Fin du chapitre 2 — Les premiers clients",
-		Unlock = "Pour la suite : achète le carnet de Steve",
+		Unlock = "Pour la suite : achète le carnet de Marcel",
 		M1 = {
-			Title = "Les sièges de Steve",
+			Title = "Les sièges de Marcel",
 			-- 2026-12-08 (bug PS5) : le vestige n'a aucun bouton ; le serveur compte les « Sections » du télésiège POSÉ.
 			Goal = "Pose un télésiège, puis achète ses sections 1 et 2",
-			Before = "Le vieux télésiège de Steve dort dans le deuxième couloir. Marcel propose de reprendre son idée : pose un télésiège neuf avec le marteau (Triangle, onglet Bâtir), puis remets-le en état section par section dans son menu d'améliorations.",
+			Before = "Le vieux télésiège de Marcel dort dans le deuxième couloir. Marcel propose de reprendre son idée : pose un télésiège neuf avec le marteau (Triangle, onglet Bâtir), puis remets-le en état section par section dans son menu d'améliorations.",
 			After = "Le bas et le milieu de la ligne sont réparés. Les poulies tournent, mais aucun siège ne repart encore. Il reste le haut de la ligne.",
 			Open = {
-				"Marcel : Le vieux télésiège de Steve… Trente ans qu'il dort, mais ses pylônes tiennent encore debout.",
+				"Marcel : Mon vieux télésiège… Trente ans qu'il dort, mais ses pylônes tiennent encore debout.",
 				"Marcel : Pose un télésiège neuf (Triangle, onglet Bâtir), puis achète ses sections, en commençant par le bas.",
 			},
 			Done = {
 				"Marcel : Deux sections sur trois ! Il ne manque plus que le haut de la ligne.",
-				"Marcel : Tiens, une enveloppe de Steve, coincée dans la gare du bas.",
+				"Marcel : Tiens, une enveloppe, coincée dans la gare du bas. Hum. Elle est pour toi.",
 			},
 		},
 		-- Scène de 3 min : les 3 rumeurs arrivent une à une (UI/StoryHud), sans rien à faire.
@@ -1446,7 +1446,7 @@ Strings.Story = deepFreeze({
 			After = "Firmin, le premier habitué, a retrouvé son banc, face aux pistes. Ton grand-père lui a appris à skier.",
 			Goto = "Y aller",
 			Open = {
-				"Firmin : J'ai skié ici à six ans, mon petit. Ton grand-père m'a appris le chasse-neige !",
+				"Firmin : J'ai skié ici à six ans, mon petit. Ton grand-père Marcel m'a appris le chasse-neige !",
 				"Firmin : Il me faudrait un banc à moi, face aux pistes, pour regarder les skieurs. Comme avant.",
 			},
 			Done = {
@@ -1462,14 +1462,14 @@ Strings.Story = deepFreeze({
 		Title = "Chapitre 3 — La vieille remontée",
 		Opened = "Chapitre 3 : La vieille remontée",
 		End = "Fin du chapitre 3 — La vieille remontée",
-		Unlock = "Pour la suite : répare la section 2 du télésiège de Steve",
+		Unlock = "Pour la suite : répare la section 2 du télésiège de Marcel",
 		M1 = {
 			Title = "Le haut de la ligne",
-			Goal = "Répare la section 3 du télésiège de Steve",
-			Before = "Il ne manque plus que le haut de la ligne. Après, les vieux sièges de Steve pourront repartir.",
+			Goal = "Répare la section 3 du télésiège de Marcel",
+			Before = "Il ne manque plus que le haut de la ligne. Après, les vieux sièges de Marcel pourront repartir.",
 			After = "Le dernier tronçon est réparé. Le vieux télésiège s'est remis à chanter.",
 			Open = {
-				"Marcel : Le dernier tronçon, tout en haut. Après ça, les sièges de Steve pourront repartir.",
+				"Marcel : Le dernier tronçon, tout en haut. Après ça, mes vieux sièges pourront repartir.",
 				"Marcel : Le siège qui pendait au câble, le premier jour ? Il attend ce moment depuis trente ans.",
 			},
 			Done = { "Marcel : Tu entends ? Le vieux télésiège chante à nouveau. Trente ans que j'attendais ça." },
@@ -1479,10 +1479,10 @@ Strings.Story = deepFreeze({
 			Title = "La photo",
 			Goal = "Le vieux siège a lâché une boîte : la suite arrive toute seule",
 			Before = "Le vieux télésiège va repartir.",
-			After = "Sous le siège qui pendait au câble, une boîte en fer : une photo de Steve avec un homme en costume, prise la veille de la fermeture, et un deuxième morceau de carte. Marcel connaît la date… mais pas le nom de l'homme. Ou il ne veut pas le dire.",
+			After = "Sous le siège qui pendait au câble, une boîte en fer : une photo de Marcel avec un homme en costume, prise la veille de la fermeture, et un deuxième morceau de carte. Marcel se souvient de la date… mais pas du nom de l'homme. Ou il ne veut pas le dire.",
 			Open = {
 				"Marcel : Tu as vu ? Le siège qui pendait au câble a lâché une petite boîte en fer.",
-				"Dans la boîte : une photo de Steve avec un homme en costume… et un morceau de carte.",
+				"Dans la boîte : une photo de Marcel avec un homme en costume… et un morceau de carte.",
 			},
 			Done = {
 				"Marcel : Cette photo… Hum. La date ? C'était la veille de la fermeture.",
@@ -1491,21 +1491,21 @@ Strings.Story = deepFreeze({
 		},
 		-- Secrète (D9 : rien ne signale le site du sommet).
 		MS = {
-			Title = "La pierre de Steve",
+			Title = "La pierre de Marcel",
 			Goal = "???",
 			Before = "???",
-			After = "Au-dessus de la gare du haut, un sentier menait à un replat. Steve y avait posé une pierre, avec un flocon gravé. Le même flocon que sur ta carte.",
-			Done = { "Sur la pierre de Steve, un flocon à six branches est gravé. Le même que sur ta carte." },
+			After = "Au-dessus de la gare du haut, un sentier menait à un replat. Marcel y avait posé une pierre, autrefois, avec un flocon gravé. Le même flocon que sur ta carte.",
+			Done = { "Sur la pierre de Marcel, un flocon à six branches est gravé. Le même que sur ta carte." },
 		},
 		-- Secondaire : la couleur de la piste n'est pas vérifiée (SecondSlopeColor absent) ; 2 pistes tracées suffisent.
 		MA = {
 			Title = "La deuxième piste",
 			Goal = "Trace une 2e piste",
 			Before = "Une piste, c'est bien. Deux, c'est une vraie station.",
-			After = "Ta station a sa deuxième piste. Steve donnait un nom à chacune : la Douce, la Sapinière, le Rouge-Gorge.",
+			After = "Ta station a sa deuxième piste. Marcel donnait un nom à chacune : la Douce, la Sapinière, le Rouge-Gorge.",
 			Open = { "Marcel : Une piste, c'est bien. Deux, c'est une vraie station !" },
 			Done = {
-				"Marcel : Une deuxième piste ! Du temps de Steve, la verte s'appelait « la Douce » et la bleue « la Sapinière ».",
+				"Marcel : Une deuxième piste ! De mon temps, la verte s'appelait « la Douce » et la bleue « la Sapinière ».",
 			},
 		},
 	},
@@ -1519,11 +1519,11 @@ Strings.Story = deepFreeze({
 			Title = "L'homme au carnet rouge",
 			Goal = "L'inspecteur du Guide te parle : la suite arrive toute seule",
 			Before = "Un monsieur au carnet rouge est venu voir ta station.",
-			After = "Augustin Vallier, l'inspecteur du Guide des Neiges, était l'ami de Steve. Il garde une page de son journal, et il la donnera quand ta station aura 2 flocons du Guide.",
+			After = "Augustin Vallier, l'inspecteur du Guide des Neiges, est un vieil ami de Marcel. Il garde une page de son journal, et il la donnera quand ta station aura 2 flocons du Guide.",
 			Open = {
-				"Marcel : Le monsieur au carnet rouge ? C'est l'inspecteur du Guide des Neiges. Un vieil ami de Steve.",
+				"Marcel : Le monsieur au carnet rouge ? C'est l'inspecteur du Guide des Neiges. Un vieil ami à moi.",
 				"L'inspecteur : Augustin Vallier. Vous avez le regard de votre grand-père, {player}.",
-				"L'inspecteur : Steve m'a confié une page de son journal. « Pour celui qui rouvrira ma station. »",
+				"L'inspecteur : Marcel m'a confié une page de son journal. « Seulement si la station la mérite. »",
 			},
 			Done = {
 				"L'inspecteur : Deux flocons du Guide : voilà ce que j'appelle retrouver sa place. Je repasserai.",
@@ -1533,23 +1533,23 @@ Strings.Story = deepFreeze({
 			Title = "Deux flocons",
 			Goal = "Obtiens 2 flocons du Guide des Neiges",
 			Before = "Pour retrouver sa place, ta station doit obtenir 2 flocons du Guide des Neiges.",
-			After = "Deux flocons ! L'inspecteur t'a remis une page de Steve, avec quatre couleurs de pistes. Lui ne l'a jamais comprise.",
+			After = "Deux flocons ! L'inspecteur t'a remis une page de Marcel, avec quatre couleurs de pistes. Lui ne l'a jamais comprise.",
 			Open = {
 				"Marcel : Deux flocons… L'inspecteur regarde tout : les pistes, les files, l'accueil, le chocolat.",
 			},
 			Done = {
-				"L'inspecteur : Deux flocons. Steve serait fier. Voici sa page, comme promis.",
+				"L'inspecteur : Deux flocons. Marcel peut être fier. Voici sa page, comme promis.",
 				"L'inspecteur : Je l'ai lue cent fois sans la comprendre. Peut-être que vous, vous y arriverez.",
 			},
 		},
 		-- Énigme sans cadenas (Remote absente) : la page, deux indices puis la solution arrivent seuls (UI/StoryHud).
 		M3 = {
 			Title = "Le code des couleurs",
-			Goal = "Devine le code de la boîte de Steve : des indices vont arriver",
-			Before = "Une boîte de Steve dort « au chaud, sous le poêle ». Elle s'ouvre avec quatre couleurs de pistes.",
+			Goal = "Devine le code de la boîte de Marcel : des indices vont arriver",
+			Before = "Une boîte de Marcel dort « au chaud, sous le poêle ». Elle s'ouvre avec quatre couleurs de pistes.",
 			After = "Rouge, vert, noir, bleu : 3, 1, 4, 2. La boîte s'est ouverte. Dedans, l'autre moitié de la page du flocon : six branches, six pierres. Chaque flocon montre la suivante.",
 			Open = {
-				"La page de Steve : « Ma boîte dort au chaud, sous le poêle. »",
+				"La page de Marcel : « Ma boîte dort au chaud, sous le poêle. »",
 				"« Elle s'ouvre avec : rouge, vert, noir, bleu. Compte comme on apprend à skier. »",
 			},
 			Hint1 = "Marcel : Comment on apprend à skier ? D'abord la piste la plus facile… puis la suivante. Hum.",
@@ -1557,7 +1557,7 @@ Strings.Story = deepFreeze({
 			Solution = "Vert 1, bleu 2, rouge 3, noir 4 : la boîte s'ouvre avec 3 – 1 – 4 – 2.",
 			Done = {
 				"La boîte s'ouvre ! Dedans, l'autre moitié de la page du flocon : « Six branches, six pierres. »",
-				"Marcel : Six pierres… Ton grand-père aimait les jeux de piste. Il y en a une au-dessus de la gare du haut.",
+				"Marcel : Six pierres… Hum. J'ai toujours aimé les jeux de piste. Il y en a une au-dessus de la gare du haut.",
 			},
 		},
 		MA = {
@@ -1566,17 +1566,17 @@ Strings.Story = deepFreeze({
 			Before = "Les enfants du village veulent apprendre à skier.",
 			After = "L'école de ski est ouverte. Les petits skieurs du village sont revenus.",
 			Open = {
-				"Marcel : Du temps de Steve, les enfants du village apprenaient ici. Une école de ski, ce serait bien.",
+				"Marcel : De mon temps, les enfants du village apprenaient ici. Une école de ski, ce serait bien.",
 			},
-			Done = { "Marcel : Une école de ski ! Ton grand-père aurait enfilé son bonnet de moniteur." },
+			Done = { "Marcel : Une école de ski ! Il faut que je retrouve mon bonnet de moniteur." },
 		},
 		MB = {
 			Title = "La piste du haut",
 			Goal = "Trace une 3e piste depuis le télésiège",
 			Before = "Le vieux télésiège monte haut : une piste pourrait partir de sa gare du haut.",
-			After = "Une troisième piste part de la gare du haut du télésiège de Steve.",
+			After = "Une troisième piste part de la gare du haut du télésiège de Marcel.",
 			Open = { "Marcel : Du haut du vieux télésiège, la vue est belle. Il y a de la place pour une piste !" },
-			Done = { "Marcel : Une piste qui part de la gare du haut ! Steve en aurait été fier." },
+			Done = { "Marcel : Une piste qui part de la gare du haut ! J'en ai rêvé trente ans." },
 		},
 	},
 	Ch05 = {
@@ -1586,7 +1586,7 @@ Strings.Story = deepFreeze({
 		Unlock = "Pour la suite : termine ta cabane dans les arbres",
 		-- Pierre 1 absente : entrer dans la cabane (chocolat d'Émile pris aujourd'hui).
 		M1 = {
-			Title = "Le carnet du gardien",
+			Title = "Le carnet de ronde",
 			Goal = "Prends le chocolat chaud de ta cabane dans les arbres",
 			Before = "Marcel t'a prêté son vieux carnet de ronde. Il est posé dans ta cabane dans les arbres.",
 			After = "Dans ta cabane, le carnet de ronde de Marcel : trente ans de chemins… et des pierres marquées d'un flocon.",
@@ -1595,17 +1595,17 @@ Strings.Story = deepFreeze({
 				"Marcel : Trente ans de rondes, tout est dedans. Prends un chocolat chaud en passant !",
 			},
 			Done = {
-				"Marcel : Les pierres à flocon ? Hum. On marche beaucoup, quand on est gardien.",
+				"Marcel : Les pierres à flocon ? Hum. On marche beaucoup, quand on garde une montagne.",
 			},
 		},
 		-- Six pierres absentes : la pierre d'Émile (site du sommet), puis une marche de 2 min.
 		M2 = {
 			Title = "Six pierres",
-			Goal = "Retrouve la pierre de Steve au-dessus de la gare du haut",
+			Goal = "Retrouve la pierre de Marcel au-dessus de la gare du haut",
 			Before = "Six branches, six pierres. Chaque flocon montre la suivante.",
-			After = "Le flocon de la pierre de Steve t'a mené de pierre en pierre. La dernière branche montre un rocher fendu, plus haut.",
+			After = "Le flocon de la pierre de Marcel t'a mené de pierre en pierre. La dernière branche montre un rocher fendu, plus haut.",
 			Open = {
-				"Marcel : Six branches, six pierres… Celle de Steve est là-haut, au-dessus de la gare du haut.",
+				"Marcel : Six branches, six pierres… La mienne est là-haut, au-dessus de la gare du haut.",
 				"Marcel : Chaque flocon montre la suivante. Mais ne monte jamais plus haut que les pierres, hein.",
 			},
 			Done = { "D'ici, la branche longue du flocon montre un gros rocher fendu, plus haut, au bord du massif." },
@@ -1615,9 +1615,9 @@ Strings.Story = deepFreeze({
 			Title = "Quelqu'un d'autre cherche",
 			Goal = "Le rocher fendu cache quelque chose : la suite arrive toute seule",
 			Before = "La dernière branche montre un rocher fendu, au bord du massif.",
-			After = "Dans la fente du rocher, Steve avait caché le troisième morceau de carte. Autour, la neige était fouillée, et des traces de motoneige toutes fraîches repartaient vers l'autre versant. Quelqu'un d'autre cherche.",
+			After = "Dans la fente du rocher, Marcel avait caché le troisième morceau de carte. Autour, la neige était fouillée, et des traces de motoneige toutes fraîches repartaient vers l'autre versant. Quelqu'un d'autre cherche.",
 			Open = {
-				"Dans la fente du rocher, une boîte en fer de Steve. Dedans : un troisième morceau de carte.",
+				"Dans la fente du rocher, une boîte en fer de Marcel. Dedans : un troisième morceau de carte.",
 				"Autour, la neige a été fouillée… et des traces de motoneige toutes fraîches repartent vers l'autre versant.",
 			},
 			Done = {
@@ -1628,13 +1628,13 @@ Strings.Story = deepFreeze({
 		MA = {
 			Title = "Le chocolat d'altitude",
 			Goal = "Ouvre le bar d'altitude",
-			Before = "Steve montait du chocolat chaud à la gare du haut.",
-			After = "Le bar d'altitude sert le chocolat de Steve, tout en haut du vieux télésiège.",
+			Before = "Marcel montait du chocolat chaud à la gare du haut.",
+			After = "Le bar d'altitude sert le chocolat de Marcel, tout en haut du vieux télésiège.",
 			Open = {
-				"Marcel : Steve montait un thermos de chocolat à la gare du haut, pour les pisteurs.",
+				"Marcel : Je montais un thermos de chocolat à la gare du haut, pour mes pisteurs.",
 				"Marcel : Un bar là-haut, ce serait comme au bon vieux temps.",
 			},
-			Done = { "Marcel : Un chocolat à la gare du haut ! Les pisteurs de Steve en auraient pleuré de joie." },
+			Done = { "Marcel : Un chocolat à la gare du haut ! Mes pisteurs en auraient pleuré de joie." },
 		},
 		-- Secrète : nuits de Lueur et empreintes absentes ; être là une nuit suffit.
 		MS = {
@@ -1693,13 +1693,13 @@ Strings.Story = deepFreeze({
 			Title = "Défi Darmont : la fête",
 			Goal = "Lance une Fête dans ta station",
 			Before = "Troisième manche : ce soir, gala chez Darmont.",
-			After = "Trois manches, trois victoires ! La station de Steve est plus aimée, plus fréquentée et plus joyeuse. Victor a annoncé qu'il viendrait en personne.",
+			After = "Trois manches, trois victoires ! La station de Marcel est plus aimée, plus fréquentée et plus joyeuse. Victor a annoncé qu'il viendrait en personne.",
 			Open = {
 				"Victor Darmont : Ce soir, gala chez Darmont ! Et chez vous ?",
 				"Marcel : Une Fête, ça se garde pour les grands soirs. Le cadeau du jour en donne parfois.",
 			},
 			Done = {
-				"Marcel : Quelle fête ! Steve aurait dansé. Hum… moi aussi, un peu.",
+				"Marcel : Quelle fête ! Moi, danser ? Jamais. Hum… bon, un peu.",
 				"Victor Darmont : … Je reviendrai. En personne.",
 			},
 		},
@@ -1712,11 +1712,11 @@ Strings.Story = deepFreeze({
 			Open = {
 				"Victor Darmont : Bravo. Vous ressemblez à votre grand-père : têtu comme une montagne.",
 				"Victor Darmont : Mon père le connaissait bien. Il disait que le sommet valait plus que toutes mes stations.",
-				"Victor sort une montre de gousset… la même que sur la photo de Steve !",
+				"Victor sort une montre de gousset… la même que sur la photo de Marcel !",
 			},
 			Done = {
-				"Marcel : Le père de Victor… Hum. Oui. Il est venu ici, la veille de la fermeture.",
-				"Marcel : Il y a des choses que ton grand-père voulait te dire lui-même. Continue de suivre son chemin.",
+				"Marcel : Le père de Victor… Hum. Oui. Il est venu me voir, la veille de la fermeture.",
+				"Marcel : Il y a des choses que je te dirai moi-même, un jour. Continue de suivre le chemin.",
 			},
 		},
 		-- Secrète : point haut et 10 s absents ; être là une nuit suffit.
@@ -1740,24 +1740,24 @@ Strings.Story = deepFreeze({
 			Title = "La dameuse de nuit",
 			Goal = "Attends la nuit : une dameuse inconnue passe sur tes pistes",
 			Before = "Une dameuse inconnue passe sur tes pistes, la nuit.",
-			After = "Lina, l'ancienne pilote de dameuse de Steve, est revenue avec sa vieille dameuse, Marmotte. C'est elle qui a damé la dernière piste de Steve, la nuit de la fermeture.",
+			After = "Lina, l'ancienne pilote de dameuse de Marcel, est revenue avec sa vieille dameuse, Marmotte. C'est elle qui a damé la dernière piste de Marcel, la nuit de la fermeture.",
 			Open = {
 				"Marcel : Une vieille dameuse orange passerait sur tes pistes, la nuit ? Ces phares-là…",
 				"Marcel : Je crois que je les connais. Attends la nuit, tu verras.",
 			},
 			Done = {
 				"Lina : Enfin quelqu'un qui rallume cette montagne ! Moi, c'est Lina. Et voici Marmotte, ma dameuse.",
-				"Lina : C'est moi qui ai damé la dernière piste de Steve. La nuit où il a tout fermé.",
+				"Lina : C'est moi qui ai damé la dernière piste de Marcel. La nuit où il a tout fermé.",
 			},
 		},
 		-- Session de damage dédiée absente : de nuit, toutes les pistes au moins « Damée » ({MinSnow} %).
 		M2 = {
 			Title = "Le marché de Lina",
 			Goal = "De nuit, dame toutes tes pistes jusqu'à « Damée »",
-			Before = "Lina garde un papier de Steve. Elle te le donnera si tu organises la plus grande nuit de la montagne. D'abord : des pistes parfaites.",
+			Before = "Lina garde un papier de Marcel. Elle te le donnera si tu organises la plus grande nuit de la montagne. D'abord : des pistes parfaites.",
 			After = "Tes pistes sont lisses comme du velours. Lina attend ta grande nuit.",
 			Open = {
-				"Lina : La nuit de la fermeture, Steve m'a donné un papier : « Pour celui qui rallumera les nuits. »",
+				"Lina : La nuit de la fermeture, Marcel m'a donné un papier : « Pour celui qui rallumera les nuits. »",
 				"Lina : Tu le veux ? Organise une grande nuit. Mais d'abord : des pistes lisses comme du velours !",
 			},
 			Done = {
@@ -1776,16 +1776,16 @@ Strings.Story = deepFreeze({
 			},
 			Done = {
 				"Marcel : Ce soir, pas de ronde. Je reste avec toi : je ne veux pas rater ça !",
-				"Lina : Voici le papier de Steve. Il disait qu'il mène « là où la montagne garde son cœur ».",
+				"Lina : Voici le papier de Marcel. Il disait qu'il mène « là où la montagne garde son cœur ».",
 				"La carte est complète. Le chemin du flocon finit sous le sommet… mais où, exactement ?",
 			},
 		},
 		-- Secrète : vieux garage en forêt absent ; le garage d'Émile (plaque) suffit.
 		MS = {
 			Title = "Le garage de Marmotte",
-			Goal = "Remets en état le garage de Steve",
-			Before = "Lina rangeait Marmotte dans un vieux garage, du temps de Steve.",
-			After = "Dans le garage de Steve, là où Lina rangeait Marmotte, ses dessins sont encore sur le mur.",
+			Goal = "Remets en état le garage de Marcel",
+			Before = "Lina rangeait Marmotte dans un vieux garage, du temps de Marcel.",
+			After = "Dans le garage de Marcel, là où Lina rangeait Marmotte, ses dessins sont encore sur le mur.",
 			Done = { "Sur le mur du garage, des dizaines de dessins de dameuses… signés « Lina, 20 ans »." },
 		},
 		-- Secondaire : piste choisie par Lina absente ; une piste à {MaxSnow} % de neige, de nuit.
@@ -1809,7 +1809,7 @@ Strings.Story = deepFreeze({
 		-- Evening (v2.0) : 2e boîte, juste après la 1re (indice loyal : Marcel en dit trop, puis se rattrape).
 		Notebook = {
 			Marcel = {
-				"Steve n'arrivait jamais à choisir. Alors il a dessiné sa station de plusieurs façons.",
+				"Je n'arrivais jamais à choisir. Alors j'ai dessiné ma station de plusieurs façons.",
 				"Choisis ton plan, {player}. Et change quand tu veux : rien ne se perd !",
 			},
 			Evening = {
@@ -1827,7 +1827,7 @@ Strings.Story = deepFreeze({
 		QuestionTitle = "Et toi, qu'en penses-tu ?",
 		Question = "Qui a allumé la Lueur bleue ce soir ?",
 		Answers = {
-			"Marcel, le gardien",
+			"Marcel, ton grand-père",
 			"Quelqu'un d'autre, qui cherche la même chose que moi",
 			"Rien de magique : un reflet sur la glace",
 			"Je ne sais pas encore…",
@@ -1835,16 +1835,16 @@ Strings.Story = deepFreeze({
 		-- v2.0 (CHAPITRE_01_HERITAGE.md §5, DEC-043, DEC-098) : missions sur les plaques du Réveil. Goal : le « But » en
 		-- une ligne (≤ 70 caractères ; jamais montré pendant les plaques : journal seulement, narration §2 point 1).
 		M1 = {
-			Title = "Rouvrir la station de Steve",
-			Goal = "Rouvre la piste et le téléski de Steve, accueille tes premiers skieurs",
-			JournalBefore = "Grand-père Steve t'a laissé sa station, fermée depuis trente ans. Marcel, le gardien, t'attendait. Rouvre la piste et le téléski de Steve, et accueille tes premiers skieurs.",
-			JournalAfter = "La cloche du téléski sonne à nouveau. Les skieurs louent leurs skis, et Léa tient le guichet comme sa grand-mère avant elle. Dans le vieux tiroir, une enveloppe de Steve t'attendait.",
+			Title = "Rouvrir la station de Marcel",
+			Goal = "Rouvre la piste et le téléski, accueille tes premiers skieurs",
+			JournalBefore = "Grand-père Marcel a fermé sa station il y a trente ans. Il t'attendait, et il te la confie. Rouvre sa piste et son téléski, et accueille tes premiers skieurs.",
+			JournalAfter = "La cloche du téléski sonne à nouveau. Les skieurs louent leurs skis, et Léa tient le guichet comme sa grand-mère avant elle. Dans le vieux tiroir, une enveloppe de Marcel t'attendait.",
 		},
 		M2 = {
 			Title = "Une étoile au-dessus de la vallée",
-			Goal = "Fais revivre la vieille buvette, puis ouvre le carnet de Steve",
-			JournalBefore = "Les skieurs ont froid et la file s'allonge. La vieille buvette de Steve pourrait reprendre du service.",
-			JournalAfter = "Ta station a gagné sa première étoile. Sous le comptoir de la vieille buvette, une page de Steve parle d'un flocon qui « garde le chemin ». Marcel t'a confié le carnet de plans de Steve : trois façons de dessiner ta station, et sept pages « Plus tard ». Il a l'air d'en savoir plus qu'il ne le dit.",
+			Goal = "Fais revivre la vieille buvette, puis ouvre le carnet de Marcel",
+			JournalBefore = "Les skieurs ont froid et la file s'allonge. La vieille buvette de Marcel pourrait reprendre du service.",
+			JournalAfter = "Ta station a gagné sa première étoile. Sous le comptoir de la vieille buvette, une page de Marcel parle d'un flocon qui « garde le chemin ». Marcel t'a confié son carnet de plans : trois façons de dessiner ta station, et sept pages « Plus tard ». Il a l'air d'en savoir plus qu'il ne le dit.",
 		},
 		M3 = {
 			Title = "La première Lueur",
@@ -1854,12 +1854,12 @@ Strings.Story = deepFreeze({
 		},
 		-- Mission secrète (v2.0) : restaurer les 3 vieux panneaux (2 plaques du parcours, la rouge cachée, ≈ 6 m).
 		MS = {
-			Title = "Les vieux panneaux de Steve",
-			Goal = "Restaure les 3 vieux panneaux de piste de Steve",
+			Title = "Les vieux panneaux de Marcel",
+			Goal = "Restaure les 3 vieux panneaux de piste de Marcel",
 		},
 		-- Boîtes de dialogue de Marcel (2 lignes, passables, au prochain moment calme ; narration §5, missions 1.2 et 1.3).
 		FlakePage = {
-			"Un flocon ? Hum. Ton grand-père dessinait partout.",
+			"Un flocon ? Hum. Je dessinais partout, à l'époque.",
 			"Ne te casse pas la tête avec ça. Tes skieurs ont soif.",
 		},
 		AfterGlow = {
@@ -1886,10 +1886,10 @@ Strings.Story = deepFreeze({
 			M8 = "Ça fait la queue ! Au comptoir, {player} !",
 			M10 = "Tu cours partout ! Embauche donc quelqu'un au guichet.",
 			-- Grand chalet (GRAND_CHALET §2.3, DEC-059) : 20 min sentier ouvert sans découverte (SummitService).
-			Summit = "Steve montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut.",
+			Summit = "Je montais souvent au-dessus de la gare du haut. C'est là-haut, la plus belle vue de la vallée.",
 			-- U1 (DEC-111 n° 8, Services/EarlyMomentService) : Marcel offre le 1er coffre vers 18 min de jeu (texte PROVISOIRE,
 			-- ui-ux et narration à relire).
-			MarcelChest = "Tiens, {player}, un coffre de glace de la remise de Steve. Il est pour toi : voyons ce qu'il cache !",
+			MarcelChest = "Tiens, {player}, un coffre de glace de ma remise. Il est pour toi : voyons ce qu'il cache !",
 			-- 2026-12-13 (tests du 12/12 : motoneige gagnée au coffre « jamais reçue », on ne sait pas la sortir) :
 			-- Controllers/SnowmobileController, {key} = touche « Prendre la motoneige » (Rond / H). Texte PROVISOIRE du
 			-- Lead, ui-ux et narration à relire.
@@ -1898,7 +1898,7 @@ Strings.Story = deepFreeze({
 			-- Utilities/MarcelRules.NextNewStart). Aucune touche nommée ; défilent seules (ligne du bas, UI/SubtitleBar).
 			N1 = "Te voilà ! Avance sur la plaque.", -- DEC-190 (raccourcie)
 			N2 = "Voici tes premiers skieurs !",
-			N3 = "Le vieux café de Steve servait le meilleur chocolat de la vallée !", -- dite au café (QA m-8)
+			N3 = "Mon vieux café servait le meilleur chocolat de la vallée !", -- dite au café (QA m-8)
 			N4 = "Un skieur ! Vite, au guichet !",
 			N5 = "Viens, je te montre !",
 			N6 = "Trente ans sans cette cloche !",
@@ -1912,11 +1912,11 @@ Strings.Story = deepFreeze({
 		},
 		-- Anglais des répliques du nouveau début (même source ; branché quand la langue anglaise le sera).
 		HintEnglish = {
-			N1 = "There you are, {player}! Step on the pad and Steve's slope opens!",
+			N1 = "There you are, {player}! Step on the pad and my old slope opens!",
 			N2 = "The lanterns light up, the shuttle arrives: here are your first skiers!",
-			N3 = "Steve's old café served the best hot chocolate in the valley!",
+			N3 = "My old café served the best hot chocolate in the valley!",
 			N4 = "Whoa! A skier! Quick, to the ticket booth, he wants his pass!",
-			N5 = "Come with me, {player}. I'll show you Steve's station.",
+			N5 = "Come with me, {player}. I'll show you my old station.",
 			N6 = "The T-bar bell… I haven't heard it in thirty years!",
 			N7 = "A refreshment stand, to warm up the skiers on their way down!",
 			N8 = "That green arrow up there brings in even more skiers!",
@@ -1927,52 +1927,52 @@ Strings.Story = deepFreeze({
 		-- Déblocage d'un plan d'Émile (DEC-098, CARNET_PLANS_EMILE §2.2) : une bulle d'une ligne, une fois par profil, au
 		-- prochain moment calme ; écrites pour le déclencheur normal ET le repli sans l'histoire (D13).
 		PlanUnlock = {
-			TwoBanks = "Mille clients ! Steve avait gardé cette page pour ce jour-là.",
-			FirHamlets = "Des maisons dans les sapins, des igloos… Steve pensait aux enfants !",
-			Perched = "Tout le monde là-haut ! Steve disait que la vue valait le voyage.",
-			GrandRue = "Holà ! Une vraie rue de village, comme Steve la dessinait.",
-			VillageSquare = "Une place pour se retrouver ! Steve aimait tant voir les gens ensemble.",
-			Lights = "Ta station la nuit, toute en lumières… Steve en rêvait.",
+			TwoBanks = "Mille clients ! J'avais gardé cette page pour ce jour-là.",
+			FirHamlets = "Des maisons dans les sapins, des igloos… Je pensais aux enfants !",
+			Perched = "Tout le monde là-haut ! La vue vaut le voyage, crois-moi.",
+			GrandRue = "Holà ! Une vraie rue de village, comme je la dessinais.",
+			VillageSquare = "Une place pour se retrouver ! J'aime tant voir les gens ensemble.",
+			Lights = "Ta station la nuit, toute en lumières… J'en rêvais.",
 			WholeValley = "La plus grande page du carnet ! À toi de remplir toute la vallée.",
 		},
 		-- Bulles d'une ligne aux plaques du Réveil (CHAPITRE_01_HERITAGE v2.0 §5 ; CINEMATIQUE_OUVERTURE_V2 §4.2 et §6) :
 		-- une par plaque, au plus une bulle toutes les 20 s, jamais pendant une fenêtre ou une cinématique.
 		TBarOpen = "Trente ans sans cette cloche !", -- OpenTBar, après « La station rouvre »
-		Rental = "La cabane de Steve ! Personne ne repartira sans skis.", -- RentalCabin
+		Rental = "Ma vieille cabane ! Personne ne repartira sans skis.", -- RentalCabin
 		LeaHired = "Léa ! Ta grand-mère serait fière. Hum.", -- HireTickets, après la boîte de Léa
-		CafeCrepes = "Brr ! La vieille buvette de Steve servait le meilleur chocolat de la vallée.", -- plaque CafeCrepes visible
+		CafeCrepes = "Brr ! Ma vieille buvette servait le meilleur chocolat de la vallée.", -- plaque CafeCrepes visible
 		CafeCounter = "La vieille buvette revit ! Attends… il y a quelque chose sous le comptoir.", -- CafeCounter : page « Le flocon »
-		Flag = "Le drapeau de Steve flotte de nouveau… Hum. Un flocon dans l'œil.", -- DecorFlagPole
-		Groomer = "La vieille dameuse de Steve ronronne encore ! Elle va lisser ta piste.", -- GroomerRestart
+		Flag = "Mon vieux drapeau flotte de nouveau… Hum. Un flocon dans l'œil.", -- DecorFlagPole
+		Groomer = "Ma vieille dameuse ronronne encore ! Elle va lisser ta piste.", -- GroomerRestart
 		Facade = "La vieille gare a retrouvé ses couleurs. Comme au premier jour !", -- StationFacade (v2.0)
 		-- Quand on parle à Marcel (chapitre 1, au hasard ; narration §5.1). Conditions par rang : 3 seulement si la
 		-- mission 1.S n'est pas finie ; 6 seulement après le carnet ; 7 seulement si la ruine du refuge se voit.
 		Idle = {
-			"Ton grand-père parlait à sa montagne. Et parfois, j'avais l'impression qu'elle lui répondait.",
+			"Je parle souvent à ma montagne. Et parfois, j'ai l'impression qu'elle me répond.",
 			"Ma lanterne ? Elle est vieille comme moi. Mais elle éclaire encore, c'est l'essentiel.",
-			"Les vieux panneaux de Steve traînent encore quelque part sous la neige…",
+			"Mes vieux panneaux traînent encore quelque part sous la neige…",
 			"J'ai promis de… de garder la station propre, voilà. Hum.",
-			"Le vieux télésiège de Steve ? Il dort. On le réveillera un jour.",
-			"Le carnet de Steve ? Dix façons de dessiner une station. Il n'a jamais su choisir !",
-			"Tout là-haut, sous la neige, il y a le refuge de Steve. Il y montait les nuits de tempête.",
+			"Mon vieux télésiège ? Il dort. On le réveillera un jour.",
+			"Mon carnet ? Dix façons de dessiner une station. Je n'ai jamais su choisir !",
+			"Tout là-haut, sous la neige, il y a mon refuge. J'y montais les nuits de tempête.",
 		},
 		-- Aide des pierres à flocon (CHAPITRE_05 v1.1 §5) : une bulle au plus toutes les 10 min, sans flèche. [1] : pierre
 		-- 1 pas trouvée en 10 min (mission 5.1) ; [2] à [5] : prochaine pierre de la mission 5.2 ([4] = Hint.Summit).
 		StoneHints = {
 			"Mon carnet parle d'une pierre à la lisière de la forêt, à gauche des pistes. Au-dessus du front de neige.",
-			"Les vieux sièges empilés, en bas du télésiège de Steve… Il aimait s'y asseoir.",
+			"Les vieux sièges empilés, en bas de mon télésiège… J'aimais m'y asseoir.",
 			"Près de la gare du haut, à côté du portillon du sentier.",
-			"Steve montait souvent au-dessus de la gare du haut. Il disait que la plus belle vue de la vallée était là-haut.",
+			"Je montais souvent au-dessus de la gare du haut. C'est là-haut, la plus belle vue de la vallée.",
 			"Au-dessus du replat, il y a un vieux jalon tout seul, sur la crête.",
 		},
 	},
 	-- Trouvailles d'Émile (GDD §11.3) : bannière non bloquante.
 	Find = {
-		Title = "Trouvaille de Steve !",
+		Title = "Trouvaille de Marcel !",
 		Money = "Une enveloppe « Pour la station ». Dedans : les économies de ton grand-père.",
 		-- « {souvenir} » : nom du souvenir (Story.Souvenirs), première lettre en minuscule (Strings.StoryFindSouvenir).
 		Souvenir = "Une enveloppe « Pour la station ». Dedans : {souvenir}. Il rejoint ta collection pour le musée.",
-		Help = "Trouvailles de Steve : 1 chance sur 2 de contenir de l'argent ; jamais deux missions de suite sans argent.",
+		Help = "Trouvailles de Marcel : 1 chance sur 2 de contenir de l'argent ; jamais deux missions de suite sans argent.",
 		Place = {
 			Ch01 = {
 				M1 = "Léa l'a trouvée dans le vieux tiroir du guichet.",
@@ -1989,13 +1989,13 @@ Strings.Story = deepFreeze({
 			Ch03 = {
 				M1 = "Elle était coincée dans la gare du haut du vieux télésiège.",
 				M2 = "Elle était dans la boîte en fer, sous le vieux siège.",
-				MS = "Elle était calée au pied de la pierre de Steve.",
+				MS = "Elle était calée au pied de la pierre de Marcel.",
 				MA = "Elle t'attendait dans la cabane de la gare du haut.",
 			},
 			Ch04 = {
 				M1 = "L'inspecteur l'avait glissée dans son carnet rouge.",
 				M2 = "Elle était cachée derrière la plaque du Guide des Neiges.",
-				M3 = "Elle était au fond de la boîte de Steve, sous la demi-page.",
+				M3 = "Elle était au fond de la boîte de Marcel, sous la demi-page.",
 				MA = "Elle t'attendait dans un vieux casier de moniteur.",
 				MB = "Elle était coincée sous le panneau de départ.",
 			},
@@ -2007,7 +2007,7 @@ Strings.Story = deepFreeze({
 				MS = "Elle dépassait de la neige, près de la dernière empreinte.",
 			},
 			Ch06 = {
-				M1 = "Elle était cachée au milieu des lettres de Darmont. Steve, lui, l'avait écrite à la main.",
+				M1 = "Elle était cachée au milieu des lettres de Darmont. Marcel, lui, l'avait écrite à la main.",
 				M2a = "Elle t'attendait sous le paillasson de l'hôtel.",
 				M2b = "Elle était au fond du tiroir-caisse.",
 				M2c = "Elle pendait à une guirlande de la Fête.",
@@ -2028,12 +2028,12 @@ Strings.Story = deepFreeze({
 		PassNo1 = "Le forfait n° 1 de la station, en carton, poinçonné",
 		ChippedMug = "Une tasse ébréchée de la vieille buvette",
 		BrassCompass = "Une boussole en laiton à l'aiguille un peu tordue",
-		StationBadge = "L'écusson cousu de la station de Steve",
+		StationBadge = "L'écusson cousu de la station de Marcel",
 		-- Souvenirs 5 à 16 (CHAPITRES_02_07_RESUME §3).
 		EnamelPlate7 = "Une plaque émaillée « 7 », tombée d'un siège du vieux télésiège",
-		PatrolWhistle = "Le sifflet de chef de piste de Steve",
+		PatrolWhistle = "Le sifflet de chef de piste de Marcel",
 		OldPostcard = "Une carte postale de la station, aux couleurs passées",
-		RedMittens = "Les moufles rouges de Steve, reprisées au fil blanc",
+		RedMittens = "Les moufles rouges de Marcel, reprisées au fil blanc",
 		TablePlan = "Le premier plan de la station, dessiné sur une nappe de la buvette",
 		NightTicket = "Un ticket « Ski de nuit » en carton, jamais utilisé",
 		FirstRaceMedal = "La médaille de la première course de la station",
@@ -2306,7 +2306,7 @@ Strings.Quests = deepFreeze({
 	QJ05 = "Dame une piste cette nuit",
 	QJ06 = "Pose {n} décorations",
 	QJ07 = "Lance le Coup de feu au guichet",
-	QJ08 = "Bois le chocolat de Steve",
+	QJ08 = "Bois le chocolat de Marcel",
 	QJ09 = "Améliore ta dameuse",
 	QJ10 = "Accueille {n} skieurs de nuit",
 	QJ11 = "Loue {n} paires de skis",
@@ -2335,7 +2335,7 @@ Strings.Quests = deepFreeze({
 		QJ05 = "Groom a slope tonight",
 		QJ06 = "Place {n} decorations",
 		QJ07 = "Start the Rush at the counter",
-		QJ08 = "Drink Steve's hot chocolate",
+		QJ08 = "Drink Marcel's hot chocolate",
 		QJ09 = "Upgrade your groomer",
 		QJ10 = "Welcome {n} night skiers",
 		QJ11 = "Rent out {n} pairs of skis",
@@ -2367,13 +2367,13 @@ Strings.Heritage = deepFreeze({
 	Name = {
 		OldStation = "Gare historique",
 		ClosedSign = "Panneau « Station fermée »",
-		Buvette = "Vieille buvette de Steve",
-		Fence = "Clôture de Steve",
-		OldChairlift = "Vieux télésiège de Steve",
+		Buvette = "Vieille buvette de Marcel",
+		Fence = "Clôture de Marcel",
+		OldChairlift = "Vieux télésiège de Marcel",
 		OldSignGreen = "Vieux panneau vert",
 		OldSignBlue = "Vieux panneau bleu",
 		OldSignRed = "Vieux panneau rouge",
-		StationSign = "Portique de Steve", -- Lead, 2026-12-10 (décision du créateur : vestige à retirer) ; à relire par ui-ux
+		StationSign = "Portique de Marcel", -- Lead, 2026-12-10 (décision du créateur : vestige à retirer) ; à relire par ui-ux
 	},
 	Repair = "Réparer",
 	RepairCost = "Réparer : {price}",
@@ -2389,10 +2389,10 @@ Strings.Heritage = deepFreeze({
 	ClearSign = "Dégager le panneau",
 	-- Confirmation avant de dégager (irréversible) : seconde pression de la même touche.
 	ClearConfirm = {
-		Fence = "Dégager la clôture de Steve ? C'est gratuit, mais elle ne reviendra pas.",
+		Fence = "Dégager la clôture de Marcel ? C'est gratuit, mais elle ne reviendra pas.",
 		Buvette = "Dégager la vieille buvette ? Tu ne pourras plus la réparer.",
 		Sign = "Dégager ce vieux panneau ? Il ira rejoindre les pièces du futur musée.",
-		StationSign = "Retirer le portique de Steve ? Ta station portera ton nom.", -- Lead, 2026-12-10 ; ui-ux à relire
+		StationSign = "Retirer le portique de Marcel ? Ta station portera ton nom.", -- Lead, 2026-12-10 ; ui-ux à relire
 	},
 	ConfirmAgain = "{key} encore : confirmer",
 	ConfirmAgainIcon = "encore : confirmer", -- après l'icône du bouton (manette)
@@ -2400,19 +2400,19 @@ Strings.Heritage = deepFreeze({
 	ConfirmCancel = "{key} : annuler",
 	-- Aperçu d'une pose qui chevauche un vestige dégageable (dégagé à la même pression, 0 €).
 	WillClear = {
-		Fence = "La clôture de Steve sera dégagée",
+		Fence = "La clôture de Marcel sera dégagée",
 		Buvette = "La vieille buvette sera dégagée : tu ne pourras plus la réparer",
 		OldSignGreen = "Le vieux panneau vert sera dégagé",
 		OldSignBlue = "Le vieux panneau bleu sera dégagé",
 		OldSignRed = "Le vieux panneau rouge sera dégagé",
-		StationSign = "Le portique de Steve sera retiré", -- Lead, 2026-12-10 ; ui-ux à relire
-		Default = "Un vestige de Steve sera dégagé",
+		StationSign = "Le portique de Marcel sera retiré", -- Lead, 2026-12-10 ; ui-ux à relire
+		Default = "Un vieil objet de Marcel sera dégagé",
 	},
 	-- Vestige pas encore actionnable au chapitre en cours.
 	Locked = {
 		OldChairlift = "Il dort sous la rouille. Pour le chapitre 2, pose un télésiège neuf (Triangle, onglet Bâtir).",
 	},
-	NotClearable = "Ce vestige de Steve ne se dégage pas.",
+	NotClearable = "Ce vieil objet de Marcel ne se dégage pas.",
 	-- Après coup (état du vestige changé par le serveur).
 	Repaired = "La vieille buvette est réparée : c'est ton café !",
 	Cleared = "Dégagé : {name}",
@@ -2513,7 +2513,7 @@ Strings.Refonte = table.freeze({
 		-- Lot U0-B (P5) : démolitions trop rapprochées, refusées par le seau local de GuidedBuildController.
 		DemolishWait = "Patiente un instant avant de démolir une autre piste.",
 		Colors = "Couleurs",
-		DecorRefund = "Steve a rangé {n} décorations (remboursées)",
+		DecorRefund = "Marcel a rangé {n} décorations (remboursées)",
 		Close = "Fermer",
 		Back = "Retour",
 		Free = "gratuit",
@@ -2533,7 +2533,7 @@ Strings.Refonte = table.freeze({
 			Stars5 = "★★★★★",
 			Open = "Station ouverte",
 			Alpha = "Prochaine mise à jour",
-			Notebook = "Carnet de Steve",
+			Notebook = "Carnet de Marcel",
 		}),
 		-- Familles d'emplacements (carte « Bientôt » d'un lot à venir, fiche courte).
 		Families = table.freeze({
@@ -2573,7 +2573,7 @@ Strings.Refonte = table.freeze({
 		Arrivals = "{perMinute} skieurs/min",
 		Left = "Trop d'attente !",
 		Milestone = "{amount} gagnés !",
-		FreeBuild = "Le carnet de Steve est à toi !",
+		FreeBuild = "Le carnet de Marcel est à toi !",
 		NewPads = "Nouveau bouton !",
 		StockFree = "Gratuit ×{n}", -- seulement si n ≥ 1 (jamais « ×0 », retour du 2026-12-07)
 		-- Boost épuisé : quand il revient (cadeau du jour qui le contient). Une ligne de 120 px sous la tuile.
@@ -2695,13 +2695,13 @@ Strings.Refonte = table.freeze({
 			SecondCounter = "2e guichet",
 			RentalLevel2 = "Agrandir la location",
 			Welcome8 = "Site de la station",
-			Garage = "Garage de Steve",
+			Garage = "Garage de Marcel",
 			Welcome9 = "Navette de la gare",
 			PayTerminal = "Terminal de paiement",
 			GroomerRestart = "Dameuse en route",
 			TBar8 = "Remplacer le câble", -- grande réparation 2/3
 			Welcome10 = "Hôtels partenaires",
-			Notebook = "Carnet de Steve",
+			Notebook = "Carnet de Marcel",
 			DecorFir = "Sapin",
 			DecorBench = "Banc",
 			DecorBunting = "Fanions",
@@ -2822,12 +2822,12 @@ Strings.Refonte = table.freeze({
 		-- DEC-147 (CALENDRIER_SEMAINES v3.0 ; UI/DailyGiftRules, UI/DailyGift) : famille « Héritage de Steve ». Nom d'un
 		-- objet : « Skis de Steve · Épique » (Item : objet + nom de rareté de Strings.Rarity.Names) ; monument sans rareté.
 		Legacy = {
-			Title = "Héritage de Steve",
+			Title = "Trésors de Marcel",
 			Objects = {
-				SteveSkis = "Skis de Steve",
+				SteveSkis = "Skis de Marcel",
 				SteveTrail = "Traînée de poudreuse",
-				SteveDog = "Chien de Steve",
-				SteveEggCabin = "Cabine-œuf de Steve",
+				SteveDog = "Chien de Marcel",
+				SteveEggCabin = "Cabine-œuf de Marcel",
 			},
 			Item = "{object} · {rarity}",
 			Tomorrow = "Demain : {name}", -- prochain cosmétique au prochain cadeau
@@ -2856,7 +2856,7 @@ Strings.Refonte = table.freeze({
 		-- « Une amélioration à faire » (U1 lot 3, DEC-111 point 18 ; UI/NextActionLine, relu par ui-ux le 2026-12-09).
 		Next = table.freeze({
 			Lead = "Une amélioration à faire :",
-			Repair = "serrer le dernier boulon du téléski de Steve",
+			Repair = "serrer le dernier boulon du téléski de Marcel",
 			Pad = "{name} ({price})",
 			PadFree = "{name} (offert)",
 			Hire = "embaucher {name}, {post} ({price})",
@@ -2866,7 +2866,7 @@ Strings.Refonte = table.freeze({
 		}),
 		NextEnglish = table.freeze({ -- traduction future (non affichée)
 			Lead = "Something to improve:",
-			Repair = "tighten the last bolt of Steve's T-bar",
+			Repair = "tighten the last bolt of Marcel's T-bar",
 			Pad = "{name} ({price})",
 			PadFree = "{name} (free)",
 			Hire = "hire {name}, {post} ({price})",
@@ -2970,7 +2970,7 @@ Strings.Refonte = table.freeze({
 			Errors = table.freeze({
 				NotLoaded = "Ta station se charge encore, patiente un instant.",
 				NotOwner = "« Tout acheter » marche dans ta propre vallée.",
-				Phase = "« Tout acheter » s'ouvre avec le carnet de Steve.",
+				Phase = "« Tout acheter » s'ouvre avec le carnet de Marcel.",
 				Busy = "Attends la fin de la scène pour tout acheter.",
 				Maintenance = "La station est en maintenance : réessaie dans un instant.",
 				Funds = "Pas assez d'argent : la moins chère coûte {price}.",
@@ -2990,12 +2990,12 @@ Strings.Refonte = table.freeze({
 		LockedShare = "{owned} / {need} achats", -- DEC-187 (Q3) : palier suivant ouvert à 80 % des achats
 		Kinds = table.freeze({
 			WelcomeSign = "Faire venir du monde",
-			TBar = "Téléski de Steve",
-			Counter = "Guichet de Steve",
+			TBar = "Téléski de Marcel",
+			Counter = "Guichet de Marcel",
 			Rental = "Location",
-			Cafe = "Buvette de Steve",
+			Cafe = "Buvette de Marcel",
 			SmallSpots = "Petits endroits",
-			Chair = "Télésiège de Steve",
+			Chair = "Télésiège de Marcel",
 			Groomer = "Ta dameuse", -- DEC-085 : panneau du garage (pastilles attachées au joueur, sans niveau)
 		}),
 		Lines = table.freeze({
@@ -3043,7 +3043,7 @@ Strings.Refonte = table.freeze({
 		}),
 	}),
 	Tree = table.freeze({
-		Title = "Savoir-faire de Steve",
+		Title = "Savoir-faire de Marcel",
 		Tabs = table.freeze({ Tree = "Arbre", Crew = "Équipe", Board = "Station" }), -- « Station » : retour du créateur (2026-12-07)
 		Branches = table.freeze({
 			ACC = "Accueil",
@@ -3146,7 +3146,7 @@ Strings.Refonte = table.freeze({
 			ACC_12 = "un bus jaune qui dessert la station",
 			ACC_13 = "une 2e rangée de barrières dans la file",
 			ACC_14 = "un banc avec des braises",
-			ACC_SB = "le vieux car rouge de Steve et la cloche du guichet",
+			ACC_SB = "le vieux car rouge de Marcel et la cloche du guichet",
 			REM_01 = "des perches repeintes",
 			REM_02 = "un haut-parleur au départ",
 			REM_03 = "un pisteur qui aide au départ",
@@ -3155,7 +3155,7 @@ Strings.Refonte = table.freeze({
 			REM_06 = "un moteur révisé à la gare",
 			REM_SA = "un panneau des attentes au départ",
 			REM_07 = "un technicien sur un pylône",
-			REM_08 = "les plans de Steve affichés",
+			REM_08 = "les plans de Marcel affichés",
 			REM_09 = "un écran lumineux dans la cabane",
 			REM_10 = "des coussins rouges",
 			REM_11 = "des caisses de pièces au pied du pylône",
@@ -3176,9 +3176,9 @@ Strings.Refonte = table.freeze({
 			SER_10 = "un banc chauffant sur la terrasse",
 			SER_11 = "un tampon « Remise » sur les factures",
 			SER_12 = "des lanternes le long de la luge, la nuit",
-			SER_13 = "le carnet de Steve sur le comptoir",
+			SER_13 = "le carnet de Marcel sur le comptoir",
 			SER_14 = "des palettes de caisses",
-			SER_SB = "un serveur de Steve avec son plateau",
+			SER_SB = "un serveur de Marcel avec son plateau",
 			PIS_01 = "des jalons orange le long de la piste",
 			PIS_02 = "une piste qui brille un peu plus",
 			PIS_03 = "un gyrophare sur la dameuse",
@@ -3234,7 +3234,7 @@ Strings.Refonte = table.freeze({
 			Rest = "REPOS {time}",
 			RingBell = "Sonner la cloche",
 			PullLever = "Tirer le levier",
-			BellSent = "Le car de Steve est en route : arrivée dans {seconds} s !",
+			BellSent = "Le car de Marcel est en route : arrivée dans {seconds} s !",
 			LeverPulled = "Heure de pointe ! Toutes les remontées +20 % pendant {seconds} s.",
 			MarcelPulled = "Marcel a tiré le levier : Heure de pointe ({seconds} s) !",
 			RushOver = "Fin de l'Heure de pointe : le levier remonte.",
@@ -3249,7 +3249,7 @@ Strings.Refonte = table.freeze({
 				Locked = "Pas encore débloqué : achète d'abord le game changer dans l'Arbre.",
 				Unavailable = "Impossible pour l'instant : la station doit être ouverte.",
 				Full = "Trop de monde arrive déjà : réessaie dans un instant.",
-				BellBusy = "Le car de Steve est déjà en route.",
+				BellBusy = "Le car de Marcel est déjà en route.",
 				LeverBusy = "L'Heure de pointe est déjà lancée.",
 				BellNotReady = "La cloche se recharge : encore {time}.",
 				LeverNotReady = "Le levier remonte : encore {time}.",
@@ -3258,11 +3258,11 @@ Strings.Refonte = table.freeze({
 		}),
 		-- Petites cartes d'arrivée par groupes (ProgressEvent « Group », `vehicle`).
 		Groups = table.freeze({
-			EmileBus = "Le car de Steve arrive : {count} skieurs !",
+			EmileBus = "Le car de Marcel arrive : {count} skieurs !",
 			WeekendBus = "Un car arrive : {count} skieurs !",
 			ClubShuttle = "La navette du ski-club dépose {count} skieurs.",
 			TrainShuttle = "Le bus de la gare dépose {count} skieurs.",
-			EmileBusTitle = "Car de Steve",
+			EmileBusTitle = "Car de Marcel",
 			WeekendBusTitle = "Car du week-end",
 			ShuttleTitle = "Navette",
 			-- U1 (DEC-110 n° 6, ProgressEvent « ShuttleWow ») : la grande navette, une fois par profil (texte PROVISOIRE).
@@ -3290,7 +3290,7 @@ Strings.Refonte = table.freeze({
 			ACC_13 = { "Deuxième file", "Encaissement du guichet +3 %" },
 			ACC_14 = { "Banc chauffé", "Patience au guichet +5 s" },
 			ACC_SB = {
-				"Le car de Steve",
+				"Le car de Marcel",
 				"La cloche du guichet fait venir 30 skieurs d'un coup (recharge 8 min) ; plus personne ne quitte la file",
 			},
 			REM_01 = { "Perches bien réglées", "Capacité des remontées +1 %" },
@@ -3304,12 +3304,12 @@ Strings.Refonte = table.freeze({
 				"Une file 2 fois plus longue envoie ses skieurs vers la remontée la moins chargée",
 			},
 			REM_07 = { "Câbles contrôlés", "Capacité des remontées +1 %" },
-			REM_08 = { "Plans de Steve", "Pastilles des remontées −4 %" },
+			REM_08 = { "Plans de Marcel", "Pastilles des remontées −4 %" },
 			REM_09 = { "Commande électronique", "Capacité des remontées +2 %" },
 			REM_10 = { "Sièges rembourrés", "Satisfaction +1" },
 			REM_11 = { "Achats en gros", "Pastilles des remontées −4 %" },
 			REM_12 = { "Équipe de maintenance", "Capacité +2 % et pannes réparées 2 fois plus vite" },
-			REM_13 = { "Gare chauffée de Steve", "Patience dans les files +10 s" },
+			REM_13 = { "Gare chauffée de Marcel", "Patience dans les files +10 s" },
 			REM_14 = { "Pièces d'avance", "Pastilles des remontées −4 %" },
 			REM_SB = {
 				"Heure de pointe",
@@ -3328,7 +3328,7 @@ Strings.Refonte = table.freeze({
 			SER_10 = { "Banc chauffant", "Part de la buvette +1 point" },
 			SER_11 = { "Remises fournisseurs", "Pastilles des services −5 %" },
 			SER_12 = { "Luge du soir", "Prix des petits endroits +3 %" },
-			SER_13 = { "Recettes de Steve", "Part des petits endroits +2 points" },
+			SER_13 = { "Recettes de Marcel", "Part des petits endroits +2 points" },
 			SER_14 = { "Achats groupés", "Pastilles des services −5 %" },
 			SER_SB = {
 				"Service en terrasse",
@@ -3355,7 +3355,7 @@ Strings.Refonte = table.freeze({
 			EQU_03 = { "Pause chocolat", "Vitesse +3 %" },
 			EQU_04 = { "Badge du personnel", "Patience à tous les postes +5 s" },
 			EQU_05 = { "Rotation des postes", "Vitesse +2 %" },
-			EQU_06 = { "Uniformes de Steve", "Satisfaction +1" },
+			EQU_06 = { "Uniformes de Marcel", "Satisfaction +1" },
 			EQU_SA = {
 				"Encaisser à deux",
 				"Quand le joueur sert à côté d'un employé, l'employé va +25 % plus vite",
@@ -3401,7 +3401,7 @@ Strings.Refonte = table.freeze({
 			REP_10 = { "Réponses aux avis", "Réputation +4 %" },
 			REP_11 = { "Station photogénique", "Beauté +5 %" },
 			REP_12 = { "Label « Station familiale »", "+2 % d'arrivées" },
-			REP_13 = { "Vitrine de Steve", "Beauté +5 %" },
+			REP_13 = { "Vitrine de Marcel", "Beauté +5 %" },
 			REP_14 = { "Critiques élogieuses", "Réputation +4 %" },
 			REP_SB = { "Ambassadeurs", "Chaque nouvelle étoile amène +10 % d'arrivées pendant 10 min" },
 			VIL_01 = { "Chambres chez l'habitant", "Arrivées du village +3 %" },
@@ -3447,7 +3447,7 @@ Strings.Spots = table.freeze({
 	Here = "Ici",
 	Spot = "Emplacement {n}",
 	Free = "gratuit",
-	Tidied = "Steve a rangé {count} décorations (remboursées)",
+	Tidied = "Marcel a rangé {count} décorations (remboursées)",
 	Built = "Construit !",
 	Moved = "Déplacé !",
 })
@@ -3510,7 +3510,7 @@ local SUMMIT_PERKS: { [string]: string } =
 	table.freeze({ Ground = "Spawn", Terrace = "Spyglass", Lounge = "Party", Glass = "Complete", Suite = "Vip" })
 Strings.Summit = deepFreeze({
 	-- Après la cinématique de découverte (SummitController, 4 s), puis une ligne dans le journal.
-	Discovered = "Le replat de Steve : ton grand chalet peut naître ici.",
+	Discovered = "Le replat de Marcel : ton grand chalet peut naître ici.",
 	Format = "{name} · {perk}",
 	Title = "Grand chalet",
 	Tab = "Chalet", -- onglet de Ma station (visible seulement après la découverte : secret, D9)
@@ -3608,7 +3608,7 @@ Strings.Summit = deepFreeze({
 		Travel = {
 			Busy = "Un instant : réessaie dans quelques secondes.",
 			NotOwner = "Le chalet se rejoint depuis ta propre vallée.",
-			Locked = "Trouve d'abord le replat de Steve.",
+			Locked = "Trouve d'abord le replat de Marcel.",
 		},
 		Party = {
 			Locked = "Construis d'abord le salon.",
@@ -4092,7 +4092,7 @@ Strings.V1 = deepFreeze({
 	-- Nuit d'hôtel payée à l'aube (ProgressEvent « HotelNight », UI/V1Ui) et choix d'apparition (UI/VillageView).
 	HotelNight = "Hôtel : +{amount}",
 	-- Chocolat chaud d'Émile (ProgressEvent « Chocolate », attribut ChocolateReady ; boost Vitesse x2 de 5 min).
-	Chocolate = "Steve : « Tiens, un chocolat chaud ! Ça donne des jambes. » Vitesse ×2 pendant 5 minutes.",
+	Chocolate = "Marcel : « Tiens, un chocolat chaud ! Ça donne des jambes. » Vitesse ×2 pendant 5 minutes.",
 	ChocolateWaiting = "Un chocolat chaud t'attend à la cabane dans les arbres (Vitesse ×2, gratuit, une fois par jour).",
 	-- Coffre de la cabane (ActionResult « DecorStore » / « DecorRestore », attribut ChestContents ; UI/V1Ui, UI/VillageView).
 	Chest = {
@@ -4123,7 +4123,7 @@ Strings.V1 = deepFreeze({
 	-- Autre nombre de flocons (« GuideFlakes<n> » sans texte propre).
 	NeedGuideFlakes = "Pas encore : obtiens {n} flocons du Guide des Neiges pour débloquer cette plaque.",
 	Needs = {
-		NeedsChairlift = "Pas encore : répare d'abord le télésiège de Steve.",
+		NeedsChairlift = "Pas encore : répare d'abord le télésiège de Marcel.",
 		NeedsSchoolOpen = "Pas encore : ouvre d'abord ton école de ski.",
 		-- Lot V1-G (DEC-067 point 2) : l'hôtel demande 3 flocons du Guide des Neiges (meilleur niveau atteint).
 		NeedsGuideFlakes3 = "Pas encore : obtiens 3 flocons du Guide des Neiges pour débloquer l'hôtel.",
@@ -4394,7 +4394,7 @@ Strings.Carnet = deepFreeze({
 		MultPop = "+{pct}",
 	},
 	-- Pression sur « Construire » verrouillé (avant le carnet d'Émile) : jamais bloquer sans dire quoi faire (DEC-018).
-	BuildLocked = "Construire s'ouvre avec le carnet de Steve : achète d'abord les boutons au sol.",
+	BuildLocked = "Construire s'ouvre avec le carnet de Marcel : achète d'abord les boutons au sol.",
 })
 
 -- Chalets 2 et 3 (DEC-092 ; relecture QA M2 et M3 du 2026-12-09) : noms courts des plaques (20 caractères au plus,
@@ -4663,7 +4663,7 @@ Strings.Collection = deepFreeze({
 		LtdNoelSleigh = "Traîneau de la nuit de Noël",
 		LtdCarnivalFloat = "Char du carnaval",
 		-- Objets secrets (3) ; la clé ouvre la « Salle de glace » (DEC-097 point 25)
-		SecretLantern = "Lanterne de Steve",
+		SecretLantern = "Lanterne de Marcel",
 		SecretSnowGlobe = "Boule à neige de la vallée",
 		SecretIceKey = "Clé de glace",
 		-- Objets v7 (COFFRES_V7 §1, rapport QA du 2026-12-09, E : 33 objets sans nom affiché). 40 caractères au plus.
@@ -4738,7 +4738,7 @@ Strings.Collection = deepFreeze({
 	Retired = {
 		PinFlake = "Pin's flocon",
 		PinChamois = "Pin's chamois",
-		PinChairlift = "Pin's du télésiège de Steve",
+		PinChairlift = "Pin's du télésiège de Marcel",
 		PinEdelweiss = "Pin's edelweiss",
 		BeaniePompom = "Bonnet à pompon",
 		BeanieNordic = "Bonnet à flocons",
@@ -5091,7 +5091,7 @@ Strings.Joy = deepFreeze({
 		"lanternes dorées",
 		"enseigne dorée",
 		"sapin illuminé",
-		"couronne de Steve",
+		"couronne de Marcel",
 	},
 	GrandTitle = "{line} · grand palier {n}",
 	GrandText = "Nouveau décor : {decor}",
@@ -5204,7 +5204,7 @@ Strings.BuildMenu = deepFreeze({
 	-- Conditions des plans fermés (clé `condition` de Config/StationModels, contrat provisoire §6.1 de la spec)
 	Unlock = {
 		Start = "Dès le début",
-		Notebook = "le carnet de Steve",
+		Notebook = "le carnet de Marcel",
 		Clients1000 = "le 1 000e client",
 		Tier3 = "le palier 3 de renommée",
 		Tier4 = "le palier 4 de renommée",
@@ -5390,10 +5390,10 @@ Strings.Models = deepFreeze({
 		},
 	},
 	Locked = { Later = "Plus tard" },
-	Unlocked = "Nouveau plan de Steve : {plan}",
+	Unlocked = "Nouveau plan de Marcel : {plan}",
 	-- Page « Nouveau plan d'Émile » (UI/PlanUnlockPage, docs/ui/CONSTRUIRE_MODELES.md §2.6) : titre sur le cuir (22
 	-- caractères au plus) et bouton qui ouvre Modèles sur l'aperçu du plan (manette : Triangle, clavier : B).
-	PageTitle = "Nouveau plan de Steve",
+	PageTitle = "Nouveau plan de Marcel",
 	See = "Voir",
 })
 
@@ -5405,7 +5405,7 @@ Strings.Quarter = deepFreeze({
 	[7] = { Name = "Les Balcons", Opened = "Les Balcons s'éveillent : +{pct} % de visiteurs !" },
 	[8] = { Name = "Les Myrtilles", Opened = "Les Myrtilles s'éveillent : +{pct} % de visiteurs !" },
 	[9] = { Name = "Le Quartier du train", Opened = "Le Quartier du train s'éveille : +{pct} % de visiteurs !" },
-	[10] = { Name = "Le Pré de Steve", Opened = "Le Pré de Steve s'éveille : +{pct} % de visiteurs !" },
+	[10] = { Name = "Le Pré de Marcel", Opened = "Le Pré de Marcel s'éveille : +{pct} % de visiteurs !" },
 })
 
 -- Barre d'objets équipables (demande du créateur, 2026-12-09 : « déséquiper le ski » ; Config/Equipment, UI/EquipBar,
@@ -5415,7 +5415,7 @@ Strings.Quarter = deepFreeze({
 Strings.Equip = deepFreeze({
 	Items = {
 		Hand = { Name = "Mains libres", Equip = "Mains libres", Unequip = "Mains libres" },
-		Skis = { Name = "Skis de Steve", Equip = "Chausser", Unequip = "Déchausser" },
+		Skis = { Name = "Skis de Marcel", Equip = "Chausser", Unequip = "Déchausser" },
 	},
 	Worn = "Skis chaussés",
 	Removed = "Skis déchaussés : tu marches",
@@ -5423,7 +5423,7 @@ Strings.Equip = deepFreeze({
 	English = { -- traduction future (non affichée)
 		Items = {
 			Hand = { Name = "Free hands", Equip = "Free hands", Unequip = "Free hands" },
-			Skis = { Name = "Steve's skis", Equip = "Put on", Unequip = "Take off" },
+			Skis = { Name = "Marcel's skis", Equip = "Put on", Unequip = "Take off" },
 		},
 		Worn = "Skis on",
 		Removed = "Skis off: you're walking",
@@ -5483,13 +5483,13 @@ Strings.HeritageBolt = deepFreeze({
 	Done = "Serré !",
 	Marker = "Le dernier boulon",
 	-- DEC-145 : bandeau « prochain » du guidage (nouveau début, après le café).
-	Next = "Répare le téléski de Steve",
+	Next = "Répare le téléski de Marcel",
 	English = { -- traduction future (non affichée)
 		Hold = "Hold to repair",
 		Tap = "Press to repair",
 		Done = "Tight!",
 		Marker = "The last bolt",
-		Next = "Repair Steve's T-bar",
+		Next = "Repair Marcel's T-bar",
 	},
 })
 
@@ -5554,7 +5554,7 @@ Strings.MenusV2 = deepFreeze({
 	},
 	Journal = {
 		Title = "Quêtes",
-		LetterTitle = "La lettre de Steve",
+		LetterTitle = "La lettre de Marcel",
 		Stamps = {
 			Open = "EN COURS",
 			Done = "RÉUSSIE",
@@ -5620,7 +5620,7 @@ Strings.MenusV2 = deepFreeze({
 		},
 		Journal = {
 			Title = "Quests",
-			LetterTitle = "Steve's letter",
+			LetterTitle = "Marcel's letter",
 			Stamps = { Open = "IN PROGRESS", Done = "DONE", Locked = "COMING" },
 		},
 		Map = {
@@ -5740,7 +5740,7 @@ Strings.RobuxShop = deepFreeze({
 -- RELIRE par narrative-designer (voix de Steve, NARRATIVE_BIBLE).
 Strings.PackCelebration = deepFreeze({
 	Title = "Bienvenue, pionnier !",
-	Speaker = "Steve",
+	Speaker = "Marcel",
 	Line = "Merci ! Avec toi, ma vieille vallée revit.",
 	Snowmobile = "Ta motoneige Pionnier est arrivée !",
 	Items = { "Recette versée sur ton solde", "Clients ×2 pendant 30 min de jeu", "Enseigne dorée et 3 thermos" },
@@ -5748,7 +5748,7 @@ Strings.PackCelebration = deepFreeze({
 	Skip = "Passer",
 	English = {
 		Title = "Welcome, pioneer!",
-		Speaker = "Steve",
+		Speaker = "Marcel",
 		Line = "Thank you! With you, my old valley lives again.",
 		Snowmobile = "Your Pioneer snowmobile has arrived!",
 		Items = { "Takings added to your balance", "Customers ×2 for 30 min of play", "Golden sign and 3 thermoses" },
@@ -5857,17 +5857,17 @@ Strings.Boot = deepFreeze({
 		T01 = "Un bouton au sol qui s'allume ? Tu as assez d'argent pour l'acheter.",
 		T02 = "Perdu ? Suis les traces de pas dans la neige : elles mènent à ta prochaine étape.",
 		T03 = "Avance sans t'arrêter : au bout d'un instant, ton personnage se met à courir.",
-		T04 = "Carnet de Steve : « Un joli guichet rend les skieurs généreux. » Décore l'accueil !",
+		T04 = "Carnet de Marcel : « Un joli guichet rend les skieurs généreux. » Décore l'accueil !",
 		T05 = "Trop de monde au téléski ? Améliore-le : il montera plus de skieurs à la fois.",
 		T06 = "Tes skieurs paient même quand tu n'es pas là. Reviens chercher tes gains !",
 		T07 = "Embauche quelqu'un au guichet : il encaisse les clients pendant que tu construis.",
 		T08 = "Chaque étoile de réputation attire plus de skieurs. Garde-les de bonne humeur !",
-		T09 = "Carnet de Steve : « Piste bien damée, skieurs ravis. » Pense à la dameuse !",
+		T09 = "Carnet de Marcel : « Piste bien damée, skieurs ravis. » Pense à la dameuse !",
 		T10 = "Chaque niveau te donne un flocon ❄ à dépenser dans l'arbre de compétences.",
 		T11 = "Le cadeau du jour grandit à chaque jour d'affilée. Le 7e jour est le plus beau !",
 		T12 = "Les quêtes du jour changent chaque jour : fais-les pour gagner des récompenses.",
 		-- Secrets à trouver
-		S01 = "Steve a laissé des souvenirs près du départ. Approche-toi de ce qui semble étrange…",
+		S01 = "Marcel a laissé des souvenirs près du départ. Approche-toi de ce qui semble étrange…",
 		S02 = "Un bonhomme de neige tout frais près du départ… Mais qui a bien pu le faire ?",
 		S03 = "Un calendrier s'est arrêté sur un jour précis. Pourquoi celui-là ?",
 		S04 = "Une inscription est gravée au couteau sur un vieux pylône. Sauras-tu la trouver ?",
@@ -5931,16 +5931,16 @@ Strings.Boot = deepFreeze({
 			T01 = "A floor button lighting up? You have enough money to buy it.",
 			T02 = "Lost? Follow the footprints in the snow: they lead to your next step.",
 			T03 = "Keep moving: after a moment, your character starts to run.",
-			T04 = 'Steve\'s notebook: "A pretty ticket booth makes skiers generous." Decorate it!',
+			T04 = 'Marcel\'s notebook: "A pretty ticket booth makes skiers generous." Decorate it!',
 			T05 = "Too many people at the T-bar? Upgrade it to carry more skiers at once.",
 			T06 = "Your skiers keep paying while you're away. Come back for your earnings!",
 			T07 = "Hire someone at the ticket booth: they serve guests while you build.",
 			T08 = "Every reputation star brings more skiers. Keep them happy!",
-			T09 = 'Steve\'s notebook: "Well-groomed slope, happy skiers." Use the groomer!',
+			T09 = 'Marcel\'s notebook: "Well-groomed slope, happy skiers." Use the groomer!',
 			T10 = "Each level gives you a snowflake ❄ to spend in the skill tree.",
 			T11 = "The daily gift grows every day in a row. Day 7 is the best one!",
 			T12 = "Daily quests change every day: complete them to earn rewards.",
-			S01 = "Steve left some memories near the start. Take a look at anything strange…",
+			S01 = "Marcel left some memories near the start. Take a look at anything strange…",
 			S02 = "A freshly made snowman near the start… But who could have built it?",
 			S03 = "A calendar stopped on one particular day. Why that one?",
 			S04 = "Words are carved with a knife on an old pylon. Can you find them?",
@@ -6399,13 +6399,13 @@ Strings.Evening = deepFreeze({
 
 Strings.NotebookParty = deepFreeze({
 	Note = "Fête ×2 offerte à l'ouverture du carnet", -- ligne du cadeau du jour (avant l'achat du carnet)
-	Waiting = "Ta Fête ×2 t'attend : elle démarrera quand tu ouvriras le carnet de Steve.",
+	Waiting = "Ta Fête ×2 t'attend : elle démarrera quand tu ouvriras le carnet de Marcel.",
 	Started = "Fête ×2 offerte ! Tes clients dépensent ×2 pendant {time}.",
 	Stored = "Ta Fête ×2 offerte est rangée dans ta réserve (Boutique, Cadeau du jour).",
 	Lost = "Réserve pleine : la Fête offerte n'a pas pu être ajoutée.",
 	English = {
 		Note = "Party ×2 given when you open the notebook",
-		Waiting = "Your Party ×2 is waiting: it starts when you open Steve's notebook.",
+		Waiting = "Your Party ×2 is waiting: it starts when you open Marcel's notebook.",
 		Started = "Party ×2 given! Your customers spend ×2 for {time}.",
 		Stored = "Your free Party ×2 is in your stock (Shop, Daily gift).",
 		Lost = "Stock full: the free Party could not be added.",
@@ -6568,12 +6568,12 @@ Strings.Potions = deepFreeze({
 Strings.Objectives = deepFreeze({
 	HireFirst = "Prends du renfort : embauche ta 1re employée",
 	Marcel = {
-		HireFirst = "Même Steve ne tenait pas la station tout seul !",
+		HireFirst = "Même moi, je ne tenais pas ça tout seul !",
 	},
 	English = { -- traduction future (non affichée)
 		HireFirst = "Get some help: hire your first employee",
 		Marcel = {
-			HireFirst = "Even Steve didn't run the station all alone!",
+			HireFirst = "Even I couldn't run the station all alone!",
 		},
 	},
 })

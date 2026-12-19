@@ -85,7 +85,7 @@ return {
 		},
 		{
 			tier = 10,
-			name = "Le Pré de Steve",
+			name = "Le Pré de Marcel",
 			layout = "row",
 			houses = {
 				{ "Q10_1", -119.5, -385.7, 0, "Q10_B" },

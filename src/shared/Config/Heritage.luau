@@ -119,7 +119,7 @@ local Heritage: HeritageConfig = deepFreeze({
 		-- bâtiments ; même emprise que le café (elle DEVIENT le café niv. 1 à cette place).
 		Buvette = {
 			id = "Buvette",
-			displayName = "Vieille buvette de Steve",
+			displayName = "Vieille buvette de Marcel",
 			role = "Buvette",
 			x = 60,
 			z = -70,
@@ -133,7 +133,7 @@ local Heritage: HeritageConfig = deepFreeze({
 		-- Vieille clôture : décor, dans la zone des bâtiments (loin du Spawn et de l'arrivée de la piste conseillée).
 		Fence = {
 			id = "Fence",
-			displayName = "Clôture de Steve",
+			displayName = "Clôture de Marcel",
 			role = "Fence",
 			x = -60,
 			z = -20,
@@ -151,7 +151,7 @@ local Heritage: HeritageConfig = deepFreeze({
 		-- retiré, le panneau d'accueil affiche « Bienvenue dans la station de <nom du joueur> ».
 		StationSign = {
 			id = "StationSign",
-			displayName = "Portique de Steve",
+			displayName = "Portique de Marcel",
 			role = "Gateway",
 			x = -20,
 			z = -83.6,
@@ -168,7 +168,7 @@ local Heritage: HeritageConfig = deepFreeze({
 		-- réparées aux chapitres 2 et 3, DEC-049). Ligne aérienne : les pistes passent dessous.
 		OldChairlift = {
 			id = "OldChairlift",
-			displayName = "Vieux télésiège de Steve",
+			displayName = "Vieux télésiège de Marcel",
 			role = "Chairlift",
 			x = -125,
 			z = 140,

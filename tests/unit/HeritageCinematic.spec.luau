@@ -26,9 +26,9 @@ local Equal, Near, True, Nil = TestKit.Equal, TestKit.Near, TestKit.True, TestKi
 
 local CLOCK: Rules.ClockConfig = { ResyncSeconds = 0.25, StallSeconds = 0.3, MaxStep = 0.5 }
 
--- Textes approuvés par le créateur (2026-12-09), mot pour mot.
+-- Textes approuvés par le créateur (2026-12-09) ; « Steve » devenu « Marcel » à sa demande (2026-12-19, DEC-193).
 local APPROVED_FR = {
-	Sub1 = "Il y a 30 ans, Steve faisait vivre cette station.",
+	Sub1 = "Il y a 30 ans, Marcel faisait vivre cette station.",
 	Sub2 = "Puis, hiver après hiver, les skieurs ne sont plus venus.",
 	Sub3 = "Un soir, il a tout arrêté.",
 	Sub4 = "Aujourd'hui, c'est à toi de la faire revivre.",

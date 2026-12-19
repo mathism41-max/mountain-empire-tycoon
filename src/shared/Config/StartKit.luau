@@ -66,7 +66,7 @@ return table.freeze({
 	BirdArc = 7, -- studs : hauteur de l'arc du vol au-dessus du plus haut des deux points
 	BirdWakeRadius = 220, -- studs : au-delà, l'oiseau n'est plus animé (économie)
 	-- Nom écrit sur l'enseigne (DEC-050 : aucun texte modélisé).
-	SignText = "STATION DE STEVE",
+	SignText = "STATION DE MARCEL",
 	-- Décision du créateur (2026-12-10) : le portique est un vestige à retirer (Config/Heritage.Specs.StationSign) ;
 	-- retiré, le panneau d'accueil (CounterService) affiche ce texte, « {name} » = DisplayName du joueur
 	-- (StartKitRules.WelcomeText). Retour à la ligne : 2 lignes lisibles sur la planche. Texte à reprendre dans
@@ -82,7 +82,7 @@ return table.freeze({
 	CalendarDay = 14,
 	-- Lignes d'inspection (une seule ligne, 6 mots au plus, ni « grotte » ni « cristal » : tests/unit/StartKit.spec).
 	Lines = table.freeze({
-		SteveKey = "La clé de Steve.",
+		SteveKey = "La clé de Marcel.",
 		SecretSnowman = "Il est tout frais…",
 		SecretCalendar = "Ce soir.",
 		SecretCarving = "Gravé au couteau. Vers le haut.",

@@ -1878,7 +1878,18 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 50. **15 skieurs visibles au plus sur tous les appareils tactiles** (décision du 17/12) : déjà codé, il manquait le téléphone avec manette. Règle pure
    `R15Rules.TouchBudget`, testée ; PC et PS5 inchangés. Pas essayé sur un vrai téléphone.
 51. **Sons de la banque Roblox encore dans le jeu** : liste dans `docs/reports/sons-banque-roblox-2026-12-19.md`, rien n'est remplacé.
+52. **Fête ×2 (musique comprise) et scénario Divin validés en vidéo (créateur, 19/12 02 h 27)**, allumés en test avec le Mythique
+   (`Features.PartyMoment`, `Features.ChestStories` = true). Rien publié.
+53. **Pause café de Léa allumée, bonus 75 € (créateur, 19/12 02 h 29)** : trois forfaits du début (`LeaBreak.BonusCents`).
+54. **Maquette grise du palier vert** : 2 places pour le PC, 2 pour l'hôtel, touche F4 dans Studio seulement (`Config/GreenMockup`), images dans
+   `docs/reports/maquette-palier-vert-variantes-2026-12-19.jpg`. Places à choisir par le créateur en Play. Aucune des deux places de l'hôtel
+   n'est visible à l'arrivée sur une télé 16:9.
+55. **Guichet et buvette dans le style de la location** : modèles et images faits dans Blender (`docs/reports/import-guichet-buvette-2026-12-19.md`).
+   Statut : généré. Rien n'est envoyé sur Roblox, en attente du oui du créateur sur les images.
+56. **4 musiques d'ambiance** (jour, nuit, soir orange, soir violet) : `assets/audio/candidats/ambiances-elevenlabs/`. Générées, à écouter, pas dans le jeu.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 
 « Oui, je confirme bien, Marcel en grand-père sans Steve. » Remplace le personnage de Steve (DEC-112) dans l'histoire ; les identifiants internes et les sauvegardes ne changent pas. Histoire en une page : `docs/narrative/BIBLE_COURTE_MARCEL.md`. Les textes du jeu sont réécrits ensemble pendant la refonte de la vallée, et l'histoire est revue à la fin de cette refonte en gardant les moments forts.
+
+**Avancé le 2026-12-19** (créateur : « il faut que Steve soit retiré du jeu ») : tous les textes affichés, français et anglais, sont réécrits maintenant, sans attendre la refonte. Marcel parle de sa station à la première personne. Un test (`StoryTexts.spec`) interdit le retour de « Steve » ou « Émile ». Les identifiants et les sauvegardes gardent leurs anciens noms.

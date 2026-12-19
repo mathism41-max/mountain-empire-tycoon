@@ -509,22 +509,22 @@ return function(test: TestKit.TestFn)
 		for _, object in SteveLegacy.ObjectOrder do
 			True(typeof(L.Objects[object]) == "string", `nom de {object}`)
 		end
-		Equal(R.CosmeticName("SteveSkisEpic", L, names), "Skis de Steve · Épique")
-		Equal(R.CosmeticName("SteveDogMythic", L, names), "Chien de Steve · Mythique")
-		Equal(R.CosmeticName("SteveEggCabin", L, names), "Cabine-œuf de Steve", "monument : sans rareté")
+		Equal(R.CosmeticName("SteveSkisEpic", L, names), "Skis de Marcel · Épique")
+		Equal(R.CosmeticName("SteveDogMythic", L, names), "Chien de Marcel · Mythique")
+		Equal(R.CosmeticName("SteveEggCabin", L, names), "Cabine-œuf de Marcel", "monument : sans rareté")
 		Nil(R.CosmeticName("Nope", L, names))
 		-- 4e cadeau : la pastille des skis en tête, puis les coffres et les chocolats.
 		local chestNames = Strings.Chest.Kinds
 		local icon, text, items = R.Describe(DailyRules.SpecFor(4), D, nil, chestNames, true, nil, names)
 		Equal(icon, "LegacySkis")
 		local cocoa = string.gsub(D.CocoaMany, "{n}", "2")
-		Equal(text, `Skis de Steve · Rare + {chestNames.Pine} + {chestNames.Alpine} + {cocoa}`)
+		Equal(text, `Skis de Marcel · Rare + {chestNames.Pine} + {chestNames.Alpine} + {cocoa}`)
 		Equal(items[1].icon, "LegacySkis")
 		-- « Demain » : prochain cosmétique.
 		local giftNumber, id = DailyRules.NextCosmetic(5)
 		Equal(giftNumber, 5)
 		Equal(id, "SteveSkisEpic")
-		Equal(R.UpcomingText(0, "Skis de Steve · Épique", L), "Demain : Skis de Steve · Épique")
+		Equal(R.UpcomingText(0, "Skis de Marcel · Épique", L), "Demain : Skis de Marcel · Épique")
 		Equal(R.UpcomingText(2, "X", L), "Dans 3 cadeaux : X")
 		Nil(DailyRules.NextCosmetic(15), "après le 14e : plus de cosmétique")
 		-- Choix du skin porté : skins possédés, puis « rangé », puis retour au premier.
@@ -541,7 +541,7 @@ return function(test: TestKit.TestFn)
 		local parsed = LegacyRules.ParseOwned("SteveSkisRare,Nope,SteveEggCabin")
 		Equal(count((parsed :: Refonte.LegacyData).owned), 2)
 		-- Après « Récupérer ».
-		Equal(R.NewCosmeticsText({ cosmetics = { "SteveSkisRare" } }, D, names), "Nouveau ! Skis de Steve · Rare")
+		Equal(R.NewCosmeticsText({ cosmetics = { "SteveSkisRare" } }, D, names), "Nouveau ! Skis de Marcel · Rare")
 		Nil(R.NewCosmeticsText({ cents = 0 }, D, names))
 	end)
 end

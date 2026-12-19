@@ -254,7 +254,7 @@ return function(test: TestKit.TestFn)
 		Equal(Rules.QuarterLine(9), `Le Quartier du train s'éveille : +{pcts[9]} % de visiteurs !`, "singulier")
 		Equal(
 			Rules.QuarterLine(10, 99),
-			`Le Pré de Steve s'éveille : +{pcts[10]} % de visiteurs !`,
+			`Le Pré de Marcel s'éveille : +{pcts[10]} % de visiteurs !`,
 			"la Config prime"
 		)
 		Equal(Rules.QuarterSheet(8), `Quartier : Les Myrtilles (+{pcts[8]} % de visiteurs)`)
