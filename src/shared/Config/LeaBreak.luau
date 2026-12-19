@@ -1,14 +1,14 @@
 --!strict
 -- LeaBreak (Config) : pause café de Léa au guichet, boucle du début (décision du créateur du 2026-12-18 au soir, option B). Propriétaire : lead-luau-developer.
--- Interrupteur : Features.LeaBreak (éteint). Règles pures : Utilities/LeaBreakRules. Pas de machine à café pour l'instant.
+-- Interrupteur : Features.LeaBreak (allumé le 2026-12-19, oui du créateur). Règles pures : Utilities/LeaBreakRules. Pas de machine à café pour l'instant.
 
 export type LeaBreakConfig = {
 	FirstPlaySeconds: number, -- temps de jeu CUMULÉ avant la 1re pause
 	EverySeconds: number, -- d'un début de pause au suivant
 	LastSeconds: number, -- durée d'une pause
 	ServeOneIn: number, -- pendant la pause, elle encaisse un client sur … (« à moitié » = 2) ; les autres attendent
-	-- Bonus versé à son retour si le joueur a tamponné au moins un client pendant la pause. MONTANT PAS ENCORE DÉCIDÉ par
-	-- le créateur : 0 = aucun versement. À fixer avant d'allumer Features.LeaBreak (contrôlé par tests/unit/LeaBreak.spec).
+	-- Bonus versé à son retour si le joueur a tamponné au moins un client pendant la pause. Montant décidé par
+	-- le créateur ; 0 = aucun versement (contrôlé par tests/unit/LeaBreak.spec).
 	BonusCents: number,
 	WalkSeconds: number, -- aller ou retour entre le guichet et l'endroit où elle attendait avant son embauche
 	ThanksSeconds: number, -- durée de sa bulle de retour
@@ -21,7 +21,7 @@ local Config: LeaBreakConfig = table.freeze({
 	EverySeconds = 300,
 	LastSeconds = 15,
 	ServeOneIn = 2,
-	BonusCents = 0,
+	BonusCents = 75, -- 3 forfaits du début (25 € chacun) : oui du créateur, 2026-12-19
 	WalkSeconds = 2,
 	ThanksSeconds = 4,
 	BreakWord = "Pause café",

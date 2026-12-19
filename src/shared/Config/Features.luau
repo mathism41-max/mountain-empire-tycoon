@@ -227,13 +227,15 @@ local Features: FeaturesConfig = table.freeze({
 	HandsOnStart = true,
 	-- 2026-12-18 (nuit) : scénarios validés par le créateur (SCENARIO_MYTHIQUE_DIVIN), ÉTEINTS jusqu'à ce qu'il les ait
 	-- vus en vidéo puis en Play. Essai Studio sans les allumer : MET_DebugArena « Mythic:story » ou « Divine:story ».
-	ChestStories = false,
+	-- ALLUMÉ le 2026-12-19 (oui du créateur) pour la version de test.
+	ChestStories = true,
 	-- 2026-12-18 (nuit) : moment Fête ×2 validé sur papier (SCENARIO_FETE_X2), ÉTEINT jusqu'à ce que le créateur l'ait vu.
 	-- L'argent est le même dans les deux cas. Essai Studio : attribut MET_DebugParty = true sur le joueur.
-	PartyMoment = false,
-	-- 2026-12-19 : pause café de Léa (Config/LeaBreak), dans la boucle du début seulement. ÉTEINTE : montant du bonus à
-	-- décider par le créateur. Essai Studio : MET_Debug « HandsOnLeaBreak true ».
-	LeaBreak = false,
+	-- ALLUMÉ le 2026-12-19 (oui du créateur) pour la version de test.
+	PartyMoment = true,
+	-- 2026-12-19 : pause café de Léa (Config/LeaBreak), dans la boucle du début seulement. ALLUMÉE le 2026-12-19, bonus de
+	-- 75 € (oui du créateur).
+	LeaBreak = true,
 })
 
 return Features

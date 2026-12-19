@@ -208,6 +208,7 @@ export type ActionName =
 	| "KidPassInspect"
 	| "KidPassClose"
 	| "DebugShowEconomy"
+	| "DebugGreenMockup"
 -- Noms des valeurs de Enum.InputActionType.
 export type ActionType = "Bool" | "Direction1D" | "Direction2D" | "Direction3D" | "ViewportPosition"
 
@@ -1092,6 +1093,11 @@ local InputActions: InputActionsConfig = deepFreeze({
 					name = "DebugShowEconomy",
 					type = "Bool",
 					bindings = { { device = "KeyboardMouse", key = "F7" } },
+				},
+				{ -- Studio : maquette grise du palier vert (Controllers/GreenMockupController)
+					name = "DebugGreenMockup",
+					type = "Bool",
+					bindings = { { device = "KeyboardMouse", key = "F4" } },
 				},
 			},
 		},

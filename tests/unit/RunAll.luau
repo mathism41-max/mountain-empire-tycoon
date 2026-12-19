@@ -115,6 +115,7 @@ local EXPECTED_SPECS = {
 	"LaunchShopUi.spec", -- 2026-12-10 : vues boutique Robux, celebration du pack, quetes du jour (DEC-118)
 	"Leaderboard.spec", -- 2026-12-10 : lot G6, classements mondiaux (Utilities/LeaderboardRules)
 	"LeaBreak.spec", -- 2026-12-19 : pause café de Léa (éteinte)
+	"GreenMockup.spec", -- 2026-12-19 : maquette grise du palier vert (Studio, éteinte)
 	"LeaUpgrade.spec", -- 2026-12-12 (ui-ux) : DEC-164, menu Améliorations et son guide à l'embauche de Léa
 	"LightingQa.spec",
 	"LiveContracts.spec",
