@@ -1901,6 +1901,11 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    Codé : message « Léa te remercie : +75 € », pause de Léa qui attend la fin du coffre. À coder plus tard : menu Objectifs vers 3 min, petite
    tâche à la clé facultative vers 4 min, Léa vers 8 min ; comptoir vide en vue fixe (carré, sortie automatique après le tampon, rond pour
    sortir) ; €/s affichés seulement quand les employés font rentrer l'argent, compteur en continu ; bâtiments en double après le palier vert.
+58. **Lumière du Légendaire, Léa, bâtiments, coin PC (créateur, 19/12 17 h 18, transmis par le coordinateur)**. Codé : rubans dorés à la place de la
+   colonne sur le joueur (`UI/RarityBeam`, Légendaire seulement). À coder plus tard : Léa a 5 améliorations différentes, dont l'uniforme et une 2e
+   caisse (2e employée améliorable ; « guichet double » de l'arbre remplacé plus tard) ; à chaque palier, 1 nouveau bâtiment et 1 copie d'un
+   bâtiment connu (vert : guichet, location, buvette ; hôtel avec la bleue) ; coin PC au même endroit, embelli palier par palier, forme ultime :
+   super PC dans le grand chalet.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 

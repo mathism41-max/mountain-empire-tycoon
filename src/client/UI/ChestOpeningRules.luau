@@ -129,6 +129,7 @@ export type BeamSpec = {
 	range: number, -- studs : visible des joueurs à cette distance au plus (math.huge = tout le serveur)
 	light: boolean, -- lumière ponctuelle au pied
 	pulse: boolean, -- largeur qui respire (pas si « Réduire les mouvements »)
+	swirl: boolean, -- Légendaire : rubans dorés et étoiles autour du joueur, PAS de colonne (créateur, 19/12)
 	rainbow: boolean, -- couleur qui tourne (Divine), pas si mouvements réduits
 	fadeIn: number, -- s
 }
@@ -830,6 +831,7 @@ function ChestOpeningRules.BeamSpec(rarity: any, diamond: boolean?, options: Opt
 		range = row.range,
 		light = visual == "Full",
 		pulse = not still and visual ~= "Off",
+		swirl = rarity == "Legendary" and not isDiamond,
 		rainbow = not still and rank >= MAX_RANK and not isDiamond,
 		fadeIn = if o.reduceFlashes == true or still then 0.8 else 0.35,
 	}

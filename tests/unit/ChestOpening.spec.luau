@@ -409,6 +409,11 @@ return function(test: TestKit.TestFn)
 		Equal(diamond.range, math.huge, "diamant : tout le serveur")
 		True(diamond.height > previous.height)
 		Equal(Rules.BeamSpec("Divine").rainbow, true)
+		Equal(Rules.BeamSpec("Legendary").swirl, true, "Légendaire : rubans, pas de colonne")
+		for _, id in { "Limited", "Mythic", "Divine" } do
+			Equal(Rules.BeamSpec(id).swirl, false, `{id} : colonne`)
+		end
+		Equal(Rules.BeamSpec("Legendary", true).swirl, false, "diamant : grand rayon")
 		local still = Rules.BeamSpec("Divine", false, { reducedMotion = true })
 		Equal(still.pulse, false)
 		Equal(still.rainbow, false)

@@ -6,6 +6,9 @@
 --   (Remote à brancher par le Lead : RarityBeam.Show(joueur, rareté, diamant, délai)).
 -- - Rien n'est répliqué : instances créées par ce client seulement (pièce invisible, deux Beam, une PointLight), sans
 --   collision, sans requête, sans ombre. 4 rayons au plus à la fois (le plus ancien part), aucun au-delà de la portée.
+-- - Légendaire (créateur, 19/12 : colonne « moche », avant/après validé) : pas de colonne. Deux rubans dorés montent
+--   autour du joueur, de petites étoiles s'élèvent, lueur douce. Réduire les mouvements : étoiles sans rubans ; Effets
+--   visuels désactivés : rubans sans étoiles ni lueur.
 -- - Réglages : Effets visuels (Désactivés : rayon plus fin, sans lumière ni pulsation), Réduire les mouvements (ni
 --   pulsation, ni couleur qui tourne), Confort « moins de flashs » (apparition douce).
 --
@@ -15,25 +18,47 @@
 --   RarityBeam.Count(): number
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local ChestOpeningRules = require(script.Parent:WaitForChild("ChestOpeningRules"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local RarityRevealRules = require(script.Parent:WaitForChild("RarityRevealRules"))
+local RarityFx = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("RarityFx"))
 
 local FOLDER_NAME = "MET_ClientBeams"
 local DIAMOND = Color3.fromHex("DDF3FF")
 local GOLD = Color3.fromHex("F0C85A")
 local FADE_OUT = 1.0 -- s
 
+-- Rubans du Légendaire.
+local SWIRL_GOLD = Color3.fromHex("FFC23D")
+local SWIRL_DEEP = Color3.fromHex("F29A1F")
+local SWIRL_PALE = Color3.fromHex("FFF0C4")
+local SWIRL_LIGHT = Color3.fromHex("FFB347")
+local SWIRL_BRIGHTNESS = 0.9
+local SWIRL_FOOT = CFrame.new(0, -2.8, 0) -- sous le HumanoidRootPart
+local SWIRL_CLIMB = 3 -- s : une seule montée, puis les rubans s'effacent
+local SWIRL_TURNS = 2
+local SWIRL_HEIGHT = 6.6 -- studs
+local STAR_LIFE = 1.8 -- s : les étoiles s'arrêtent de naître assez tôt pour finir avant la fin
+
+type Swirl = {
+	part: Part,
+	root: BasePart,
+	ribbons: { { a: Attachment, b: Attachment, trail: Trail, angle: number } },
+	emitters: { ParticleEmitter },
+}
+
 type Entry = {
 	spec: ChestOpeningRules.BeamSpec,
 	color: Color3,
 	started: number,
 	holder: Instance, -- pièce posée (position fixe) ou attachements sur le personnage
-	outer: Beam,
-	inner: Beam,
+	outer: Beam?, -- absents : rubans du Légendaire
+	inner: Beam?,
+	swirl: Swirl?,
 	light: PointLight?,
 	cleanup: { Instance },
 	alive: boolean,
@@ -105,13 +130,47 @@ local function widthAt(entry: Entry, now: number): number
 	return spec.width * share * pulse
 end
 
+local function placeRibbons(swirl: Swirl, t: number)
+	local share = math.clamp(t / SWIRL_CLIMB, 0, 1)
+	for _, ribbon in swirl.ribbons do
+		local angle = ribbon.angle + share * SWIRL_TURNS * 2 * math.pi
+		local radius = 2.9 - share
+		local at = Vector3.new(math.cos(angle) * radius, share * SWIRL_HEIGHT, math.sin(angle) * radius)
+		ribbon.a.Position = at
+		ribbon.b.Position = at + Vector3.new(0, 0.34, 0)
+	end
+end
+
+local function stepSwirl(entry: Entry, swirl: Swirl, now: number)
+	local t = now - entry.started
+	swirl.part.CFrame = swirl.root.CFrame * SWIRL_FOOT
+	placeRibbons(swirl, t)
+	if t >= SWIRL_CLIMB then
+		for _, ribbon in swirl.ribbons do
+			ribbon.trail.Enabled = false
+		end
+	end
+	if t >= entry.spec.seconds - STAR_LIFE then
+		for _, emitter in swirl.emitters do
+			emitter.Enabled = false
+		end
+	end
+	local light = entry.light
+	if light then
+		light.Brightness = SWIRL_BRIGHTNESS
+			* math.min(1, t / math.max(0.01, entry.spec.fadeIn), math.max(0, entry.spec.seconds - t) / FADE_OUT)
+	end
+end
+
 local function step()
 	local now = os.clock()
 	for index = #active, 1, -1 do
 		local entry = active[index]
 		if now - entry.started >= entry.spec.seconds or entry.holder.Parent == nil then
 			remove(entry)
-		else
+		elseif entry.swirl then
+			stepSwirl(entry, entry.swirl, now)
+		elseif entry.outer and entry.inner then
 			local width = widthAt(entry, now)
 			entry.outer.Width0 = width
 			entry.outer.Width1 = width * 0.55
@@ -156,6 +215,118 @@ local function makeBeam(
 	return beam
 end
 
+local function makeStars(parent: Instance, texture: string, color: ColorSequence, rate: number, size: NumberSequence)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = texture
+	emitter.Color = color
+	emitter.Size = size
+	emitter.Rate = rate
+	emitter.LightEmission = 0.8
+	emitter.LightInfluence = 0
+	emitter.Brightness = 2
+	emitter.Lifetime = NumberRange.new(1.2, STAR_LIFE)
+	emitter.Speed = NumberRange.new(2, 4)
+	emitter.SpreadAngle = Vector2.new(4, 4)
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.Shape = Enum.ParticleEmitterShape.Cylinder
+	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.12, 0),
+		NumberSequenceKeypoint.new(0.7, 0.15),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-50, 50)
+	emitter.Parent = parent
+	return emitter
+end
+
+local function makeSwirl(
+	root: BasePart,
+	spec: ChestOpeningRules.BeamSpec,
+	visual: string?,
+	still: boolean
+): (Swirl, PointLight?)
+	local part = Instance.new("Part")
+	part.Name = "MET_Swirl"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(6, 0.2, 6)
+	part.CFrame = root.CFrame * SWIRL_FOOT
+	local swirl: Swirl = { part = part, root = root, ribbons = {}, emitters = {} }
+	if not still then
+		for index = 0, 1 do
+			local a = Instance.new("Attachment")
+			local b = Instance.new("Attachment")
+			a.Parent = part
+			b.Parent = part
+			local trail = Instance.new("Trail")
+			trail.Attachment0 = a
+			trail.Attachment1 = b
+			trail.Lifetime = 0.85
+			trail.LightEmission = 0.35
+			trail.LightInfluence = 0
+			trail.Brightness = 2
+			trail.FaceCamera = true
+			trail.Color = ColorSequence.new(SWIRL_GOLD, SWIRL_DEEP)
+			trail.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.05),
+				NumberSequenceKeypoint.new(0.5, 0.35),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			trail.WidthScale = NumberSequence.new(1, 0)
+			table.insert(swirl.ribbons, { a = a, b = b, trail = trail, angle = index * math.pi })
+			trail.Parent = part
+		end
+		placeRibbons(swirl, 0)
+	end
+	if visual ~= "Off" or still then
+		local share = if visual == "Full" then 1 else 0.5
+		local star = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(0.3, 0.6),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		local pale = ColorSequence.new(SWIRL_PALE, SWIRL_GOLD)
+		local textures = RarityFx.Textures
+		table.insert(swirl.emitters, makeStars(part, textures.FrostSparkle, pale, 34 * share, star))
+		local dust = NumberSequence.new(0.12, 0.04)
+		table.insert(swirl.emitters, makeStars(part, textures.Orb, ColorSequence.new(SWIRL_GOLD), 22 * share, dust))
+	end
+	local light: PointLight? = nil
+	if spec.light then
+		local at = Instance.new("Attachment")
+		at.Position = Vector3.new(0, 2, 0)
+		at.Parent = part
+		local glow = Instance.new("PointLight")
+		glow.Color = SWIRL_LIGHT
+		glow.Range = 10
+		glow.Brightness = 0
+		glow.Shadows = false
+		glow.Parent = at
+		light = glow
+	end
+	part.Parent = folder()
+	return swirl, light
+end
+
+local function startStepping()
+	if stepConnection == nil then
+		stepConnection = RunService.Heartbeat:Connect(function()
+			local ok, err = pcall(step)
+			if not ok then
+				warn(`[RarityBeam] {err}`)
+				RarityBeam.Clear()
+			end
+		end)
+	end
+end
+
 local function show(target: any, rarity: string, diamond: boolean)
 	local options = Feedback.VisualOptions()
 	local spec = ChestOpeningRules.BeamSpec(rarity, diamond, {
@@ -188,6 +359,23 @@ local function show(target: any, rarity: string, diamond: boolean)
 			return -- que des rayons de diamant : celui-ci attendra une autre fois
 		end
 		remove(oldest :: Entry)
+	end
+	if s.swirl and root then
+		local swirl, light = makeSwirl(root, s, options.visualEffects, options.reducedMotion == true)
+		table.insert(active, {
+			spec = s,
+			color = SWIRL_GOLD,
+			started = os.clock(),
+			holder = root,
+			outer = nil,
+			inner = nil,
+			swirl = swirl,
+			light = light,
+			cleanup = { swirl.part },
+			alive = true,
+		})
+		startStepping()
+		return
 	end
 	local cleanup: { Instance } = {}
 	local holder: Instance
@@ -274,15 +462,7 @@ local function show(target: any, rarity: string, diamond: boolean)
 		alive = true,
 	}
 	table.insert(active, entry)
-	if stepConnection == nil then
-		stepConnection = RunService.Heartbeat:Connect(function()
-			local ok, err = pcall(step)
-			if not ok then
-				warn(`[RarityBeam] {err}`)
-				RarityBeam.Clear()
-			end
-		end)
-	end
+	startStepping()
 end
 
 -- target : le joueur (ou son personnage) pour un rayon Légendaire ou mieux ; une position (Vector3) pour le grand rayon
