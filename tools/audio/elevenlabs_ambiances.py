@@ -56,6 +56,29 @@ PIECES = {
         ("[Wonder]", ["wide open chords", "amazed"]), ("[Purple sky again]", ["melody one octave higher"]),
         ("[Leading back]", ["leads back to the beginning"])]),
 }
+# Version 2 de la nuit et du soir orange (Mathis, 2026-12-19 : « les memes », « juste les deux memes notes ») : plus de
+# phrase modele du piano 6 (elle ramenait tout au meme motif), une tonalite, une mesure et des accords propres a chacune,
+# une melodie qui change a chaque partie. Deux prises (A, B), la meilleure est choisie par mesure_melodie.py.
+MELODY = ["memorable singing melody in the right hand", "wide melodic range", "melody constantly developing",
+          "expressive phrases", "clear chord changes every bar"]
+FLAT = ["repetitive", "two-note motif", "ostinato", "static harmony", "minimalist", "drone", "ambient pads"]
+NIGHT = (MELODY + ["3/4 waltz", "66 BPM", "D flat major", "slow tender lullaby waltz", "quiet starry night", "soft felt piano",
+                   "low bass note then two soft chords"], FLAT + ["bouncy", "fast", "dark", "sad", "4/4"], [
+    ("[Lullaby waltz] {a tender melody climbs then falls back}", ["first melody", "I vi ii V chords"]),
+    ("[Second melody] {a new, higher melody, like stars}", ["new melody different from the first", "IV V iii vi chords"]),
+    ("[Middle] {minor colour, warm low melody}", ["melody in the low register", "B flat minor", "tender"]),
+    ("[Lullaby waltz, ornamented]", ["first melody with small ornaments and fuller chords", "most beautiful moment"]),
+    ("[Leading back]", ["melody descends gently", "leads back to the beginning"])])
+ORANGE = (MELODY + ["4/4", "104 BPM", "G major", "golden sunset", "happy and nostalgic", "folk song feeling",
+                    "rolling broken chords in the left hand", "end of a great ski day"],
+          FLAT + ["lullaby", "slow", "waltz", "3/4", "sad", "dark", "sparse"], [
+    ("[Sunset song] {a warm folk melody you can hum}", ["first melody", "G D Em C chords"]),
+    ("[Answer] {the melody runs up the keyboard}", ["new lively melody", "C D Bm Em chords", "eighth notes"]),
+    ("[Last run of the day] {a playful skipping melody}", ["syncopated", "playful", "E minor then back to G major"]),
+    ("[Sunset song, fuller]", ["first melody in octaves", "rich chords", "glowing", "highest point"]),
+    ("[Leading back]", ["melody settles down", "leads back to the beginning"])])
+NEW = {"nuit_v2_A": NIGHT, "nuit_v2_B": NIGHT, "soir_orange_v2_A": ORANGE, "soir_orange_v2_B": ORANGE}
+PIECES.update(NEW)
 PART_MS = 24000
 
 
@@ -75,6 +98,10 @@ def credits(key: str) -> str:
 
 def plan(name: str, song: str) -> list[dict]:
     style, no, parts = PIECES[name]
+    if name in NEW:
+        base = [s for s in STYLE if s != "background music for a game"]
+        return [{"text": text, "duration_ms": PART_MS, "positive_styles": base + style + yes,
+                 "negative_styles": NEG + no, "context_adherence": "medium"} for text, yes in parts]
     theme = {"song_id": song, "range": {"start_ms": 0, "end_ms": 5500}}
     return [{"text": text, "duration_ms": PART_MS, "positive_styles": STYLE + style + yes, "negative_styles": NEG + no,
              "context_adherence": "high", "conditioning_ref": theme, "condition_strength": "medium" if i == 0 else "low"}

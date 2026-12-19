@@ -1887,6 +1887,8 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 55. **Guichet et buvette dans le style de la location** : modèles et images faits dans Blender (`docs/reports/import-guichet-buvette-2026-12-19.md`).
    Statut : généré. Rien n'est envoyé sur Roblox, en attente du oui du créateur sur les images.
 56. **4 musiques d'ambiance** (jour, nuit, soir orange, soir violet) : `assets/audio/candidats/ambiances-elevenlabs/`. Générées, à écouter, pas dans le jeu.
+   **Écoute du créateur (19/12, 13 h 10) : jour et soir violet validés.** Nuit et soir orange refusés (« les mêmes », « juste les deux mêmes notes »)
+   et refaits sans phrase modèle : `nuit_version2`, `soir_orange_version2`, à écouter. Contrôle : `tools/audio/mesure_melodie.py`.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 
