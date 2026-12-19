@@ -30,6 +30,10 @@
 --   lumière baisse, PlayParty la lance sur l'impact, StopParty la laisse partir pendant que la musique du jeu revient.
 --   Piste absente ou pas chargée à temps : la musique du jeu reprend (jamais trois minutes muettes).
 --
+-- - 4 musiques d'ambiance (2026-12-19, créateur) : jour, nuit, soir orange, soir violet (Config/AmbientMusic, choix par
+--   Utilities/AmbientMusicRules), boucles exactes. Un soir entre et sort en EveningFade. Piste pas envoyée ou pas chargée :
+--   l'ancienne piste de jour ou de nuit continue.
+--
 -- API : MusicController.PlayTheme(theme): boolean -- false si aucune piste (id vide)
 --       MusicController.PlayRush(reduced: boolean) -- une fois à la fois ; ignoré si une navette joue déjà
 --       MusicController.PrepareParty(music) / PlayParty(music) / StopParty() -- sans effet si répétés
@@ -40,8 +44,12 @@ local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local AmbientMusic = require(Shared:WaitForChild("Config"):WaitForChild("AmbientMusic"))
+local AmbientMusicRules = require(Shared:WaitForChild("Utilities"):WaitForChild("AmbientMusicRules"))
+local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
 local EarlyMomentRules = require(Shared:WaitForChild("Utilities"):WaitForChild("EarlyMomentRules"))
 local EarlyMoments = require(Shared:WaitForChild("Config"):WaitForChild("EarlyMoments"))
 
@@ -96,6 +104,9 @@ local THEME_TRACK = "Start"
 local PARTY_TRACK = "Party"
 local PARTY_HOLD = "Party"
 
+-- Musiques d'ambiance utilisables (envoyées et chargées) ; remplie par loadAmbient.
+local usable: { [AmbientMusic.Moment]: boolean } = {}
+
 local voice: Voice? = nil -- voix principale (celle qu'on entend monter ou rester)
 local level = -1
 local rush: Rush? = nil
@@ -132,14 +143,40 @@ local function release(old: Voice, seconds: number?)
 	end)
 end
 
+-- Chaque piste est chargée d'avance ; elle ne sert qu'une fois chargée (l'ancienne joue en attendant).
+local function loadAmbient()
+	for moment, id in AmbientMusic.Ids do
+		if id ~= "" then
+			task.spawn(function()
+				local sound = Instance.new("Sound")
+				sound.Name = `MET_MusicLoad_{moment}`
+				sound.SoundId = id
+				sound.Volume = 0
+				sound.Parent = SoundService
+				local deadline = os.clock() + AmbientMusic.LoadWait
+				while not sound.IsLoaded and os.clock() < deadline do
+					task.wait(TICK)
+				end
+				usable[moment] = sound.IsLoaded
+				if not sound.IsLoaded then
+					warn(`[Music] ambiance « {moment} » pas chargée : l'ancienne musique reste`)
+				end
+				sound:Destroy()
+			end)
+		end
+	end
+end
+
 local function start(track: string, volume: number, fadeIn: number?, fadeOut: number?)
 	local sound = Instance.new("Sound")
 	sound.Name = `MET_Music_{track}`
+	local ambient = (usable :: any)[track] == true
 	sound.SoundId = if track == PARTY_TRACK and party
 		then party.id
 		elseif track == THEME_TRACK and theme then theme.id
+		elseif ambient then (AmbientMusic.Ids :: any)[track]
 		else (TRACKS :: any)[track]
-	sound.Looped = track == THEME_TRACK or track == PARTY_TRACK
+	sound.Looped = track == THEME_TRACK or track == PARTY_TRACK or ambient
 	sound.Volume = 0
 	sound.Parent = SoundService
 	sound:Play()
@@ -165,11 +202,11 @@ local function endRush(entry: Rush)
 end
 
 -- Volume visé de l'ambiance, et suivi de la piste de la navette (réglage du joueur, cinématique).
-local function ambientTarget(silent: boolean): number
+local function ambientTarget(silent: boolean, wanted: string): number
 	local factor = settingFactor()
 	local volume = if party
 		then party.volume
-		elseif theme == nil then BASE_VOLUME
+		elseif theme == nil then if (usable :: any)[wanted] then AmbientMusic.Volume else BASE_VOLUME
 		elseif themeSettled then theme.volume
 		else theme.from
 	local base = if silent then 0 else volume * factor
@@ -216,8 +253,11 @@ local function update()
 	local wanted = if party
 		then PARTY_TRACK
 		elseif theme then THEME_TRACK
-		elseif state and state.phase == "Night" then "Night"
-		else "Day"
+		else AmbientMusicRules.Pick(
+			Workspace:GetAttribute(ClientContract.WorldAttributes.Evening),
+			if state then state.phase else nil,
+			usable
+		)
 	local arena = arenaPlaying()
 	if arena and not wasArena then
 		fadeNext = ARENA_FADE_IN
@@ -237,12 +277,15 @@ local function update()
 		releaseFade = nil
 	end
 	local silent = arena or held or SoundService:FindFirstChild(CINEMATIC_MUSIC) ~= nil
-	local target = ambientTarget(silent)
+	local target = ambientTarget(silent, wanted)
 	local fade = fadeNext or LEVEL_SECONDS
 	fadeNext = nil
 	local current = voice
 	if current == nil then
-		if target > 0 then
+		-- Entrée en jeu : on attend la piste (LoadWait au plus) plutôt que de lancer l'ancienne une seconde.
+		local id = (AmbientMusic.Ids :: any)[wanted]
+		local loading = id ~= nil and id ~= "" and (usable :: any)[wanted] == nil
+		if target > 0 and not loading then
 			start(wanted, target, fade)
 			level = target
 		end
@@ -254,7 +297,9 @@ local function update()
 		and sound.IsLoaded
 		and length > CROSS_SECONDS * 2
 		and sound.TimePosition >= length - CROSS_SECONDS
-	if current.track ~= wanted or nearEnd or (not sound.IsPlaying and sound.IsLoaded and target > 0) then
+	-- Piste d'ambiance tout juste chargée : elle remplace l'ancienne du même moment.
+	local ready = (usable :: any)[wanted] == true and sound.SoundId ~= (AmbientMusic.Ids :: any)[wanted]
+	if current.track ~= wanted or ready or nearEnd or (not sound.IsPlaying and sound.IsLoaded and target > 0) then
 		local fadeIn: number? = nil
 		local fadeOut: number? = nil
 		if wanted == PARTY_TRACK and party then
@@ -264,6 +309,9 @@ local function update()
 			fadeOut = PartyMoment.Music.fadeOut
 		elseif playing and wanted == THEME_TRACK then
 			fadeIn = playing.fadeIn
+		else
+			fadeIn = AmbientMusicRules.Fade(current.track, wanted)
+			fadeOut = fadeIn
 		end
 		start(wanted, target, fadeIn, fadeOut) -- jour <-> nuit, ou fin de piste : fondu enchaîné, jamais de coupure
 		level = target
@@ -409,6 +457,7 @@ end
 function MusicController.Init() end
 
 function MusicController.Start()
+	loadAmbient()
 	task.spawn(function()
 		while true do
 			local ok, err = pcall(update)
