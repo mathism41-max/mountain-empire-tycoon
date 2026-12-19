@@ -1957,3 +1957,8 @@ style « Carnet d'Émile » (DEC-076) pour les écrans repris ; les autres garde
 3. Petites icônes : les dessins existants sont recadrés en autocollants (bord blanc, trait d'encre), sans envoi ; les icônes neuves restent à
    dessiner et à valider.
 4. La question « ce qui reste sur le terrain » (A, B ou C) est toujours ouverte.
+
+## Proposition (pas une décision) : fête d'un achat au PC et icônes cartoon (2026-12-19, soir)
+- `HandsOnStart.BuyJoy` (éteint) : après un achat de la Location, la caméra glisse 1 s vers le râtelier, il rebondit avec des étincelles et le
+  son de l'achat. Vidéo : `docs/reports/videos-achat-pc/ACHAT_PC_REBOND.mp4`. Allumage seulement après le oui du créateur.
+- 9 icônes cartoon dessinées (`assets/ui/icons/cartoon`, planche `docs/ui/captures/PLANCHE_ICONES_CARTOON.jpg`) : rien d'envoyé sur Roblox.

@@ -203,6 +203,9 @@ export type HandsOnStartConfig = {
 	-- Mini-cinématique après la pose d'une piste (skieurs qui arrivent, sapins, ruban) et client gardé comme 1er skieur.
 	-- Éteinte le 2026-12-18 (choix du créateur) : refaite avec le PC, dans la vue 3D du dessus.
 	SlopeScene: boolean,
+	-- Fête d'un achat de bâtiment au PC (client, HandsOn/BuyJoy) : glissé, rebond, étincelles. Éteinte tant que le
+	-- créateur ne l'a pas validée (proposée le 2026-12-19).
+	BuyJoy: boolean,
 	-- Planque du PC : UNE pièce en bois construite par le serveur, porte ouverte vers le tapis, bureau, écran, lampe.
 	-- Place du centre : comme StampPoint / GivePoint (`sideMeters` > 0 = du côté OPPOSÉ à la location, `backMeters` > 0 =
 	-- derrière le comptoir, côté employé). Remplace PcSideMeters / PcBackMeters (gardés, plus lus).
@@ -417,6 +420,7 @@ local Config: HandsOnStartConfig = table.freeze({
 	LiftCorridorStuds = 20, -- 8 m de chaque côté de la ligne
 	FirstSkierKeepSeconds = 30,
 	SlopeScene = false,
+	BuyJoy = false,
 	-- Centre en (14,5 ; -30) au nouveau début : entre l'allée N3b (x ≤ 11) et l'allée N2 (x ≥ 17), 2 m derrière Léa
 	-- qui attend, à l'écart du chemin des clients servis ; porte vers le tapis.
 	PcRoom = table.freeze({

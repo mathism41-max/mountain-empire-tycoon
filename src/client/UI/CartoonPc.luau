@@ -284,6 +284,7 @@ function CartoonPc.Open(parent: Instance, world: World, view: CFrame, on: Callba
 	local top = layer("Top", 5, root)
 	local money = CartoonKit.Money(top, 210, 78, "", nil)
 	local leave = CartoonKit.Button(top, "Leave", T.Red, { x = 1186, y = 92, w = 84, h = 84, angle = 5 }, "X", 46)
+	leave.SelectionImageObject = CartoonKit.Selection(26)
 	leave.Activated:Connect(on.leave)
 	glyph(top, Enum.KeyCode.ButtonB, 1232, 136, 40)
 
@@ -425,7 +426,7 @@ function CartoonPc.Open(parent: Instance, world: World, view: CFrame, on: Callba
 			tag(mapLayer, "Guichet", screenAt(world.counter) + Vector2.new(104, 20), 124, -3)
 			-- La poulie du téléski : à 54 studs du guichet, vers la montagne.
 			local flat = (world.a - world.b) * Vector3.new(1, 0, 1)
-			tag(mapLayer, "Téléski", screenAt(world.counter + flat.Unit * 54) + Vector2.new(-98, 0), 124, -4)
+			tag(mapLayer, "Téléski", screenAt(world.counter + flat.Unit * 54) + Vector2.new(-98, -18), 124, -4)
 		end
 		if world.rack and not now.building then
 			tag(mapLayer, "Skis", screenAt(world.rack) + Vector2.new(-76, -4), 84, 4)

@@ -56,6 +56,7 @@ local Settings = require(Types:WaitForChild("Settings"))
 local Signal = require(Utilities:WaitForChild("Signal"))
 
 local Client = script.Parent.Parent
+local BuyJoy = require(Client:WaitForChild("HandsOn"):WaitForChild("BuyJoy"))
 local CartoonKit = require(Client:WaitForChild("UI"):WaitForChild("CartoonKit"))
 local CartoonPc = require(Client:WaitForChild("UI"):WaitForChild("CartoonPc"))
 local R15Rig = require(Client:WaitForChild("Characters"):WaitForChild("R15Rig"))
@@ -170,6 +171,9 @@ local CAM_IN = TweenInfo.new(0.45, Enum.EasingStyle.Cubic, Enum.EasingDirection.
 local CAM_OUT = TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local CAM_SCENE = TweenInfo.new(0.6, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
 local ZOOM_HOLD = 1 -- s
+-- Fête d'un achat (HandsOn/BuyJoy), éteinte par défaut : glissé d'1 s, puis le bâtiment rebondit avec le son.
+local CAM_JOY = TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+local ATTR_JOY = "HandsOnBuyJoy" -- essai du studio : attribut posé à la main chez le joueur
 local PRESS_GAP = 0.25 -- s : un appui ne compte qu'une fois (bouton + touche liés au même geste)
 local BUY_WAIT = 2.5 -- s : sans réponse du serveur, l'écran se débloque
 local CONTEXT_NAME = "HandsOnPc"
@@ -884,16 +888,45 @@ local function playScene()
 	end
 end
 
+local function joyOn(): boolean
+	return HandsOnStart.BuyJoy or player:GetAttribute(ATTR_JOY) == true
+end
+
+-- Repères des râteliers de ce joueur.
+local function rackAnchors(): { BasePart }
+	local list: { BasePart } = {}
+	local folder = ownFolder()
+	for _, instance in CollectionService:GetTagged(RACK_TAG) do
+		if folder and instance:IsA("BasePart") and instance:IsDescendantOf(folder) then
+			table.insert(list, instance)
+		end
+	end
+	return list
+end
+
 -- Achat de la Location réussi : la caméra descend 1 s sur le râtelier, puis remonte. Les appuis attendent (zooming).
--- « Réduire les mouvements » : rien de tout cela.
-local function playZoom(view: CartoonPc.Handle)
+-- « Réduire les mouvements » : rien de tout cela. `sound` : joué ici au moment du rebond (fête allumée), une fois.
+local function playZoom(view: CartoonPc.Handle, sound: (() -> ())?)
 	local above, world = screenView, worldOf()
 	local spot = if world then world.rack else nil
 	if above == nil or spot == nil then
+		if sound then
+			sound()
+		end
 		return
 	end
 	view.ShowLabels(false)
-	tweenCamera(CAM_SCENE, CartoonPc.Near(above, spot))
+	if sound then
+		local racks = BuyJoy.Racks(rackAnchors())
+		local newest = racks[#racks]
+		tweenCamera(CAM_JOY, if newest then BuyJoy.Eye(above, newest) else CartoonPc.Near(above, spot))
+		sound()
+		if screen == view and newest then
+			BuyJoy.Play({ newest })
+		end
+	else
+		tweenCamera(CAM_SCENE, CartoonPc.Near(above, spot))
+	end
 	if screen == view then
 		task.wait(ZOOM_HOLD)
 	end
@@ -926,13 +959,22 @@ local function onBought()
 	end
 	busy = false
 	step = "Choose"
-	Feedback.Play("Purchase", { sound = buySound(HandsOnRules.ShopPrice(attr(ATTR_BUY_ITEM))) })
+	local tone = buySound(HandsOnRules.ShopPrice(attr(ATTR_BUY_ITEM)))
+	local function sound()
+		Feedback.Play("Purchase", { sound = tone })
+	end
 	local view = screen
-	if HandsOnRules.ShopKind(attr(ATTR_BUY_ITEM)) == "Building" then
-		if open and view and cameraTaken and not zooming and not reduced() then
+	local building = HandsOnRules.ShopKind(attr(ATTR_BUY_ITEM)) == "Building"
+	local zoom = building and open and view ~= nil and cameraTaken and not zooming and not reduced()
+	local joy = zoom and joyOn()
+	if not joy then
+		sound()
+	end
+	if building then
+		if zoom and view then
 			zooming = true
 			task.spawn(function()
-				playZoom(view)
+				playZoom(view, if joy then sound else nil)
 				zooming = false
 				refresh()
 			end)
