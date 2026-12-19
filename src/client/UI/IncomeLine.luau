@@ -43,6 +43,7 @@ local EconomyProgression =
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("EconomyProgression"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CartoonKit = require(script.Parent:WaitForChild("CartoonKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local HandsOnRules =
@@ -59,7 +60,7 @@ local Z = CarnetTheme.Sizes
 local ATTR = ClientContract.PlayerAttributes
 local make = Components.make
 
-local WIDTH = 280 -- moins large que la plaque (320) ; « +999 K €/s » tient en 30
+local WIDTH = 210 -- moins large que la plaque (320) ; un texte long se réduit tout seul
 local BADGE_TEXT = 22
 local BADGE_HEIGHT = 28
 local BADGE_SHIFT = 34 -- px : le « +Y €/s » qui flotte part plus à droite quand le badge est là
@@ -68,8 +69,7 @@ local BOOST_KEY = (ClientContract.PlayerAttributes :: any).WelcomeBoost
 local BOOST_ATTR: string? = if typeof(BOOST_KEY) == "string" then BOOST_KEY else nil
 local FLOAT_TEXT = 24
 local COUNTDOWN_INK = Color3.fromHex("FF8A78") -- rouge clair, lisible sur le cuir
-local GAIN_TINT = Color3.fromHex("DCEFC6") -- papier teinté de vert (retour à K.Paper en fondu)
-local GAIN_INK = K.LevelFill -- vert plus vif pendant la hausse (gros texte : 3,9:1 sur le papier), retour à ForestInk
+local GAIN_INK = CartoonKit.Tones.Gold.light -- éclat doré du chiffre pendant la hausse, puis retour au blanc
 
 -- Nouvelle boucle du début : attributs de session posés par Services/HandsOnService.
 local HANDS_ON_ATTRS = { "HandsOn", "HandsOnLeaCashed" }
@@ -171,11 +171,9 @@ local function celebrate(change: IncomeLineRules.Change)
 		format = IncomeLineRules.Text,
 		duration = if look.count then nil else 0,
 	})
-	-- Teinte verte qui s'éteint (seul retour en mode calme).
+	-- Teinte dorée qui s'éteint (seul retour en mode calme).
 	label.TextColor3 = GAIN_INK
-	paper.BackgroundColor3 = GAIN_TINT
-	play(label, look.tintSeconds, { TextColor3 = K.ForestInk }, Enum.EasingStyle.Sine)
-	play(paper, look.tintSeconds, { BackgroundColor3 = K.Paper }, Enum.EasingStyle.Sine)
+	play(label, look.tintSeconds, { TextColor3 = CartoonKit.White }, Enum.EasingStyle.Sine)
 	-- Rebond : monte vite (0,1 s), redescend en « Back » (registre Playful de motion-design, gains).
 	if look.bounce > 1 and look.bounceSeconds > 0 then
 		local up = look.bounceSeconds * 0.35
@@ -438,7 +436,12 @@ function IncomeLine.Mount(plate: GuiObject)
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 2,
 	}, frame) :: Frame
-	CarnetKit.DressPanel(paper, K.Leather, 2)
+	-- Style cartoon (DEC-197) : étiquette verte épaisse, chiffres blancs cernés, un peu de travers.
+	paper.Rotation = 1.5
+	paper.BackgroundColor3 = CartoonKit.White
+	local green = CartoonKit.Tones.Green
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(green.light, green.base) }, paper)
+	CartoonKit.Outline(paper, 4)
 	Components.corner(paper, 0.5)
 	local scale = make("UIScale", { Name = "IncomePop", Scale = 1 }, paper) :: UIScale
 	local label = make("TextLabel", {
@@ -447,13 +450,14 @@ function IncomeLine.Mount(plate: GuiObject)
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, -28, 1, -4),
 		BackgroundTransparency = 1,
-		FontFace = CarnetTheme.Fonts.Numbers,
-		TextColor3 = K.ForestInk,
+		FontFace = CartoonKit.Title,
+		TextColor3 = CartoonKit.White,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextWrapped = false,
 		Text = IncomeLineRules.Text(0),
 		ZIndex = 3,
 	}, paper) :: TextLabel
+	CartoonKit.Outline(label, 3)
 	CarnetKit.FillText(label, Z.IncomeText, WIDTH - 28, 14)
 	-- Badge « ×2 » : étiquette de cuir en biais sur le coin droit du papier (hors du texte centré, qui ne dépasse pas
 	-- ~225 px sur 280) ; or sur cuir (4,5:1, gros chiffres), chiffres 22 (33 px à 1080p). Le badge ne vit qu'au début, quand le texte est court.

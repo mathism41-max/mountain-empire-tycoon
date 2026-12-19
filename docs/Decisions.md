@@ -1947,3 +1947,13 @@ du jour restent fermés dans ces parties (« La suite arrive bientôt »).
 3. Pose de piste : « on enlève notre idée de sapin qui tombe, de ruban, etc. » À la place (« Oui, B, c'est peut-être un peu mieux »,
    18 h 12) : la piste se dessine en descendant, comme un trait de neige damée, puis le 1er skieur part. **À coder pendant la refonte
    de la vallée**, quand la piste verte sera dessinée pour de bon ; d'ici là, la pose actuelle reste telle quelle.
+
+## DEC-197 — Interface cartoon validée et branchée dans le jeu de test (2026-12-19, 18 h 36, créateur)
+« Franchement, c'est pile ce que je veux. » Gros contour d'encre, boutons épais, bois vivant, papier scotché, police Fredoka One. Remplace le
+style « Carnet d'Émile » (DEC-076) pour les écrans repris ; les autres gardent l'ancien habillage en attendant leur tour.
+1. Pièces communes : `UI/CartoonKit`. Repris : écran du PC (Carte, Équipe), argent, gains, objectif, réputation, boutons ronds, invites,
+   Objectifs, Ma station.
+2. PC : la fiche de droite n'apparaît que pendant un achat, avec un petit titre (« s'il y a toujours affiché piste verte, ça fait bizarre »).
+3. Petites icônes : les dessins existants sont recadrés en autocollants (bord blanc, trait d'encre), sans envoi ; les icônes neuves restent à
+   dessiner et à valider.
+4. La question « ce qui reste sur le terrain » (A, B ou C) est toujours ouverte.

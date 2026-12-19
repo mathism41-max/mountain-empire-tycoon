@@ -282,6 +282,22 @@ function RefonteKit.Window(
 		Visible = false,
 		ZIndex = 20,
 	}, root) :: Frame
+	if not anchorRight then
+		-- Le voile commence sous la barre de Roblox : son prolongement couvre aussi le haut de l'écran (bande claire vue
+		-- en Play le 19/12 derrière Objectifs).
+		local top = make("Frame", {
+			Name = "VeilTop",
+			AnchorPoint = Vector2.new(0, 1),
+			BackgroundColor3 = C.NightDeep,
+			BackgroundTransparency = veil.BackgroundTransparency,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 200),
+			ZIndex = 20,
+		}, veil) :: Frame
+		veil:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
+			top.BackgroundTransparency = veil.BackgroundTransparency
+		end)
+	end
 	local frame = make("Frame", {
 		Name = name,
 		AnchorPoint = if anchorRight then Vector2.new(1, 0.5) else Vector2.new(0.5, 0.5),

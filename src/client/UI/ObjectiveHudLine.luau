@@ -1,7 +1,6 @@
 --!strict
--- ObjectiveHudLine : UN petit texte discret sous l'argent, « Objectif : <objectif en cours> », dans une pilule crème à
--- bord beige et texte brun en Fredoka One (planche « UI Style Sheet » validée par le créateur le 2026-12-17, même
--- famille que la pastille d'argent). Caché dès qu'un menu est ouvert. Propriétaire : ui-ux.
+-- ObjectiveHudLine : UN petit texte discret sous l'argent, « Objectif : <objectif en cours> », sur un bout de papier
+-- cerné d'encre, un peu de travers (style cartoon validé par le créateur le 2026-12-19, DEC-197). Caché dès qu'un menu est ouvert. Propriétaire : ui-ux.
 -- Monté par Controllers/ObjectivesBookController SEULEMENT quand l'attribut Player ObjectivesBook est vrai : sinon rien
 -- n'est créé (le HUD reste exactement comme avant). Texte : UI/ObjectivesBookUiRules.HudText.
 --
@@ -27,11 +26,11 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Components = require(script.Parent:WaitForChild("Components"))
+local CartoonKit = require(script.Parent:WaitForChild("CartoonKit"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
 local ObjectivesBookParts = require(script.Parent:WaitForChild("ObjectivesBookParts"))
 local ObjectivesBookUiRules = require(script.Parent:WaitForChild("ObjectivesBookUiRules"))
 
-local P = ObjectivesBookParts.Colors
 local make = Components.make
 
 export type Deps = {
@@ -46,7 +45,7 @@ export type Deps = {
 }
 
 local DISPLAY_ORDER = 7 -- comme le HUD, sous les fenêtres (12+)
-local GAP = 6 -- px de référence sous la bande du haut
+local GAP = 12 -- px de référence sous la bande du haut
 local TICK = 1
 local ENTER = TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
@@ -184,21 +183,21 @@ function ObjectiveHudLine.Mount(dependencies: Deps)
 		Name = "Chip",
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 34),
-		BackgroundColor3 = P.CreamLight,
-		BackgroundTransparency = 0.05,
+		BackgroundColor3 = CartoonKit.Paper,
+		Rotation = -0.8,
 		BorderSizePixel = 0,
 	}, box) :: Frame
 	chip = inner
-	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, inner)
+	make("UICorner", { CornerRadius = UDim.new(0, 9) }, inner)
 	make("UIPadding", { PaddingLeft = UDim.new(0, 16), PaddingRight = UDim.new(0, 16) }, inner)
-	Components.stroke(inner, P.CreamEdge, 2, "Edge")
+	CartoonKit.Outline(inner, 3.5)
 	local text = MenuKit.Text(inner, {
 		Name = "Text",
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 34),
 		FontFace = ObjectivesBookParts.Fonts.Title,
 		TextSize = 22, -- 33 px à 1080p : lisible à 2-3 m sans prendre la place de l'argent
-		TextColor3 = P.Brown,
+		TextColor3 = CartoonKit.Ink,
 		Text = currentText or "",
 	})
 	make("UISizeConstraint", { MaxSize = Vector2.new(620, 34) }, text)

@@ -43,6 +43,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local CartoonKit = require(script.Parent:WaitForChild("CartoonKit"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
@@ -314,7 +315,7 @@ local function lineRow(line: ObjectivesBookUiRules.LineView, order: number): Gui
 	local done = line.state == "Done"
 	row.BackgroundTransparency = 0
 	row.BackgroundColor3 = if done then P.DoneFill else P.CreamLight
-	Components.stroke(row, if done then P.DoneDisc else P.NowEdge, if done then 2 else 3, "Edge")
+	Components.stroke(row, if done then P.DoneDisc else CartoonKit.Ink, if done then 2.5 else 3.5, "Edge")
 	local disc = size(30, compact)
 	ObjectivesBookParts.Disc(row, done, disc, {
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -447,7 +448,7 @@ local function dailyRow(row: ObjectivesBookUiRules.DailyRow, order: number)
 	local button = ObjectivesBookParts.Row(dailyHost, `Daily_{row.id}`, height, order, true)
 	button.BackgroundTransparency = 0
 	button.BackgroundColor3 = if row.state == "Claimed" then P.DoneFill else P.CreamLight
-	Components.stroke(button, if row.state == "Ready" then P.DoneDisc else P.CreamEdge, 2, "Edge")
+	Components.stroke(button, CartoonKit.Ink, if row.state == "Ready" then 3.5 else 2.5, "Edge")
 	MenuKit.Interactive(button)
 	table.insert(dailyButtons, button)
 	track(`Daily:{order}`, button)
@@ -953,11 +954,12 @@ local function build()
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, 8),
 	}, linesHost)
-	make(
-		"UIPadding",
-		{ PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4) },
-		linesHost
-	)
+	make("UIPadding", {
+		PaddingTop = UDim.new(0, 6),
+		PaddingBottom = UDim.new(0, 10),
+		PaddingLeft = UDim.new(0, 4),
+		PaddingRight = UDim.new(0, 4),
+	}, linesHost)
 
 	-- Récompense : carte crème à bandeau vert (planche « Card ») ; corps = ce qu'on gagne (+ condition si verrouillé) à
 	-- gauche, bouton brillant à droite (vert « RÉCLAMER », ou gris à cadenas).
@@ -1089,7 +1091,7 @@ local function build()
 		ZIndex = 40,
 	}, 24)
 	make("UICorner", { CornerRadius = UDim.new(0, 12) }, helpNote)
-	Components.stroke(helpNote, P.CreamEdge, 2, "Edge")
+	Components.stroke(helpNote, CartoonKit.Ink, 3, "Edge")
 
 	hintBar = MenuKit.HintBar(box, {
 		AnchorPoint = Vector2.new(0.5, 1),

@@ -1,13 +1,14 @@
 --!strict
 -- CartoonKit : pièces d'interface « carnet cartoon » v2 (demande du créateur du 2026-12-19 : plus cartoon que la planche
 -- Banana, contours sombres épais, boutons en relief qui s'écrasent, bois et papier de travers, ruban adhésif, tickets).
--- Propriétaire : ui-ux. ESSAI : utilisé seulement par UI/CartoonPreview tant que le créateur n'a pas validé l'écran.
+-- Propriétaire : ui-ux. Style validé par le créateur le 2026-12-19 (DEC-197) ; 1er écran branché : UI/CartoonPc.
 -- Tout est en cadres Roblox (aucune image envoyée) ; les pictogrammes viennent de UI/Icons. Tailles en pixels de
 -- référence 1280 × 720 (UIScale sur la racine) ; `unit` met à l'échelle les traits dessinés (Path2D ignore UIScale).
 
 local TweenService = game:GetService("TweenService")
 
 local Components = require(script.Parent:WaitForChild("Components"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
 
 local CartoonKit = {}
 
@@ -18,6 +19,7 @@ local hex = Color3.fromHex
 CartoonKit.Ink = hex("2B1A12")
 CartoonKit.Paper = hex("FFF3D6")
 CartoonKit.White = Color3.new(1, 1, 1)
+CartoonKit.MoneyGreen = hex("5FE03C")
 
 export type Tone = { light: Color3, base: Color3, dark: Color3 }
 CartoonKit.Tones = table.freeze({
@@ -26,6 +28,7 @@ CartoonKit.Tones = table.freeze({
 	Red = { light = hex("FF8A72"), base = hex("E23B2E"), dark = hex("8C1B17") },
 	Gold = { light = hex("FFE677"), base = hex("FFB81F"), dark = hex("B56A07") },
 	Cream = { light = hex("FFFAEA"), base = hex("F6DFAE"), dark = hex("B98A4C") },
+	Grey = { light = hex("D9D3C8"), base = hex("A9A196"), dark = hex("6E675E") }, -- pas assez d'argent
 	Wood = { light = hex("E9A85C"), base = hex("C47A34"), dark = hex("7C431A") },
 }) :: { [string]: Tone }
 
@@ -303,6 +306,168 @@ function CartoonKit.Draw(
 	end
 	path:SetControlPoints(list)
 	return path
+end
+
+-- Un point par pixel de la courbe dessinée par CartoonKit.Draw (Path2D ne se mesure qu'après son premier affichage).
+function CartoonKit.Sample(points: { Vector2 }): { Vector2 }
+	local out: { Vector2 } = {}
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		local before, after = points[math.max(i - 1, 1)], points[math.min(i + 2, #points)]
+		local c, d = a + (b - before) / 6, b - (after - a) / 6
+		local steps = math.clamp(math.ceil((b - a).Magnitude), 1, 2000)
+		for k = 1, steps do
+			local t = k / steps
+			local u = 1 - t
+			table.insert(out, a * (u * u * u) + c * (3 * u * u * t) + d * (3 * u * t * t) + b * (t * t * t))
+		end
+	end
+	return out
+end
+
+-- Pointillés le long d'une courbe (points de CartoonKit.Sample).
+function CartoonKit.Dashes(parent: Instance, line: { Vector2 }, color: Color3)
+	if #line < 2 then
+		return
+	end
+	local count = math.max(math.floor(#line / 34), 2)
+	for i = 0, count do
+		local index = math.clamp(math.floor(1 + (#line - 1) * (0.03 + 0.94 * i / count)), 1, #line - 1)
+		local p, t = line[index], line[index + 1] - line[index]
+		local dash = CartoonKit.Hold(parent, "Dash", p.X, p.Y, 18, 9, math.deg(math.atan2(t.Y, t.X)))
+		dash.BackgroundTransparency = 0
+		dash.BackgroundColor3 = color
+		dash.ZIndex = 3
+		CartoonKit.Round(dash, 6)
+	end
+end
+
+-- Flèche au crayon rouge qui arrive sur `tip` par la gauche, avec un mot écrit à la main.
+function CartoonKit.Arrow(parent: Instance, tip: Vector2, text: string, unit: number)
+	local red = CartoonKit.Tones.Red.base
+	for _, list in
+		{
+			{ tip + Vector2.new(-60, -48), tip + Vector2.new(-30, -38), tip + Vector2.new(-3, 0) },
+			{ tip + Vector2.new(2, -26), tip, tip + Vector2.new(-27, -5) },
+		}
+	do
+		CartoonKit.Draw(parent, list, CartoonKit.White, 15, unit, 6)
+		CartoonKit.Draw(parent, list, red, 8, unit, 7)
+	end
+	local hold = CartoonKit.Hold(parent, "Here", tip.X - 106, tip.Y - 52, 130, 50, -8)
+	hold.ZIndex = 8
+	CartoonKit.Outline(CartoonKit.Text(hold, text, 46, red, nil, CartoonKit.Hand), 5, CartoonKit.White)
+end
+
+-- L'argent : liasse qui dépasse d'une plaque crème épaisse, gros chiffres verts cernés. Rend le texte du montant.
+function CartoonKit.Money(parent: Instance, x: number, y: number, amount: string, rate: string?): TextLabel
+	local tones = CartoonKit.Tones
+	local pill = CartoonKit.Chunk(parent, "Money", tones.Cream, { x = x, y = y, w = 270, h = 76, angle = -1.5 }, 26, 10)
+	local text = CartoonKit.Text(pill.face, amount, 46, CartoonKit.MoneyGreen, 5)
+	text.Position, text.Size = UDim2.fromOffset(62, 6), UDim2.new(1, -76, 1, -12)
+	text.TextScaled = true
+	make("UITextSizeConstraint", { MaxTextSize = 46 }, text)
+	for i, bill in { { 6, 24, 92, -14 }, { 10, 34, 96, 7 } } do
+		Icons.Make(pill.hold, "MoneyCoin", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(bill[1], bill[2]),
+			Size = UDim2.fromOffset(bill[3], bill[3]),
+			Rotation = bill[4],
+			ZIndex = 5 + i,
+		})
+	end
+	if rate then
+		local tag =
+			CartoonKit.Chunk(parent, "Rate", tones.Green, { x = x + 88, y = y + 50, w = 112, h = 36, angle = 3 }, 14, 5)
+		CartoonKit.Text(tag.face, rate, 21, CartoonKit.White, 3)
+	end
+	return text
+end
+
+-- Pictogramme « autocollant » : les images rondes du jeu (UI/Icons, cadre de bois fin) sont recadrées sur leur dessin,
+-- cernées de blanc puis d'un gros trait d'encre. Aucune nouvelle image. Les pictogrammes sans image restent tels quels.
+local RIM = 56 -- pixels du cadre de bois à couper, sur 512
+function CartoonKit.IsSticker(spec: Icons.IconSpec): boolean
+	return spec.image ~= "" and spec.drawn == nil and spec.fill == Icons.BadgeFill
+end
+
+-- L'image ronde recadrée sur son dessin, qui remplit `parent`.
+function CartoonKit.Cropped(parent: Instance, image: string, z: number): ImageLabel
+	local art = make("ImageLabel", {
+		Name = "Art",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Image = image,
+		ImageRectOffset = Vector2.new(RIM, RIM),
+		ImageRectSize = Vector2.new(512 - RIM * 2, 512 - RIM * 2),
+		ZIndex = z,
+	}, parent)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, art)
+	return art
+end
+
+function CartoonKit.Sticker(
+	parent: Instance,
+	key: string,
+	x: number,
+	y: number,
+	size: number,
+	angle: number,
+	z: number
+): Frame
+	local spec = Icons.Get(key)
+	if not CartoonKit.IsSticker(spec) then
+		return Icons.Make(parent, key, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(size, size),
+			Rotation = angle,
+			ZIndex = z,
+		})
+	end
+	local hold = CartoonKit.Hold(parent, "Icon", x, y, size, size, angle)
+	hold.ZIndex = z
+	local edge = math.clamp(size * 0.05, 2.5, 5)
+	local rim = make("Frame", {
+		Name = "Rim",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = CartoonKit.White,
+		ZIndex = z,
+	}, hold)
+	make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, rim)
+	CartoonKit.Outline(rim, edge)
+	local inside = make("Frame", {
+		Name = "Inside",
+		Position = UDim2.fromOffset(edge, edge),
+		Size = UDim2.new(1, -edge * 2, 1, -edge * 2),
+		BackgroundTransparency = 1,
+		ZIndex = z,
+	}, rim)
+	CartoonKit.Cropped(inside, spec.image, z + 1)
+	return hold
+end
+
+-- Cadre de sélection de la manette : un gros trait doré cerné d'encre, autour de l'élément.
+function CartoonKit.Selection(radius: number): Frame
+	local frame = make("Frame", {
+		Name = "CartoonSelection",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(-9, -9),
+		Size = UDim2.new(1, 18, 1, 18),
+	})
+	CartoonKit.Round(frame, radius)
+	CartoonKit.Outline(frame, 6, CartoonKit.Tones.Gold.base)
+	-- Trait d'encre juste dehors : il ne recouvre jamais l'or (constaté en Play : l'or dessous ne se voyait pas).
+	local outer = make("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(-6, -6),
+		Size = UDim2.new(1, 12, 1, 12),
+	}, frame)
+	CartoonKit.Round(outer, radius + 6)
+	CartoonKit.Outline(outer, 3)
+	return frame
 end
 
 -- Battement doux et permanent (un seul élément par écran) ; immobile si « Réduire les mouvements ».

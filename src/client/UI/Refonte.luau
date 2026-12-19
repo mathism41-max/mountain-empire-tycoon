@@ -166,6 +166,8 @@ local WorldPrompt = require(script.Parent:WaitForChild("WorldPrompt"))
 -- Nouvelle boucle du début, lot 1 (Lead, 2026-12-17, Features.HandsOnStart éteint par défaut) : offre de l'invite du
 -- guichet à la main. Le contrôleur ne requiert pas Refonte.
 local HandsOnController = require(script.Parent.Parent:WaitForChild("Controllers"):WaitForChild("HandsOnController"))
+local HandsOnPcController =
+	require(script.Parent.Parent:WaitForChild("Controllers"):WaitForChild("HandsOnPcController"))
 
 local S = Strings.Refonte
 local ATTR = ClientContract.PlayerAttributes
@@ -1858,6 +1860,12 @@ function Refonte.Init(dependencies: Deps)
 		SignatureUi.SetVisible(true)
 		SaveBanner.SetSuppressed(false)
 		EveningBadge.SetSuppressed(false)
+	end)
+	-- Écran du PC (UI/CartoonPc) : il montre déjà l'argent, le HUD s'efface pendant qu'il est ouvert.
+	HandsOnPcController.OpenChanged:Connect(function(opened: boolean)
+		if not playing then
+			Refonte.SetHudVisible(not opened)
+		end
 	end)
 	lastPadsBought = RefonteView.Number(ATTR.PadsBought)
 	player:GetAttributeChangedSignal(ATTR.PadsBought):Connect(onPadsBought)

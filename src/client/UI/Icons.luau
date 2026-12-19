@@ -219,6 +219,8 @@ local isStudio = (function(): boolean
 	return ok and value == true
 end)()
 
+Icons.BadgeFill = BADGE_FILL -- marque les images rondes à cadre de bois (UI/CartoonKit les recadre)
+
 function Icons.Has(key: string?): boolean
 	return key ~= nil and ICONS[key] ~= nil
 end

@@ -55,6 +55,7 @@ local Workspace = game:GetService("Workspace")
 local Signal = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("Signal"))
 
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
+local CartoonKit = require(script.Parent:WaitForChild("CartoonKit"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local WorldPromptRules = require(script.Parent:WaitForChild("WorldPromptRules"))
@@ -212,7 +213,7 @@ local function build()
 		BorderSizePixel = 0,
 		ZIndex = 1,
 	}, content) :: Frame
-	Components.stroke(tail, K.Brass, 3, "Edge")
+	CartoonKit.Outline(tail, 4)
 	-- Pile : l'invite, posée juste au-dessus de la pointe, grandit depuis son bas (UIScale autour du point d'ancrage).
 	local stack = make("Frame", {
 		Name = "Stack",
@@ -233,7 +234,7 @@ local function build()
 		Selectable = false,
 		ZIndex = 2,
 	}, stack) :: TextButton
-	CarnetKit.DressPanel(panel, K.Brass, 3)
+	CarnetKit.DressPanel(panel, CartoonKit.Ink, 4)
 	Components.corner(panel, 0.25)
 	panel:SetAttribute(Components.BlocksPointer, true)
 	make("UIPadding", {
@@ -261,7 +262,7 @@ local function build()
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, TITLE_H),
 		BackgroundTransparency = 1,
-		FontFace = F.Hand,
+		FontFace = CartoonKit.Title,
 		TextSize = SMALL_TEXT,
 		TextColor3 = K.InkSoft,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -288,7 +289,7 @@ local function build()
 		Name = "Key",
 		LayoutOrder = 1,
 		Size = UDim2.fromOffset(KEY, KEY),
-		BackgroundColor3 = K.LeatherDark,
+		BackgroundColor3 = CartoonKit.Ink,
 		BorderSizePixel = 0,
 		ZIndex = 4,
 	}, row) :: Frame
@@ -327,7 +328,7 @@ local function build()
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, KEY),
 		BackgroundTransparency = 1,
-		FontFace = F.Hand,
+		FontFace = CartoonKit.Title,
 		TextSize = VERB_TEXT,
 		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -340,7 +341,7 @@ local function build()
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, KEY),
 		BackgroundTransparency = 1,
-		FontFace = F.Numbers,
+		FontFace = CartoonKit.Title,
 		TextSize = PRICE_TEXT,
 		TextColor3 = K.ForestInk,
 		TextXAlignment = Enum.TextXAlignment.Right,

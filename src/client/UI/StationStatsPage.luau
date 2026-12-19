@@ -17,6 +17,7 @@
 --   page.cascade()                   -- entrée en cascade (rien avec « Réduire les mouvements »)
 
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local CartoonKit = require(script.Parent:WaitForChild("CartoonKit"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
 local ObjectivesBookParts = require(script.Parent:WaitForChild("ObjectivesBookParts"))
@@ -130,7 +131,7 @@ function StationStatsPage.Build(left: Frame, right: Frame): Page
 		TextColor3 = P.White,
 		ZIndex = 27,
 	})
-	local levelOutline = ObjectivesBookParts.Outline(levelNumber, ObjectivesBookParts.Kinds.Blue.dark, 2)
+	ObjectivesBookParts.Outline(levelNumber, CartoonKit.Ink, 3)
 	local levelWord = text(levelRow, {
 		Name = "Word",
 		Position = UDim2.fromOffset(86, 2),
@@ -191,7 +192,6 @@ function StationStatsPage.Build(left: Frame, right: Frame): Page
 		-- Pas encore de niveau : rond gris (+ « ? » et une phrase : jamais la couleur seule).
 		local kind: ObjectivesBookParts.Kind = if shown then "Blue" else "Locked"
 		ObjectivesBookParts.GlossDisc(disc, kind)
-		levelOutline.Color = ObjectivesBookParts.Kinds[kind].dark
 		levelWord.Text = if shown then `{S.Level} {data.level}` else S.LevelHidden
 		xpRail.Visible = shown
 		xpText.Visible = shown
@@ -234,7 +234,7 @@ function StationStatsPage.Build(left: Frame, right: Frame): Page
 			local button = ObjectivesBookParts.Row(list, `Stat_{row.key}`, height, index, true)
 			button.BackgroundTransparency = 0
 			button.BackgroundColor3 = if row.shown then P.CreamLight else P.HiddenFill
-			Components.stroke(button, if row.shown then P.CreamEdge else K.LockedInk, 2, "Edge")
+			Components.stroke(button, if row.shown then CartoonKit.Ink else K.LockedInk, 2.5, "Edge")
 			MenuKit.Interactive(button)
 			table.insert(rowButtons, button)
 			if not row.shown then

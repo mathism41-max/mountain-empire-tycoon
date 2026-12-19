@@ -89,6 +89,7 @@ local WelcomeRules = require(Shared:WaitForChild("Utilities"):WaitForChild("Welc
 local CarnetKit = require(script.Parent:WaitForChild("CarnetKit"))
 local CarnetRules = require(script.Parent:WaitForChild("CarnetRules"))
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local CartoonKit = require(script.Parent:WaitForChild("CartoonKit"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GainFx = require(script.Parent:WaitForChild("GainFx"))
@@ -278,33 +279,32 @@ local LOCKED_TEXT: { [string]: string } = { Build = SC.BuildLocked }
 local function carnetTile(entry: RefonteKit.IconTile)
 	local button = entry.button
 	button.AutoButtonColor = false
-	button.BackgroundColor3 = K.Leather
+	button.BackgroundColor3 = CartoonKit.Tones.Cream.base
 	button.BackgroundTransparency = 0
 	local corner = (button:FindFirstChildOfClass("UICorner") or make("UICorner", {}, button)) :: UICorner
 	corner.CornerRadius = UDim.new(0.5, 0)
 	local ring = button:FindFirstChild("Wood") :: UIStroke?
 	if ring then
-		ring.Color = K.Brass
-		ring.Thickness = 3
+		ring.Color = CartoonKit.Ink
+		ring.Thickness = 4
 	end
 	local paper = make("Frame", {
 		Name = "Paper",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.74, 0.74),
-		BackgroundColor3 = K.Paper,
+		Size = UDim2.fromScale(0.86, 0.86),
+		BackgroundColor3 = CartoonKit.Tones.Cream.light,
 		BorderSizePixel = 0,
 		ZIndex = 1,
 	}, button) :: Frame
 	Components.corner(paper, 0.5)
-	Components.stroke(paper, K.PaperEdge, 1.5, "Edge")
 	entry.icon.ZIndex = 2
 	entry.name.BackgroundColor3 = K.Paper
 	entry.name.BackgroundTransparency = 0
 	entry.name.TextColor3 = K.Ink
-	entry.name.FontFace = CarnetTheme.Fonts.Hand
-	Components.stroke(entry.name, K.Leather, 1.5, "Edge")
-	entry.key.frame.BackgroundColor3 = K.LeatherDark
+	entry.name.FontFace = CartoonKit.Title
+	Components.stroke(entry.name, CartoonKit.Ink, 3, "Edge")
+	entry.key.frame.BackgroundColor3 = CartoonKit.Ink
 	entry.dot.BackgroundColor3 = K.RedInk
 end
 
@@ -314,7 +314,7 @@ local function carnetLabel(label: TextLabel)
 	label.BackgroundTransparency = 0
 	label.TextColor3 = K.Ink
 	label.FontFace = CarnetTheme.Fonts.BodyBold
-	Components.stroke(label, K.Leather, 1.5, "Edge")
+	Components.stroke(label, CartoonKit.Ink, 2.5, "Edge")
 end
 
 -- Médaillon du carnet (écran MET_CarnetHud) : étiquette toujours visible, glyphe de la touche au coin, verrou.
@@ -592,7 +592,7 @@ local function refreshBoosts()
 			ring.Color = if left > 0 and left <= BOOST_WARN_SECONDS
 				then K.RedInk
 				elseif left > 0 then K.Gold
-				else K.Brass
+				else CartoonKit.Ink
 		end
 		-- Épuisé : icône estompée (cuir plus clair), en plus du texte « quand il revient ».
 		entry.button.BackgroundColor3 = if available then K.Leather else K.LeatherLight
@@ -665,7 +665,7 @@ local function paintEarly(state: SpeedTileRules.TileState)
 	local on = state == "On"
 	local ring = entry.button:FindFirstChild("Wood") :: UIStroke?
 	if ring then
-		ring.Color = if on then K.LevelFill else K.Brass
+		ring.Color = if on then K.LevelFill else CartoonKit.Ink
 	end
 	trails.Visible = on
 	label.Text = if on then S.Hud.EarlySpeedOn else S.Hud.EarlySpeed
@@ -1509,7 +1509,7 @@ local function build(playerGui: Instance)
 	Components.stroke(promptButton, C.Lantern, 3, "Lantern")
 	-- Carnet (lot 2) : papier, bord de laiton épais (l'invite appelle une touche), plus de fond Nuit.
 	promptButton.AutoButtonColor = false
-	CarnetKit.DressPanel(promptButton, K.Brass, 3)
+	CarnetKit.DressPanel(promptButton, CartoonKit.Ink, 4)
 	promptButton:SetAttribute(Components.BlocksPointer, true)
 	promptKey = RefonteKit.KeyBadge(promptButton, Enum.KeyCode.ButtonX, "E", {
 		Position = UDim2.fromOffset(12, 10),
@@ -1542,14 +1542,14 @@ local function build(playerGui: Instance)
 		Name = "Verb",
 		Position = UDim2.fromOffset(70, 8),
 		Size = UDim2.fromOffset(180, 52),
-		FontFace = CarnetTheme.Fonts.Hand,
+		FontFace = CartoonKit.Title,
 		TextColor3 = K.Ink,
 	}, 32)
 	promptPrice = Components.label(promptButton, {
 		Name = "Price",
 		Position = UDim2.fromOffset(250, 8),
 		Size = UDim2.fromOffset(140, 52),
-		FontFace = CarnetTheme.Fonts.Numbers,
+		FontFace = CartoonKit.Title,
 		TextColor3 = K.Ink,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, 30)

@@ -5,12 +5,10 @@
 --   vend (HandsOnPcOffer), à quel prix (HandsOnPcPrice), si le joueur peut payer (HandsOnPcAfford), et compte les
 --   achats réussis (HandsOnBuySeq). « Valider » renvoie l'intention CounterServe déjà existante, sans aucune donnée :
 --   le serveur relit la place du joueur (au PC), le prix et le solde, et n'achète jamais deux fois.
--- - UN seul écran : la Carte (dessin : HandsOn/MapSketch, formes : Utilities/MapSketchRules). Une seule chose est
---   sélectionnable : la piste verte, avec son prix. Un appui la choisit, un appui valide (étapes
---   MapSketchRules.Steps : une étape « Forme » s'ajoutera entre les deux). Pas d'onglet, pas de liste, 8 mots au plus.
---   Pas assez d'argent : prix grisé, l'appui est refusé (son), aucun message. Après l'achat : « Bientôt ».
--- - Repères de la Carte (test Studio du 17/12 : « très vide ») : un point « toi » (rond bleu cerclé, sans mot), trois
---   noms courts (Guichet, Location, Piste verte) et le prix posé à côté de la piste. 8 mots au plus, aucune liste.
+-- - UN seul écran, dessiné par UI/CartoonPc (style cartoon validé le 19/12, DEC-197) : la VRAIE station vue d'en haut
+--   dans un cadre de bois. Une seule chose est sélectionnable : ce qui se vend, avec son prix. Un appui la choisit (la
+--   petite fiche apparaît), un appui valide (étapes MapSketchRules.Steps). Pas assez d'argent : prix grisé, l'appui
+--   est refusé (son), aucun message. Plus rien à vendre : « Bientôt ».
 -- - Manette d'abord, comme les menus du jeu (Config/InputActions) : la piste est sélectionnée à l'ouverture ; Croix
 --   choisit puis valide (Carré aussi : c'est le bouton « agir » qui vient d'ouvrir l'écran) ; Rond revient puis sort.
 --   Clavier : E ou Entrée ; X ou Retour arrière. Souris et tactile : les boutons. Contexte d'entrées à part.
@@ -24,7 +22,7 @@
 -- - Lot 5, les prix du début : après la verte A, la Carte propose UN achat à la fois (HandsOnPcOffer, dans l'ordre
 --   du serveur). Une piste (vertes B et C) se choisit sur son tracé, comme la A, avec la même mini-cinématique. Les
 --   achats de la Location (porter 4 paires, skis neufs, 2e râtelier) : toucher « Location » ouvre une petite fiche
---   (UNE phrase, un prix, « Acheter ») ; à l'achat, la Carte zoome 1 s sur le bâtiment, avec le son et des étincelles.
+--   (UNE phrase, un prix, « Acheter ») ; à l'achat, la caméra descend 1 s sur le bâtiment, avec le son.
 --   UN seul achat « Conseillé » (HandsOnAdvised) : celui de la Carte, sinon celui de l'Équipe. Prix grisé sans
 --   argent, aucune barre « il te manque ». Tracés non encore proposés : cachés (révélation progressive).
 -- - Le « bzzt » de l'allumage : son provisoire (celui d'une plaque qui devient abordable), joué quand le PC s'allume.
@@ -44,31 +42,31 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Types = Shared:WaitForChild("Types")
+local ClientContract = require(Types:WaitForChild("ClientContract"))
 local Utilities = Shared:WaitForChild("Utilities")
 local Format = require(Utilities:WaitForChild("Format"))
 local HandsOnCameraRules = require(Utilities:WaitForChild("HandsOnCameraRules"))
 local HandsOnRules = require(Utilities:WaitForChild("HandsOnRules"))
-local HandsOnTrack = require(Utilities:WaitForChild("HandsOnTrack"))
 local HandsOnStart = require(Config:WaitForChild("HandsOnStart"))
 local InputActions = require(Config:WaitForChild("InputActions"))
 local MapSketchRules = require(Utilities:WaitForChild("MapSketchRules"))
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Types:WaitForChild("Network"))
-local NewStart = require(Config:WaitForChild("NewStart"))
-local NewStartLayout = require(Utilities:WaitForChild("NewStartLayout"))
 local Settings = require(Types:WaitForChild("Settings"))
+local Signal = require(Utilities:WaitForChild("Signal"))
 
 local Client = script.Parent.Parent
-local CarnetTheme = require(Client:WaitForChild("UI"):WaitForChild("CarnetTheme"))
+local CartoonKit = require(Client:WaitForChild("UI"):WaitForChild("CartoonKit"))
+local CartoonPc = require(Client:WaitForChild("UI"):WaitForChild("CartoonPc"))
 local R15Rig = require(Client:WaitForChild("Characters"):WaitForChild("R15Rig"))
-local Icons = require(Client:WaitForChild("UI"):WaitForChild("Icons"))
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
-local MapSketch = require(Client:WaitForChild("HandsOn"):WaitForChild("MapSketch"))
 local HandsOnShapes = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnShapes"))
 local SettingsController = require(script.Parent.SettingsController)
 local HandsOnCameraController = require(script.Parent.HandsOnCameraController)
 
 local HandsOnPcController = {}
+
+HandsOnPcController.OpenChanged = Signal.new() -- (ouvert : boolean) : le HUD se cache pendant l'écran (UI/Refonte)
 
 local player = Players.LocalPlayer
 
@@ -87,7 +85,6 @@ local SLOPES = table.freeze({ "GreenSlope", "GreenB", "GreenC" })
 local ATTR_SHAPES = "HandsOnShapes" -- boolean : étape « Forme » proposée
 local ATTR_SHAPE_PICK = "HandsOnShapePick" -- string : forme retenue par le serveur pour la pose à venir
 local ATTR_SHAPE = "HandsOnShape" -- string : forme de la piste posée
-local SOFT_ID = "GreenSlopeSoft" -- tracé « droite douce » sur la Carte
 local SHAPE_WAIT = 1 -- s : attente de la réponse du serveur à la forme, avant l'appui d'achat
 local PC_TAG = "HandsOnPc"
 local FOLDER_NAME = "MET_HandsOn"
@@ -95,39 +92,39 @@ local FOLDER_NAME = "MET_HandsOn"
 -- Textes provisoires (8 mots au plus à l'écran, tous comptés).
 local TEXT = table.freeze({
 	Slope = "Piste verte",
-	Counter = "Guichet",
-	Rental = "Location",
-	Confirm = "Valider",
-	Leave = "Sortir",
+	Confirm = "Poser",
 	Soon = "Bientôt",
 	Gift = "Cadeau de Marcel", -- prix 0 : la 1re piste est offerte
 	TabMap = "Carte",
 	TabTeam = "Équipe",
 	New = "Nouveau !",
-	LeaName = "Léa",
-	LeaJob = "Guichet",
 	Hire = "Embaucher",
 	HireHint = "Léa tamponne à ta place",
 	Train = "Améliorer",
 	TrainHint = "Forfait plus cher : +10\u{00A0}€",
 	Buy = "Acheter",
-	Advised = "Conseillé",
 	Top = "Au maximum",
 	Unlocked = "Léa veut travailler ici !",
 	Served = "clients servis", -- « 12 / 20 clients servis »
 	ServeFirst = "Sers 20 clients",
-	ShapeS = "En S",
-	ShapeSoft = "Droite douce",
 	ShapeOther = "Autre forme",
 })
 
--- La phrase de chaque achat de la Carte (UNE phrase, provisoire). La verte A (offerte) n'en a pas.
+-- La phrase de chaque achat de la Carte (UNE phrase, provisoire).
 local HINTS: { [string]: string } = table.freeze({
+	GreenSlope = "Ta toute première piste",
 	GreenB = "Chaque client paie plus",
 	GreenC = "Chaque client paie plus",
 	Carry4 = "Porte 4 paires de skis",
 	NewSkis = "Location plus chère",
 	Rack2 = "Un râtelier plus près",
+})
+
+-- Le nom de chaque achat, dans sa fiche (provisoire).
+local TITLES: { [string]: string } = table.freeze({
+	Carry4 = "Bras costauds",
+	NewSkis = "Skis neufs",
+	Rack2 = "2e râtelier",
 })
 
 -- Icône de chaque achat dans la fiche (badges du début, UI/Icons). PROVISOIRE : Carry4, NewSkis et Rack2 prennent un
@@ -161,103 +158,25 @@ local ATTR_LEA_AFFORD = "HandsOnLeaAfford"
 local ATTR_LEA_SEQ = "HandsOnLeaSeq"
 local ATTR_TEAM_SEQ = "HandsOnTeamSeq"
 local ATTR_SERVED = "HandsOnServed" -- number : clients servis en entier (0..20), pour « n / 20 »
+local ATTR_CENTS = ClientContract.PlayerAttributes.Cents
 local COUNTER_TAG = "HandsOnCounter"
+local RACK_TAG = "HandsOnRack"
 local STAND_TAG = "HandsOnStand"
 local LEA_POST = "Tickets" -- même poste et même trait que Config/HandsOnStart (le serveur revérifie tout)
 local LEA_TRAIT = "Speed"
 local LEA_LEVELS = 5
 
-local C = CarnetTheme.Colors
-local F = CarnetTheme.Fonts
-
--- Portrait de Léa (carte de l'onglet Équipe) : son VRAI personnage R15 (gabarit « Lea ») vu de face dans un
--- ViewportFrame, posé une fois quand la carte est montrée. Gabarit pas prêt : le rond simple reste, nouvel essai
--- au prochain affichage.
-local function fillPortrait(team: Frame)
-	local portrait = team:FindFirstChild("Portrait")
-	if portrait == nil or not portrait:IsA("Frame") or portrait:FindFirstChild("View") then
-		return
-	end
-	local ok, model = pcall(R15Rig.NewNamedModel, HandsOnStart.LeaRig)
-	if not ok or model == nil then
-		return
-	end
-	local view = Instance.new("ViewportFrame")
-	view.Name = "View"
-	view.Size = UDim2.fromScale(1, 1)
-	view.BackgroundTransparency = 1
-	view.Ambient = Color3.fromRGB(215, 215, 215)
-	view.LightColor = Color3.new(1, 1, 1)
-	view.LightDirection = Vector3.new(-0.4, -1, -0.6)
-	view.ZIndex = 2
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0.5, 0)
-	round.Parent = view
-	model:PivotTo(CFrame.new())
-	model.Parent = view
-	local head = model:FindFirstChild("Head", true)
-	local at = if head and head:IsA("BasePart")
-		then head.Position
-		else model:GetPivot().Position + Vector3.new(0, 4.5, 0)
-	local look = model:GetPivot().LookVector
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 30
-	camera.CFrame = CFrame.lookAt(at + look * 4.6 + Vector3.new(0, 0.1, 0), at - Vector3.new(0, 0.2, 0))
-	camera.Parent = view
-	view.CurrentCamera = camera
-	view.Parent = portrait
-	local face = portrait:FindFirstChild("Face")
-	if face and face:IsA("GuiObject") then
-		face.Visible = false
-	end
-end
-
 local CAM_IN = TweenInfo.new(0.45, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
 local CAM_OUT = TweenInfo.new(0.3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local CAM_SCENE = TweenInfo.new(0.6, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
-local ZOOM_IN = TweenInfo.new(0.35, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out)
-local ZOOM_OUT = TweenInfo.new(0.25, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-local ZOOM_SCALE = 2.2
 local ZOOM_HOLD = 1 -- s
-local SPARK = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local PRESS_GAP = 0.25 -- s : un appui ne compte qu'une fois (bouton + touche liés au même geste)
 local BUY_WAIT = 2.5 -- s : sans réponse du serveur, l'écran se débloque
 local CONTEXT_NAME = "HandsOnPc"
 local CONTEXT_PRIORITY = 2900
 
-type Box = { at: Vector2, size: Vector2 }
-
-type Screen = {
-	gui: ScreenGui,
-	map: MapSketch.Handle,
-	slopeButton: TextButton,
-	soon: TextLabel,
-	slopeAts: { [string]: Vector2 }, -- par piste : où poser son nom et son prix (carré de la Carte)
-	boxes: { [string]: Box }, -- par piste, et "Rental" : place du bouton de sélection
-	places: { [string]: Vector2 }, -- repères nommés (Counter, Rental)
-	icon: Frame, -- fiche : le dessin de l'achat (OFFER_ICONS)
-	hint: TextLabel, -- fiche : la phrase de l'achat
-	price: TextLabel, -- fiche : le prix (achats de la Location)
-	advised: TextLabel, -- « Conseillé » côté Équipe
-	confirm: TextButton,
-	shape: TextButton, -- étape « Forme » : passe d'une forme à l'autre
-	leave: TextButton,
-	canvas: Frame,
-	tabs: Frame,
-	tabMap: TextButton,
-	tabTeam: TextButton,
-	badge: TextLabel,
-	team: Frame,
-	mood: TextLabel,
-	dots: { Frame },
-	teamButton: TextButton,
-	teamPrice: TextLabel,
-	teamHint: TextLabel,
-	teamCount: TextLabel,
-}
-
 local open = false
-local screen: Screen? = nil
+local screen: CartoonPc.Handle? = nil
 local step: MapSketchRules.Step = "Choose"
 local pick: HandsOnShapes.Id = HandsOnShapes.Default -- étape « Forme » : forme montrée en jaune
 local busy = false -- achat envoyé, réponse attendue
@@ -267,7 +186,8 @@ local lastPressAt = 0
 local CAMERA_OWNER = "Pc"
 local cameraTaken = false
 local cameraBack: CFrame? = nil
-local screenView: CFrame? = nil
+local screenView: CFrame? = nil -- la station vue d'en haut
+local deskView: CFrame? = nil -- face à l'écran du PC (aller et retour)
 local screenFov: number? = nil -- champ du joueur avant l'ouverture du PC (rendu à la fermeture)
 local controls: any = nil -- ControlModule du PlayerModule de Roblox (module du moteur sans type exporté)
 local context: InputContext? = nil
@@ -278,7 +198,6 @@ local tab: "Map" | "Team" = "Map"
 local teamSeen = false -- l'onglet Équipe a été ouvert dans cette session (pastille « Nouveau ! »)
 local lastTeamSeq = 0
 local moodText = ""
-local badgePulse: Tween? = nil
 local zooming = false -- zoom d'achat sur la Carte en cours (1 s) : les appuis attendent
 
 local function attr(name: string): any
@@ -386,15 +305,36 @@ local function setLocalHidden(character: Model, hidden: boolean)
 	end
 end
 
-local function takeCamera()
+-- Le PC, le guichet, le râtelier et les deux bouts de la piste (nil : pas encore posés).
+local function worldOf(): CartoonPc.World?
+	local folder = ownFolder()
+	local a = if folder then folder:GetAttribute("SlopeA") else nil
+	local b = if folder then folder:GetAttribute("SlopeB") else nil
+	if typeof(a) ~= "Vector3" or typeof(b) ~= "Vector3" then
+		return nil
+	end
+	local function at(tag: string): Vector3?
+		for _, instance in CollectionService:GetTagged(tag) do
+			if instance:IsA("BasePart") and instance:IsDescendantOf(folder :: Instance) then
+				return instance.Position
+			end
+		end
+		return nil
+	end
+	return { a = a, b = b, counter = at(COUNTER_TAG), rack = at(RACK_TAG), pc = at(PC_TAG) }
+end
+
+-- La caméra s'approche de l'écran du PC, puis passe à la station vue d'en haut (`above`). Vrai si elle est à nous.
+-- « Réduire les mouvements » : passage direct, sans approche.
+local function takeCamera(above: CFrame, aboveFov: number): boolean
 	local camera = Workspace.CurrentCamera
 	local anchor = pcAnchor()
-	if camera == nil or anchor == nil or reduced() then
-		return
+	if camera == nil or anchor == nil then
+		return false
 	end
 	local back = camera.CFrame
 	if not HandsOnCameraController.Take(CAMERA_OWNER) then
-		return -- caméra tenue par un autre (cinématique, geste d'essai) : l'écran s'ouvre sans plan
+		return false -- caméra tenue par un autre (cinématique, geste d'essai) : l'écran ne s'ouvre pas
 	end
 	cameraBack = back
 	cameraTaken = true
@@ -407,7 +347,8 @@ local function takeCamera()
 		(anchor.CFrame * CFrame.new(0, tune("PcUpStuds"), -tune("PcBackStuds"))).Position,
 		anchor.Position
 	)
-	screenView = view
+	deskView = view
+	screenView = above
 	screenFov = screenFov or camera.FieldOfView
 	-- Le joueur se tient entre la caméra et l'écran : son personnage est caché pour LUI seul tant que la caméra est à
 	-- nous (rendu par giveCamera ; les autres joueurs le voient toujours).
@@ -422,8 +363,17 @@ local function takeCamera()
 			end)
 		end)
 	end
-	TweenService:Create(camera, CAM_IN, { FieldOfView = tune("PcFov") }):Play()
-	tweenCamera(CAM_IN, view)
+	if not reduced() then
+		local closer = TweenService:Create(camera, CAM_IN, { FieldOfView = tune("PcFov") })
+		closer:Play()
+		tweenCamera(CAM_IN, view)
+		closer:Cancel()
+	end
+	if not cameraTaken then
+		return false -- fermé pendant l'approche
+	end
+	camera.CFrame, camera.FieldOfView = above, aboveFov
+	return true
 end
 
 local function giveCamera()
@@ -444,11 +394,15 @@ local function giveCamera()
 	end
 	local fov = screenFov
 	screenFov = nil
+	local desk = deskView
+	if camera and desk and not reduced() and HandsOnCameraController.Owns(CAMERA_OWNER) then
+		camera.CFrame = desk -- on ressort de l'écran, jamais un vol depuis le ciel
+	end
 	if camera and fov and HandsOnCameraController.Owns(CAMERA_OWNER) then
 		TweenService:Create(camera, CAM_OUT, { FieldOfView = fov }):Play() -- le champ du joueur revient
 	end
 	if camera and cameraBack then
-		tweenCamera(CAM_OUT, cameraBack) -- sans effet si la caméra n'est plus la nôtre
+		tweenCamera(if reduced() then TweenInfo.new(0) else CAM_OUT, cameraBack) -- sans effet si la caméra n'est plus la nôtre
 	end
 	if camera and fov and HandsOnCameraController.Owns(CAMERA_OWNER) then
 		camera.FieldOfView = fov
@@ -456,6 +410,7 @@ local function giveCamera()
 	HandsOnCameraController.Release(CAMERA_OWNER) -- rend la caméra (Custom) seulement si nous la tenons encore
 	cameraBack = nil
 	screenView = nil
+	deskView = nil
 end
 
 -- ===== Écran =====
@@ -476,76 +431,6 @@ local function label(parent: Instance, name: string, text: string, font: Font, c
 	return l
 end
 
-local function button(parent: Instance, name: string, text: string): TextButton
-	local b = Instance.new("TextButton")
-	b.Name = name
-	b.AutoButtonColor = true
-	b.BackgroundColor3 = C.Leather
-	b.BorderSizePixel = 0
-	b.Text = text
-	b.FontFace = F.BodyBold
-	b.TextColor3 = C.Stitch
-	b.TextScaled = true
-	b.Parent = parent
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.25, 0)
-	corner.Parent = b
-	local limit = Instance.new("UITextSizeConstraint")
-	limit.MinTextSize = 18
-	limit.MaxTextSize = 40
-	limit.Parent = b
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop, pad.PaddingBottom = UDim.new(0.15, 0), UDim.new(0.15, 0)
-	pad.Parent = b
-	return b
-end
-
--- Formes de la Carte, à partir des positions de la Config (les mêmes que le serveur).
-local function shapes(): ({ MapSketchRules.Shape }, MapSketchRules.Project?)
-	local spots = NewStartLayout.Spots()
-	local rentalId = if NewStartLayout.IsOn() then NewStart.Layout.rentalSpot else "Rental_A"
-	local rental = NewStartLayout.Emplacement(rentalId)
-	if spots.Counter == nil or spots.CounterMat == nil or rental == nil then
-		return {}, nil
-	end
-	local function at(spot: { x: number, z: number }): Vector2
-		return Vector2.new(spot.x, spot.z)
-	end
-	return MapSketchRules.Fit(
-		MapSketchRules.StartItems(at(spots.Counter), at(spots.CounterMat), at(rental), HandsOnTrack.GreenA(), {
-			{ id = "GreenB", points = HandsOnStart.GreenBPath },
-			{ id = "GreenC", points = HandsOnStart.GreenCPath },
-			-- « Droite douce » : à l'intérieur du tracé actuel (le cadrage de la Carte ne change pas) ; cachée par défaut.
-			{ id = SOFT_ID, points = HandsOnShapes.Points(HandsOnTrack.GreenA(), "Soft") },
-		})
-	)
-end
-
--- « Toi » sur la Carte : position du personnage ramenée au plan, grâce aux deux bouts du tracé de la piste (posés
--- dans le monde par le serveur, connus en mètres par la Config). nil : pas de point.
-local function mePoint(project: MapSketchRules.Project?): Vector2?
-	local folder = ownFolder()
-	local a = if folder then folder:GetAttribute("SlopeA") else nil
-	local b = if folder then folder:GetAttribute("SlopeB") else nil
-	local character = player.Character
-	local rootPart = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	local guide = HandsOnTrack.GreenA()
-	if project == nil or typeof(a) ~= "Vector3" or typeof(b) ~= "Vector3" or #guide < 2 then
-		return nil
-	end
-	if rootPart == nil or not rootPart:IsA("BasePart") then
-		return nil
-	end
-	local here = MapSketchRules.Locate(
-		Vector2.new(a.X, a.Z),
-		Vector2.new(b.X, b.Z),
-		guide[1],
-		guide[#guide],
-		Vector2.new(rootPart.Position.X, rootPart.Position.Z)
-	)
-	return if here then project(here) else nil
-end
-
 local function pickMood()
 	local list = if attr(ATTR_LEA) == "Hired" then MOODS_HIRED else MOODS_WAITING
 	local pick = list[math.random(1, #list)]
@@ -555,508 +440,95 @@ local function pickMood()
 	moodText = pick
 end
 
--- Onglet Équipe : la carte de Léa. UN seul bouton : l'embauche, puis le niveau suivant de son seul trait.
-local function refreshTeam(view: Screen, lea: unknown)
+-- La fiche de Léa. UN seul bouton : l'embauche, puis le niveau suivant de son seul trait. Visible dès le début
+-- (décision du créateur du 17/12) : « n / 20 clients servis » et bouton grisé tant qu'elle n'est pas achetable
+-- (HandsOnRules.LeaCard ; le serveur seul décide de l'embauche).
+local function leaState(): CartoonPc.Lea
+	local lea = attr(ATTR_LEA)
 	local hired = lea == "Hired"
-	local price = attr(ATTR_LEA_PRICE)
-	local level = attr(ATTR_LEA_LEVEL)
-	local afford = attr(ATTR_LEA_AFFORD) == true
+	local price, level = attr(ATTR_LEA_PRICE), attr(ATTR_LEA_LEVEL)
 	local selling = typeof(price) == "number"
-	-- Carte visible dès le début (décision du créateur du 17/12) : « n / 20 clients servis » et bouton grisé tant
-	-- qu'elle n'est pas achetable (HandsOnRules.LeaCard ; le serveur seul décide de l'embauche).
 	local card = HandsOnRules.LeaCard(attr(ATTR_SERVED), lea, selling)
 	local locked = card.button == "Locked"
-	view.teamCount.Visible = card.counter
-	view.teamCount.Text = `{card.served} / {card.goal} {TEXT.Served}`
-	view.teamCount.TextColor3 = if card.served >= card.goal then C.ForestInk else C.Ink
-	view.mood.Text = moodText
-	for index, dot in view.dots do
-		local on = hired and typeof(level) == "number" and index <= level
-		dot.BackgroundColor3 = if on then C.LevelFill else C.Paper
-		dot.Visible = hired
-	end
-	view.teamButton.Text = if locked
-		then TEXT.Hire
-		elseif not selling then TEXT.Top
-		elseif hired then TEXT.Train
-		else TEXT.Hire
-	view.teamButton.BackgroundColor3 = if selling and afford then C.LevelFill else C.LockedInk
-	view.teamButton.Selectable = selling
-	-- Grisée : son prix se voit déjà (celui de la Config, affichage seulement).
-	view.teamPrice.Text = if selling
-		then Format.MoneyExact(price)
-		elseif locked then Format.MoneyExact(HandsOnStart.LeaHireCents)
-		else ""
-	view.teamPrice.TextColor3 = if selling and afford then C.ForestInk else C.LockedInk
-	view.teamHint.Text = if locked
-		then TEXT.ServeFirst
-		elseif not selling then ""
-		elseif hired then TEXT.TrainHint
-		else TEXT.HireHint
-	if not scene then
-		local wanted: GuiObject = if selling then view.teamButton else view.leave
-		if GuiService.SelectedObject ~= wanted then
-			GuiService.SelectedObject = wanted
-		end
-	end
+	return {
+		hired = hired,
+		locked = locked,
+		selling = selling,
+		afford = selling and attr(ATTR_LEA_AFFORD) == true,
+		level = if hired and typeof(level) == "number" then level else 0,
+		levels = LEA_LEVELS,
+		count = if card.counter then `{card.served} / {card.goal} {TEXT.Served}` else nil,
+		mood = moodText,
+		-- Grisée : son prix se voit déjà (celui de la Config, affichage seulement).
+		price = if selling
+			then Format.MoneyExact(price)
+			elseif locked then Format.MoneyExact(HandsOnStart.LeaHireCents)
+			else "",
+		button = if locked then TEXT.Hire elseif not selling then TEXT.Top elseif hired then TEXT.Train else TEXT.Hire,
+		hint = if locked
+			then TEXT.ServeFirst
+			elseif not selling then ""
+			elseif hired then TEXT.TrainHint
+			else TEXT.HireHint,
+	}
 end
 
--- Pastille « Nouveau ! » : pulsation douce (Sine, aller-retour), une seule à la fois ; rien si « Réduire les
--- mouvements ». nil : arrêt.
-local function pulseBadge(badge: TextLabel?)
-	if badge == nil or reduced() then
-		if badgePulse then
-			badgePulse:Cancel()
-			badgePulse:Destroy()
-			badgePulse = nil
+-- Ce que l'écran doit montrer, lu sur les attributs du serveur.
+local function stateNow(): CartoonPc.State
+	local offer, price = attr(ATTR_OFFER), attr(ATTR_PRICE)
+	local selling = typeof(offer) == "string"
+	local building = selling and HandsOnRules.ShopKind(offer) == "Building"
+	local confirming = selling and step ~= "Choose"
+	local shaping = confirming and step == "Shape" and offer == "GreenSlope"
+	local bought: { [string]: boolean } = {}
+	local list = attr(ATTR_BOUGHT)
+	for _, id in string.split(if typeof(list) == "string" then list else "", ",") do
+		bought[id] = true
+	end
+	local owned = {}
+	for _, id in SLOPES do
+		if if id == "GreenSlope" then offer ~= "GreenSlope" else bought[id] then
+			table.insert(owned, id)
 		end
-		return
 	end
-	if badgePulse then
-		return
-	end
-	local scale = badge:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
-	scale.Scale = 1
-	scale.Parent = badge
-	local tween = TweenService:Create(
-		scale,
-		TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-		{ Scale = 1.12 }
-	)
-	badgePulse = tween
-	tween:Play()
+	local lea = attr(ATTR_LEA)
+	local cents = attr(ATTR_CENTS)
+	return {
+		tab = tab,
+		money = Format.Money(if typeof(cents) == "number" then cents else 0),
+		offer = if selling then offer else nil,
+		building = building,
+		price = if typeof(price) ~= "number" then "" elseif price <= 0 then TEXT.Gift else Format.MoneyExact(price),
+		afford = attr(ATTR_AFFORD) == true,
+		advised = attr(ATTR_ADVISED) == "Map",
+		confirming = confirming,
+		title = if selling then TITLES[offer] or TEXT.Slope else "",
+		hint = if selling then HINTS[offer] else nil,
+		icon = if selling then OFFER_ICONS[offer] else nil,
+		button = if building then TEXT.Buy else TEXT.Confirm,
+		shape = if shaping then TEXT.ShapeOther else nil,
+		owned = owned,
+		soft = if offer == "GreenSlope" then shaping and pick == "Soft" else attr(ATTR_SHAPE) == "Soft",
+		soon = if selling then nil else TEXT.Soon,
+		badge = if lea == "Ready" and not teamSeen then TEXT.New else nil,
+		teamOn = lea == "Ready" or lea == "Hired",
+		lea = leaState(),
+	}
 end
 
 local function refresh()
 	local view = screen
-	if view == nil or zooming then
+	if view == nil or zooming or not cameraTaken then
 		return
 	end
-	-- Onglets : « Équipe » est là DÈS LE DÉBUT (décision du créateur du 17/12), avec la carte de Léa « n / 20 ».
-	-- `teamOn` : elle est achetable ou embauchée (pastille « Nouveau ! », raccourci depuis la Carte).
-	local lea = attr(ATTR_LEA)
-	local teamOn = lea == "Ready" or lea == "Hired"
 	view.gui.Enabled = not scene
-	view.tabs.Visible = true
-	view.tabMap.BackgroundColor3 = if tab == "Map" then C.Leather else C.LockedInk
-	view.tabTeam.BackgroundColor3 = if tab == "Team" then C.Leather else C.LockedInk
-	local badgeOn = teamOn and not teamSeen and lea == "Ready"
-	view.badge.Visible = badgeOn
-	pulseBadge(if badgeOn then view.badge else nil)
-	view.canvas.Visible = tab == "Map"
-	view.team.Visible = tab == "Team"
-	if tab == "Team" then
-		fillPortrait(view.team)
-	end
-	view.teamButton.Visible = tab == "Team"
-	view.teamPrice.Visible = tab == "Team"
-	view.teamHint.Visible = tab == "Team"
-	local advised = attr(ATTR_ADVISED)
-	-- « Conseillé » côté Équipe : au-dessus du bouton de Léa, ou sous l'onglet (si « Nouveau ! » n'y est pas).
-	view.advised.Visible = advised == "Team" and (tab == "Team" or not badgeOn)
-	view.advised.Position = if tab == "Team" then UDim2.fromScale(0.68, 0.33) else UDim2.fromScale(0.78, 0.165)
-	if tab == "Team" then
-		view.soon.Visible = false
-		view.confirm.Visible = false
-		view.shape.Visible = false
-		view.icon.Visible = false
-		view.hint.Visible = false
-		view.price.Visible = false
-		refreshTeam(view, lea)
-		return
-	end
-	local offer = attr(ATTR_OFFER)
-	local price = attr(ATTR_PRICE)
-	local afford = attr(ATTR_AFFORD) == true
-	local selling = typeof(offer) == "string"
-	local kind = if selling then HandsOnRules.ShopKind(offer) else nil
-	local confirming = selling and step ~= "Choose"
-	local shaping = confirming and step == "Shape" and offer == "GreenSlope"
-	local building = kind == "Building"
-	view.gui.Enabled = not scene
-	view.soon.Visible = not selling
-	-- Pistes : la A dès le début ; les vertes B et C cachées tant qu'elles ne sont ni proposées ni achetées.
-	local owned: { [string]: boolean } = {}
-	local list = attr(ATTR_BOUGHT)
-	for _, id in string.split(if typeof(list) == "string" then list else "", ",") do
-		owned[id] = true
-	end
-	local target = "GreenSlope" -- la piste qui porte le nom « Piste verte »
-	for _, id in SLOPES do
-		local offered = offer == id
-		local built = if id == "GreenSlope" then offer ~= "GreenSlope" else owned[id] == true
-		view.map.Show(id, built or offered)
-		view.map.SetState(id, if built then "Built" elseif confirming then "Chosen" else "Plan")
-		if offered then
-			target = id
-		end
-	end
-	-- Les 2 formes de la verte A : posée, seule sa forme reste ; à l'étape « Forme », les deux, la choisie en jaune.
-	local greenBuilt = offer ~= "GreenSlope"
-	local softPosed = attr(ATTR_SHAPE) == "Soft"
-	view.map.Show("GreenSlope", not (greenBuilt and softPosed))
-	view.map.Show(SOFT_ID, if greenBuilt then softPosed else shaping)
-	view.map.SetState(SOFT_ID, if greenBuilt then "Built" elseif pick == "Soft" then "Chosen" else "Plan")
-	if shaping then
-		view.map.SetState("GreenSlope", if pick == "S" then "Chosen" else "Plan")
-	end
-	view.shape.Visible = shaping
-	local slopeAt = view.slopeAts[target] or Vector2.new(0.5, 0.5)
-	local rentalAt = view.places.Rental or Vector2.new(0.5, 0.5)
-	local priceText: string? = if not selling or typeof(price) ~= "number"
-		then nil
-		elseif price <= 0 then TEXT.Gift
-		else Format.MoneyExact(price)
-	local priceColor = if afford then C.ForestInk else C.LockedInk
-	-- 8 mots au plus : pendant la fiche d'un achat de la Location, le nom de la piste s'efface aussi.
-	local slopeName: string? = if building and confirming
-		then nil
-		elseif shaping then (if pick == "Soft" then TEXT.ShapeSoft else TEXT.ShapeS)
-		else TEXT.Slope
-	view.map.Label("GreenSlope", slopeAt, slopeName, "Right", nil)
-	-- Le prix, à côté de ce qui se vend (piste ou Location). Pas assez d'argent : grisé, rien d'autre. Pendant la
-	-- fiche d'un achat de la Location, il est dans la fiche.
-	view.map.Label(
-		"GreenSlopePrice",
-		(if building then rentalAt else slopeAt) + Vector2.new(0, 0.065),
-		if (building and confirming) or shaping then nil else priceText,
-		"Right",
-		priceColor
-	)
-	-- UN seul « Conseillé » : sur la Carte, au-dessus de ce qui se vend.
-	view.map.Label(
-		"Advised",
-		(if building then rentalAt else slopeAt) - Vector2.new(0, 0.065),
-		if advised == "Map" and selling and not confirming then TEXT.Advised else nil,
-		"Right",
-		C.RedInk
-	)
-	-- 8 mots au plus : les deux noms de repère s'effacent pendant la validation.
-	local named = not confirming
-	for key, at in view.places do
-		local counter = key == "Counter"
-		local name = if counter then TEXT.Counter else TEXT.Rental
-		view.map.Label(key, at, if named then name else nil, if counter then "Left" else "Right", nil)
-	end
-	-- Le bouton de sélection se pose sur ce qui se vend : le tracé de la piste, ou la Location.
-	local box = if selling then view.boxes[if building then "Rental" else offer :: string] else nil
-	if box then
-		view.slopeButton.Position = UDim2.fromScale(box.at.X, box.at.Y)
-		view.slopeButton.Size = UDim2.fromScale(box.size.X, box.size.Y)
-	end
-	view.slopeButton.Visible = selling and box ~= nil
-	view.slopeButton.Selectable = selling and step == "Choose"
-	-- La fiche : UNE phrase, le prix (Location), UN bouton.
-	local hint = if selling then HINTS[offer :: string] else nil
-	local iconKey = if selling then OFFER_ICONS[offer :: string] else nil
-	view.icon.Visible = confirming and not shaping and iconKey ~= nil
-	if iconKey and view.icon:GetAttribute("Key") ~= iconKey then
-		view.icon:SetAttribute("Key", iconKey)
-		Icons.Set(view.icon, iconKey)
-	end
-	view.hint.Text = hint or ""
-	view.hint.Visible = confirming and hint ~= nil
-	view.price.Text = priceText or ""
-	view.price.TextColor3 = priceColor
-	view.price.Visible = confirming and building
-	view.confirm.Text = if building then TEXT.Buy else TEXT.Confirm
-	view.confirm.Visible = confirming
-	view.confirm.BackgroundColor3 = if afford then C.LevelFill else C.LockedInk
+	view.Refresh(stateNow())
 	if not scene then
-		-- Rien à vendre sur la Carte : la sélection va sur l'onglet Équipe s'il existe (un appui y mène).
-		local wanted: GuiObject = if not selling
-			then (if teamOn then view.tabTeam else view.leave)
-			elseif shaping and GuiService.SelectedObject == view.shape then view.shape
-			elseif step ~= "Choose" then view.confirm
-			else view.slopeButton
+		local wanted = view.Focus()
 		if GuiService.SelectedObject ~= wanted then
 			GuiService.SelectedObject = wanted
 		end
 	end
-end
-
-local function build(): Screen?
-	local list, project = shapes()
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	if playerGui == nil or #list == 0 then
-		return nil
-	end
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "HandsOnPc"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = false
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	gui.DisplayOrder = 60
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-	local shade = Instance.new("Frame")
-	shade.Name = "Shade"
-	shade.Size = UDim2.fromScale(1, 1)
-	shade.BackgroundColor3 = Color3.new(0, 0, 0)
-	shade.BackgroundTransparency = 0.45
-	shade.BorderSizePixel = 0
-	shade.Parent = gui
-
-	local panel = Instance.new("Frame")
-	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromScale(0.86, 0.86)
-	panel.BackgroundColor3 = C.Paper
-	panel.BorderSizePixel = 0
-	panel.SelectionGroup = true
-	panel.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
-	panel.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
-	panel.SelectionBehaviorLeft = Enum.SelectionBehavior.Stop
-	panel.SelectionBehaviorRight = Enum.SelectionBehavior.Stop
-	panel.Parent = gui
-	local ratio = Instance.new("UIAspectRatioConstraint")
-	ratio.AspectRatio = 1.45
-	ratio.Parent = panel
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.04, 0)
-	corner.Parent = panel
-	local edge = Instance.new("UIStroke")
-	edge.Color = C.Leather
-	edge.Thickness = 4
-	edge.Parent = panel
-
-	-- La Carte : un carré à gauche.
-	local canvas = Instance.new("Frame")
-	canvas.Name = "Map"
-	canvas.AnchorPoint = Vector2.new(0, 0.5)
-	canvas.Position = UDim2.fromScale(0.03, 0.5)
-	canvas.Size = UDim2.fromScale(0.62, 0.92)
-	canvas.BackgroundTransparency = 1
-	canvas.Parent = panel
-	local square = Instance.new("UIAspectRatioConstraint")
-	square.AspectRatio = 1
-	square.Parent = canvas
-	local map = MapSketch.Draw(canvas, list, 0)
-
-	-- Seul élément sélectionnable de la Carte : la piste verte (bouton invisible sur son tracé).
-	local slopeButton = Instance.new("TextButton")
-	slopeButton.Name = "GreenSlope"
-	slopeButton.Text = ""
-	slopeButton.BackgroundTransparency = 1
-	slopeButton.ZIndex = 6
-	local boxes: { [string]: Box } = {}
-	local slopeAts: { [string]: Vector2 } = {}
-	for _, id in SLOPES do
-		local low, size = map.Bounds(id)
-		if low and size then
-			-- Le bouton (donc le cadre de sélection de la manette) entoure le tracé ET ses textes, à droite : le cadre
-			-- ne passe jamais sur un mot (mesures des noms de HandsOn/MapSketch : écart 0,03, largeur 0,34).
-			local grow = Vector2.new(0.05, 0.03)
-			local left, top = math.max(low.X - grow.X, 0.01), math.max(low.Y - grow.Y, 0.01)
-			local right = math.min(low.X + size.X + 0.03 + 0.34 + 0.02, 0.99)
-			local bottom = math.max(low.Y + size.Y + grow.Y, low.Y + size.Y * 0.45 + 0.065 + 0.05)
-			boxes[id] = { at = Vector2.new(left, top), size = Vector2.new(right - left, bottom - top) }
-			slopeAts[id] = Vector2.new(low.X + size.X, low.Y + size.Y * 0.45)
-		end
-		map.Show(id, id == "GreenSlope")
-	end
-	map.Show(SOFT_ID, false)
-	slopeButton.Parent = canvas
-
-	-- Repères : trois noms courts, et « toi » (un point, sans mot).
-	local places: { [string]: Vector2 } = {}
-	for _, shape in list do
-		if shape.id == "Counter" or shape.id == "Rental" then
-			places[shape.id] = shape.points[1]
-		end
-	end
-	local rentalAt = places.Rental
-	if rentalAt then
-		-- La Location et ses textes (« Conseillé » au-dessus, le prix en dessous).
-		local left, top = math.max(rentalAt.X - 0.04, 0.01), math.max(rentalAt.Y - 0.11, 0.01)
-		local right = math.min(rentalAt.X + 0.03 + 0.34 + 0.02, 0.99)
-		local bottom = math.min(rentalAt.Y + 0.065 + 0.05, 0.99)
-		boxes.Rental = { at = Vector2.new(left, top), size = Vector2.new(right - left, bottom - top) }
-	end
-	map.Marker(mePoint(project))
-
-	-- Colonne de droite : un bouton à la fois, et la sortie ; « Bientôt » quand il n'y a plus rien à vendre.
-	local soon = label(panel, "Soon", TEXT.Soon, F.Hand, C.InkSoft)
-	soon.Position = UDim2.fromScale(0.68, 0.46)
-	soon.Size = UDim2.fromScale(0.29, 0.12)
-	soon.Visible = false
-	-- La fiche d'un achat (au-dessus du bouton) : son dessin, UNE phrase, et le prix pour les achats de la Location.
-	local icon = Icons.Make(panel, "Slope", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.fromScale(0.825, 0.2),
-		Size = UDim2.fromScale(0.18, 0.18),
-		SizeConstraint = Enum.SizeConstraint.RelativeYY,
-		Visible = false,
-	})
-	icon.Name = "OfferIcon"
-	icon:SetAttribute("Key", "Slope")
-	local hint = label(panel, "Hint", "", F.Body, C.Ink)
-	hint.Position = UDim2.fromScale(0.68, 0.385)
-	hint.Size = UDim2.fromScale(0.29, 0.085)
-	hint.TextWrapped = true
-	hint.Visible = false
-	local price = label(panel, "Price", "", F.BodyBold, C.ForestInk)
-	price.Position = UDim2.fromScale(0.68, 0.47)
-	price.Size = UDim2.fromScale(0.29, 0.065)
-	price.Visible = false
-	local advised = label(panel, "Advised", TEXT.Advised, F.Hand, C.RedInk)
-	advised.Position = UDim2.fromScale(0.78, 0.165)
-	advised.Size = UDim2.fromScale(0.19, 0.06)
-	advised.Visible = false
-	-- Étape « Forme » (interrupteur « HandsOnShapes ») : au-dessus de « Valider », passe d'une forme à l'autre.
-	local shape = button(panel, "Shape", TEXT.ShapeOther)
-	shape.Position = UDim2.fromScale(0.68, 0.28)
-	shape.Size = UDim2.fromScale(0.29, 0.12)
-	shape.Visible = false
-	local confirm = button(panel, "Confirm", TEXT.Confirm)
-	confirm.Position = UDim2.fromScale(0.68, 0.575)
-	confirm.Size = UDim2.fromScale(0.29, 0.14)
-	confirm.BackgroundColor3 = C.LevelFill
-	local leave = button(panel, "Leave", TEXT.Leave)
-	leave.Position = UDim2.fromScale(0.72, 0.8)
-	leave.Size = UDim2.fromScale(0.21, 0.11)
-
-	-- Onglets (L1 / R1 comme les menus du jeu ; Q au clavier), en haut de la colonne de droite.
-	local tabs = Instance.new("Frame")
-	tabs.Name = "Tabs"
-	tabs.BackgroundTransparency = 1
-	tabs.Position = UDim2.fromScale(0.68, 0.06)
-	tabs.Size = UDim2.fromScale(0.29, 0.1)
-	tabs.Visible = false
-	tabs.Parent = panel
-	local tabMap = button(tabs, "TabMap", TEXT.TabMap)
-	tabMap.Size = UDim2.fromScale(0.48, 1)
-	local tabTeam = button(tabs, "TabTeam", TEXT.TabTeam)
-	tabTeam.Position = UDim2.fromScale(0.52, 0)
-	tabTeam.Size = UDim2.fromScale(0.48, 1)
-	local badge = label(panel, "New", TEXT.New, F.Hand, C.RedInk)
-	badge.Position = UDim2.fromScale(0.78, 0.165)
-	badge.Size = UDim2.fromScale(0.19, 0.06)
-	badge.Rotation = -4
-	badge.Visible = false
-
-	-- Page Équipe : la carte de Léa. Portrait : son vrai personnage (fillPortrait) ; le rond simple ci-dessous n'est
-	-- que le repli tant que son gabarit n'est pas prêt.
-	local team = Instance.new("Frame")
-	team.Name = "Team"
-	team.AnchorPoint = Vector2.new(0, 0.5)
-	team.Position = UDim2.fromScale(0.04, 0.5)
-	team.Size = UDim2.fromScale(0.6, 0.86)
-	team.BackgroundColor3 = C.Paper
-	team.BorderSizePixel = 0
-	team.Visible = false
-	team.Parent = panel
-	local cardEdge = Instance.new("UIStroke")
-	cardEdge.Color = C.Leather
-	cardEdge.Thickness = 2
-	cardEdge.Parent = team
-	local cardCorner = Instance.new("UICorner")
-	cardCorner.CornerRadius = UDim.new(0.04, 0)
-	cardCorner.Parent = team
-	local portrait = Instance.new("Frame")
-	portrait.Name = "Portrait"
-	portrait.Position = UDim2.fromScale(0.06, 0.08)
-	portrait.Size = UDim2.fromScale(0.3, 0.3)
-	portrait.SizeConstraint = Enum.SizeConstraint.RelativeXX
-	portrait.BackgroundColor3 = Color3.fromHex("2F8F6B") -- la veste de Léa (même vert que son figurant)
-	portrait.BorderSizePixel = 0
-	portrait.ClipsDescendants = true
-	portrait.Parent = team
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0.5, 0)
-	round.Parent = portrait
-	local face = Instance.new("Frame")
-	face.Name = "Face"
-	face.AnchorPoint = Vector2.new(0.5, 0)
-	face.Position = UDim2.fromScale(0.5, 0.16)
-	face.Size = UDim2.fromScale(0.46, 0.46)
-	face.BackgroundColor3 = Color3.fromHex("E8BE9E")
-	face.BorderSizePixel = 0
-	face.Parent = portrait
-	local faceRound = Instance.new("UICorner")
-	faceRound.CornerRadius = UDim.new(0.5, 0)
-	faceRound.Parent = face
-	local leaName = label(team, "Name", TEXT.LeaName, F.Hand, C.Ink)
-	leaName.Position = UDim2.fromScale(0.42, 0.08)
-	leaName.Size = UDim2.fromScale(0.52, 0.16)
-	leaName.TextXAlignment = Enum.TextXAlignment.Left
-	local leaJob = label(team, "Job", TEXT.LeaJob, F.BodyBold, C.InkSoft)
-	leaJob.Position = UDim2.fromScale(0.42, 0.25)
-	leaJob.Size = UDim2.fromScale(0.52, 0.09)
-	leaJob.TextXAlignment = Enum.TextXAlignment.Left
-	-- Son seul trait : cinq points qui se remplissent (aucun chiffre).
-	local dots: { Frame } = {}
-	for index = 1, LEA_LEVELS do
-		local dot = Instance.new("Frame")
-		dot.Name = `Level{index}`
-		dot.Position = UDim2.fromScale(0.42 + (index - 1) * 0.09, 0.39)
-		dot.Size = UDim2.fromScale(0.06, 0.06)
-		dot.SizeConstraint = Enum.SizeConstraint.RelativeXX
-		dot.BackgroundColor3 = C.Paper
-		dot.BorderSizePixel = 0
-		dot.Parent = team
-		local dotRound = Instance.new("UICorner")
-		dotRound.CornerRadius = UDim.new(0.5, 0)
-		dotRound.Parent = dot
-		local dotEdge = Instance.new("UIStroke")
-		dotEdge.Color = C.Leather
-		dotEdge.Thickness = 2
-		dotEdge.Parent = dot
-		dots[index] = dot
-	end
-	-- Avant l'embauche, à la place des points : « n / 20 clients servis » (finition du 17/12).
-	local teamCount = label(team, "Served", "", F.BodyBold, C.Ink)
-	teamCount.Position = UDim2.fromScale(0.42, 0.37)
-	teamCount.Size = UDim2.fromScale(0.54, 0.12)
-	teamCount.TextXAlignment = Enum.TextXAlignment.Left
-	local mood = label(team, "Mood", "", F.Hand, C.InkSoft)
-	mood.Position = UDim2.fromScale(0.06, 0.62)
-	mood.Size = UDim2.fromScale(0.88, 0.3)
-	mood.TextWrapped = true
-	local teamButton = button(panel, "TeamButton", TEXT.Hire)
-	teamButton.Position = UDim2.fromScale(0.68, 0.4)
-	teamButton.Size = UDim2.fromScale(0.29, 0.14)
-	teamButton.Visible = false
-	local teamPrice = label(panel, "TeamPrice", "", F.BodyBold, C.ForestInk)
-	teamPrice.Position = UDim2.fromScale(0.68, 0.55)
-	teamPrice.Size = UDim2.fromScale(0.29, 0.07)
-	teamPrice.Visible = false
-	local teamHint = label(panel, "TeamHint", "", F.Body, C.InkSoft)
-	teamHint.Position = UDim2.fromScale(0.68, 0.63)
-	teamHint.Size = UDim2.fromScale(0.29, 0.1)
-	teamHint.TextWrapped = true
-	teamHint.Visible = false
-
-	gui.Parent = playerGui
-	return {
-		canvas = canvas,
-		tabs = tabs,
-		tabMap = tabMap,
-		tabTeam = tabTeam,
-		badge = badge,
-		team = team,
-		mood = mood,
-		dots = dots,
-		teamButton = teamButton,
-		teamPrice = teamPrice,
-		teamHint = teamHint,
-		teamCount = teamCount,
-		gui = gui,
-		map = map,
-		slopeButton = slopeButton,
-		soon = soon,
-		slopeAts = slopeAts,
-		boxes = boxes,
-		places = places,
-		icon = icon,
-		hint = hint,
-		price = price,
-		advised = advised,
-		confirm = confirm,
-		shape = shape,
-		leave = leave,
-	}
 end
 
 -- ===== Fermeture =====
@@ -1080,10 +552,8 @@ local function close()
 	setContext(false)
 	local view = screen
 	screen = nil
-	pulseBadge(nil)
 	if view then
-		view.map.Destroy()
-		view.gui:Destroy()
+		view.Destroy()
 	end
 	if GuiService.SelectedObject ~= nil then
 		GuiService.SelectedObject = nil
@@ -1091,6 +561,7 @@ local function close()
 	Feedback.Play("UiBack")
 	giveCamera()
 	setControls(true)
+	HandsOnPcController.OpenChanged:Fire(false)
 end
 
 -- ===== Mini-cinématique de l'ouverture de la piste (pièces simples provisoires) =====
@@ -1413,57 +884,22 @@ local function playScene()
 	end
 end
 
--- Achat de la Location réussi : la Carte zoome 1 s sur le bâtiment, quelques étincelles en partent, puis elle
--- revient. Les appuis attendent (zooming). « Réduire les mouvements » : rien de tout cela.
-local function playZoom(view: Screen)
-	local sketch = view.canvas:FindFirstChild("MapSketch")
-	local at = view.places.Rental
-	if sketch == nil or not sketch:IsA("Frame") or at == nil then
+-- Achat de la Location réussi : la caméra descend 1 s sur le râtelier, puis remonte. Les appuis attendent (zooming).
+-- « Réduire les mouvements » : rien de tout cela.
+local function playZoom(view: CartoonPc.Handle)
+	local above, world = screenView, worldOf()
+	local spot = if world then world.rack else nil
+	if above == nil or spot == nil then
 		return
 	end
-	view.canvas.ClipsDescendants = true
-	view.slopeButton.Visible = false
-	view.confirm.Visible = false
-	view.hint.Visible = false
-	view.price.Visible = false
-	TweenService:Create(sketch, ZOOM_IN, {
-		Size = UDim2.fromScale(ZOOM_SCALE, ZOOM_SCALE),
-		Position = UDim2.fromScale(0.5 - at.X * ZOOM_SCALE, 0.5 - at.Y * ZOOM_SCALE),
-	}):Play()
-	task.wait(ZOOM_IN.Time)
-	if screen ~= view then
-		return
-	end
-	for index = 1, 6 do
-		local angle = math.rad(index * 60 + 15)
-		local spark = Instance.new("Frame")
-		spark.Name = "Spark"
-		spark.AnchorPoint = Vector2.new(0.5, 0.5)
-		spark.Position = UDim2.fromScale(0.5, 0.5)
-		spark.Size = UDim2.fromScale(0.035, 0.035)
-		spark.Rotation = 45
-		spark.BackgroundColor3 = C.Gold
-		spark.BorderSizePixel = 0
-		spark.ZIndex = 9
-		spark.Parent = view.canvas
-		local tween = TweenService:Create(spark, SPARK, {
-			Position = UDim2.fromScale(0.5 + math.cos(angle) * 0.16, 0.5 + math.sin(angle) * 0.16),
-			Size = UDim2.fromScale(0.012, 0.012),
-			BackgroundTransparency = 1,
-		})
-		tween.Completed:Once(function()
-			spark:Destroy()
-		end)
-		tween:Play()
-	end
-	task.wait(ZOOM_HOLD - ZOOM_IN.Time)
-	if screen ~= view then
-		return
-	end
-	TweenService:Create(sketch, ZOOM_OUT, { Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0, 0) }):Play()
-	task.wait(ZOOM_OUT.Time)
+	view.ShowLabels(false)
+	tweenCamera(CAM_SCENE, CartoonPc.Near(above, spot))
 	if screen == view then
-		view.canvas.ClipsDescendants = false
+		task.wait(ZOOM_HOLD)
+	end
+	if screen == view then
+		tweenCamera(CAM_SCENE, above)
+		view.ShowLabels(true)
 	end
 end
 
@@ -1493,7 +929,7 @@ local function onBought()
 	Feedback.Play("Purchase", { sound = buySound(HandsOnRules.ShopPrice(attr(ATTR_BUY_ITEM))) })
 	local view = screen
 	if HandsOnRules.ShopKind(attr(ATTR_BUY_ITEM)) == "Building" then
-		if open and view and not zooming and not reduced() then
+		if open and view and cameraTaken and not zooming and not reduced() then
 			zooming = true
 			task.spawn(function()
 				playZoom(view)
@@ -1616,10 +1052,6 @@ local function act(target: string?)
 		return
 	end
 	-- Étape « Forme » : le bouton « Autre forme » (ou L1 / R1 / Q) passe d'une forme à l'autre, sans rien envoyer.
-	local view = screen
-	if target == nil and step == "Shape" and view and GuiService.SelectedObject == view.shape then
-		target = "Shape"
-	end
 	if target == "Shape" then
 		if step == "Shape" then
 			pick = HandsOnShapes.Other(pick)
@@ -1757,10 +1189,41 @@ function HandsOnPcController.Open()
 	if open or attr(ATTR_ON) ~= true or attr(ATTR_PC) ~= true then
 		return
 	end
-	local view = build()
-	if view == nil then
+	local world = worldOf()
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if world == nil or playerGui == nil then
 		return
 	end
+	local above, aboveFov = CartoonPc.View(world.a, world.b)
+	local view = CartoonPc.Open(playerGui, world, above, {
+		offer = function()
+			act("Slope")
+		end,
+		buy = function()
+			act(nil)
+		end,
+		shape = function()
+			act("Shape")
+		end,
+		map = function()
+			if pressed() then
+				setTab("Map")
+			end
+		end,
+		team = function()
+			if pressed() then
+				setTab("Team")
+			end
+		end,
+		teamAct = function()
+			act(nil)
+		end,
+		leave = function()
+			if pressed() and not scene and not busy and not zooming then
+				close()
+			end
+		end,
+	})
 	open = true
 	screen = view
 	step = "Choose"
@@ -1770,41 +1233,19 @@ function HandsOnPcController.Open()
 	pickMood()
 	lastPressAt = os.clock() -- l'appui qui ouvre ne choisit pas
 	view.gui.Enabled = false
-	view.tabMap.Activated:Connect(function()
-		if pressed() then
-			setTab("Map")
-		end
-	end)
-	view.tabTeam.Activated:Connect(function()
-		if pressed() then
-			setTab("Team")
-		end
-	end)
-	view.teamButton.Activated:Connect(function()
-		act(nil)
-	end)
-	view.slopeButton.Activated:Connect(function()
-		act("Slope")
-	end)
-	view.confirm.Activated:Connect(function()
-		act(nil)
-	end)
-	view.shape.Activated:Connect(function()
-		act("Shape")
-	end)
-	view.leave.Activated:Connect(function()
-		if pressed() and not scene and not busy and not zooming then
-			close()
-		end
-	end)
 	setControls(false)
 	buildContext()
 	setContext(true)
 	Feedback.Play("UiConfirm")
+	HandsOnPcController.OpenChanged:Fire(true)
 	task.spawn(function()
-		takeCamera()
-		if open then
+		local taken = takeCamera(above, aboveFov)
+		if screen ~= view then
+			return
+		elseif taken then
 			refresh()
+		else
+			close() -- pas de caméra : pas de station à montrer
 		end
 	end)
 end
@@ -1884,8 +1325,8 @@ local function onUnlocked()
 	local fresh = seq > lastLeaSeq
 	lastLeaSeq = seq
 	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	if not fresh or playerGui == nil then
-		return
+	if not fresh or playerGui == nil or open then
+		return -- écran du PC ouvert : la pastille « Nouveau ! » de son onglet suffit
 	end
 	print("[HandsOn] Léa débloquée : annonce à l'écran")
 	Feedback.Play("PadReady")
@@ -1894,11 +1335,11 @@ local function onUnlocked()
 	gui.ResetOnSpawn = false
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.DisplayOrder = 55
-	local line = label(gui, "Line", TEXT.Unlocked, F.Hand, C.Ink)
+	local line = label(gui, "Line", TEXT.Unlocked, CartoonKit.Title, CartoonKit.Ink)
 	line.AnchorPoint = Vector2.new(0.5, 0)
 	line.Position = UDim2.fromScale(0.5, 0.16)
 	line.Size = UDim2.fromScale(0.5, 0.09)
-	line.BackgroundColor3 = C.Paper
+	line.BackgroundColor3 = CartoonKit.Paper
 	line.BackgroundTransparency = 1
 	line.TextTransparency = 1
 	local corner = Instance.new("UICorner")
@@ -1936,6 +1377,7 @@ function HandsOnPcController.Start()
 			ATTR_ADVISED,
 			ATTR_SHAPES,
 			ATTR_SHAPE,
+			ATTR_CENTS,
 		}
 	do
 		player:GetAttributeChangedSignal(name):Connect(refresh)

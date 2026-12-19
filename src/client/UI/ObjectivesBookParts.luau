@@ -23,6 +23,7 @@
 local TweenService = game:GetService("TweenService")
 
 local CarnetTheme = require(script.Parent:WaitForChild("CarnetTheme"))
+local CartoonKit = require(script.Parent:WaitForChild("CartoonKit"))
 local Components = require(script.Parent:WaitForChild("Components"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
@@ -33,6 +34,7 @@ local K = CarnetTheme.Colors
 local F = CarnetTheme.Fonts
 local OB = Strings.ObjectivesBook
 local make = Components.make
+local INK = CartoonKit.Ink -- style cartoon (DEC-197) : tout est cerné d'encre, l'épaisseur reste dans la tranche
 
 local Parts = {}
 
@@ -51,13 +53,13 @@ Parts.Colors = table.freeze({
 	CreamLight = Color3.fromHex("FFF8E6"),
 	Cream = Color3.fromHex("FFF4DC"),
 	Beige = Color3.fromHex("EAD7B0"),
-	CreamEdge = Color3.fromHex("D2B88A"),
+	CreamEdge = Color3.fromHex("B98A4C"),
 	CreamShadow = Color3.fromHex("C9AE7C"),
 	Brown = Color3.fromHex("4A2E1A"), -- texte brun foncé (montants, « ? »)
 	BrownSoft = Color3.fromHex("6B4A2B"), -- texte d'un onglet inactif
-	WoodLight = Color3.fromHex("C98E52"),
-	Wood = Color3.fromHex("A8692F"),
-	WoodDark = Color3.fromHex("6B3F1A"),
+	WoodLight = Color3.fromHex("E9A85C"),
+	Wood = Color3.fromHex("C47A34"),
+	WoodDark = Color3.fromHex("7C431A"),
 	Tape = Color3.fromHex("F3E7B8"),
 	-- États (jamais seuls : mot ou symbole à côté).
 	DoneFill = Color3.fromHex("DCEFD2"), -- fond vert pâle d'une ligne faite
@@ -80,28 +82,28 @@ type Palette = { top: Color3, base: Color3, dark: Color3 }
 -- Teintes des boutons brillants : haut (reflet), milieu (sous le texte), bord et ombre.
 Parts.Kinds = table.freeze({
 	Green = table.freeze({
-		top = Color3.fromHex("6CCB57"),
-		base = Color3.fromHex("2F8A2A"),
-		dark = Color3.fromHex("1E5E1A"),
+		top = Color3.fromHex("8DF05A"),
+		base = Color3.fromHex("2F9A2A"),
+		dark = Color3.fromHex("1B6E22"),
 	}),
 	Blue = table.freeze({
-		top = Color3.fromHex("62B4F2"),
-		base = Color3.fromHex("2470BD"),
-		dark = Color3.fromHex("17487F"),
+		top = Color3.fromHex("7DD6FF"),
+		base = Color3.fromHex("2478CC"),
+		dark = Color3.fromHex("15569B"),
 	}),
 	Red = table.freeze({
-		top = Color3.fromHex("EE6E60"),
-		base = Color3.fromHex("C3342A"),
-		dark = Color3.fromHex("7E1F18"),
+		top = Color3.fromHex("FF8A72"),
+		base = Color3.fromHex("D6352A"),
+		dark = Color3.fromHex("8C1B17"),
 	}),
 	Locked = table.freeze({
-		top = Color3.fromHex("BDB9B2"),
-		base = Color3.fromHex("7E7A74"),
-		dark = Color3.fromHex("55524D"),
+		top = Color3.fromHex("D9D3C8"),
+		base = Color3.fromHex("857D73"),
+		dark = Color3.fromHex("5F5850"),
 	}),
 }) :: { [Kind]: Palette }
 
-local DEPTH = 4 -- px de référence : hauteur du relief (ombre portée), et descente quand le bouton est appuyé
+local DEPTH = 6 -- px de référence : hauteur du relief (ombre portée), et descente quand le bouton est appuyé
 local FLASH = 0.1 -- s : état appuyé montré après une activation à la manette ou au toucher
 local SELECTION_ATTRIBUTE = "MET_MenuSelection" -- lu par MenuKit.InteractiveAll : notre contour n'est pas remplacé
 local GAUGE_SEGMENTS = 10
@@ -155,25 +157,10 @@ end
 
 -- ===== Sélection manette =====
 
--- Contour de sélection : bleu épais + halo or (visible à 3 m sur le crème comme sur le bois).
+-- Contour de sélection : gros trait doré cerné d'encre (visible à 3 m sur le crème comme sur le bois).
 function Parts.Selection(): Frame
-	local frame = make("Frame", {
-		Name = "ObjectivesSelection",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(-5, -5),
-		Size = UDim2.new(1, 10, 1, 10),
-	}) :: Frame
-	corner(frame, px(12))
-	Components.stroke(frame, C.NowEdge, 5, "Blue")
-	local halo = make("Frame", {
-		Name = "Halo",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(-3, -3),
-		Size = UDim2.new(1, 6, 1, 6),
-	}, frame) :: Frame
-	corner(halo, px(14))
-	local glow = Components.stroke(halo, K.Selection, 2, "Halo")
-	glow.Transparency = 0.2
+	local frame = CartoonKit.Selection(14)
+	frame.Name = "ObjectivesSelection"
 	return frame
 end
 
@@ -206,7 +193,7 @@ function Parts.WoodFrame(box: Frame, thickness: number?): Frame
 		}),
 		Rotation = 70,
 	}, box)
-	Components.stroke(box, C.WoodDark, 3, "Edge")
+	Components.stroke(box, INK, 5, "Edge")
 	local cream = make("Frame", {
 		Name = "Cream",
 		Position = UDim2.fromOffset(border, border),
@@ -217,7 +204,7 @@ function Parts.WoodFrame(box: Frame, thickness: number?): Frame
 	}, box) :: Frame
 	corner(cream, px(16))
 	vertical(cream, C.CreamLight, C.Cream, C.Cream:Lerp(C.Beige, 0.35))
-	Components.stroke(cream, C.WoodDark, 2.5, "Inner")
+	Components.stroke(cream, INK, 4, "Inner")
 	-- Clous du cadre.
 	for index, anchor in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
 		local nail = make("Frame", {
@@ -273,7 +260,8 @@ function Parts.GlossFace(host: GuiObject, kind: Kind, text: string, textSize: nu
 	}, host) :: Frame
 	corner(face, round)
 	local gradient = make("UIGradient", { Name = "Gloss", Rotation = 90 }, face) :: UIGradient
-	local edge = Components.stroke(face, C.White, 2.5, "Edge")
+	Components.stroke(face, INK, 3.5, "Edge")
+	Components.stroke(shadow, INK, 3.5, "Edge")
 	-- Reflet : bande claire en haut, qui s'efface vers le bas.
 	local shine = make("Frame", {
 		Name = "Shine",
@@ -304,7 +292,7 @@ function Parts.GlossFace(host: GuiObject, kind: Kind, text: string, textSize: nu
 		ZIndex = z + 3,
 	})
 	make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = textSize or 26 }, label)
-	local outline = Parts.Outline(label, C.White)
+	Parts.Outline(label, INK, 2.5)
 	local lock: Frame? = nil
 	local currentKind: Kind = kind
 	local function layout()
@@ -331,9 +319,7 @@ function Parts.GlossFace(host: GuiObject, kind: Kind, text: string, textSize: nu
 		currentKind = value
 		local palette = Parts.Kinds[value]
 		gradient.Color = glossSequence(palette)
-		edge.Color = palette.dark
 		shadow.BackgroundColor3 = palette.dark
-		outline.Color = palette.dark
 		layout()
 	end
 	local function setPressed(pressed: boolean)
@@ -466,7 +452,7 @@ function Parts.DressClose(button: TextButton, size: number?)
 		end
 	end
 	local gloss = Parts.GlossFace(button, "Red", "", nil, px(10))
-	Parts.Cross(gloss.face, C.White, Parts.Kinds.Red.dark, math.floor(side * 0.42), button.ZIndex + 3)
+	Parts.Cross(gloss.face, C.White, INK, math.floor(side * 0.42), button.ZIndex + 3)
 	wirePress(button, gloss)
 end
 
@@ -510,7 +496,7 @@ function Parts.Tab(parent: Instance, text: string, iconKey: string, layoutOrder:
 	}, parent) :: TextButton
 	corner(button, px(14))
 	local gradient = make("UIGradient", { Name = "Gloss", Rotation = 90 }, button) :: UIGradient
-	local edge = Components.stroke(button, C.CreamEdge, 2, "Edge")
+	local edge = Components.stroke(button, INK, 3, "Edge")
 	button:SetAttribute(Components.BlocksPointer, true)
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
@@ -535,14 +521,13 @@ function Parts.Tab(parent: Instance, text: string, iconKey: string, layoutOrder:
 		LayoutOrder = 2,
 		ZIndex = button.ZIndex,
 	})
-	local outline = Parts.Outline(label, Parts.Kinds.Blue.dark)
+	local outline = Parts.Outline(label, INK, 2.5)
 	local active = false
 	local function setActive(value: boolean)
 		active = value
 		button.Size = UDim2.fromOffset(width, if value then 50 else 44)
 		gradient.Color = if value then glossSequence(Parts.Kinds.Blue) else ColorSequence.new(C.CreamLight, C.Beige)
-		edge.Color = if value then Parts.Kinds.Blue.dark else C.CreamEdge
-		edge.Thickness = if value then 2.5 else 2
+		edge.Thickness = if value then 4 else 3
 		label.TextColor3 = if value then C.White else C.BrownSoft
 		outline.Enabled = value
 		tintIcon(icon, value)
@@ -579,7 +564,7 @@ function Parts.Card(parent: Instance, props: { [string]: any }, bandHeight: numb
 	frame.Parent = parent
 	local z = frame.ZIndex
 	corner(frame, px(12))
-	Components.stroke(frame, C.CreamEdge, 2, "Edge")
+	Components.stroke(frame, INK, 3, "Edge")
 	local band = make("Frame", {
 		Name = "Band",
 		Size = UDim2.new(1, 0, 0, bandHeight),
@@ -610,7 +595,7 @@ function Parts.Card(parent: Instance, props: { [string]: any }, bandHeight: numb
 		ZIndex = z + 1,
 	})
 	make("UITextSizeConstraint", { MinTextSize = Components.MinText, MaxTextSize = 22 }, titleLabel)
-	local outline = Parts.Outline(titleLabel, Parts.Kinds.Green.dark)
+	Parts.Outline(titleLabel, INK, 2.5)
 	local body = make("Frame", {
 		Name = "Body",
 		BackgroundTransparency = 1,
@@ -622,7 +607,6 @@ function Parts.Card(parent: Instance, props: { [string]: any }, bandHeight: numb
 		local palette = Parts.Kinds[kind]
 		bandGloss.Color = ColorSequence.new(palette.top, palette.base)
 		foot.BackgroundColor3 = palette.base
-		outline.Color = palette.dark
 	end
 	setBand("Green")
 	return { frame = frame, band = band, title = titleLabel, body = body, setBand = setBand }
@@ -652,7 +636,7 @@ function Parts.NotebookCard(parent: Instance, props: { [string]: any }, rotation
 		ZIndex = z,
 	}, holder) :: Frame
 	corner(under, px(4))
-	Components.stroke(under, C.CreamEdge, 1.5, "Edge")
+	Components.stroke(under, INK, 2.5, "Edge")
 	local sheet = make("Frame", {
 		Name = "Sheet",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -664,7 +648,7 @@ function Parts.NotebookCard(parent: Instance, props: { [string]: any }, rotation
 		ZIndex = z + 1,
 	}, holder) :: Frame
 	corner(sheet, px(4))
-	Components.stroke(sheet, C.CreamEdge, 1.5, "Edge")
+	Components.stroke(sheet, INK, 2.5, "Edge")
 	make("Frame", {
 		Name = "Tape",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -697,7 +681,7 @@ function Parts.Gauge(parent: Instance, share: number, props: { [string]: any }):
 	rail.Parent = parent
 	local z = rail.ZIndex
 	corner(rail, PILL)
-	Components.stroke(rail, C.CreamEdge, 1.5, "Edge")
+	Components.stroke(rail, INK, 2.5, "Edge")
 	local fill = make("Frame", {
 		Name = "Fill",
 		BackgroundColor3 = C.White,
@@ -768,7 +752,7 @@ function Parts.MoneyPill(parent: Instance, text: string, height: number, props: 
 	pill.Parent = parent
 	local z = pill.ZIndex
 	corner(pill, PILL)
-	Components.stroke(pill, C.CreamEdge, 2, "Edge")
+	Components.stroke(pill, INK, 3, "Edge")
 	make("UIPadding", {
 		PaddingLeft = px(math.floor(height * 0.3)),
 		PaddingRight = px(math.floor(height * 0.4)),
@@ -785,17 +769,18 @@ function Parts.MoneyPill(parent: Instance, text: string, height: number, props: 
 		LayoutOrder = 1,
 		ZIndex = z,
 	})
-	MenuKit.Text(pill, {
+	local amount = MenuKit.Text(pill, {
 		Name = "Amount",
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, height),
 		FontFace = Parts.Fonts.Title,
-		TextSize = math.floor(height * 0.6),
-		TextColor3 = C.Brown,
+		TextSize = math.floor(height * 0.66),
+		TextColor3 = CartoonKit.MoneyGreen,
 		Text = text,
 		LayoutOrder = 2,
 		ZIndex = z,
 	})
+	Parts.Outline(amount, INK, if height >= 40 then 3 else 2.5)
 	return pill
 end
 
@@ -831,7 +816,7 @@ function Parts.HelpButton(parent: Instance, props: { [string]: any }): TextButto
 	end
 	button.Parent = parent
 	corner(button, PILL)
-	Components.stroke(button, C.CreamEdge, 2.5, "Edge")
+	Components.stroke(button, INK, 3.5, "Edge")
 	local shade = make("Frame", {
 		Name = "Relief",
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -874,7 +859,7 @@ function Parts.NewBadge(parent: Instance, compact: boolean): TextLabel
 	})
 	corner(badge, PILL)
 	make("UIPadding", { PaddingLeft = px(10), PaddingRight = px(10) }, badge)
-	Components.stroke(badge, Parts.Kinds.Red.dark, 2, "Edge")
+	Components.stroke(badge, INK, 3, "Edge")
 	vertical(badge, Parts.Kinds.Red.top, Parts.Kinds.Red.base, Parts.Kinds.Red.base)
 	badge.BackgroundColor3 = C.White
 	Parts.Pop(badge, 0.6)
@@ -918,7 +903,7 @@ function Parts.Disc(parent: Instance, done: boolean, size: number, props: { [str
 	if done then
 		local green = Parts.Kinds.Green
 		vertical(disc, green.top, green.base, green.base)
-		Components.stroke(disc, green.dark, 2, "Edge")
+		Components.stroke(disc, INK, 3, "Edge")
 		local check = MenuKit.Text(disc, {
 			Name = "Check",
 			Size = UDim2.fromScale(1, 1),
@@ -928,7 +913,7 @@ function Parts.Disc(parent: Instance, done: boolean, size: number, props: { [str
 			Text = "✓",
 			ZIndex = 27,
 		})
-		Parts.Outline(check, green.dark, 1)
+		Parts.Outline(check, INK, 1.5)
 	else
 		Components.stroke(disc, C.NowEdge, 3, "Edge")
 	end
@@ -946,9 +931,9 @@ function Parts.GlossDisc(disc: Frame, kind: Kind)
 	(gradient :: UIGradient).Color = glossSequence(palette)
 	local edge = disc:FindFirstChild("Edge") :: UIStroke?
 	if edge == nil then
-		edge = Components.stroke(disc, palette.dark, 2.5, "Edge")
+		edge = Components.stroke(disc, INK, 3.5, "Edge")
 	end
-	(edge :: UIStroke).Color = palette.dark
+	(edge :: UIStroke).Color = INK
 end
 
 -- Petit rebond « Playful » (Back Out, dépassement ≈ 10 %), jamais avec « Réduire les mouvements ».
