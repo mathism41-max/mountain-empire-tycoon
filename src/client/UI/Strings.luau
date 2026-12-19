@@ -6582,6 +6582,12 @@ Strings.Objectives = deepFreeze({
 -- (UI/UpgradeArrows). `Open` : nom lu par le lecteur d'écran sur la flèche (jamais la couleur seule).
 -- Face imprimée du forfait posé sur le comptoir pendant le tampon (boucle du début, Controllers/
 -- HandsOnGestureController). Très court : c'est un petit objet. Aucune marque réelle (DEC-050).
+-- Retour de pause de Léa, le joueur l'a remplacée au guichet (Controllers/HandsOnController ; créateur, 19/12).
+Strings.LeaBreak = deepFreeze({
+	Bonus = "Léa te remercie : +{amount}",
+	English = { Bonus = "Léa says thanks: +{amount}" },
+})
+
 Strings.StampPass = deepFreeze({
 	Title = "FORFAIT",
 	Day = "1 jour",

@@ -38,7 +38,14 @@ local HandsOnStart = require(Shared:WaitForChild("Config"):WaitForChild("HandsOn
 local Net = require(Shared:WaitForChild("Net"))
 local Network = require(Shared:WaitForChild("Types"):WaitForChild("Network"))
 
-local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
+
+local UI = script.Parent.Parent:WaitForChild("UI")
+local ChestOpening = require(UI:WaitForChild("ChestOpening"))
+local Feedback = require(UI:WaitForChild("Feedback"))
+local Notices = require(UI:WaitForChild("Notices"))
+local RarityReveal = require(UI:WaitForChild("RarityReveal"))
+local Strings = require(UI:WaitForChild("Strings"))
 local HandsOnCameraController = require(script.Parent.HandsOnCameraController)
 local HandsOnPcController = require(script.Parent.HandsOnPcController)
 
@@ -264,6 +271,32 @@ local function onPaid()
 	lastSeq = seq
 end
 
+-- Bonus de retour de pause : message à part et bruit de caisse. Un coffre à l'écran : ils attendent sa fermeture.
+local BONUS_WAIT = 180
+local lastBonusSeq = 0
+local function onLeaBonus()
+	local seq = number("HandsOnLeaBonusSeq")
+	if seq <= lastBonusSeq then
+		lastBonusSeq = seq
+		return
+	end
+	lastBonusSeq = seq
+	local cents = number("HandsOnLeaBonus")
+	task.spawn(function()
+		local deadline = os.clock() + BONUS_WAIT
+		while (ChestOpening.IsOpen() or RarityReveal.IsOpen()) and os.clock() < deadline do
+			task.wait(0.25)
+		end
+		Feedback.PlayTone(if Feedback.ToneReady("HandsRegister") then "HandsRegister" else "Serve", REGISTER_VOLUME)
+		Notices.Toast(Strings.Fill(Strings.LeaBreak.Bonus, { amount = Format.Money(cents) }), {
+			key = "LeaBonus",
+			priority = Notices.Priority.Progress,
+			kind = "Money",
+			maxWait = 30,
+		})
+	end)
+end
+
 local function onCarry()
 	local carry = number(ATTR_CARRY)
 	if isOn() and carry > lastCarry then
@@ -459,6 +492,8 @@ function HandsOnController.Init() end
 
 function HandsOnController.Start()
 	player:GetAttributeChangedSignal(ATTR_PAID_SEQ):Connect(onPaid)
+	lastBonusSeq = number("HandsOnLeaBonusSeq")
+	player:GetAttributeChangedSignal("HandsOnLeaBonusSeq"):Connect(onLeaBonus)
 	player:GetAttributeChangedSignal("HandsOnTeamSeq"):Connect(function()
 		hireQuietUntil = os.clock() + HIRE_QUIET_SECONDS
 	end)

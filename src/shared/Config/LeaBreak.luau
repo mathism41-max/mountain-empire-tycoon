@@ -10,6 +10,7 @@ export type LeaBreakConfig = {
 	-- Bonus versé à son retour si le joueur a tamponné au moins un client pendant la pause. Montant décidé par
 	-- le créateur ; 0 = aucun versement (contrôlé par tests/unit/LeaBreak.spec).
 	BonusCents: number,
+	AfterChestSeconds: number, -- un coffre est ouvert à l'heure de la pause : elle part ce temps après sa fermeture
 	WalkSeconds: number, -- aller ou retour entre le guichet et l'endroit où elle attendait avant son embauche
 	ThanksSeconds: number, -- durée de sa bulle de retour
 	BreakWord: string, -- au-dessus d'elle pendant la pause
@@ -22,6 +23,7 @@ local Config: LeaBreakConfig = table.freeze({
 	LastSeconds = 15,
 	ServeOneIn = 2,
 	BonusCents = 75, -- 3 forfaits du début (25 € chacun) : oui du créateur, 2026-12-19
+	AfterChestSeconds = 5,
 	WalkSeconds = 2,
 	ThanksSeconds = 4,
 	BreakWord = "Pause café",
@@ -32,6 +34,7 @@ assert(Config.FirstPlaySeconds >= 0, "[Config.LeaBreak] FirstPlaySeconds invalid
 assert(Config.LastSeconds > 0 and Config.EverySeconds > Config.LastSeconds, "[Config.LeaBreak] durées invalides")
 assert(Config.ServeOneIn >= 1 and Config.ServeOneIn % 1 == 0, "[Config.LeaBreak] ServeOneIn invalide")
 assert(Config.BonusCents >= 0 and Config.BonusCents % 1 == 0, "[Config.LeaBreak] BonusCents invalide")
+assert(Config.AfterChestSeconds > 0, "[Config.LeaBreak] AfterChestSeconds invalide")
 assert(Config.WalkSeconds > 0 and Config.WalkSeconds < Config.LastSeconds, "[Config.LeaBreak] WalkSeconds invalide")
 assert(Config.ThanksSeconds > 0, "[Config.LeaBreak] ThanksSeconds invalide")
 

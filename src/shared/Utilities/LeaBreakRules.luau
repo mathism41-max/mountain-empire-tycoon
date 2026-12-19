@@ -4,10 +4,13 @@
 -- Décision du créateur (2026-12-18) : toutes les 5 min pendant 15 s, la 1re après 10 min de jeu. Jamais une perte : elle
 -- encaisse à moitié (un client sur deux), les autres ATTENDENT ; le joueur peut les tamponner, sinon elle les reprend à
 -- son retour. Le joueur en a tamponné au moins un : bonus et « Merci patron ! ».
+-- Retour du créateur (19/12) : jamais pendant l'ouverture d'un coffre. `held` (coffre à l'écran) repousse la pause à
+-- AfterChestSeconds après sa fermeture ; une pause déjà commencée que le joueur n'a pas pu aider est annulée et
+-- repoussée de même (s'il a déjà tamponné un client, elle finit normalement et il garde son bonus).
 -- État de session seulement (rien n'est sauvegardé).
 --
 --   LeaBreakRules.New(): Break
---   LeaBreakRules.Step(state, now, playSeconds, working): "Start" | "End" | nil   -- fait avancer `state`
+--   LeaBreakRules.Step(state, now, playSeconds, working, held?): "Start" | "End" | nil   -- fait avancer `state`
 --   LeaBreakRules.Kept(state, ready): { [number]: boolean }?   -- clients laissés au joueur (nil : pas en pause)
 --   LeaBreakRules.Served(state)                                -- le joueur vient de tamponner un client
 --   LeaBreakRules.Bonus(state, cents?): number                 -- à lire après "End"
@@ -35,19 +38,28 @@ function LeaBreakRules.New(): Break
 end
 
 -- `working` : Léa embauchée, interrupteur allumé. Faux pendant une pause : elle revient tout de suite.
-function LeaBreakRules.Step(state: Break, now: number, playSeconds: number?, working: boolean): ("Start" | "End")?
+function LeaBreakRules.Step(
+	state: Break,
+	now: number,
+	playSeconds: number?,
+	working: boolean,
+	held: boolean?
+): ("Start" | "End")?
 	if not finite(now) then
 		return nil
 	end
 	local endsAt = state.endsAt
 	if endsAt ~= nil then
-		if working and now < endsAt then
+		local missed = held == true and state.byHand == 0
+		if working and now < endsAt and not missed then
 			return nil
 		end
 		state.endsAt = nil
 		state.seen = {}
 		if not working then
 			state.nextAt = nil
+		elseif missed then
+			state.nextAt = now + LeaBreak.AfterChestSeconds
 		end
 		return "End"
 	end
@@ -63,6 +75,10 @@ function LeaBreakRules.Step(state: Break, now: number, playSeconds: number?, wor
 		-- 10 min déjà passées quand elle se met au travail (embauche tardive, joueur qui revient) : un intervalle entier.
 		local left = LeaBreak.FirstPlaySeconds - (playSeconds :: number)
 		state.nextAt = now + (if left > 0 then left else LeaBreak.EverySeconds)
+		return nil
+	end
+	if held then
+		state.nextAt = math.max(nextAt, now + LeaBreak.AfterChestSeconds)
 		return nil
 	end
 	if now < nextAt then

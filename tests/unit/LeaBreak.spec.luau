@@ -92,6 +92,40 @@ return function(test: (name: string, fn: () -> ()) -> ())
 		end
 	)
 
+	test("pause de Léa : coffre ouvert, elle attend sa fermeture puis part 5 s après", function()
+		local state = R.New()
+		R.Step(state, 0, LeaBreak.FirstPlaySeconds, true)
+		local due = LeaBreak.EverySeconds
+		for t = due - 3, due + 20 do
+			Nil(R.Step(state, t, 0, true, true), "jamais pendant le coffre")
+		end
+		local closed = due + 20
+		Nil(R.Step(state, closed + LeaBreak.AfterChestSeconds - 1, 0, true, false))
+		Equal(R.Step(state, closed + LeaBreak.AfterChestSeconds, 0, true, false), "Start")
+		Equal(state.endsAt, closed + LeaBreak.AfterChestSeconds + LeaBreak.LastSeconds, "durée entière")
+	end)
+
+	test("pause de Léa : coffre loin de la pause, l'heure prévue ne bouge pas", function()
+		local state = R.New()
+		R.Step(state, 0, LeaBreak.FirstPlaySeconds, true)
+		Nil(R.Step(state, 10, 0, true, true))
+		Equal(state.nextAt, LeaBreak.EverySeconds)
+	end)
+
+	test("pause de Léa : coffre ouvert en pleine pause, annulée si rien tamponné, gardée sinon", function()
+		local state = started()
+		local at = LeaBreak.EverySeconds + 2
+		Equal(R.Step(state, at, 0, true, true), "End")
+		Equal(R.Bonus(state), 0)
+		Equal(state.nextAt, at + LeaBreak.AfterChestSeconds)
+		local helped = started()
+		R.Served(helped)
+		Nil(R.Step(helped, at, 0, true, true), "déjà aidée : elle finit sa pause")
+		Equal(R.Step(helped, LeaBreak.EverySeconds + LeaBreak.LastSeconds, 0, true, true), "End")
+		Equal(R.Bonus(helped), LeaBreak.BonusCents)
+		Equal(helped.nextAt, 2 * LeaBreak.EverySeconds)
+	end)
+
 	test("pause de Léa : un client sur deux laissé au joueur, chacun réparti une seule fois", function()
 		Nil(R.Kept(R.New(), { 1, 2 }), "elle travaille : aucun client laissé")
 		local state = started()

@@ -25,6 +25,8 @@ SOUNDS: dict[str, tuple[str, float, bool, float]] = {
     "grince2": ("Very stiff rusty bolt forced with effort by a wrench, longer lower strained metal groan, tense, close, dry, not shrill, no squeal", 0.8, False, 0.6),
     "clac": ("Big bolt snapping tight with one sharp heavy metal clunk, solid, satisfying, then a brief soft crackle of sparks, close, dry", 1.0, False, 0.6),
     "moteur": ("Old electric ski lift motor coughing twice then starting and settling into a warm steady hum, pulley turning softly, friendly, not harsh", 3.0, False, 0.5),
+    # 19/12 (Mathis) : « coughing twice » s'entendait comme un eternuement.
+    "moteur2": ("Old chairlift electric motor waking up gently, one soft low clunk, then a smooth slow rising hum as the big wheel begins to turn, continuous, warm, cozy, no cough, no sputter, no hiss", 2.5, False, 0.6),
     "lampes": ("Row of old lamps switching on one after another, five soft warm light switch ticks evenly spaced, getting farther away, gentle, no buzz", 2.0, False, 0.6),
     "bip": ("Old computer waking up, one short warm friendly soft boot beep with a tiny click, cozy, not loud, not harsh", 0.8, False, 0.6),
 }

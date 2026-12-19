@@ -123,6 +123,7 @@ export type RemoteName =
 	| "RarityBeam"
 	-- Chances par objet (CHANCES_PAR_OBJET.md ; Services/ChestService, Utilities/ChestOddsRules) :
 	| "ChestOddsRequest"
+	| "ChestSceneDone"
 	| "ChestOdds"
 	| "ConsumableUse"
 	-- Modèles de station (DEC-098, StationModelService ; "Unavailable" tant que Features.StationModels est éteint) :
@@ -1093,6 +1094,14 @@ local REMOTES: Catalog = {
 		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 1 }),
 		description = "Client -> serveur : demander les chances par objet d'un coffre (genre), lecture seule",
 	},
+	-- Client -> serveur, SANS argument : la scène du coffre est fermée chez ce joueur. Sert seulement à ne pas lancer la
+	-- pause de Léa pendant une ouverture (ChestService.SceneOpen, borné dans le temps) : aucun gain, rien n'est écrit.
+	ChestSceneDone = {
+		kind = "RemoteEvent",
+		direction = "ToServer",
+		rateLimit = table.freeze({ capacity = 4, refillPerSecond = 1 }),
+		description = "Client -> serveur : la scène du coffre est fermée (aucun argument)",
+	},
 	-- Serveur -> client demandeur : Types/Chest.OddsView (chances par objet, total 100, pitié, chocolat, restricted).
 	-- Envoyée après ChestOddsRequest, puis de nouveau quand la pitié, le chocolat, les objets possédés ou la réponse de
 	-- PolicyService changent (pour le dernier genre demandé, pendant 10 min). Affichage seulement.
@@ -1273,6 +1282,7 @@ local NAMES = table.freeze({
 	ChestState = "ChestState" :: RemoteName,
 	RarityBeam = "RarityBeam" :: RemoteName,
 	ChestOddsRequest = "ChestOddsRequest" :: RemoteName,
+	ChestSceneDone = "ChestSceneDone" :: RemoteName,
 	ChestOdds = "ChestOdds" :: RemoteName,
 	ConsumableUse = "ConsumableUse" :: RemoteName,
 	BuildKind = "BuildKind" :: RemoteName,

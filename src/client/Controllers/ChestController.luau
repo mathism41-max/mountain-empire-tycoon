@@ -227,6 +227,14 @@ local function waitScene(arena: any?, wanted: boolean, seconds: number): boolean
 	return false
 end
 
+-- Plus aucun coffre à l'écran : le serveur peut envoyer Léa en pause (Config/LeaBreak).
+local function sceneDone(arena: any?)
+	local ok, onScreen = pcall(sceneOnScreen, arena)
+	if not ok or not onScreen then
+		Net.FireServer(Network.Names.ChestSceneDone)
+	end
+end
+
 local function guardScene()
 	task.spawn(function()
 		local arena = sibling("ChestArenaController")
@@ -239,6 +247,7 @@ local function guardScene()
 			task.wait(2)
 		end
 		releaseNow(arena)
+		sceneDone(arena)
 	end)
 end
 
@@ -303,6 +312,7 @@ local function onResult(payload: unknown)
 				end
 			end
 			releaseNow(sibling("ChestArenaController"))
+			sceneDone(sibling("ChestArenaController"))
 			return
 		end
 		guardScene()

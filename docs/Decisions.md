@@ -1897,6 +1897,10 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    (`Config/AmbientMusic`, fondu de 25 s pour les soirs) ; l'ancienne musique ne sert plus que de secours.
    **Envoyées et branchées (19/12, 15 h 54)**, accord du créateur à 13 h 46 ; les 4 jouent en Play. Ids : `Config/AmbientMusic`.
    Modération : les 4 sont « Approved » (relu le 19/12).
+57. **Après le test PS5 (créateur, 19/12 17 h 05, transmis par le coordinateur)** : détails dans `docs/reports/retours-test-ps5-2026-12-19.md`.
+   Codé : message « Léa te remercie : +75 € », pause de Léa qui attend la fin du coffre. À coder plus tard : menu Objectifs vers 3 min, petite
+   tâche à la clé facultative vers 4 min, Léa vers 8 min ; comptoir vide en vue fixe (carré, sortie automatique après le tampon, rond pour
+   sortir) ; €/s affichés seulement quand les employés font rentrer l'argent, compteur en continu ; bâtiments en double après le palier vert.
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 

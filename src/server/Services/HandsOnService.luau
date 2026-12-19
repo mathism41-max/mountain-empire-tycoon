@@ -132,6 +132,7 @@ local CounterService = require(script.Parent.CounterService)
 local CrewService = require(script.Parent.CrewService)
 local EconomyService = require(script.Parent.EconomyService)
 local FeatureGate = require(script.Parent.FeatureGate)
+local ChestService = require(script.Parent.ChestService)
 local CinematicService = require(script.Parent.CinematicService)
 local HeritageCinematic = require(script.Parent.HeritageCinematic)
 local LiftService = require(script.Parent.LiftService)
@@ -146,7 +147,6 @@ type Reply = { [string]: any }
 type Commands = { [string]: (...unknown) -> Reply }
 
 local FEATURE: FeatureGate.Feature = "HandsOnStart"
-local LEA_BREAK: FeatureGate.Feature = "LeaBreak"
 local TICK = 0.1 -- s : pas de la boucle du serveur
 local FOLDER_NAME = "MET_HandsOn"
 local GAIN_TAG = "HandsOnGain" -- BillboardGui « +25 € » (le client l'anime)
@@ -195,6 +195,8 @@ local ATTR = table.freeze({
 	PaidCents = "HandsOnPaidCents", -- number : montant du dernier paiement
 	PaidCount = "HandsOnPaidCount", -- number : clients payés par ce paiement (effet plus fort)
 	PaidKind = "HandsOnPaidKind", -- string : "Stamp" | "Give" | "Lea"
+	LeaBonus = "HandsOnLeaBonus", -- number : bonus versé au retour de pause de Léa (posé AVANT LeaBonusSeq)
+	LeaBonusSeq = "HandsOnLeaBonusSeq", -- number : +1 à chaque bonus (message « Léa te remercie »)
 	LotStep = "HandsOnLotStep", -- number : rang du dernier coup de tampon dans son lot (1, 2, 3…)
 	LotLeft = "HandsOnLotLeft", -- number : coups qui restent dans le lot en cours (0 : aucun lot)
 	Pc = "HandsOnPc", -- boolean : le PC est allumé
@@ -3386,7 +3388,8 @@ local function step(player: Player, now: number)
 		pause,
 		now,
 		PlayerDataService.GetPlayTime(player),
-		lea == "Hired" and open and FeatureGate.IsOn(LEA_BREAK, player)
+		lea == "Hired" and open and FeatureGate.IsOn("LeaBreak", player),
+		ChestService.SceneOpen(player)
 	)
 	if moment == "Start" then
 		log(player, "Léa part en pause café")
@@ -3395,8 +3398,11 @@ local function step(player: Player, now: number)
 		local bonus = LeaBreakRules.Bonus(pause)
 		log(player, `Léa revient de pause : {pause.byHand} client(s) tamponné(s) par le joueur, bonus {bonus}`)
 		leaReturns(session, pause.byHand > 0)
-		if bonus > 0 then
-			pay(player, session, bonus, 1, "Lea")
+		if bonus > 0 and pay(player, session, bonus, 1, "Lea") then
+			-- Attributs à part : un encaissement de Léa dans le même pas écrase PaidKind / PaidCents avant que le
+			-- client les lise (le bonus passait alors inaperçu, test PS5 du 19/12).
+			player:SetAttribute(ATTR.LeaBonus, bonus)
+			player:SetAttribute(ATTR.LeaBonusSeq, ((player:GetAttribute(ATTR.LeaBonusSeq) :: number?) or 0) + 1)
 		end
 	end
 	if lea == "Hired" then
@@ -3526,12 +3532,12 @@ function HandsOnService.Register(commands: Commands, resolvePlayer: (unknown) ->
 		if player == nil then
 			return noPlayer(target)
 		end
-		local done = on == nil or FeatureGate.SetOverride(LEA_BREAK, player, on ~= false)
+		local done = on == nil or FeatureGate.SetOverride("LeaBreak", player, on ~= false)
 		local session = sessions[player]
 		if done and session and on == true and session.leaBreak.endsAt == nil then
 			session.leaBreak.nextAt = os.clock() + 3
 		end
-		return { ok = done, on = FeatureGate.IsOn(LEA_BREAK, player), session = HandsOnService.GetDebug(player) }
+		return { ok = done, on = FeatureGate.IsOn("LeaBreak", player), session = HandsOnService.GetDebug(player) }
 	end
 	-- Ouverture du nouveau début (Config/HandsOnOpening, scène client) : le serveur dit seulement de la rejouer
 	-- (ProgressEvent existant, kind « HandsOnOpening », lu en Studio seulement par CinematicController).

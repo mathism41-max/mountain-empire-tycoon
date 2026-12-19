@@ -373,6 +373,15 @@ local function grantBonuses(player: Player, viewKind: string, count: number, bef
 	return result
 end
 
+-- Scène du coffre à l'écran du joueur : du résultat envoyé jusqu'à ChestSceneDone, SCENE_MAX s au plus (client muet).
+local SCENE_MAX = 180
+local sceneSince: { [Player]: number } = {}
+
+function ChestService.SceneOpen(player: Player): boolean
+	local since = sceneSince[player]
+	return since ~= nil and os.clock() - since < SCENE_MAX
+end
+
 -- Après l'écriture : compteurs, résultats, état, sac, numéros de série, rayon, chances.
 local function announce(
 	player: Player,
@@ -398,6 +407,7 @@ local function announce(
 		ice = ice,
 		bonuses = bonuses,
 	}
+	sceneSince[player] = os.clock()
 	step(player, "ChestResult", Net.FireClient, Network.Names.ChestResult, player, payload)
 	step(player, "SendState", ChestService.SendState, player)
 	step(player, "BagService.Refresh", BagService.Refresh, player)
@@ -984,6 +994,11 @@ function ChestService.Start()
 			ChestService.SendOdds(player, wanted)
 		end
 	)
+	Net.OnServerEvent(Network.Names.ChestSceneDone, function(...: any): boolean
+		return select("#", ...) == 0
+	end, function(player: Player)
+		sceneSince[player] = nil
+	end)
 	SerialService.Assigned:Connect(onAssigned)
 	PlayerDataService.ProfileLoaded:Connect(function(player: Player)
 		ChestService.SendState(player)
@@ -998,6 +1013,7 @@ function ChestService.Start()
 		watches[player] = nil
 		luckKeys[player] = nil
 		lastBuyAt[player] = nil
+		sceneSince[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
 		ChestService.SendState(player)
