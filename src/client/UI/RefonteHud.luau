@@ -93,6 +93,8 @@ local Components = require(script.Parent:WaitForChild("Components"))
 local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local GainFx = require(script.Parent:WaitForChild("GainFx"))
 local HudRevealRules = require(script.Parent:WaitForChild("HudRevealRules"))
+local HandsOnRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HandsOnRules"))
+local ObjectivesBookUiRules = require(script.Parent:WaitForChild("ObjectivesBookUiRules"))
 local StartMomentSignals = require(script.Parent.Parent:WaitForChild("Controllers"):WaitForChild("StartMomentSignals"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local MessageCard = require(script.Parent:WaitForChild("MessageCard"))
@@ -400,7 +402,31 @@ local function refreshBalance()
 	if math.abs(cents - balanceTarget) < 0.5 then
 		return
 	end
+	local gained = cents - balanceTarget -- ce gain seul (pas le retard du défilement)
 	balanceTarget = cents
+	-- Créateur, 2026-12-19 : quand l'argent rentre tout seul grâce à Léa, le solde monte en CONTINU, au rythme des €/s
+	-- affichés. La raison du gain (HandsOnPaidKind) est posée juste après le solde : lue à la fin de l'image.
+	if cents > previous and player:GetAttribute("HandsOnLeaCashed") == true then
+		task.defer(function()
+			if balanceTarget ~= cents then
+				return -- un autre changement est passé entre-temps
+			end
+			local seconds = HandsOnRules.SteadySeconds(
+				cents - previous,
+				player:GetAttribute("HandsOnIncomePerMinute"),
+				-- Une prime (chapitre, coffre…) laisse la raison du paiement d'avant : le montant doit aussi correspondre.
+				if player:GetAttribute("HandsOnPaidCents") == gained
+					then player:GetAttribute("HandsOnPaidKind")
+					else nil
+			)
+			Motion.CountUp(balanceText, Motion.CountShown(balanceText) or previous, cents, {
+				format = Format.Money,
+				duration = seconds,
+				linear = seconds ~= nil,
+			})
+		end)
+		return
+	end
 	Motion.CountUp(balanceText, previous, cents, {
 		format = Format.Money,
 		duration = if previous == 0 then 0 else nil,
@@ -953,6 +979,10 @@ local function refreshBuildTile()
 		-- caché (les améliorations se font au PC), et le bouton Construire aussi (constat du 17/12 : montré après une
 		-- reconnexion ; HUD décidé par le créateur à ce stade : l'argent seulement). Boucle éteinte : rien ne change.
 		if (key == "Station" or key == "Build") and handsOnLoop() then
+			state = "Hidden"
+		end
+		-- Menu Objectifs (créateur, 2026-12-19) : dans la boucle, le bouton Quêtes attend le chapitre 1 (vers 3 min).
+		if key == "Journal" and ObjectivesBookUiRules.Waiting(player) then
 			state = "Hidden"
 		end
 		local before = medallionStates[key]

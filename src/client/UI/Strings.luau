@@ -6588,6 +6588,18 @@ Strings.LeaBreak = deepFreeze({
 	English = { Bonus = "Léa says thanks: +{amount}" },
 })
 
+-- Tâche facultative du boulon (Controllers/HandsOnRepairController ; plan du créateur, 2026-12-19).
+Strings.BoltTask = deepFreeze({
+	Notice = "Un boulon du téléski s'est desserré. Petit coup de clé ?",
+	Marker = "Boulon à resserrer · +{amount}",
+	Done = "Boulon resserré : +{amount}",
+	English = {
+		Notice = "A lift bolt came loose. Got your wrench?",
+		Marker = "Loose bolt · +{amount}",
+		Done = "Bolt tightened: +{amount}",
+	},
+})
+
 Strings.StampPass = deepFreeze({
 	Title = "FORFAIT",
 	Day = "1 jour",
@@ -6625,7 +6637,7 @@ Strings.ObjectivesBook = deepFreeze({
 	Tabs = { Objectives = "Objectifs", Station = "Ma station" },
 	PhoneTabs = { Chapter = "Chapitre", Daily = "Du jour", Station = "Station", Stats = "Chiffres" },
 	Chapters = {
-		C1 = { Name = "L'héritage", Title = "Rouvre la station de Steve", Done = "Bravo, la station est ouverte !" },
+		C1 = { Name = "Premiers clients", Title = "Prépare l'arrivée de Léa", Done = "Bravo, Léa est là !" },
 		C2 = { Name = "Les habitués", Title = "Fais revenir les skieurs", Done = "Bravo, ils reviennent tous !" },
 		C3 = { Name = "La belle neige", Title = "Une piste parfaite", Done = "Bravo, quelle belle neige !" },
 		C4 = { Name = "Plus haut", Title = "Agrandis ton domaine", Done = "Bravo, ton domaine grandit !" },
@@ -6635,6 +6647,9 @@ Strings.ObjectivesBook = deepFreeze({
 	ChapterFallback = "Chapitre {n}",
 	-- Lignes courtes du carnet (repli : texte de Config/Economy.Objectives).
 	Lines = {
+		LoopCarry4 = "Porte 4 paires de skis",
+		LoopServe20 = "Sers 20 clients",
+		LoopLea = "Embauche Léa",
 		TraceSlope = "Rouvre la piste",
 		OpenStation = "Relance le téléski",
 		BuildRental = "Construis la location",
@@ -6658,6 +6673,9 @@ Strings.ObjectivesBook = deepFreeze({
 	-- « Y aller » : UNE prochaine étape (8 mots au plus), montrée après 1 min sans progrès.
 	NextPrefix = "Prochaine étape : {step}",
 	Next = {
+		LoopCarry4 = "ouvre le PC et choisis les skis",
+		LoopServe20 = "un forfait, une paire de skis chacun",
+		LoopLea = "ouvre le PC, Léa t'y attend",
 		TraceSlope = "achète « Rouvrir la piste » au sol",
 		OpenStation = "achète « Relancer le téléski » au sol",
 		BuildRental = "achète la cabane de location",
@@ -6698,6 +6716,7 @@ Strings.ObjectivesBook = deepFreeze({
 	Locked = "Finis le chapitre pour l'ouvrir",
 	Teaser = "Chapitre {n} · ? — Il s'ouvrira quand tu auras réclamé",
 	AllDone = "Tous les chapitres sont finis. Bravo !",
+	Soon = "Chapitre 1 fini. La suite arrive bientôt !",
 	Claimed = "Chapitre {n} réclamé : +{money} et {chests}",
 	ClaimedMoneyOnly = "Chapitre {n} réclamé : +{money}",
 	ClaimedChestsOnly = "Chapitre {n} réclamé : {chests}",
@@ -6718,6 +6737,7 @@ Strings.ObjectivesBook = deepFreeze({
 		Reward = "Argent + XP",
 		RewardChest = "Argent + XP + coffre",
 		Locked = "Elles arrivent après {n} min de station ouverte.",
+		LockedLoop = "Elles arrivent un peu plus tard.",
 		Empty = "Pas de quêtes pour l'instant.",
 		AllDone = "Tout est fait pour aujourd'hui !",
 		Claim = "Réclamer",
@@ -6725,7 +6745,7 @@ Strings.ObjectivesBook = deepFreeze({
 	},
 	Station = {
 		Title = "Ma station",
-		Name = "Station de Steve",
+		Name = "Station de Marcel",
 		Level = "Niveau",
 		LevelHidden = "Ton niveau arrive bientôt",
 		Xp = "{n} / {goal} XP",

@@ -153,6 +153,7 @@ export type HandsOnStartConfig = {
 		OutSeconds: number, -- sortie : pareil, retour à la caméra d'avant
 		SettleMaxSeconds: number, -- attente au plus que le joueur soit en place
 		MaxSeconds: number, -- délai de sécurité (au moins, à chaque coup) : la caméra est rendue quoi qu'il arrive
+		WaitMaxSeconds: number, -- comptoir vide, carré : la vue attend le client ce temps au plus
 		LeaveStuds: number, -- en plein lot, le joueur à plus que cela du plateau (à plat) : la vue est rendue
 		HideRadiusStuds: number, -- pièces du guichet cachées pour le joueur pendant la vue : autour de l'ancre…
 		HideParts: { string }, -- … celles dont le nom finit ainsi (vitre teintée ; montants et traverses)
@@ -273,7 +274,7 @@ local Config: HandsOnStartConfig = table.freeze({
 	LeaveSlopeMaxMeters = 20,
 	UnpaidObjectives = table.freeze({ "TraceSlope", "OpenStation", "HireFirst" }),
 	LeaUnlockServed = 20,
-	LeaHireCents = 2_200,
+	LeaHireCents = 1_300, -- 2026-12-19 (créateur) : Léa vers 8 min de partie (2 200 avant : 9 min 20)
 	LeaTrainPrices = table.freeze({ 920, 1_500, 1_900, 2_100, 2_400 }),
 	LeaLevels = 5,
 	LeaForfaitStepCents = 10,
@@ -360,6 +361,7 @@ local Config: HandsOnStartConfig = table.freeze({
 		OutSeconds = 0.25,
 		SettleMaxSeconds = 0.7,
 		MaxSeconds = 3,
+		WaitMaxSeconds = 90,
 		LeaveStuds = 4,
 		HideRadiusStuds = 14,
 		-- Vitre ; montants, traverses et poteaux ; parois (le mur de côté prenait le tiers de l'image).
@@ -400,7 +402,7 @@ local Config: HandsOnStartConfig = table.freeze({
 	PopMax = 6,
 	PopPitchStep = 0.05,
 	PayCombo = table.freeze({ gap = 1.2, max = 9, semitones = 0.8, soften = 0.16, softenMax = 4, variants = 5 }),
-	KachingMinCents = 2_200, -- = LeaHireCents (contrôlé plus bas)
+	KachingMinCents = 1_300, -- = LeaHireCents (contrôlé plus bas)
 	ImpatientSeconds = 8,
 	StampSeconds = 0.9,
 	GiveSeconds = 0.8,

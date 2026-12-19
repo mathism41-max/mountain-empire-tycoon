@@ -330,7 +330,21 @@ local function nearBottom(player: Player): boolean
 	return false
 end
 
+-- Tâche facultative « resserrer un boulon » (Services/StartGoalsService), une fois le téléski réparé : même intention,
+-- même contrôle de distance.
+local boltTask: ((Player) -> ())? = nil
+function HeritageCinematic.SetBoltTask(callback: (Player) -> ())
+	boltTask = callback
+end
+
 local function onBolt(player: Player)
+	local extra = boltTask
+	if extra and PlayerDataService.GetProfile(player) ~= nil and not pendingOf(player) then
+		if MovementService.WaitPositionTrusted(player) and nearBottom(player) then
+			extra(player)
+		end
+		return
+	end
 	-- S2-1 / S2-2 (QA du lot 8a37d72) : distance mesurée sur une position fiable (attente courte après un déplacement).
 	if
 		PlayerDataService.GetProfile(player) ~= nil

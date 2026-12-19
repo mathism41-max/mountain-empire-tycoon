@@ -46,7 +46,7 @@ PROPOSAL = {
     "NewSkisFactor": 1.4,
     "Rack2Cents": 360,
     "LeaUnlockServed": 20,
-    "LeaHireCents": 2200,
+    "LeaHireCents": 1300,
     "LeaLevels": 5,
     "LeaForfaitStepCents": 10,
     "LeaStampSeconds": 2.5,
@@ -235,7 +235,7 @@ def main() -> int:
         check(50 <= mean <= 70, f"avant Léa : un achat toutes les {mean:.0f} s en moyenne (visé 50 à 70) ; écarts {gaps}")
         check(max(gaps) <= 90, f"avant Léa : jamais plus de 90 s sans achat (pire écart {max(gaps)} s)")
     hire = by_name.get("Léa (embauche)")
-    check(hire is not None and 7 * 60 <= hire <= 8 * 60, f"Léa embauchée à {clock(hire) if hire else '?'} (visé 7:00 à 8:00)")
+    check(hire is not None and 5.5 * 60 <= hire <= 6.5 * 60, f"Léa embauchée à {clock(hire) if hire else '?'} (visé 5:30 à 6:30, soit vers 8 min de partie : 2 min avant la piste ; créateur, 2026-12-19)")
     check(
         all(stamp_each(values, set(), n) == values["StampCents"] + values["LeaForfaitStepCents"] * n for n in range(6)),
         "chaque niveau de Léa : +10 € par forfait, avant les multiplicateurs",

@@ -238,9 +238,10 @@ local Features: FeaturesConfig = table.freeze({
 	-- 75 € (oui du créateur).
 	LeaBreak = true,
 	-- 2026-12-17 : menus Objectifs (chapitres + quêtes du jour) et Ma station (chiffres un par un), maquettes validées
-	-- par le créateur (4 « oui »). ÉTEINT (valeurs de Config/ObjectivesBook PROVISOIRES) ; Studio : MET_Debug
+	-- par le créateur (4 « oui »). ALLUMÉ le 2026-12-19 (plan validé par le créateur) pour les PARTIES NEUVES
+	-- seulement (Services/FeatureGate) : chapitre 1 jusqu'à Léa (Config/StartGoals) ; Studio : MET_Debug
 	-- « ObjectivesBook true ». Éteint : récompenses de chapitre refusées, quêtes du jour comme avant (sans argent).
-	ObjectivesBook = false,
+	ObjectivesBook = true,
 })
 
 return Features

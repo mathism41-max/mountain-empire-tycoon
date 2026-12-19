@@ -43,6 +43,7 @@ local Network = require(Types:WaitForChild("Network"))
 local ObjectivesBook = require(Shared:WaitForChild("Config"):WaitForChild("ObjectivesBook"))
 local ObjectivesBookRules = require(Utilities:WaitForChild("ObjectivesBookRules"))
 local Signal = require(Utilities:WaitForChild("Signal"))
+local StartGoalsRules = require(Utilities:WaitForChild("StartGoalsRules"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Components = require(UI:WaitForChild("Components"))
@@ -54,6 +55,7 @@ local ObjectivesBookView = require(UI:WaitForChild("ObjectivesBookView"))
 
 local ATTR = ClientContract.PlayerAttributes
 local FLAG_ATTR = ATTR.ObjectivesBook
+local LOOP_INCOME = "HandsOnIncomePerMinute" -- ce que Léa encaisse seule (Services/HandsOnService)
 local GO_DELAY = 0.2 -- s : « Y aller » agit après la fermeture du carnet (gel des fenêtres relu par UiController)
 local HOOK_TRIES = 15 -- recherche de l'écran du HUD (monté plus tard par UI/Refonte), toutes les 2 s
 
@@ -118,7 +120,15 @@ end
 -- ===== Données =====
 
 local function doneSet(): { [string]: boolean }
-	return EconomyRules.ParseCompletedList(player:GetAttribute(ATTR.ObjectivesDone))
+	local done = EconomyRules.ParseCompletedList(player:GetAttribute(ATTR.ObjectivesDone))
+	for id in StartGoalsRules.Parse(player:GetAttribute(StartGoalsRules.LoopAttribute)) do
+		done[id] = true
+	end
+	return done
+end
+
+local function inLoop(): boolean
+	return player:GetAttribute("HandsOn") == true
 end
 
 local function nudgeVisible(): boolean
@@ -127,14 +137,23 @@ end
 
 local function chapterView(): ObjectivesBookUiRules.ChapterView
 	local claimed = ObjectivesBookRules.ParseClaimed(player:GetAttribute(ATTR.ChaptersClaimed))
-	return ObjectivesBookUiRules.Chapter(claimed, doneSet(), { nudge = nudgeVisible(), unseen = unseenObjectives })
+	if inLoop() and claimed[1] then
+		return ObjectivesBookUiRules.Soon()
+	end
+	local view =
+		ObjectivesBookUiRules.Chapter(claimed, doneSet(), { nudge = nudgeVisible(), unseen = unseenObjectives })
+	if inLoop() then
+		view.teaser = nil -- le chapitre 2 n'existe pas encore dans cette partie : rien n'est promis
+	end
+	return view
 end
 
 local function statValues(): ObjectivesBookUiRules.StatValues
 	return {
 		skiersWelcomed = player:GetAttribute(ATTR.SkiersWelcomed),
-		incomePerMinute = player:GetAttribute(ATTR.IncomePerMinute),
-		multFactor = player:GetAttribute(ATTR.MultFactor),
+		incomePerMinute = player:GetAttribute(if inLoop() then LOOP_INCOME else ATTR.IncomePerMinute),
+		multFactor = if inLoop() then nil else player:GetAttribute(ATTR.MultFactor),
+		loop = inLoop(),
 		arrivalsPerMinute = player:GetAttribute(ATTR.ArrivalsPerMinute),
 	}
 end
@@ -190,7 +209,9 @@ local function refreshDaily()
 	if not active then
 		return
 	end
-	ObjectivesBookView.SetDaily(ObjectivesBookUiRules.Daily(Components.call(questController(), "GetViewModel")))
+	ObjectivesBookView.SetDaily(
+		ObjectivesBookUiRules.Daily(Components.call(questController(), "GetViewModel"), inLoop())
+	)
 end
 
 local function refreshStats()
@@ -401,6 +422,9 @@ local function activate()
 		end,
 	})
 	watch(ATTR.ObjectivesDone, onObjectivesDone)
+	watch(StartGoalsRules.LoopAttribute, onObjectivesDone)
+	watch("HandsOn", refreshAll)
+	watch(LOOP_INCOME, refreshStats)
 	watch(ATTR.ChaptersClaimed, refreshChapter)
 	watch(ATTR.DataState, onDataState)
 	for _, name in { ATTR.SkiersWelcomed, ATTR.IncomePerMinute, ATTR.MultFactor, ATTR.ArrivalsPerMinute } do
@@ -478,7 +502,7 @@ local function onViewClosed()
 end
 
 function ObjectivesBookController.Open(tab: Tab?)
-	if not active or ObjectivesBookView.IsOpen() then
+	if not active or ObjectivesBookView.IsOpen() or ObjectivesBookUiRules.Waiting(player) then
 		return
 	end
 	local target: Tab = tab or "Objectives"

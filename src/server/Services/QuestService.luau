@@ -211,7 +211,8 @@ end
 local function isOpen(data: any, player: Player): boolean
 	-- Menu Objectifs en chapitres (Features.ObjectivesBook, 2026-12-17) : tableau ouvert après
 	-- Config/ObjectivesBook.DailyOpenAfterSeconds de station ouverte, sans attendre le chapitre 2 de l'histoire.
-	if FeatureGate.IsOn("ObjectivesBook", player) then
+	-- Boucle du début (2026-12-19) : ces quêtes parlent de lieux qui n'y existent pas encore ; règle d'avant.
+	if FeatureGate.IsOn("ObjectivesBook", player) and not FeatureGate.IsOn("HandsOnStart", player) then
 		local seconds = data.stats.openSeconds or 0
 		return typeof(seconds) == "number" and seconds >= ObjectivesBook.DailyOpenAfterSeconds
 	end

@@ -21,6 +21,7 @@
 --   HandsOnCameraRules.Plan(now, settleAt, view, left?, placed?): Plan  -- 1er coup d'un lot : instants de la vue et de
 --     la scène ; `left` : coups qui restent dans le lot (absent : 0) ; `placed` : la vue est déjà posée
 --   HandsOnCameraRules.Hit(plan, now, count, left): Plan  -- coup(s) suivant(s) du même lot
+--   HandsOnCameraRules.WaitPlan(now, settleAt): Plan    -- comptoir vide : vue posée qui attend ; IsWaiting(plan)
 --   HandsOnCameraRules.Close(plan, now): Plan           -- lot fini sans nouveau coup (même plan s'il est déjà fini)
 --   HandsOnCameraRules.LeftCounter(plan, distance): boolean -- en plein lot, le joueur s'est éloigné du plateau
 --   HandsOnCameraRules.ShouldEnd(now, plan, alive, on): boolean
@@ -227,6 +228,30 @@ function HandsOnCameraRules.Plan(now: number, settleAt: unknown, view: boolean, 
 		limitAt = impactAt,
 	}
 	return finish(plan, now, left or 0)
+end
+
+-- Comptoir vide (créateur, 2026-12-19) : la vue se pose et ATTEND un client. Plan sans aucune frappe, ouvert ; le 1er
+-- coup de tampon prend sa suite (la vue est déjà posée) et la vue se ferme comme d'habitude à la fin du lot.
+function HandsOnCameraRules.WaitPlan(now: number, settleAt: unknown): Plan
+	local v = HandsOnStart.StampView
+	local start = if finite(settleAt) then math.clamp(settleAt :: number, now, now + v.SettleMaxSeconds) else now
+	local backAt = start + v.InSeconds + v.WaitMaxSeconds
+	return {
+		view = true,
+		viewAt = start,
+		sceneAt = start + v.InSeconds,
+		hits = {},
+		impactAt = backAt,
+		open = true,
+		leaveAt = nil,
+		backAt = backAt,
+		endAt = backAt + v.OutSeconds,
+		limitAt = backAt + v.OutSeconds + 0.5,
+	}
+end
+
+function HandsOnCameraRules.IsWaiting(plan: Plan?): boolean
+	return plan ~= nil and plan.open and #plan.hits == 0
 end
 
 -- `count` coups de plus dans le même lot (1 d'ordinaire ; plus si deux appuis arrivent dans la même image). Chaque

@@ -48,6 +48,7 @@ local RarityReveal = require(UI:WaitForChild("RarityReveal"))
 local Strings = require(UI:WaitForChild("Strings"))
 local HandsOnCameraController = require(script.Parent.HandsOnCameraController)
 local HandsOnPcController = require(script.Parent.HandsOnPcController)
+local InputController = require(script.Parent.InputController)
 
 local HandsOnController = {}
 
@@ -81,6 +82,10 @@ local TEXT = table.freeze({
 	Give = "Donner les skis",
 	Pc = "Ouvrir",
 	NoCustomer = "Personne au comptoir",
+	Wait = "Attendre un client",
+	Leave = "Sortir",
+	LeavePad = "Rond : sortir",
+	LeaveKey = "Retour arrière : sortir",
 	NeedSkis = "Va chercher les skis",
 	OnePass = "1 forfait",
 	Passes = "%d forfaits",
@@ -374,7 +379,22 @@ function HandsOnController.GetOffer(): Offer?
 		return nil
 	end
 	local detail: string? = nil
-	if not offer.ready then
+	-- Comptoir vide (créateur, 2026-12-19) : Carré pose la vue et attend un client ; Rond en sort. Au doigt, il n'y a pas
+	-- de touche de sortie : le bouton lui-même fait sortir.
+	local action: string, ready = offer.action, offer.ready
+	local verb = TEXT[offer.action]
+	if offer.action == "Stamp" and not offer.ready and HandsOnCameraController.IsWaiting() then
+		local device = InputController.GetDevice()
+		if device == "Touch" then
+			action, ready, verb = "Leave", true, TEXT.Leave
+		else
+			verb = TEXT.NoCustomer
+			detail = if device == "Gamepad" then TEXT.LeavePad else TEXT.LeaveKey
+		end
+	elseif offer.action == "Stamp" and not offer.ready and HandsOnCameraController.CanWait() then
+		action, ready, verb = "Wait", true, TEXT.Wait
+		detail = TEXT.NoCustomer
+	elseif not offer.ready then
 		detail = if offer.action == "Give" then TEXT.NeedSkis else TEXT.NoCustomer
 	elseif offer.action == "Stamp" then
 		-- Combien de forfaits attendent (le nombre du serveur) : il descend d'un à chaque coup.
@@ -396,9 +416,9 @@ function HandsOnController.GetOffer(): Offer?
 		anchor = counter.Position + Vector3.new(0, 2.5, 0)
 	end
 	return {
-		id = `HandsOn:{offer.action}`,
-		verb = TEXT[offer.action],
-		ready = offer.ready,
+		id = `HandsOn:{action}`,
+		verb = verb,
+		ready = ready,
 		detail = detail,
 		anchor = anchor,
 	}
@@ -450,6 +470,14 @@ function HandsOnController.Activate()
 	end
 	if offer.id == "HandsOn:Pc" then
 		HandsOnPcController.Open() -- le PC : son écran s'ouvre ici, l'achat part de l'écran
+	elseif offer.id == "HandsOn:Leave" then
+		HandsOnCameraController.StopWaiting()
+	elseif offer.id == "HandsOn:Wait" then
+		local counter, tray = ownAnchor(COUNTER_TAG), ownAnchor(TRAY_TAG)
+		if counter and tray then
+			HandsOnCameraController.SetSettle(approach(counter.Position, tray.Position + tray.CFrame.LookVector * 4))
+			HandsOnCameraController.Wait() -- rien au serveur : personne à servir
+		end
 	else
 		Net.FireServer(Network.Names.CounterServe, "Tickets") -- le serveur juge la place À CET INSTANT
 		local counter, tray, give = ownAnchor(COUNTER_TAG), ownAnchor(TRAY_TAG), ownAnchor(GIVE_TAG)

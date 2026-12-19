@@ -9,7 +9,7 @@
 -- - Affichage seulement ; rien de sélectionnable, aucune entrée captée.
 -- - Place : sous la bande du haut du HUD (UI/RefonteHud.TopBandBottom : argent, gains par seconde, planche du Réveil),
 --   centré. Caché quand le HUD l'est (cinématique, fenêtre : RefonteHud.IsHidden), quand un écran du jeu est ouvert
---   (`deps.blocked`), pendant la boucle « à la main » du début (attribut HandsOn) et sans texte.
+--   (`deps.blocked`), dans la boucle du début avant le chapitre 1 (vers 3 min), et sans texte.
 -- - Pas de boucle par image : relu sur les signaux (texte, fenêtres, HUD, taille de l'écran) et, tant qu'il est
 --   voulu, une fois par seconde (la planche du Réveil ou un message peut apparaître sous l'argent sans signal).
 -- - Jamais par-dessus un élément fixe du HUD (ligne d'objectif long, message : RefonteHud.Covers) : caché le temps
@@ -29,6 +29,7 @@ local TweenService = game:GetService("TweenService")
 local Components = require(script.Parent:WaitForChild("Components"))
 local MenuKit = require(script.Parent:WaitForChild("MenuKit"))
 local ObjectivesBookParts = require(script.Parent:WaitForChild("ObjectivesBookParts"))
+local ObjectivesBookUiRules = require(script.Parent:WaitForChild("ObjectivesBookUiRules"))
 
 local P = ObjectivesBookParts.Colors
 local make = Components.make
@@ -62,7 +63,7 @@ local connections: { RBXScriptConnection } = {}
 
 local function handsOnLoop(): boolean
 	local player = Players.LocalPlayer
-	return player ~= nil and player:GetAttribute("HandsOn") == true
+	return player ~= nil and ObjectivesBookUiRules.Waiting(player) -- le chapitre 1 s'ouvre vers 3 min
 end
 
 local function wanted(): boolean

@@ -34,6 +34,7 @@ export type SlideDirection = MotionRules.SlideDirection
 export type CountOptions = {
 	format: ((number) -> string)?, -- Format.Money par défaut (centimes)
 	duration: number?, -- secondes ; par défaut selon l'écart (MotionRules.CountDuration)
+	linear: boolean?, -- vitesse constante (argent qui rentre en continu), au lieu de ralentir à la fin
 }
 
 export type FlyOptions = {
@@ -141,7 +142,7 @@ function Motion.CountUp(label: TextLabel, from: number, to: number, options: Cou
 	step = RunService.Heartbeat:Connect(function(dt: number)
 		elapsed += dt
 		local alpha = elapsed / duration
-		local value = MotionRules.CountValue(from, to, alpha)
+		local value = MotionRules.CountValue(from, to, alpha, options ~= nil and options.linear == true)
 		shown[label] = value
 		label.Text = format(value)
 		if alpha >= 1 then

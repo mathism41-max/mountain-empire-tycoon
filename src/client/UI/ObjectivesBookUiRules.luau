@@ -46,6 +46,7 @@ local DailyQuestsRules = require(script.Parent:WaitForChild("DailyQuestsRules"))
 local IncomeLineRules = require(script.Parent:WaitForChild("IncomeLineRules"))
 local MultDisplayRules = require(script.Parent:WaitForChild("MultDisplayRules"))
 local Strings = require(script.Parent:WaitForChild("Strings"))
+local StartGoalsRules = require(Utilities:WaitForChild("StartGoalsRules"))
 
 local OB = Strings.ObjectivesBook
 
@@ -100,6 +101,7 @@ export type StatValues = {
 	incomePerMinute: any,
 	multFactor: any,
 	arrivalsPerMinute: any,
+	loop: boolean?, -- boucle du début : €/s montrés seulement quand Léa encaisse seule
 }
 export type Hint = { pads: { string }, keys: { string }, text: string }
 
@@ -129,6 +131,13 @@ end
 
 function R.Active(attribute: unknown): boolean
 	return attribute == true
+end
+
+-- Boucle du début : le menu attend que le serveur ouvre le chapitre 1 (attribut StartGoalsRules.LoopAttribute).
+function R.Waiting(player: Player): boolean
+	return player:GetAttribute("HandsOn") == true
+		and player:GetAttribute("ObjectivesBook") == true
+		and player:GetAttribute(StartGoalsRules.LoopAttribute) == nil
 end
 
 -- ===== Objectifs =====
@@ -227,6 +236,20 @@ function R.Chapter(claimed: { [number]: boolean }, done: { [string]: any }, opti
 	}
 end
 
+-- Boucle du début, chapitre 1 réclamé : la suite n'existe pas encore dans cette partie ; rien d'impossible n'est montré.
+function R.Soon(): ChapterView
+	return {
+		index = nil,
+		over = "",
+		title = OB.Soon,
+		lines = {},
+		finished = true,
+		claimable = false,
+		teaser = nil,
+		allDone = true,
+	}
+end
+
 -- Ligne du HUD sous l'argent : l'objectif en cours du carnet (le même que la ligne bleue), ou « réclame ta
 -- récompense » quand le chapitre est fini ; nil quand il n'y a rien à dire.
 function R.HudText(view: ChapterView): string?
@@ -281,9 +304,9 @@ end
 
 -- Page de droite depuis QuestController.GetViewModel() (quêtes du JOUR seulement). Aucun montant : le serveur ajoute
 -- l'argent à la réclamation (réponse `cents`).
-function R.Daily(vm: any): DailyView
+function R.Daily(vm: any, loop: boolean?): DailyView
 	local minutes = math.max(1, math.floor((ObjectivesBook.DailyOpenAfterSeconds or 300) / 60 + 0.5))
-	local locked = fill(OB.Daily.Locked, { n = minutes })
+	local locked = if loop then OB.Daily.LockedLoop else fill(OB.Daily.Locked, { n = minutes })
 	local model = DailyQuestsRules.FromViewModel(vm, Strings.QuestBook.Rewards :: any, {}, locked)
 	local rows: { DailyRow } = {}
 	local quests = DailyQuestsRules.Sanitize(model.daily)
@@ -345,6 +368,9 @@ end
 
 function R.Stats(values: StatValues, unseen: { [string]: boolean }?): { StatRow }
 	local shown = shownSet(values.skiersWelcomed)
+	if values.loop and not (finite(values.incomePerMinute) and values.incomePerMinute > 0) then
+		shown.Income = false
+	end
 	local seen = unseen or {}
 	local perSecond =
 		IncomeLineRules.PerMinuteAmount(MultDisplayRules.Scaled(values.incomePerMinute, values.multFactor))

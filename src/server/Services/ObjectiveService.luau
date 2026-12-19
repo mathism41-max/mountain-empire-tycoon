@@ -26,6 +26,7 @@
 --   ObjectiveService.ResetProfileForDebug(player): boolean          -- MET_Debug "ResetProfile" (Studio, store _DEV)
 --   ObjectiveService.ClaimChapter(player, index, hooks): (ok, refus?, centimes, coffres)  -- menu Objectifs (2026-12-17)
 --   ObjectiveService.Republish(player)
+--   ObjectiveService.Mark(player, marker): boolean   -- repère « fait une fois » (Services/StartGoalsService)
 -- Menu Objectifs allumé (Features.ObjectivesBook) : attributs ObjectivesBook (true) et ChaptersClaimed (« 1,2 ») ; la
 -- récompense réclamée est un repère « ObjBookChapter<n> » dans objectivesCompleted (Utilities/ObjectivesBookRules).
 -- Attributs Player : CurrentObjective (string, "" si tous réussis), ObjectivesCompleted (number), ObjectivesDone
@@ -98,6 +99,7 @@ export type ChapterHooks = {
 	cents: (player: Player, data: any, index: number) -> number, -- argent dû (centimes, >= 0), calculé par le serveur
 	hasRoom: (player: Player, count: number) -> boolean, -- la réserve peut recevoir `count` coffres
 	grantChests: (player: Player, count: number) -> number, -- coffres réellement ajoutés
+	extraDone: (player: Player) -> { [string]: boolean }, -- objectifs déduits de la partie (boucle du début)
 }
 
 -- Menu Objectifs en chapitres : réclame la récompense du chapitre `index` (argent + coffre de la station, Config/
@@ -118,7 +120,11 @@ function ObjectiveService.ClaimChapter(
 		return false, "NotLoaded", 0, 0
 	end
 	local completed = profile.Data.objectivesCompleted
-	local ok, refusal = ObjectivesBookRules.CanClaim(completed, index)
+	local known: { [string]: any } = table.clone(completed) :: any
+	for id in hooks.extraDone(player) do
+		known[id] = true -- lecture seule : jamais écrit dans la sauvegarde
+	end
+	local ok, refusal = ObjectivesBookRules.CanClaim(known, index)
 	local spec = ObjectivesBookRules.Chapter(index)
 	if not ok or spec == nil then
 		return false, refusal or "Unknown", 0, 0
@@ -145,6 +151,17 @@ function ObjectiveService.ClaimChapter(
 	PlayerDataService.MarkDirty(player)
 	print(`[Objective] {player.UserId} a réclamé le chapitre {n} : +{Format.Money(cents)}, {chests} coffre(s)`)
 	return true, nil, cents, chests
+end
+
+-- Note un REPÈRE sauvegardé (jamais un objectif, jamais payé) : faux s'il y est déjà ou si le profil manque.
+function ObjectiveService.Mark(player: Player, marker: string): boolean
+	local profile = PlayerDataService.GetProfile(player)
+	if profile == nil or profile.Data.objectivesCompleted[marker] ~= nil then
+		return false
+	end
+	profile.Data.objectivesCompleted[marker] = os.time()
+	PlayerDataService.MarkDirty(player)
+	return true
 end
 
 -- Republie les attributs (drapeau changé par MET_Debug « ObjectivesBook »).

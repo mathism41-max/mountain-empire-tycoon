@@ -951,6 +951,16 @@ function HandsOnRules.PopPlan(count: unknown): { Pop }
 	return plan
 end
 
+-- Durée (s) du défilement du solde pour que l'argent encaissé par Léa monte en continu, à la vitesse des €/s affichés
+-- (`perMinute`). nil : ce gain ne vient pas d'elle, ou vitesse inconnue (défilement court d'ordinaire). Au plus le temps
+-- entre deux arrivées de clients : le solde affiché n'a jamais plus d'un groupe de retard.
+function HandsOnRules.SteadySeconds(gain: number, perMinute: unknown, kind: unknown): number?
+	if kind ~= "Lea" or not finite(perMinute) or (perMinute :: number) <= 0 or not finite(gain) or gain <= 0 then
+		return nil
+	end
+	return math.clamp(gain / ((perMinute :: number) / 60), 0.8, HandsOnStart.ArrivalSeconds)
+end
+
 -- Cran d'un paiement qui suit le précédent de `since` secondes (0 : premier, ou trop tard).
 function HandsOnRules.PayCombo(combo: number, since: number): number
 	local c = HandsOnStart.PayCombo

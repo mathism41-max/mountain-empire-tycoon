@@ -4,7 +4,7 @@
 -- chapitre à la fois, lignes faites / en cours / « ? », objectif en attente jamais « en cours », réclamation (chapitre en
 -- cours seulement, fini, une seule fois), repère jamais compté comme objectif, attribut ChaptersClaimed lu avec
 -- méfiance, argent en minutes de recette en direct rogné par le plafond des primes, « Y aller » après 1 min, chiffres
--- de Ma station un par un, drapeau éteint par défaut. Propriétaire : lead-luau-developer.
+-- de Ma station un par un, drapeau allumé (parties neuves). Propriétaire : lead-luau-developer.
 -- Règles PURES seulement : le service (Services/ObjectivesBookService, ObjectiveService.ClaimChapter) se vérifie en
 -- Play avec MET_Debug « ObjectivesBook true ».
 
@@ -15,6 +15,7 @@ local EconomyRules = require(Shared.Utilities.EconomyRules)
 local Features = require(Shared.Config.Features)
 local ObjectivesBook = require(Shared.Config.ObjectivesBook)
 local ObjectivesBookRules = require(Shared.Utilities.ObjectivesBookRules)
+local StartGoalsRules = require(Shared.Utilities.StartGoalsRules)
 local TestKit = require(script.Parent.TestKit)
 
 local Equal, True, Nil = TestKit.Equal, TestKit.True, TestKit.Nil
@@ -32,13 +33,16 @@ local function withChapter(completed: { [string]: number }, index: number): { [s
 end
 
 return function(test: TestKit.TestFn)
-	test("Config : éteinte par défaut, provisoire, sans erreur", function()
-		Equal(Features.ObjectivesBook, false, "drapeau éteint par défaut")
+	test("Config : allumée (parties neuves, FeatureGate), provisoire, sans erreur", function()
+		Equal(Features.ObjectivesBook, true, "allumée le 2026-12-19")
 		Equal(ObjectivesBook.Provisional, true, "valeurs à valider")
 		local errors = ObjectivesBookRules.Check()
 		Equal(#errors, 0, table.concat(errors, " ; "))
-		Equal(ObjectivesBook.Chapters[1].objectives[1], "TraceSlope", "chapitre 1 de la maquette")
-		Equal(ObjectivesBook.Chapters[1].objectives[4], "BuildCafe")
+		Equal(
+			table.concat(ObjectivesBook.Chapters[1].objectives, ","),
+			table.concat(StartGoalsRules.Ids, ","),
+			"chapitre 1 : les 3 objectifs jusqu'à Léa"
+		)
 		True(ObjectivesBookRules.Count() <= ObjectivesBookRules.MaxChapters)
 	end)
 
@@ -58,19 +62,18 @@ return function(test: TestKit.TestFn)
 
 	test("lignes : faites, UNE en cours, les autres « ? » ; objectif en attente jamais en cours", function()
 		local lines = ObjectivesBookRules.Lines(1, {})
-		Equal(#lines, 4)
+		Equal(#lines, 3)
 		Equal(lines[1].state, "Now")
 		Equal(lines[2].state, "Hidden")
-		Equal(lines[4].state, "Hidden")
-		lines = ObjectivesBookRules.Lines(1, { TraceSlope = NOW, OpenStation = NOW })
+		Equal(lines[3].state, "Hidden")
+		lines = ObjectivesBookRules.Lines(1, { LoopCarry4 = NOW })
 		Equal(lines[1].state, "Done")
-		Equal(lines[2].state, "Done")
-		Equal(lines[3].state, "Now")
-		Equal(lines[4].state, "Hidden")
+		Equal(lines[2].state, "Now")
+		Equal(lines[3].state, "Hidden")
 		-- Ordre libre : un objectif plus loin réussi reste « fait ».
-		lines = ObjectivesBookRules.Lines(1, { BuildCafe = NOW })
+		lines = ObjectivesBookRules.Lines(1, { LoopLea = NOW })
 		Equal(lines[1].state, "Now")
-		Equal(lines[4].state, "Done")
+		Equal(lines[3].state, "Done")
 		-- Chapitre 2 : UpgradeLift en attente d'un palier (ObjectiveGate) ne devient jamais « en cours ».
 		local spec = ObjectivesBookRules.Chapter(2)
 		assert(spec)
@@ -139,12 +142,15 @@ return function(test: TestKit.TestFn)
 		-- Recette énorme, primes déjà au plafond : rien (le chapitre se réclame quand même pour le coffre).
 		local capped = ObjectivesBookRules.ChapterCents(1, 600_000, nil, 0, 0)
 		Equal(capped, 0, "aucune recette des clients : plafond à 0")
-		-- 2 min × 6 000 c/min = 12 000 c, sous le plafond (beaucoup de recette des clients).
+		-- Minutes du chapitre × 6 000 c/min, sous le plafond (beaucoup de recette des clients).
 		local cents, wasCapped = ObjectivesBookRules.ChapterCents(1, 6_000, nil, 100_000_000, 0)
-		Equal(cents, 2 * 6_000)
+		Equal(cents, ObjectivesBook.Chapters[1].rewardMinutes * 6_000)
 		Equal(wasCapped, false)
 		-- Repli : la référence sauvegardée du hors ligne si la recette en direct est inconnue (ChestRules.PriceIncome).
-		Equal((ObjectivesBookRules.ChapterCents(1, nil, 6_000, 100_000_000, 0)), 12_000)
+		Equal(
+			(ObjectivesBookRules.ChapterCents(1, nil, 6_000, 100_000_000, 0)),
+			ObjectivesBook.Chapters[1].rewardMinutes * 6_000
+		)
 		Equal((ObjectivesBookRules.ChapterCents(1, nil, nil, 100_000_000, 0)), 0, "aucune recette connue")
 		Equal((ObjectivesBookRules.ChapterCents(42, 6_000, nil, 100_000_000, 0)), 0, "chapitre inconnu")
 		Equal(ObjectivesBookRules.DailyMinutes("Easy"), ObjectivesBook.DailyRewardMinutes.Easy)

@@ -1,7 +1,7 @@
 --!strict
 -- ObjectivesBookService : menu Objectifs en chapitres (maquettes validées par le créateur le 2026-12-17) : Remote
 -- ChapterCollect, calcul de la récompense d'un chapitre (argent en minutes de recette en direct, coffre de la station) et
--- dérogation Studio « ObjectivesBook ». Derrière Features.ObjectivesBook, ÉTEINT par défaut. Propriétaire : lead-luau-developer.
+-- dérogation Studio « ObjectivesBook ». Derrière Features.ObjectivesBook (parties neuves). Propriétaire : lead-luau-developer.
 --
 -- Garanties (skill roblox-security-review) :
 -- - Le client n'envoie que le NUMÉRO du chapitre (entier 1..ObjectivesBookRules.MaxChapters, nombre exact d'arguments,
@@ -28,10 +28,13 @@ local Network = require(Shared.Types.Network)
 local ObjectivesBook = require(Shared.Config.ObjectivesBook)
 local ObjectivesBookRules = require(Shared.Utilities.ObjectivesBookRules)
 local RenownRules = require(Shared.Utilities.RenownRules)
+local StartGoalsRules = require(Shared.Utilities.StartGoalsRules)
+local StoryRules = require(Shared.Utilities.StoryRules)
 
 local ChestService = require(script.Parent.ChestService)
 local FeatureGate = require(script.Parent.FeatureGate)
 local ObjectiveService = require(script.Parent.ObjectiveService)
+local StartGoalsService = require(script.Parent.StartGoalsService)
 
 type Reply = { [string]: any }
 type Commands = { [string]: (...unknown) -> Reply }
@@ -57,17 +60,22 @@ end
 local hooks: ObjectiveService.ChapterHooks = {
 	cents = function(player: Player, data: any, index: number): number
 		local away = if typeof(data) == "table" and typeof(data.away) == "table" then data.away.refCents else nil
+		-- Boucle du début : ce que Léa encaisse seule (attribut posé par Services/HandsOnService), sans multiplicateur.
+		local customerEarned = RenownRules.EarnedCents(data, "customerEarned")
+		local bonusEarned = RenownRules.EarnedCents(data, "bonusEarned")
+		local spec = ObjectivesBookRules.Chapter(index)
+		if spec ~= nil and StartGoalsService.InLoop(player) then
+			return StartGoalsRules.ChapterCents(
+				spec.rewardMinutes,
+				ObjectivesBookRules.LiveIncome(player:GetAttribute("HandsOnIncomePerMinute"), nil),
+				StoryRules.BonusCap(customerEarned, bonusEarned)
+			)
+		end
 		local live = ObjectivesBookRules.LiveIncome(
 			player:GetAttribute(ATTR.IncomePerMinute),
 			player:GetAttribute(ATTR.MultFactor)
 		)
-		local cents = ObjectivesBookRules.ChapterCents(
-			index,
-			live,
-			away,
-			RenownRules.EarnedCents(data, "customerEarned"),
-			RenownRules.EarnedCents(data, "bonusEarned")
-		)
+		local cents = ObjectivesBookRules.ChapterCents(index, live, away, customerEarned, bonusEarned)
 		return cents
 	end,
 	hasRoom = function(player: Player, count: number): boolean
@@ -81,6 +89,7 @@ local hooks: ObjectiveService.ChapterHooks = {
 		local added = ChestService.GrantEarned(player, EconomyShop.SingleChest.Kind, count, 0)
 		return added
 	end,
+	extraDone = StartGoalsService.Done,
 }
 
 local function onChapterCollect(player: Player, indexArg: unknown)

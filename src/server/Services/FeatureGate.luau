@@ -95,12 +95,12 @@ function FeatureGate.HasOverride(feature: Feature, player: Player): boolean
 end
 
 -- HandsOnStart (accord du créateur du 2026-12-18) : le drapeau ne vaut que pour les parties nées avec lui ; une partie
--- d'avant garde l'ancien début et son guichet.
+-- d'avant garde l'ancien début et son guichet. ObjectivesBook (2026-12-19) : même règle.
 local function configOn(feature: Feature, player: Player?): boolean
 	if not configFlag(feature) then
 		return false
 	end
-	if feature == "HandsOnStart" and player ~= nil then
+	if (feature == "HandsOnStart" or feature == "ObjectivesBook") and player ~= nil then
 		local profile = PlayerDataService.GetProfile(player)
 		return profile ~= nil and profile.Data.handsOnBorn == true
 	end

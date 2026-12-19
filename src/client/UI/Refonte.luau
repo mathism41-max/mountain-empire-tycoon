@@ -134,6 +134,7 @@ local Onboarding = require(script.Parent:WaitForChild("Onboarding"))
 local PadGuide = require(script.Parent:WaitForChild("PadGuide"))
 local PartyState = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("PartyState"))
 local RefonteHud = require(script.Parent:WaitForChild("RefonteHud"))
+local ObjectivesBookUiRules = require(script.Parent:WaitForChild("ObjectivesBookUiRules"))
 local RefonteKit = require(script.Parent:WaitForChild("RefonteKit"))
 local SpotlightBridge = require(script.Parent:WaitForChild("SpotlightBridge"))
 local RefonteView = require(script.Parent:WaitForChild("RefonteView"))
@@ -1133,6 +1134,9 @@ end
 -- seul), sa compagne aussi (la réputation avec la Carte).
 local function revealAnimated(key: string)
 	HudRevealRules.MarkShown(hudReveal, key, os.clock())
+	if key == "Journal" and ObjectivesBookUiRules.Waiting(player) then
+		return -- encore caché : ni son ni rebond ; tickObjectivesReveal le montrera avec le chapitre 1
+	end
 	introducedTiles[key] = true
 	RefonteHud.SetRevealed(key, true, true)
 	local companion = HudRevealRules.Companions[key]
@@ -1226,6 +1230,33 @@ end
 
 -- Boutons révélés (animation « Nouveau ») : attendent leur tour. Ancien début / joueur qui revient : le bouton est déjà
 -- là (seule l'animation attend) ; nouveau début : il apparaît à son tour (RefonteHud.SetRevealed, animé).
+local objectivesWaited = false -- le bouton Quêtes attend (ou attendait) le chapitre 1
+local function tickObjectivesReveal()
+	-- Créateur, 2026-12-19 : dans la boucle du début, le bouton Quêtes apparaît avec le chapitre 1 (vers 3 min), sans
+	-- attendre son tour dans la file.
+	if ObjectivesBookUiRules.Waiting(player) then
+		objectivesWaited = true
+		return
+	end
+	if
+		not objectivesWaited
+		or not HandsOnController.IsOn()
+		or not hudReveal.decided
+		or playing
+		or RefonteKit.OpenCount() > 0
+		or revealOpen()
+	then
+		return
+	end
+	local index = table.find(pendingReveals, "Journal")
+	if index then
+		table.remove(pendingReveals, index)
+	end
+	objectivesWaited = false
+	RefonteHud.SetRevealed("Journal", false) -- peut-être déjà passé dans la file pendant l'attente
+	revealAnimated("Journal")
+end
+
 local function tickReveals()
 	local key = pendingReveals[1]
 	if key and noveltyCall("Ask", `Reveal:{key}`) then
@@ -1882,6 +1913,7 @@ function Refonte.Init(dependencies: Deps)
 				tryAutoDaily() -- après refreshPrompt : `busy` vient de blockedCache, relu juste avant
 				tickMarcel()
 				tickLeaUpgrade() -- avant tickReveals : Améliorations passe avant la file (DEC-164)
+				tickObjectivesReveal()
 				tickReveals()
 				tickSprintTip()
 				tickGroomGoal() -- lot U0-B : « Pistes damées n / N » pendant la mission 7.2

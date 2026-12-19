@@ -295,6 +295,7 @@ local EXPECTED_SPECS = {
 	"MeasureKeys.spec", -- 2026-12-14 : liste d'achats de MET_Debug « MeasureBase » (clés, inventaire du simulateur, CSV collé)
 	"ObjectiveGate.spec", -- 2026-12-15 : une quête ne demande jamais un achat caché (objectif en attente)
 	"ObjectivesBook.spec", -- 2026-12-17 : menu Objectifs en chapitres (réclamation, repères, argent en direct, Ma station)
+	"StartGoals.spec", -- 2026-12-19 : objectifs jusqu'à Léa, boulon facultatif, vue au comptoir vide, solde en continu
 	"ObjectivesBookUi.spec", -- 2026-12-17 (ui-ux) : carnet Objectifs | Ma station, ligne « Objectif : » du HUD
 }
 

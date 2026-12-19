@@ -1925,3 +1925,17 @@ Maquettes « carnet cartoon » : https://claude.ai/artifact/4iQwGpEL9u4aPYzqMyXX
 Code : branche `claude/project-thread-3y72x7`, drapeau `Features.ObjectivesBook` ÉTEINT. Valeurs (`Config/ObjectivesBook` :
 découpage des chapitres 2 à 5, minutes de recette, seuils) **provisoires** : économie gelée (DEC-191), simulateur à passer
 avant d'allumer.
+
+**Avancé le 2026-12-19** (plan du soir, créateur : « Oui, vas-y, on part là-dessus. ») : `Features.ObjectivesBook` ALLUMÉ, seulement pour les
+parties commencées avec la boucle du début. Chapitre 1 = 3 objectifs jusqu'à Léa (4 paires de skis, 20 clients, embaucher Léa), ouvert vers
+3 min ; récompense : une minute de ce que Léa encaisse (au moins 200 €, plafond des primes gardé) + 1 coffre. Les chapitres 2 à 5 et les quêtes
+du jour restent fermés dans ces parties (« La suite arrive bientôt »).
+
+## DEC-195 — Plan du soir du nouveau début (2026-12-19, 17 h 18, créateur)
+« Oui, vas-y, on part là-dessus. Tu me dis dès que tu as fini. » Jeu de test seulement, rien de publié, aucune sauvegarde touchée.
+1. Menu Objectifs vers 3 min, boulon du téléski à resserrer vers 4 min (facultatif, une fois, +60 €), Léa à 1 300 € vers 8 min
+   (`Config/StartGoals`, `Config/HandsOnStart`). Exception voulue à DEC-191 : la suite arrive environ 1 min 20 plus tôt (simulateur).
+2. Comptoir vide : carré pour attendre dans la vue fixe, sortie seule après le tampon, rond pour sortir.
+3. €/s affichés seulement quand Léa encaisse seule ; le solde monte alors en continu.
+4. Son du téléski : version B (« Le B, c'était pour le son du téléski. »). Les futurs sons ElevenLabs passent tous par
+   `assets/audio/candidats/ambiances-elevenlabs`.

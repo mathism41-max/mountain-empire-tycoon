@@ -39,6 +39,7 @@ local Economy = require(Config.Economy)
 local ObjectivesBook = require(Config.ObjectivesBook)
 local ChestRules = require(script.Parent.ChestRules)
 local QuestRules = require(script.Parent.QuestRules)
+local StartGoalsRules = require(script.Parent.StartGoalsRules)
 
 export type LineState = "Done" | "Now" | "Hidden"
 export type Line = { id: string, state: LineState }
@@ -269,6 +270,9 @@ function ObjectivesBookRules.Check(): { string }
 	local known: { [string]: boolean } = {}
 	for _, objective in Economy.Objectives do
 		known[objective.id] = true
+	end
+	for _, id in StartGoalsRules.Ids do
+		known[id] = true -- objectifs de la boucle du début
 	end
 	if #ObjectivesBook.Chapters < 1 or #ObjectivesBook.Chapters > ObjectivesBookRules.MaxChapters then
 		table.insert(

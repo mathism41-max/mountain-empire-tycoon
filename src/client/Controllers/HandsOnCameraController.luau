@@ -35,6 +35,10 @@
 --   HandsOnCameraController.StampPlan(seq: number): (HandsOnCameraRules.Plan, number)  -- plan du lot après le coup
 --     n° seq, et rang (dans plan.hits) de la 1re frappe que CE coup ajoute. Le 1er appel pour un numéro lance (ou
 --     prolonge) la vue ; les suivants rendent la même chose (scène, sons, billets s'y calent)
+--   HandsOnCameraController.CanWait(): boolean         -- la vue peut se poser maintenant au comptoir vide
+--   HandsOnCameraController.Wait()                     -- comptoir vide : la vue se pose et attend un client ; Rond (ou
+--     Retour arrière) et l'éloignement la rendent ; le 1er coup de tampon prend sa suite, puis sortie automatique
+--   HandsOnCameraController.IsWaiting(): boolean ; StopWaiting()
 --   HandsOnCameraController.CurrentPlan(): HandsOnCameraRules.Plan?  -- plan du lot en cours, tel qu'il est maintenant
 
 local CollectionService = game:GetService("CollectionService")
@@ -57,6 +61,7 @@ local HandsOnTrack = require(
 	game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Utilities"):WaitForChild("HandsOnTrack")
 )
 local Feedback = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Feedback"))
+local SceneKit = require(script.Parent.Parent:WaitForChild("HandsOn"):WaitForChild("SceneKit"))
 
 local HandsOnCameraController = {}
 
@@ -446,8 +451,13 @@ local viewPlan: HandsOnCameraRules.Plan? = nil -- plan suivi par la vue (nil : a
 
 -- SEUL point de sortie de la vue : arrête tout et rend la caméra et le personnage tels qu'ils étaient. Sans effet si
 -- aucune vue n'est en cours.
+local waitInput: SceneKit.Input? = nil -- Rond / Retour arrière, seulement pendant l'attente au comptoir vide
+
 endView = function()
 	viewToken += 1
+	if waitInput then
+		waitInput.Enable(false)
+	end
 	local current = view
 	view = nil
 	viewPlan = nil
@@ -717,6 +727,9 @@ local function setPlan(made: HandsOnCameraRules.Plan)
 	plan = made
 	if viewPlan ~= nil then
 		viewPlan = made
+		if waitInput then
+			waitInput.Enable(false) -- un client est là : la vue suit le lot et sort seule
+		end
 	end
 end
 
@@ -773,6 +786,59 @@ function HandsOnCameraController.StampPlan(seq: number): (HandsOnCameraRules.Pla
 		task.spawn(runView, made)
 	end
 	return made, planFirst
+end
+
+-- ===== Comptoir vide : attendre un client dans la vue (créateur, 2026-12-19) =====
+
+function HandsOnCameraController.IsWaiting(): boolean
+	return HandsOnCameraRules.IsWaiting(viewPlan)
+end
+
+function HandsOnCameraController.CanWait(): boolean
+	local camera = Workspace.CurrentCamera
+	return viewPlan == nil
+		and view == nil
+		and HandsOnCameraRules.Mode(player:GetAttribute(ATTR_MODE)) == "View"
+		and not Feedback.VisualOptions().reducedMotion
+		and camera ~= nil
+		and HandsOnCameraRules.CanTake(owner, camera.CameraType == Enum.CameraType.Custom, sceneBusy())
+		and ownTagged(TRAY_TAG) ~= nil
+		and aliveCharacter() ~= nil
+end
+
+function HandsOnCameraController.StopWaiting()
+	local current = viewPlan
+	if current == nil or not HandsOnCameraRules.IsWaiting(current) then
+		return
+	end
+	if waitInput then
+		waitInput.Enable(false)
+	end
+	if view == nil then
+		endView() -- pas encore posée
+		fadeTo(1, FADE_OUT)
+		return
+	end
+	local closed = table.clone(current)
+	closed.open = false
+	closed.backAt = os.clock() -- runView le relit à chaque image : fondu de sortie habituel
+	viewPlan = closed
+end
+
+function HandsOnCameraController.Wait()
+	if not HandsOnCameraController.CanWait() then
+		return
+	end
+	if waitInput == nil then
+		waitInput = SceneKit.NewInput("HandsOnWait", 2900, { Exit = { "ButtonB", "Backspace" } }, function()
+			HandsOnCameraController.StopWaiting()
+		end)
+	end
+	local made = HandsOnCameraRules.WaitPlan(os.clock(), settleAt)
+	task.spawn(runView, made) -- runView commence par endView, qui coupe la touche : allumée après
+	if waitInput and viewPlan == made then
+		waitInput.Enable(true)
+	end
 end
 
 -- Le serveur dit « plus aucun coup dans ce lot ». Si c'est le dernier coup du joueur, son paiement arrive au même

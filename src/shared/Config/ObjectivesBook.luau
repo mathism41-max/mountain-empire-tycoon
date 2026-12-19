@@ -11,7 +11,7 @@
 
 export type Chapter = {
 	key: string, -- clé de texte (Strings.ObjectivesBook.Chapters[key], UI)
-	objectives: { string }, -- identifiants de Config/Economy.Objectives, dans l'ordre d'affichage (3 à 5)
+	objectives: { string }, -- identifiants de Config/Economy.Objectives (ou StartGoalsRules.Ids), dans l'ordre d'affichage (3 à 5)
 	rewardMinutes: number, -- argent : minutes de recette en direct, rognées par le plafond des primes (35 %)
 	chests: number, -- coffres de la station (EconomyShop.SingleChest.Kind) donnés à la réclamation
 }
@@ -45,8 +45,9 @@ end
 local ObjectivesBook: ObjectivesBookConfig = {
 	Provisional = true,
 	Chapters = {
-		-- Chapitre 1 : celui de la maquette (« Rouvre la station de Steve »).
-		chapter("C1", { "TraceSlope", "OpenStation", "BuildRental", "BuildCafe" }, 2, 1),
+		-- Chapitre 1 (créateur, 2026-12-19) : 3 objectifs de la boucle du début, jusqu'à l'embauche de Léa. Déduits de la
+		-- partie (Utilities/StartGoalsRules), pas dans Config/Economy. 1 min de ce que Léa encaisse : petit coup de pouce.
+		chapter("C1", { "LoopCarry4", "LoopServe20", "LoopLea" }, 1, 1),
 		-- Chapitres 2 à 5 : PROPOSITION (ordre de Config/Economy.Objectives, 3 à 5 objectifs). UpgradeLift, OpenSkiSchool,
 		-- OpenAltBar et OpenHotel peuvent attendre un palier (Utilities/ObjectiveGate) : leur ligne reste un « ? » gris.
 		chapter("C2", { "Welcome100Skiers", "Star1", "Serve50Chocolates", "UpgradeLift" }, 3, 1),

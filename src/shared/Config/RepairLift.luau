@@ -28,6 +28,7 @@ export type View = {
 export type SoundSlot = { id: string, volume: number }
 
 local Config = {
+	TaskVerb = "Resserrer", -- tâche facultative du boulon (Config/StartGoals)
 	Verb = "Serrer", -- seul texte de la bulle (storyboard : aucun autre texte, ni flèche, ni barre)
 
 	Clicks = 3,
@@ -90,7 +91,7 @@ local Config = {
 		Grincement1 = { id = "rbxassetid://71552438146923", volume = 0.8 },
 		Grincement2 = { id = "rbxassetid://85895041490035", volume = 0.85 },
 		Clac = { id = "rbxassetid://80278052211401", volume = 1 },
-		Moteur = { id = "rbxassetid://76327752560880", volume = 0.8 }, -- joué une fois, au début du recul
+		Moteur = { id = "rbxassetid://129453207485953", volume = 0.8 }, -- version B choisie par le créateur (19/12) ; joué une fois, au début du recul
 		Lampes = { id = "rbxassetid://136985592260452", volume = 0.8 }, -- joué une fois, avec la 1re lampe
 	} :: { [string]: SoundSlot },
 }

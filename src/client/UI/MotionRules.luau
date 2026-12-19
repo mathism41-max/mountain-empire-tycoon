@@ -51,12 +51,12 @@ function MotionRules.SineIn(alpha: number): number
 end
 
 -- Valeur entière affichée à l'instant alpha (0 = départ, 1 = arrivée exacte), dans les deux sens.
-function MotionRules.CountValue(from: number, to: number, alpha: number): number
+function MotionRules.CountValue(from: number, to: number, alpha: number, linear: boolean?): number
 	local a = clamp01(alpha)
 	if a >= 1 then
 		return math.floor(to + 0.5)
 	end
-	return math.floor(from + (to - from) * MotionRules.QuadOut(a) + 0.5)
+	return math.floor(from + (to - from) * (if linear then a else MotionRules.QuadOut(a)) + 0.5)
 end
 
 function MotionRules.CountText(from: number, to: number, alpha: number, format: (number) -> string): string

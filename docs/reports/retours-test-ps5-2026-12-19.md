@@ -51,4 +51,4 @@ Preuves : essai du studio sur le profil d'essai 202 (Play dans MET_Sandbox), et 
 - Léa : 5 améliorations toutes différentes, dont l'uniforme et une 2e caisse (une 2e employée, elle-même améliorable). La compétence « guichet double » de l'arbre sera remplacée plus tard.
 - Bâtiments : à chaque palier, 1 nouveau bâtiment et 1 copie d'un bâtiment déjà connu. Vert : guichet, location, buvette. L'hôtel arrive avec la bleue.
 - Coin PC : il reste au même endroit et s'embellit palier par palier jusqu'à une forme finale ; forme ultime : un super PC dans le grand chalet.
-- Son du téléski : A ou B, pas encore choisi. Rien d'envoyé.
+- Son du téléski : B choisi par Mathis, envoyé et branché (19/12 au soir).

@@ -36,6 +36,9 @@ local BuildGeometry = require(Shared:WaitForChild("Utilities"):WaitForChild("Bui
 local HeritageLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("HeritageLiftRules"))
 local NewStartLayout = require(Shared:WaitForChild("Utilities"):WaitForChild("NewStartLayout"))
 local RepairLiftRules = require(Shared:WaitForChild("Utilities"):WaitForChild("RepairLiftRules"))
+local StartGoals = require(Shared:WaitForChild("Config"):WaitForChild("StartGoals"))
+local StartGoalsRules = require(Shared:WaitForChild("Utilities"):WaitForChild("StartGoalsRules"))
+local Format = require(Shared:WaitForChild("Utilities"):WaitForChild("Format"))
 local TrackModels = require(Shared:WaitForChild("Utilities"):WaitForChild("TrackModels"))
 local Net = require(Shared:WaitForChild("Net"))
 local ClientContract = require(Shared:WaitForChild("Types"):WaitForChild("ClientContract"))
@@ -44,6 +47,9 @@ local Settings = require(Shared:WaitForChild("Types"):WaitForChild("Settings"))
 
 local Client = script.Parent.Parent
 local Feedback = require(Client:WaitForChild("UI"):WaitForChild("Feedback"))
+local Notices = require(Client:WaitForChild("UI"):WaitForChild("Notices"))
+local Strings = require(Client:WaitForChild("UI"):WaitForChild("Strings"))
+local CarnetTheme = require(Client:WaitForChild("UI"):WaitForChild("CarnetTheme"))
 local BoltRig = require(Client:WaitForChild("HandsOn"):WaitForChild("BoltRig"))
 local MarcelWrench = require(Client:WaitForChild("HandsOn"):WaitForChild("MarcelWrench"))
 local LiftMotion = require(Client:WaitForChild("HandsOn"):WaitForChild("LiftMotion"))
@@ -95,6 +101,7 @@ type Scene = {
 	humanoid: Humanoid,
 	root: BasePart,
 	freeAt: number,
+	task: boolean, -- tâche facultative du boulon (téléski déjà réparé), pas la réparation
 }
 
 local scene: Scene? = nil -- geste en cours
@@ -107,6 +114,15 @@ end
 
 local function isPending(): boolean
 	return player:GetAttribute(ATTR_PENDING) == true
+end
+
+-- Tâche facultative « resserrer un boulon » (Config/StartGoals) : même geste, sur le téléski déjà réparé.
+local function isTask(): boolean
+	return isOn() and not isPending() and player:GetAttribute(StartGoalsRules.BoltAttribute) == true
+end
+
+local function waiting(current: Scene): boolean
+	return if current.task then isTask() else isPending()
 end
 
 local function cinematicsOff(): boolean
@@ -538,8 +554,11 @@ end
 
 -- Accord du serveur : le décor réparé est là (échangé sous la gerbe d'étincelles) et le coup sec a eu le temps de se voir.
 local function accepted(current: Scene): boolean
-	if isPending() then
+	if waiting(current) then
 		return false
+	end
+	if current.task then
+		return os.clock() - current.shakeAt >= Config.HoldAfterClacSeconds
 	end
 	engineOff = true
 	if os.clock() - current.shakeAt < Config.HoldAfterClacSeconds then
@@ -549,6 +568,16 @@ local function accepted(current: Scene): boolean
 end
 
 local function beginRecoil(current: Scene)
+	if current.task then
+		spinFrom = os.clock() -- la poulie, arrêtée pendant le geste, repart en douceur
+		Feedback.PlayTone(if Feedback.ToneReady("HandsRegister") then "HandsRegister" else "Serve", 0.5)
+		Notices.Toast(
+			Strings.Fill(Strings.BoltTask.Done, { amount = Format.Money(StartGoals.BoltBonusCents) }),
+			{ key = "BoltTask", priority = Notices.Priority.Progress, kind = "Money", maxWait = 20 }
+		)
+		goBack(current, "boulon resserré")
+		return
+	end
 	log("accepté par le serveur : la caméra recule, le téléski repart")
 	if current.rig then
 		BoltRig.Destroy(current.rig)
@@ -595,12 +624,12 @@ local function stepGesture(current: Scene, now: number)
 	if current.phase == "Sent" then
 		if accepted(current) then
 			beginRecoil(current)
-		elseif isPending() and now - current.sentAt > Config.ReplySeconds then
+		elseif waiting(current) and now - current.sentAt > Config.ReplySeconds then
 			goBack(current, "refusé ou sans réponse du serveur")
 		end
 		return
 	end
-	if not isPending() then
+	if not waiting(current) then
 		goBack(current, "déjà réparé")
 	elseif now - current.lastPress > Config.IdleSeconds then
 		goBack(current, "aucun appui")
@@ -721,8 +750,12 @@ local function start()
 		humanoid = humanoid,
 		root = root,
 		freeAt = now + FREE_CHECK,
+		task = isTask(),
 	}
 	scene = made
+	if made.task then
+		engineOff = true -- la poulie s'arrête le temps du geste (rendue par cleanup)
+	end
 	local ok, err = pcall(function()
 		local scale = HandsOnOpening.KeyScale * (if withCamera then tune("ToolScale") else 1)
 		made.rig = BoltRig.New(kit, bolt, boltPartsOf(pulley), scale, if withCamera then character else nil)
@@ -753,9 +786,18 @@ local function getOffer(): HeritageBoltController.TightenOffer?
 			return nil
 		end
 		local anchor = if current.camera then current.kit * CLOSE_ANCHOR else current.bolt + Vector3.new(0, 2, 0)
-		return { id = OFFER_ID, verb = Config.Verb, ready = true, anchor = anchor }
+		return {
+			id = OFFER_ID,
+			verb = if current.task then Config.TaskVerb else Config.Verb,
+			ready = true,
+			anchor = anchor,
+		}
 	end
-	if not isPending() or os.clock() < coolUntil or player:GetAttribute(RepairLiftRules.HoldAttribute) ~= nil then
+	if
+		not (isPending() or isTask())
+		or os.clock() < coolUntil
+		or player:GetAttribute(RepairLiftRules.HoldAttribute) ~= nil
+	then
 		offered = false
 		return nil
 	end
@@ -772,7 +814,12 @@ local function getOffer(): HeritageBoltController.TightenOffer?
 	if not offered then
 		return nil
 	end
-	return { id = OFFER_ID, verb = Config.Verb, ready = true, anchor = bolt + Vector3.new(0, 1.2, 0) }
+	return {
+		id = OFFER_ID,
+		verb = if isTask() then Config.TaskVerb else Config.Verb,
+		ready = true,
+		anchor = bolt + Vector3.new(0, 1.2, 0),
+	}
 end
 
 local function activate()
@@ -883,6 +930,70 @@ local function preload()
 	end)
 end
 
+-- ===== Tâche facultative du boulon : un message, et une étiquette au-dessus du boulon =====
+
+local taskMarker: BillboardGui? = nil
+local taskSpot: Attachment? = nil
+local taskTold = false
+
+local function refreshTaskMarker()
+	local wanted = isTask() and scene == nil and not offered and not CinematicController.IsPlaying()
+	local kit, pulley = nil, nil
+	if wanted then
+		kit, pulley = kitFrame()
+	end
+	if kit == nil then
+		if taskMarker then
+			taskMarker:Destroy()
+			taskMarker = nil
+		end
+		if taskSpot then
+			taskSpot:Destroy()
+			taskSpot = nil
+		end
+		return
+	end
+	if not taskTold then
+		taskTold = true
+		Notices.Toast(Strings.BoltTask.Notice, { key = "BoltTask", priority = Notices.Priority.Progress, maxWait = 60 })
+	end
+	if taskMarker and taskMarker.Parent ~= nil then
+		return
+	end
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return
+	end
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "MET_BoltTask"
+	local spot = taskSpot
+	if spot == nil then
+		spot = Instance.new("Attachment")
+		spot.Name = "MET_BoltTaskSpot"
+		spot.Parent = Workspace.Terrain
+		taskSpot = spot
+	end
+	(spot :: Attachment).WorldPosition = boltTop(kit, pulley) + Vector3.new(0, 2.6, 0)
+	gui.Adornee = spot
+	gui.Size = UDim2.fromOffset(250, 34)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = 260
+	gui.ResetOnSpawn = false
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = CarnetTheme.Colors.Paper
+	label.TextColor3 = CarnetTheme.Colors.Ink
+	label.FontFace = CarnetTheme.Fonts.BodyBold
+	label.TextSize = 18
+	label.Text = Strings.Fill(Strings.BoltTask.Marker, { amount = Format.Money(StartGoals.BoltBonusCents) })
+	label.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = label
+	gui.Parent = playerGui
+	taskMarker = gui
+end
+
 function HandsOnRepairController.Init() end
 
 function HandsOnRepairController.Start()
@@ -937,6 +1048,15 @@ function HandsOnRepairController.Start()
 				motion = nil
 			end
 			task.wait(1)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			local ok, err = pcall(refreshTaskMarker)
+			if not ok then
+				warn(`[HandsOnRepair] boulon à resserrer : {err}`)
+			end
+			task.wait(0.5)
 		end
 	end)
 	task.defer(refreshHandKey)

@@ -10,7 +10,7 @@ Statut : **envoyés sur Roblox, vérifiés en jeu** (Play du 2026-12-18 dans MET
 | Grincement 1 | 71552438146923 | 0,58 s | RepairLift.Sounds |
 | Grincement 2 | 85895041490035 | 0,80 s | RepairLift.Sounds |
 | CLAC | 80278052211401 | 0,85 s | RepairLift.Sounds |
-| Moteur | 76327752560880 | 2,96 s | RepairLift.Sounds |
+| Moteur | 129453207485953 (version B, envoyée le 19/12 depuis `ambiances-elevenlabs` ; remplace 76327752560880) | - | RepairLift.Sounds |
 | Lampes | 136985592260452 | 1,96 s | RepairLift.Sounds |
 
 - Modération à l'envoi : « Reviewing » ; les 8 se chargent déjà dans Studio. État à relire avant une publication.
