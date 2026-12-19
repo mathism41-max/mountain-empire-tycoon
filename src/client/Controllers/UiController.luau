@@ -90,6 +90,8 @@ local Strings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("St
 local BuildController = require(script.Parent:WaitForChild("BuildController"))
 local CinematicController = require(script.Parent:WaitForChild("CinematicController"))
 local GroomerController = require(script.Parent:WaitForChild("GroomerController"))
+local HandsOnCameraController = require(script.Parent:WaitForChild("HandsOnCameraController"))
+local HandsOnPcController = require(script.Parent:WaitForChild("HandsOnPcController"))
 local HeritageBoltController = require(script.Parent:WaitForChild("HeritageBoltController"))
 local HeritageController = require(script.Parent:WaitForChild("HeritageController"))
 local InputController = require(script.Parent:WaitForChild("InputController"))
@@ -416,6 +418,11 @@ local function closeJournal()
 	end
 end
 
+-- Boucle du début : écran du PC ouvert ou attente au comptoir. Rond y sert à sortir : aucune fenêtre ne s'ouvre par-dessus.
+local function handsOnView(): boolean
+	return HandsOnPcController.IsOpen() or HandsOnCameraController.IsWaiting()
+end
+
 -- ToggleJournal : fermer est toujours permis ; ouvrir en exploration seulement, hors gel (menu, nuancier,
 -- cinématique), hors cinématique et hors conduite de la dameuse.
 function UiController.ToggleJournal()
@@ -427,7 +434,12 @@ function UiController.ToggleJournal()
 		safeCall("StoryJournal", screen, "Close")
 		return
 	end
-	if BuildController.IsPaused() or GroomerController.IsDriving() or CinematicController.IsPlaying() then
+	if
+		BuildController.IsPaused()
+		or GroomerController.IsDriving()
+		or CinematicController.IsPlaying()
+		or handsOnView()
+	then
 		return
 	end
 	if BuildController.GetStatus().mode ~= "Explore" then
@@ -514,7 +526,12 @@ local function crossAllowed(): boolean
 	if refonteWindowOpen() then
 		return InputController.GetDevice() ~= "Gamepad"
 	end
-	if BuildController.IsPaused() or GroomerController.IsDriving() or CinematicController.IsPlaying() then
+	if
+		BuildController.IsPaused()
+		or GroomerController.IsDriving()
+		or CinematicController.IsPlaying()
+		or handsOnView()
+	then
 		return false
 	end
 	return BuildController.GetStatus().mode == "Explore"

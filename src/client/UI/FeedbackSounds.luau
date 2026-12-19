@@ -62,7 +62,7 @@ local TUNING: { [string]: Tuning } = {
 	HandsPayPop4 = table.freeze({ volume = 0.8, pitch = 1.0 }),
 	HandsPayPop5 = table.freeze({ volume = 0.8, pitch = 1.0 }),
 	HandsKaching = table.freeze({ volume = 0.85, pitch = 1.0 }),
-	HandsPcOn = table.freeze({ volume = 0.7, pitch = 1.0 }),
+	HandsPcOn = table.freeze({ volume = 1.0, pitch = 1.0 }),
 	HandsMapPick = table.freeze({ volume = 0.7, pitch = 1.0 }),
 	HandsPcBuy = table.freeze({ volume = 0.85, pitch = 1.0 }),
 	HandsTreeFall = table.freeze({ volume = 0.85, pitch = 1.0 }),
@@ -187,7 +187,7 @@ return table.freeze({
 	HandsPayPop5 = "rbxassetid://74855951382166",
 	HandsRegister = "rbxassetid://131690066699045",
 	HandsKaching = "rbxassetid://99971271470114", -- MET_Paiement_Kaching (ka-ching v2, 0,88 s) : gros achats du PC
-	HandsPcOn = "rbxassetid://72689795952689", -- MET_PC_Allumage (pc_on v2, 0,8 s)
+	HandsPcOn = "rbxassetid://122228706777903", -- MET PC allumage doux A (clic puis deux notes de bois, 1,2 s ; choix du créateur, 19/12)
 	HandsMapPick = "rbxassetid://98292291994029", -- MET_Carte_Choix (map_pick v3, 0,48 s)
 	HandsPcBuy = "rbxassetid://127482647396611", -- MET_PC_Achat (pc_buy v2, 0,88 s)
 	HandsTreeFall = "rbxassetid://73618924213286", -- MET_Piste_Sapin (tree_fall v3, 1,2 s)

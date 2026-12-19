@@ -1939,3 +1939,11 @@ du jour restent fermés dans ces parties (« La suite arrive bientôt »).
 3. €/s affichés seulement quand Léa encaisse seule ; le solde monte alors en continu.
 4. Son du téléski : version B (« Le B, c'était pour le son du téléski. »). Les futurs sons ElevenLabs passent tous par
    `assets/audio/candidats/ambiances-elevenlabs`.
+
+## DEC-196 — Verdict des 7 sons, sapins et ruban retirés de l'idée (2026-12-19, 18 h 11, créateur)
+1. Validés : choix sur la Carte, validation au PC, prise des skis, ka-ching des gros achats, « Salaaam » de la skieuse.
+2. Allumage du PC : refusé (« ça grésille, c'est pas très agréable à l'oreille »), à refaire plus doux. Trois essais ; « Je choisis PC allumage A » (18 h 17) :
+   asset 122228706777903, branché dans le jeu de test.
+3. Pose de piste : « on enlève notre idée de sapin qui tombe, de ruban, etc. » À la place (« Oui, B, c'est peut-être un peu mieux »,
+   18 h 12) : la piste se dessine en descendant, comme un trait de neige damée, puis le 1er skieur part. **À coder pendant la refonte
+   de la vallée**, quand la piste verte sera dessinée pour de bon ; d'ici là, la pose actuelle reste telle quelle.
