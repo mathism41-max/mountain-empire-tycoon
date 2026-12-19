@@ -114,6 +114,14 @@ ICONS["Coffre"] = (
     + p("M100 96 H156 V142 C156 164 140 172 128 176 C116 172 100 164 100 142 Z", "url(#goldD)") + p("M100 90 H156 V134 C156 156 140 164 128 168 C116 164 100 156 100 134 Z", "url(#gold)")
     + dot(128, 122, 10, INK) + line("M128 124 V142", INK, 9) + line("M110 100 H124", "#fff", 6, .85))
 
+ICONS["Carte"] = (
+    p("M20 82 L92 56 L164 82 L236 56 V212 L164 238 L92 212 L20 238 Z", "#D9A24A")
+    + p("M20 66 L92 40 V196 L20 222 Z", "url(#cream)") + p("M92 40 L164 66 V222 L92 196 Z", "#FFDF9E") + p("M164 66 L236 40 V196 L164 222 Z", "url(#cream)")
+    + shade("M26 150 L86 110 V190 L26 212 Z", "url(#blue)") + shade("M98 110 L158 150 V212 L98 190 Z", "#58B4F0") + shade("M170 150 L230 122 V190 L170 212 Z", "url(#blue)")
+    + line("M42 184 C70 152 92 178 112 168 C138 152 140 190 172 176", INK, 21) + line("M42 184 C70 152 92 178 112 168 C138 152 140 190 172 176", "#62D93F", 11)
+    + line("M32 80 L58 70", "#fff", 8, .9)
+    + p("M180 172 C150 132 132 108 132 74 C132 44 154 22 180 22 C206 22 228 44 228 74 C228 108 210 132 180 172 Z", "url(#red)") + dot(180, 74, 20, "#FFF8E6", 9) + line("M148 66 C150 52 158 44 168 40", "#fff", 8, .85))
+
 S = 1024
 def shoot(body):
     svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{S}" height="{S}" viewBox="-12 -12 284 284">{DEFS}{body}</svg>'
@@ -137,11 +145,13 @@ if __name__ == "__main__":
     for n, im in done.items():
         im.save(os.path.join(OUT, f"MET_Cartoon_{n}.png"))
     names = {"Equipe": "Équipe", "Lea": "Léa"}
-    W, H, C = 1760, 1900, 560
+    W, H, C = 1760, 40 + 620 * -(-len(done) // 3), 560
     sheet = Image.new("RGB", (W, H), "#7FB4E0"); d = ImageDraw.Draw(sheet)
     f = lambda s: ImageFont.truetype(r"C:\Windows\Fonts\ariblk.ttf", s)
     for i, (n, im) in enumerate(done.items()):
         x, y = 60 + (i % 3) * C, 40 + (i // 3) * 620
+        if i == len(done) - 1 and i % 3 == 0:
+            x += C  # la dernière, seule, au milieu
         d.rounded_rectangle((x, y, x + C - 40, y + 580), 40, fill="#FFF3D6" if (i + i // 3) % 2 else "#4D8DC4", outline=INK, width=8)
         b = im.resize((400, 400), Image.LANCZOS); sheet.paste(b, (x + 20, y + 30), b)
         for k, (s, yy) in enumerate(((84, 130), (48, 250))):  # taille réelle à l'écran
