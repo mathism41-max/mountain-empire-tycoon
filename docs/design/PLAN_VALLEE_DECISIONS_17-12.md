@@ -56,3 +56,14 @@ Revue « chaque achat » (visuel et son) et recalage de l'économie.
 - **Emplacements validés** : PC à côté du guichet (≈ 34 ; -46), hôtel en ruine à gauche (≈ -60 ; -85).
 - **Coin PC** : même endroit pour toute la partie ; il s'embellit à chaque palier (comme les bâtiments, jusqu'à une forme finale) ; forme ultime = un super PC dans le grand chalet à la fin.
 - **Arbre de compétences** : à revoir pour suivre la vallée une fois les plans avancés.
+
+## Décisions du 19/12 17h (Mathis) : le PC, la pose et le retour visuel
+- **Onglet Carte** : vue du dessus 3D cartoon façon maquette, SANS skieurs (pas forcément en direct). Zoom possible ; toucher un bâtiment permet de l'améliorer.
+- **Onglet Bâtiments** : liste 2D pour améliorer directement.
+- **Gros achats** (construire, rénover l'hôtel, ouvrir un palier) : PLAQUE sur place, une seule fois. Ensuite le bâtiment s'améliore depuis le PC, plus de plaque devant.
+- **Retour visuel** : petite amélioration = la caméra glisse 1 s vers le bâtiment dans la vue 3D, rebond, étincelles, son. Gros changement visible = mini-cinématique 3-4 s passable (à rejuger quand le visuel existe ; Mathis : « si ça ne me va pas au moment où je vois le visuel, on changera »).
+- **Pose de piste** : les sapins qui tombent sont ABANDONNÉS. À la validation, la piste se dessine en descendant, puis le 1er skieur part. À coder pendant la refonte seulement.
+
+### Contradictions à noter
+- Remplace « sapins tombent en vague + 1er skieur » (17/12, 12h18 et 18h44) ; PLAN_TECHNIQUE_POSE_PISTE.md point 6 (mini-cinématique d'ouverture) est donc obsolète.
+- « Tout se fait au PC » (17/12) devient : plaque sur place pour le 1er achat d'un gros élément, PC ensuite.
