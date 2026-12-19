@@ -1,18 +1,16 @@
 {
  "name": "MET_Building_Counter_L1",
- "triangles": 524,
+ "triangles": 1855,
  "parts": {
-  "MET_Building_Counter_L1_Anchor": 8,
-  "MET_Building_Counter_L1_BlockDark": 76,
-  "MET_Building_Counter_L1_BlockIron": 36,
-  "MET_Building_Counter_L1_BlockLight": 44,
-  "MET_Building_Counter_L1_BlockSand": 12,
-  "MET_Building_Counter_L1_BlockStone": 36,
-  "MET_Building_Counter_L1_BlockTimber": 124,
+  "MET_Building_Counter_L1_Anchor": 7,
+  "MET_Building_Counter_L1_BlockDark": 346,
+  "MET_Building_Counter_L1_BlockTimber": 368,
+  "MET_Building_Counter_L1_Iron": 160,
   "MET_Building_Counter_L1_Light": 12,
-  "MET_Building_Counter_L1_Secondary": 84,
   "MET_Building_Counter_L1_Sign_BlockLight": 12,
-  "MET_Building_Counter_L1_Snow": 80
+  "MET_Building_Counter_L1_Snow": 472,
+  "MET_Building_Counter_L1_Stone": 150,
+  "MET_Building_Counter_L1_WoodLight": 328
  },
  "size_studio": [
   9.78,
@@ -42,8 +40,8 @@
   ],
   "Lamp": [
    -3.95,
-   5.52,
-   -1.9
+   5.51,
+   -2.02
   ]
  },
  "colliders": [

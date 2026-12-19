@@ -1,20 +1,19 @@
 {
  "name": "MET_Place_Buvette_A",
- "triangles": 1700,
+ "triangles": 5447,
  "parts": {
-  "MET_Place_Buvette_A_Anchor": 8,
-  "MET_Place_Buvette_A_BlockDark": 64,
-  "MET_Place_Buvette_A_BlockIron": 316,
-  "MET_Place_Buvette_A_BlockLight": 192,
-  "MET_Place_Buvette_A_BlockSand": 108,
-  "MET_Place_Buvette_A_BlockStone": 124,
-  "MET_Place_Buvette_A_BlockTimber": 496,
-  "MET_Place_Buvette_A_Garland_Light": 120,
-  "MET_Place_Buvette_A_Light": 24,
-  "MET_Place_Buvette_A_Primary": 12,
-  "MET_Place_Buvette_A_Secondary": 72,
-  "MET_Place_Buvette_A_Sign_BlockSand": 12,
-  "MET_Place_Buvette_A_Snow": 152
+  "MET_Place_Buvette_A_Anchor": 7,
+  "MET_Place_Buvette_A_Garland_Light": 640,
+  "MET_Place_Buvette_A_Glass": 24,
+  "MET_Place_Buvette_A_GlassDark": 240,
+  "MET_Place_Buvette_A_Iron": 948,
+  "MET_Place_Buvette_A_Sign_WoodLight": 12,
+  "MET_Place_Buvette_A_Snow": 760,
+  "MET_Place_Buvette_A_Stone": 316,
+  "MET_Place_Buvette_A_Timber": 608,
+  "MET_Place_Buvette_A_White": 306,
+  "MET_Place_Buvette_A_WoodDark": 674,
+  "MET_Place_Buvette_A_WoodLight": 912
  },
  "size_studio": [
   25.39,
@@ -30,17 +29,17 @@
   "Sign": [
    0.0,
    9.95,
-   -4.15
+   -4.12
   ],
   "Lights_1": [
    -6.6,
-   6.27,
-   -4.5
+   6.21,
+   -4.62
   ],
   "Lights_2": [
    6.6,
-   6.27,
-   -4.5
+   6.21,
+   -4.62
   ],
   "Smoke_1": [
    4.6,
@@ -75,7 +74,7 @@
   "Garland": [
    0.0,
    12.409,
-   -5.11
+   -5.08
   ]
  },
  "colliders": [

@@ -1,4 +1,5 @@
-# sheet_guichet_buvette_location.py : assemble les rendus de model_guichet_buvette_location.py (--tiles) en 2 images JPG.
+# sheet_guichet_buvette_location.py : assemble les rendus de model_guichet_buvette_location.py (--tiles --v1)
+# en une image : ancien modele, version 1, version 2 (les 2 planches de la version 1 : commit bfe50ea7).
 # Usage : python tools/blender/sheet_guichet_buvette_location.py <dossier des rendus> <racine>   (Python + Pillow)
 import os, sys
 from PIL import Image, ImageDraw, ImageFont
@@ -9,8 +10,10 @@ INK, PAPER = (27, 42, 78), (244, 240, 230)
 font = lambda s: ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", s)
 
 
-def tile(name, w, h, text):
+def tile(name, w, h, text, box=None):
     im = Image.open(os.path.join(src, name + ".png")).convert("RGB")
+    if box:                                              # meme recadrage pour les 3 versions : meme echelle
+        im = im.crop(box)
     k = max(w / im.width, h / im.height)
     im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
     x, y = (im.width - w) // 2, (im.height - h) // 2
@@ -29,19 +32,16 @@ def sheet(rows, title, out, W=2400, gap=10, head=76):
     y = head
     for h, cells in rows:
         w = (W - gap * (len(cells) - 1)) // len(cells)
-        for i, (n, t) in enumerate(cells):
-            im.paste(tile(n, w, h, t), (i * (w + gap), y))
+        for i, (n, t, *b) in enumerate(cells):
+            im.paste(tile(n, w, h, t, *b), (i * (w + gap), y))
         y += h + gap
     im.save(os.path.join(OUT, out), quality=90)
     print(out, im.size)
 
 
-sheet([(780, [("trio", "Même lumière, même échelle. Personnage rouge = joueur de 5 studs")]),
-       (620, [("q_rental", "Location (actuelle, inchangée)"), ("q_counter", "Guichet (nouveau)"), ("q_buvette", "Buvette (nouvelle)")]),
-       (620, [("f_rental", "Location, de face"), ("f_counter", "Guichet, de face : Léa visible"), ("f_buvette", "Buvette, de face")])],
-      "Guichet et buvette dans le style de la location : rendus Blender, rien n'est encore dans le jeu",
-      "guichet-buvette-style-location-2026-12-19.jpg")
-sheet([(800, [("old_counter", "Guichet AVANT (modèle actuel)"), ("q_counter", "Guichet APRÈS (proposé)")]),
-       (800, [("old_buvette", "Buvette AVANT (modèle actuel)"), ("q_buvette", "Buvette APRÈS (proposée)")]),
-       (640, [("c_back", "Guichet, côté joueur : ouvert derrière"), ("b_shed", "Buvette, côté remise"), ("b_back", "Buvette, dos")])],
-      "Avant / après : mêmes places, mêmes comptoirs", "guichet-buvette-avant-apres-2026-12-19.jpg")
+CB, BB = (160, 80, 860, 720), (170, 100, 850, 722)
+sheet([(728, [("old_counter", "Guichet : ancien modèle", CB), ("v1_counter", "Guichet : version 1", CB), ("q_counter", "Guichet : VERSION 2", CB)]),
+       (728, [("old_buvette", "Buvette : ancien modèle", BB), ("v1_buvette", "Buvette : version 1", BB), ("q_buvette", "Buvette : VERSION 2", BB)]),
+       (796, [("z_counter", "Version 2, comptoir du guichet"), ("z_buvette", "Version 2, comptoir de la buvette")])],
+      "Guichet et buvette, version 2 : même lumière, même échelle. Rendus Blender, rien n'est dans le jeu",
+      "guichet-buvette-texture-v2-2026-12-19.jpg")

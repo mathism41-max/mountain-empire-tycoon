@@ -1886,6 +1886,8 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
    n'est visible à l'arrivée sur une télé 16:9.
 55. **Guichet et buvette dans le style de la location** : modèles et images faits dans Blender (`docs/reports/import-guichet-buvette-2026-12-19.md`).
    Statut : généré. Rien n'est envoyé sur Roblox, en attente du oui du créateur sur les images.
+   **Version 2 (19/12)** : le créateur trouve la version 1 trop lisse (« peu de texture »). Rondins, bois veiné, pierre, tabourets ronds et lanternes
+   à barreaux remis, avec les textures déjà en ligne (`docs/reports/guichet-buvette-texture-v2-2026-12-19.jpg`). Généré, en attente de son oui.
 56. **4 musiques d'ambiance** (jour, nuit, soir orange, soir violet) : `assets/audio/candidats/ambiances-elevenlabs/`. Générées, à écouter, pas dans le jeu.
    **Écoute du créateur (19/12, 13 h 10) : jour et soir violet validés.** Nuit et soir orange refusés (« les mêmes », « juste les deux mêmes notes »)
    et refaits sans phrase modèle : `nuit_version2`, `soir_orange_version2`, à écouter. Contrôle : `tools/audio/mesure_melodie.py`.
