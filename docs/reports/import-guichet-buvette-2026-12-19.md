@@ -1,6 +1,6 @@
 # Import — guichet et buvette dans le style de la location, version 2 texturée — 2026-12-19
 
-Statut : **généré, exporté, FBX relu dans Blender**. Rien n'est envoyé ni importé, rien n'est vérifié en jeu. Accord du créateur à demander sur images avant l'envoi (DEC-025).
+Statut : **importé dans Studio (MET_Sandbox), vu en jeu**. Accord du créateur le 19/12 à 13 h 46. Rien n'est publié.
 
 ## Images
 - **Version 2** : `docs/reports/guichet-buvette-texture-v2-2026-12-19.jpg` (ancien modèle, version 1, version 2, gros plans des comptoirs)
@@ -57,3 +57,15 @@ Noms inchangés : `MET_Building_Counter_L1`, `MET_Place_Buvette_A`.
 - La neige n'a pas de texture (blanc lisse, bords arrondis). Anses des tasses carrées.
 - Art Bible §32.1 et DEC-077 demandent un palier 1 sans veinage : la version 2 s'en écarte sur demande du créateur, décision à noter par le Studio Director.
 - **La location** (non touchée) est elle-même en aplats : à côté de ces deux modèles, elle paraîtra plus plate. Pour la mettre au même niveau : même script (rondins, 3 textures, moellons, neige arrondie, lanterne à barreaux), un nouvel envoi du modèle. Ses pièces `_Primary` / `_Secondary` devraient rester unies pour garder le choix des couleurs.
+
+## Résultat de l'import (19/12)
+| Modèle | Asset ID | Modération | Taille mesurée | MeshParts | Textures |
+|---|---|---|---|---|---|
+| `MET_Building_Counter_L1` | 110909722712123 | Approved | 9,78 × 10,34 × 9,40 | 9 / 9 | 5 pièces |
+| `MET_Place_Buvette_A` | 100341043296982 | Approved | 25,39 × 14,63 × 16,79 | 12 / 12 | 5 pièces |
+
+- Anciens modèles rangés dans `ServerStorage.MET_ModelesAvant` (retour en arrière : les remettre dans `MET_Assets.Buildings` et `MET_Assets.Place`).
+- Essai en Play (2 784 tests réussis, `HandsOnProof` réussi) : façades du bon côté, enseignes « Billets » et « Buvette » lisibles, Léa visible, vue du tampon dégagée
+  (un montant clair de l'encadrement entre à droite de l'image). Image : `docs/reports/guichet-buvette-en-jeu-2026-12-19.jpg`.
+- « Buvette » est écrit par `ConstructionService` (`SPOT_BOARDS`).
+- Pas contrôlé : qualité graphique basse, nuit, téléphone et PS5.

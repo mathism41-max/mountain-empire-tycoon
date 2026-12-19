@@ -1887,12 +1887,15 @@ Questions de `docs/design/PROPOSITIONS_ZONES_FLOUES_2026-12-15.md`, réponses de
 55. **Guichet et buvette dans le style de la location** : modèles et images faits dans Blender (`docs/reports/import-guichet-buvette-2026-12-19.md`).
    Statut : généré. Rien n'est envoyé sur Roblox, en attente du oui du créateur sur les images.
    **Version 2 (19/12)** : le créateur trouve la version 1 trop lisse (« peu de texture »). Rondins, bois veiné, pierre, tabourets ronds et lanternes
-   à barreaux remis, avec les textures déjà en ligne (`docs/reports/guichet-buvette-texture-v2-2026-12-19.jpg`). Généré, en attente de son oui.
+   à barreaux remis, avec les textures déjà en ligne (`docs/reports/guichet-buvette-texture-v2-2026-12-19.jpg`). **Oui du créateur (13 h 46)** : importée dans la place de test et vue en jeu
+   (`docs/reports/guichet-buvette-en-jeu-2026-12-19.jpg`), enseigne « Buvette » écrite par le jeu. Anciens modèles : `ServerStorage.MET_ModelesAvant`.
+   Le palier 1 accepte donc le bois veiné (écart voulu à DEC-077).
 56. **4 musiques d'ambiance** (jour, nuit, soir orange, soir violet) : `assets/audio/candidats/ambiances-elevenlabs/`. Générées, à écouter, pas dans le jeu.
    **Écoute du créateur (19/12, 13 h 10) : jour et soir violet validés.** Nuit et soir orange refusés (« les mêmes », « juste les deux mêmes notes »)
    et refaits sans phrase modèle : `nuit_version2`, `soir_orange_version2`, à écouter. Contrôle : `tools/audio/mesure_melodie.py`.
    **Les 4 sont validées (créateur, 19/12 13 h 13 : « Je valide les musiques »).** Branchement codé et essayé en Play avec des pistes provisoires
-   (`Config/AmbientMusic`, fondu de 25 s pour les soirs) ; l'ancienne musique joue tant que les fichiers ne sont pas envoyés (accord demandé).
+   (`Config/AmbientMusic`, fondu de 25 s pour les soirs) ; l'ancienne musique joue tant que les fichiers ne sont pas envoyés.
+   Envoi accepté par le créateur (19/12, 13 h 46) ; bloqué tant que le dossier n'est pas autorisé dans Studio (Assistant Settings, MCP Permissions).
 
 ## DEC-193 — Marcel est le grand-père, Steve disparaît (2026-12-18, décision du créateur)
 

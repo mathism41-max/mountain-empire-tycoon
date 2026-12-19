@@ -237,6 +237,11 @@ local function lookVersion(player: Player, record: BuildingRecord): number?
 	return LookRules.BuildingVersion(profile.Data.upgrades, record.kind, record.id)
 end
 
+-- 2026-12-19 : planche vierge de la buvette de la place (fiche import-guichet-buvette-2026-12-19).
+local SPOT_BOARDS = {
+	{ part = "MET_Place_Buvette_A_Sign_WoodLight", text = "Buvette", facing = Vector3.new(0, 0, -1) },
+}
+
 -- `bought` : vient d'être acheté ou amélioré ; les clients le font sortir de la neige (BATTR.AppearAt).
 local function spawnModel(player: Player, index: number, record: BuildingRecord, bought: boolean?): Model?
 	local folder = ValleyService.GetStationFolder(index)
@@ -248,9 +253,9 @@ local function spawnModel(player: Player, index: number, record: BuildingRecord,
 	end
 	local version = lookVersion(player, record)
 	-- Nouveau début, lot 4 : buvette de la place (emplacement Shop_N, genre MulledWineStand) : modèle de l'Art
-	-- MET_Place_Buvette_A (NewStartLayout.SpotModel ; enseigne vierge) ; absent ou drapeau éteint : modèle du genre.
+	-- MET_Place_Buvette_A (NewStartLayout.SpotModel ; enseigne « Buvette » écrite par le jeu) ; absent ou drapeau éteint : modèle du genre.
 	local spotAsset = NewStartLayout.SpotModel(record.spot, record.kind)
-	local model = if spotAsset then BuildingModels.CreateFromAsset(record.kind, { spotAsset }) else nil
+	local model = if spotAsset then BuildingModels.CreateFromAsset(record.kind, { spotAsset }, SPOT_BOARDS) else nil
 	model = model or BuildingModels.Create(record.kind, record.level, version)
 	if model == nil then
 		return nil
